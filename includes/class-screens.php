@@ -16,6 +16,11 @@ class Songpress_Screens {
 		'settings' => array( 'page_settings', 'settings' ),
 	);
 
+	/** The back button every detail page puts first in its top row, before the heading. */
+	public static function back( $url, $label ) {
+		return '<a class="spe-back spe-ib" href="' . esc_url( $url ) . '" title="' . esc_attr( sprintf( /* translators: %s: the list to go back to */ __( 'Back to %s', 'songpress' ), $label ) ) . '"><svg class="spe-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>' . esc_html( $label ) . '</span></a>';
+	}
+
 	public static function url( $slug, $args = array() ) {
 		return add_query_arg( array_merge( array( 'sp_page' => $slug ), $args ), Songpress_Editor::list_url() );
 	}

@@ -378,7 +378,7 @@ class Songpress_Agreements {
 
 	private static function render_one( $ag ) {
 		$base = Songpress_Editor::list_url();
-		$o    = '<p><a class="spe-btn" href="' . esc_url( add_query_arg( 'sp_page', 'agreements', $base ) ) . '">&lsaquo; ' . esc_html__( 'All agreements', 'songpress' ) . '</a></p><h3>' . esc_html( $ag->serial . ' ' . $ag->title ) . '</h3><p class="spe-help">' . esc_html( self::KINDS[ $ag->kind ] ?? '' ) . '</p>';
+		$o    = '<div class="spe-top">' . Songpress_Screens::back( add_query_arg( 'sp_page', 'agreements', $base ), __( 'Agreements', 'songpress' ) ) . '<h2>' . esc_html( $ag->serial . ' ' . $ag->title ) . '</h2></div><p class="spe-help">' . esc_html( self::KINDS[ $ag->kind ] ?? '' ) . '</p>';
 		$o   .= '<h4>' . esc_html__( 'Signing links', 'songpress' ) . '</h4><ul class="spag-list">';
 		foreach ( self::signers( (int) $ag->id ) as $s ) {
 			$url = self::sign_url( $s->token );

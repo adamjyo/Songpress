@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.161
+Stable tag: 0.72.162
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,22 +30,25 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
-= 0.72.161 =
+= 0.72.162 =
+* Desktop pages share one top row: Back button first (person, writing session and agreement pages), then the heading. Earnings and Notifications use the same top row.
+
+= 0.72.162 =
 * Works (desktop): the "Works" heading now matches every other page and sits inline on the top line with Show / search.
 
-= 0.72.161 =
+= 0.72.162 =
 * Works list pager reads "< 1–100 of 107 >": arrows either side of the count of total search results.
 
-= 0.72.161 =
+= 0.72.162 =
 * Works list (desktop): Previous / Next now sit under the search bar and always show.
 
-= 0.72.161 =
+= 0.72.162 =
 * Works list top line (desktop): "Show [100] of N", then the search bar with a Search button on the far right.
 
-= 0.72.161 =
+= 0.72.162 =
 * Works list (desktop): Previous / Next page buttons with a range count, to the left of the search bar.
 
-= 0.72.161 =
+= 0.72.162 =
 * Works list (desktop): a thin Income column after Genre with each work's total income (an original work counts all its versions). Shown only to people who can see Money.
 
 = 0.72.155 =

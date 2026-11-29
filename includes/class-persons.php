@@ -559,7 +559,7 @@ class Songpress_Persons {
 				list( $first, $last ) = array( 'Adam', 'Page' );
 			}
 		}
-		$o  = '<div class="songpress sp-app sp-editor sp-members sp-people"><div class="spe-top"><h2>' . Songpress_Profiles::chip( $name, 40, 'person' ) . esc_html( $name ) . '</h2> <a class="spe-btn" href="' . esc_url( self::url() ) . '">&lsaquo; ' . esc_html__( 'All people', 'songpress' ) . '</a></div>' . self::notes();
+		$o  = '<div class="songpress sp-app sp-editor sp-members sp-people"><div class="spe-top">' . Songpress_Screens::back( self::url(), __( 'People', 'songpress' ) ) . '<h2>' . Songpress_Profiles::chip( $name, 40, 'person' ) . esc_html( $name ) . '</h2></div>' . self::notes();
 		$o .= '<p>' . self::del_button( $name ) . ' ' . ( $r['profile'] ? '<a class="spe-btn" href="' . esc_url( self::url( array( 'profile' => (int) $r['profile']->id, 'kind' => 'person' ) ) ) . '">' . esc_html__( 'Edit photo, bio, contact and IPI', 'songpress' ) . '</a>' : '<a class="spe-btn" href="' . esc_url( self::url( array( 'profile' => 'new', 'kind' => 'person' ) ) ) . '">' . esc_html__( 'Add a profile', 'songpress' ) . '</a>' ) . '</p>';
 
 		$o .= Songpress_Profiles::avatar_tool( (object) array( 'display_name' => $name ), $name );

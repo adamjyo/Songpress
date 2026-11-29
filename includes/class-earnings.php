@@ -141,7 +141,7 @@ class Songpress_Earnings {
 		$f    = function ( $action, $class = '' ) {
 			return Songpress_Money::form_open( $action, $class ) ;
 		};
-		$o    = '<div class="sp-app spm-earn"><h2>' . esc_html__( 'Earnings', 'songpress' ) . '</h2>' . Songpress_Money::notes();
+		$o    = '<div class="sp-app spm-earn"><div class="spe-top"><h2>' . esc_html__( 'Earnings', 'songpress' ) . '</h2></div>' . Songpress_Money::notes();
 		$o   .= '<p class="spe-help">' . esc_html__( 'How the money on each person’s card is worked out, and the numbers you can change.', 'songpress' ) . '</p>';
 		$o   .= '<h3>' . esc_html__( 'Rules', 'songpress' ) . '</h3>' . $f( 'songpress_earnings_rules', 'spm-rules' ) . '<div class="spe-grid">'
 			. '<label class="spe-field"><span>' . esc_html__( 'Performer share when a song does not set one (%)', 'songpress' ) . '</span><input name="performer_default" inputmode="decimal" value="' . esc_attr( rtrim( rtrim( number_format( (float) $r['performer_default'], 2, '.', '' ), '0' ), '.' ) ) . '"></label>'

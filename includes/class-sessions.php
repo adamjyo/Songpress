@@ -305,7 +305,7 @@ class Songpress_Sessions {
 		$f = function ( $label, $html ) {
 			return '<label class="spe-field"><span>' . esc_html( $label ) . '</span>' . $html . '</label>';
 		};
-		$o  = '<p><a href="' . esc_url( self::url() ) . '">&lsaquo; ' . esc_html__( 'All sessions', 'songpress' ) . '</a></p>';
+		$o  = '<div class="spe-top">' . Songpress_Screens::back( self::url(), __( 'Sessions', 'songpress' ) ) . '<h2>' . esc_html( $s && '' !== trim( (string) $s->title ) ? $s->title : __( 'Writing session', 'songpress' ) ) . '</h2></div>';
 		$o .= Songpress_Money::form_open( 'songpress_session_save', 'spss-form' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '">';
 		$o .= $f( __( 'Title', 'songpress' ), '<input name="title" value="' . esc_attr( $v( 'title' ) ) . '">' );
 		$o .= $f( __( 'Date', 'songpress' ), '<input type="date" name="session_date" value="' . esc_attr( $v( 'session_date', gmdate( 'Y-m-d' ) ) ) . '">' ) . $f( __( 'Time', 'songpress' ), '<input type="time" name="session_time" value="' . esc_attr( $v( 'session_time' ) ) . '">' );

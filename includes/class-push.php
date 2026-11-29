@@ -357,7 +357,7 @@ JS;
 		$uid  = get_current_user_id();
 		$list = self::inbox( $uid );
 		$post = esc_url( admin_url( 'admin-post.php' ) );
-		$o    = '<div class="sp-notes"><h2>' . esc_html__( 'Notifications', 'songpress' ) . '</h2>';
+		$o    = '<div class="sp-notes"><div class="spe-top"><h2>' . esc_html__( 'Notifications', 'songpress' ) . '</h2></div>';
 		if ( ! $list ) {
 			return $o . '<p class="songpress-note">' . esc_html__( 'Nothing yet. Password requests, payments and other alerts show up here, and on your phone if you turned notifications on.', 'songpress' ) . '</p></div>';
 		}
