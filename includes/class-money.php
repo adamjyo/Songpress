@@ -1547,12 +1547,12 @@ class Songpress_Money {
 		if ( ! $d ) {
 			return '';
 		}
-		$o  = '<h3>' . esc_html__( 'Releases by band', 'songpress' ) . '</h3>';
-		$o .= '<div class="spb" id="spb"><div class="spb-bar"><label for="spb-sel">' . esc_html__( 'Band', 'songpress' ) . '</label><select id="spb-sel">';
+		$o  = '<h3>' . esc_html__( 'Bands and releases', 'songpress' ) . '</h3>';
+		$o .= '<div class="spb" id="spb"><div class="spb-cols"><div class="spb-left"><h4>' . esc_html__( 'All bands', 'songpress' ) . '</h4><div class="spb-ring" id="spb-bands"></div></div><div class="spb-right"><div class="spb-bar"><label for="spb-sel">' . esc_html__( 'Band', 'songpress' ) . '</label><select id="spb-sel">';
 		foreach ( $d as $i => $b ) {
 			$o .= '<option value="' . (int) $i . '">' . esc_html( $b['name'] ) . '</option>';
 		}
-		$o .= '</select><span class="spb-back" id="spb-back" hidden></span></div><div class="spb-body"><div class="spb-ring" id="spb-ring"></div><div class="spb-side"><input type="search" id="spb-find" placeholder="' . esc_attr__( 'Find a release', 'songpress' ) . '"><ul class="spb-key" id="spb-key"></ul></div></div></div>';
+		$o .= '</select></div><div class="spb-ring" id="spb-ring"></div><input type="search" id="spb-find" placeholder="' . esc_attr__( 'Find a release', 'songpress' ) . '"><ul class="spb-key" id="spb-key"></ul></div></div></div>';
 		$o .= '<script type="application/json" id="spb-data">' . wp_json_encode( $d, JSON_HEX_TAG | JSON_HEX_AMP ) . '</script>';
 		$o .= '<script>' . self::ring_js() . '</script>';
 		return $o;
@@ -1561,14 +1561,14 @@ class Songpress_Money {
 	private static function ring_js() {
 		return <<<'JS'
 (function(){
- var raw=document.getElementById('spb-data'),sel=document.getElementById('spb-sel'),ring=document.getElementById('spb-ring'),key=document.getElementById('spb-key'),find=document.getElementById('spb-find'),back=document.getElementById('spb-back');
- if(!raw||!sel||!ring){return;}
- var D=JSON.parse(raw.textContent),NS='http://www.w3.org/2000/svg',TOP=10,GREY='#8a8f98';
+ var raw=document.getElementById('spb-data'),sel=document.getElementById('spb-sel'),ringR=document.getElementById('spb-ring'),ringB=document.getElementById('spb-bands'),key=document.getElementById('spb-key'),find=document.getElementById('spb-find');
+ if(!raw||!sel||!ringR||!ringB){return;}
+ var D=JSON.parse(raw.textContent),NS='http://www.w3.org/2000/svg';
  var COL=['#2f6fb0','#e08a2c','#3a9a6b','#b0498f','#7a6bd0','#c4504a','#2a9aa8','#a8a23a','#d06a8f','#5a7a3a'];
- var tip=document.createElement('div');tip.className='spb-tip';tip.hidden=true;ring.appendChild(tip);
- var stack=[],cur=null,segEls=[];
+ function colour(i){return i<COL.length?COL[i]:'hsl('+Math.round((i*137.508)%360)+','+(i%2?'58%':'66%')+','+(i%3===0?'40%':(i%3===1?'52%':'62%'))+')';}
  function fmt(n){return Number(n).toLocaleString();}
  function money(n){return '$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
+ function sum(a,f){var t=0;a.forEach(function(r){t+=r[f];});return t;}
  function el(n,a){var e=document.createElementNS(NS,n);for(var k in a){e.setAttribute(k,a[k]);}return e;}
  function pt(r,a){return (100+r*Math.cos(a)).toFixed(2)+' '+(100+r*Math.sin(a)).toFixed(2);}
  function arc(a0,a1,ro,ri){
@@ -1576,77 +1576,74 @@ class Songpress_Money {
   var big=(a1-a0>Math.PI)?1:0;
   return 'M'+pt(ro,a0)+' A'+ro+' '+ro+' 0 '+big+' 1 '+pt(ro,a1)+' L'+pt(ri,a1)+' A'+ri+' '+ri+' 0 '+big+' 0 '+pt(ri,a0)+' Z';
  }
- function place(ev,d){
-  var rb=ring.getBoundingClientRect(),x,y;
-  if(ev&&ev.type!=='focus'&&ev.clientX!==undefined){x=ev.clientX-rb.left;y=ev.clientY-rb.top;}
-  else{var q=d.getBoundingClientRect();x=q.left+q.width/2-rb.left;y=q.top+q.height/2-rb.top;}
-  tip.style.left=Math.max(4,Math.min(x+14,rb.width-tip.offsetWidth-4))+'px';
-  tip.style.top=Math.max(4,Math.min(y+14,rb.height-tip.offsetHeight-4))+'px';
- }
- function colour(i){return i<COL.length?COL[i]:'hsl('+Math.round((i*137.508)%360)+','+(i%2?'58%':'66%')+','+(i%3===0?'40%':(i%3===1?'52%':'62%'))+')';}
- function sum(a,f){var t=0;a.forEach(function(r){t+=r[f];});return t;}
- function view(rels){
-  /* the ring: every release is its own segment */
-  return rels.map(function(r,i){return {r:r,c:colour(i),rows:[r]};});
- }
- function draw(rels,title){
-  var segs=view(rels),tc=sum(rels,'cash'),ts=sum(rels,'streams'),byStreams=tc<=0,tot=byStreams?ts:tc,a=-Math.PI/2,gap=segs.length>60?0.003:(segs.length>1?0.012:0);
-  Array.prototype.slice.call(ring.querySelectorAll('svg')).forEach(function(n){ring.removeChild(n);});
-  tip.hidden=true;segEls=[];
+ /* one ring: items are {name,cash,money,streams,...}; o.lines(item,pct,rank,count) gives the popup lines; o.click(index) is optional */
+ function ring(host,items,title,o){
+  var tip=host.querySelector('.spb-tip');
+  if(!tip){tip=document.createElement('div');tip.className='spb-tip';host.appendChild(tip);}
+  tip.hidden=true;
+  Array.prototype.slice.call(host.querySelectorAll('svg')).forEach(function(n){host.removeChild(n);});
+  var tc=sum(items,'cash'),ts=sum(items,'streams'),byS=tc<=0,tot=byS?ts:tc,a=-Math.PI/2,gap=items.length>60?0.003:(items.length>1?0.012:0),segs=[];
   var svg=el('svg',{viewBox:'0 0 200 200',role:'img','aria-label':title}),g=el('g',{});svg.appendChild(g);
-  segs.forEach(function(sg,k){
-   var r=sg.r,v=byStreams?r.streams:r.cash,share=tot>0?v/tot:0,span=share*Math.PI*2,pct=(share*100).toFixed(share>=0.1?0:1)+'%';
-   sg.pct=pct;
+  function place(ev,d){
+   var rb=host.getBoundingClientRect(),x,y;
+   if(ev&&ev.type!=='focus'&&ev.clientX!==undefined){x=ev.clientX-rb.left;y=ev.clientY-rb.top;}
+   else{var q=d.getBoundingClientRect();x=q.left+q.width/2-rb.left;y=q.top+q.height/2-rb.top;}
+   tip.style.left=Math.max(4,Math.min(x+14,rb.width-tip.offsetWidth-4))+'px';
+   tip.style.top=Math.max(4,Math.min(y+14,rb.height-tip.offsetHeight-4))+'px';
+  }
+  items.forEach(function(r,k){
+   var v=byS?r.streams:r.cash,share=tot>0?v/tot:0,span=share*Math.PI*2,pct=(share*100).toFixed(share>=0.1?0:1)+'%',c=colour(k),sg={c:c,pct:pct,r:r};
    if(span>0){
-    var d=el('path',{d:arc(a,a+Math.max(span*0.5,span-gap),95,58),fill:sg.c,'class':'spb-seg',tabindex:'0'});
+    var d=el('path',{d:arc(a,a+Math.max(span*0.5,span-gap),95,58),fill:c,'class':'spb-seg',tabindex:'0'});
     var on=function(ev){
-     tip.innerHTML='<b></b><span></span><span></span><span></span><span class="spb-hint"></span>';
-     tip.children[0].textContent=r.name;
-     tip.children[1].textContent=pct+' of '+(byStreams?'streams':'income')+' · #'+(k+1)+' of '+segs.length;
-     tip.children[2].textContent=r.money+' cash';
-     tip.children[3].textContent=fmt(r.streams)+' streams';
-     tip.children[4].textContent=(r.date?'Released '+r.date+' · ':'')+(r.tracks?r.tracks+(r.tracks===1?' version':' versions'):'');
+     var L=o.lines(r,pct+' of '+(byS?'streams':'income')+' · #'+(k+1)+' of '+items.length);
+     tip.innerHTML='';L.forEach(function(t,i){var e=document.createElement(i?'span':'b');if(i>3){e.className='spb-hint';}e.textContent=t;tip.appendChild(e);});
      tip.hidden=false;place(ev,d);
-     var li=key.querySelector('[data-k="'+k+'"]');if(li){li.classList.add('spb-hl');li.scrollIntoView({block:'nearest'});}
+     if(o.hover){o.hover(k,true);}
     };
+    var off=function(){tip.hidden=true;if(o.hover){o.hover(k,false);}};
     d.addEventListener('mouseenter',on);d.addEventListener('mousemove',function(ev){place(ev,d);});
-    d.addEventListener('focus',on);
-    d.addEventListener('click',on);
-    var off=function(){tip.hidden=true;var h=key.querySelector('.spb-hl');if(h){h.classList.remove('spb-hl');}};d.addEventListener('mouseleave',off);d.addEventListener('blur',off);
+    d.addEventListener('focus',on);d.addEventListener('mouseleave',off);d.addEventListener('blur',off);
+    d.addEventListener('click',function(ev){if(o.click){o.click(k);}else{on(ev);}});
     g.appendChild(d);sg.el=d;
    }
-   a+=span;
+   a+=span;segs.push(sg);
   });
   var t1=el('text',{x:100,y:98,'text-anchor':'middle','class':'spb-c1'});t1.textContent=money(tc);
-  var t2=el('text',{x:100,y:116,'text-anchor':'middle','class':'spb-c2'});t2.textContent=fmt(ts)+' streams · '+rels.length+' releases';
-  svg.appendChild(t1);svg.appendChild(t2);ring.insertBefore(svg,tip);
+  var t2=el('text',{x:100,y:116,'text-anchor':'middle','class':'spb-c2'});t2.textContent=fmt(ts)+' streams · '+items.length+' '+o.noun;
+  svg.appendChild(t1);svg.appendChild(t2);host.insertBefore(svg,tip);
   return segs;
  }
- function list(rels,segs){
-  key.innerHTML='';var q=(find.value||'').toLowerCase(),tot=sum(rels,'cash')||sum(rels,'streams'),byS=sum(rels,'cash')<=0;
-  var colorOf=new Map(),segOf=new Map();
-  segs.forEach(function(sg){sg.rows.forEach(function(r){colorOf.set(r,sg.c);segOf.set(r,sg);});});
+ var cur=0,relSegs=[];
+ function list(){
+  var rels=D[cur].rels;key.innerHTML='';
+  var q=(find.value||'').toLowerCase(),byS=sum(rels,'cash')<=0,tot=byS?sum(rels,'streams'):sum(rels,'cash');
   rels.forEach(function(r,ix){
    if(q&&r.name.toLowerCase().indexOf(q)<0){return;}
-   var v=byS?r.streams:r.cash,pc=tot>0?(100*v/tot).toFixed(v/tot>=0.1?0:1)+'%':'0%';
-   var li=document.createElement('li');li.setAttribute('data-k',ix);li.innerHTML='<i></i><span></span><em></em>';
-   li.children[0].style.background=colorOf.get(r)||GREY;li.children[1].textContent=r.name;
-   li.children[2].textContent=pc+' · '+r.money+' · '+fmt(r.streams)+' streams';
-   li.addEventListener('mouseenter',function(){var sg=segOf.get(r);if(sg&&sg.el){ring.classList.add('spb-hold');sg.el.classList.add('spb-on');}});
-   li.addEventListener('mouseleave',function(){ring.classList.remove('spb-hold');segs.forEach(function(x){if(x.el){x.el.classList.remove('spb-on');}});});
+   var v=byS?r.streams:r.cash,sh=tot>0?v/tot:0,li=document.createElement('li');
+   li.setAttribute('data-k',ix);li.innerHTML='<i></i><span></span><em></em>';
+   li.children[0].style.background=colour(ix);li.children[1].textContent=r.name;
+   li.children[2].textContent=(sh*100).toFixed(sh>=0.1?0:1)+'% · '+r.money+' · '+fmt(r.streams)+' streams';
+   li.addEventListener('mouseenter',function(){var sg=relSegs[ix];if(sg&&sg.el){ringR.classList.add('spb-hold');sg.el.classList.add('spb-on');}});
+   li.addEventListener('mouseleave',function(){ringR.classList.remove('spb-hold');relSegs.forEach(function(x){if(x.el){x.el.classList.remove('spb-on');}});});
    key.appendChild(li);
   });
   if(!key.children.length){var e=document.createElement('li');e.className='spb-none';e.textContent='No release matches.';key.appendChild(e);}
  }
- function paint(){
-  var segs=draw(cur.rels,cur.title);list(cur.rels,segs);
-  back.hidden=!stack.length;back.innerHTML='';
-  if(stack.length){var b=document.createElement('button');b.type='button';b.textContent='← Back to the top releases';b.addEventListener('click',function(){cur=stack.pop();paint();});back.appendChild(b);}
+ function show(i){
+  cur=i;sel.value=String(i);find.value='';
+  relSegs=ring(ringR,D[i].rels,D[i].name,{noun:'releases',lines:function(r,head){
+   return [r.name,head,r.money+' cash',fmt(r.streams)+' streams',(r.date?'Released '+r.date+' · ':'')+(r.tracks?r.tracks+(r.tracks===1?' version':' versions'):'')];
+  },hover:function(k,on){var li=key.querySelector('[data-k="'+k+'"]');if(li){if(on){li.classList.add('spb-hl');li.scrollIntoView({block:'nearest'});}else{li.classList.remove('spb-hl');}}}});
+  list();
+  bandSegs.forEach(function(sg,k){if(sg.el){sg.el.classList.toggle('spb-pick',k===i);}});
  }
- function drill(rels,title){stack.push(cur);cur={rels:rels,title:title};find.value='';paint();}
- function show(i){stack=[];cur={rels:D[i].rels,title:D[i].name};find.value='';paint();}
+ var bandItems=D.map(function(b){return {name:b.name,cash:b.cash,money:b.money,streams:b.streams,n:b.rels.length,top:b.rels.length?b.rels[0].name:''};});
+ var bandSegs=ring(ringB,bandItems,'All bands',{noun:'bands',lines:function(b,head){
+  return [b.name,head,b.money+' cash',fmt(b.streams)+' streams',b.n+(b.n===1?' release':' releases')+(b.top?' · biggest: '+b.top:'')];
+ },click:function(k){show(k);}});
  sel.addEventListener('change',function(){show(+sel.value);});
- find.addEventListener('input',function(){list(cur.rels,view(cur.rels).map(function(sg){return sg;}));});
+ find.addEventListener('input',list);
  show(0);
 })();
 JS;
