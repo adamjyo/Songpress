@@ -1605,3 +1605,5 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 /* Notes fills the screen, so its heading carries the page padding the other pages get from .sp-main */
 .sp-main:has(.spn) .spn-wrap>.spn-heading{height:96px;min-height:96px;box-sizing:border-box;padding:28px 36px 0;margin:0;display:flex;align-items:center}
 @media(min-width:901px){.sp-main:has(.spn) .spn-wrap .spn{height:calc(100vh - 96px)}}
+
+.spn-heading .sp-total{font-size:13px;color:var(--sp-mute);margin-left:4px}
