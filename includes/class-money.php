@@ -1148,6 +1148,16 @@ class Songpress_Money {
 			// One row per quarter, newest first, in a box that scrolls up and down; Paid and Left open the payment form for that quarter.
 			$pq = array_unique( array_merge( array_keys( $grid[ $k ] ), array_keys( $paidc[ $k ] ?? array() ) ) );
 			sort( $pq );
+			// A quarter with no income is still a column: every quarter from the person's first one to the newest.
+			if ( $pq ) {
+				foreach ( $qs as $aq ) {
+					if ( strcmp( $aq, $pq[0] ) >= 0 ) {
+						$pq[] = $aq;
+					}
+				}
+				$pq = array_values( array_unique( $pq ) );
+				sort( $pq );
+			}
 			$rowsq = array();
 			foreach ( (array) self::payments_of( $k ) as $h ) {
 				$rowsq[ $h->pay_year . '-Q' . $h->pay_quarter ] = $h;
@@ -1193,7 +1203,7 @@ class Songpress_Money {
 				foreach ( $pq as $q ) {
 					$sv  = $grid[ $k ][ $q ][ $sk ] ?? 0;
 					$at += $sv;
-					$r  .= '<td class="n">' . ( $sv ? esc_html( self::money( $sv ) ) : '' ) . '</td>';
+					$r  .= '<td class="n' . ( $sv ? '' : ' spm-zero' ) . '">' . esc_html( self::money( $sv ) ) . '</td>';
 				}
 				$o .= $r . '<td class="n spm-allt">' . esc_html( self::money( $at ) ) . '</td></tr>';
 			}

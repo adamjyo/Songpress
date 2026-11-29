@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.154
+Stable tag: 0.72.155
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.155 =
+* Money: a person's card shows every quarter from their first to the newest, even a quarter with no income (shown as $0.00, dimmed), instead of leaving it off.
 
 = 0.72.154 =
 * Money: every quarter through 2025 Q4 is paid in full for everyone (writers, performers and bands), so no earlier quarter leaves a remainder or a negative. Only payments after 2025 Q4 count; old "Correction" lines are ignored. The band-payout cleanup is no longer needed and is gone.
