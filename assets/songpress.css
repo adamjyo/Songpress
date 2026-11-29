@@ -1614,3 +1614,6 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .sp-pitch .spe-top h2{flex:none}
 
 .spm-topcards .spm-sub{flex:none;font-size:15px;font-weight:600;color:var(--sp-soft);margin-left:4px;white-space:nowrap}
+
+.sp-main .spe-top h2+.spc-inhead{flex:1;min-width:0;margin:0 0 0 12px;text-align:left;font-size:13px;line-height:1.4;color:var(--sp-mute)}
+.sp-main .spe-top:has(.spc-inhead) h2{flex:none}

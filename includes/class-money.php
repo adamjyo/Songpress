@@ -1598,7 +1598,7 @@ class Songpress_Money {
 		$o   .= '<div class="spc-seg" data-k="mode"><button type="button" data-v="streams" class="on">' . esc_html__( 'Streams', 'songpress' ) . '</button><button type="button" data-v="income">' . esc_html__( 'Income', 'songpress' ) . '</button></div>';
 		$o   .= '<div class="spc-seg" data-k="grain"><button type="button" data-v="day">' . esc_html__( 'Day', 'songpress' ) . '</button><button type="button" data-v="week">' . esc_html__( 'Week', 'songpress' ) . '</button><button type="button" data-v="month" class="on">' . esc_html__( 'Month', 'songpress' ) . '</button><button type="button" data-v="quarter">' . esc_html__( 'Quarter', 'songpress' ) . '</button></div>';
 		$o   .= '<label class="spc-all"><input type="checkbox" id="spc-all"> ' . esc_html__( 'Whole history', 'songpress' ) . '</label></div>';
-		$o   .= '<p class="spe-help" id="spc-note"></p><div class="spc-toggles" id="spc-toggles"></div><div class="spc-plot" id="spc-plot"></div><div class="spc-read" id="spc-read" aria-live="polite"></div></div>';
+		$o   .= '<div class="spc-toggles" id="spc-toggles"></div><div class="spc-plot" id="spc-plot"></div><div class="spc-read" id="spc-read" aria-live="polite"></div></div>';
 		$o   .= '<script type="application/json" id="spc-data">' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . '</script>';
 		$o   .= '<script>' . self::chart_js() . '</script>';
 		return $o;
@@ -1930,7 +1930,7 @@ var D={statements:[],daily:[]};try{D=JSON.parse(document.getElementById('spc-dat
 var S={source:D.statements.length||!D.daily.length?'statements':'daily',mode:'streams',grain:'month',all:false,off:{}};
 if(S.source==='daily'){S.grain='day'}
 var COL=['#f5a623','#4fb3ff','#62d68b','#e377c2','#b48cf2','#ffd166','#ff7b72','#4dd0c8','#9aa4b2','#c7a27c'];
-var plot=document.getElementById('spc-plot'),tog=document.getElementById('spc-toggles'),note=document.getElementById('spc-note'),read=document.getElementById('spc-read');var tp=document.querySelector('.sp-money .spe-top');if(tp&&note){note.classList.add('spc-inhead');tp.appendChild(note)}
+var plot=document.getElementById('spc-plot'),tog=document.getElementById('spc-toggles'),note=document.getElementById('spc-note'),read=document.getElementById('spc-read');
 var RECENT={day:60,week:52,month:36,quarter:20};
 function pad(n){return (n<10?'0':'')+n}
 function key(day,g){
@@ -2003,7 +2003,7 @@ JS;
 
 	private static function render_stats() {
 		$months = self::months();
-		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top"><h2>' . esc_html__( 'Stats', 'songpress' ) . '</h2></div>' . self::notes();
+		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top"><h2>' . esc_html__( 'Stats', 'songpress' ) . '</h2><p class="spc-inhead" id="spc-note"></p></div>' . self::notes();
 		$o     .= self::chart_html();
 		$o     .= '<p class="spe-help"><a href="' . esc_url( Songpress_Screens::url( 'uploads', array( 'type' => 'dk_stats' ) ) ) . '">' . esc_html__( 'Import the DistroKid stats page on the Upload / Download page.', 'songpress' ) . '</a></p>';
 		if ( ! $months && ! self::daily( 1 ) ) {
