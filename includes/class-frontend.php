@@ -304,9 +304,9 @@ class Songpress_Frontend {
 			$pg    = min( $pg, $pages );
 			$from  = (int) $res['total'] ? ( $pg - 1 ) * $len + 1 : 0;
 			$to    = min( (int) $res['total'], $pg * $len );
-			$prev  = $pg > 1 ? '<a class="songpress-pg" rel="prev" href="' . esc_url( add_query_arg( 'sp_pg', $pg > 2 ? $pg - 1 : false ) ) . '">&lsaquo; ' . esc_html__( 'Previous', 'songpress' ) . '</a>' : '<span class="songpress-pg off">&lsaquo; ' . esc_html__( 'Previous', 'songpress' ) . '</span>';
-			$next  = $pg < $pages ? '<a class="songpress-pg" rel="next" href="' . esc_url( add_query_arg( 'sp_pg', $pg + 1 ) ) . '">' . esc_html__( 'Next', 'songpress' ) . ' &rsaquo;</a>' : '<span class="songpress-pg off">' . esc_html__( 'Next', 'songpress' ) . ' &rsaquo;</span>';
-			/* translators: 1: first row, 2: last row, 3: total */
+			$prev  = $pg > 1 ? '<a class="songpress-pg" rel="prev" aria-label="' . esc_attr__( 'Previous page', 'songpress' ) . '" href="' . esc_url( add_query_arg( 'sp_pg', $pg > 2 ? $pg - 1 : false ) ) . '">&lsaquo;</a>' : '<span class="songpress-pg off" aria-hidden="true">&lsaquo;</span>';
+			$next  = $pg < $pages ? '<a class="songpress-pg" rel="next" aria-label="' . esc_attr__( 'Next page', 'songpress' ) . '" href="' . esc_url( add_query_arg( 'sp_pg', $pg + 1 ) ) . '">&rsaquo;</a>' : '<span class="songpress-pg off" aria-hidden="true">&rsaquo;</span>';
+			/* translators: 1: first row, 2: last row, 3: total search results */
 			$range = sprintf( __( '%1$s–%2$s of %3$s', 'songpress' ), number_format_i18n( $from ), number_format_i18n( $to ), number_format_i18n( (int) $res['total'] ) );
 			$pager = '<nav class="songpress-pager" aria-label="' . esc_attr__( 'Pages', 'songpress' ) . '">' . $prev . '<span class="songpress-pgn">' . esc_html( $range ) . '</span>' . $next . '</nav>';
 		}

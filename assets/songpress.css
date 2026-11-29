@@ -1562,3 +1562,6 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .songpress-searchgo:hover{filter:brightness(1.08)}
 
 .songpress-pager{margin:-4px 0 14px}
+
+.songpress-pager .songpress-pg{font-size:20px;line-height:1;padding:5px 14px}
+.songpress-pgn{opacity:1;color:var(--sp-text,inherit)}
