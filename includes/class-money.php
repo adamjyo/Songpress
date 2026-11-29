@@ -1534,11 +1534,12 @@ class Songpress_Money {
 		$earned = self::earned_total();
 		$spent  = self::expense_total();
 		$paid   = self::paid_total();
-		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top"><h2>' . esc_html__( 'Money', 'songpress' ) . '</h2></div>' . self::notes();
+		$cards = '<ul class="songpress-stats spm-cards"><li>' . esc_html__( 'Earned, all time', 'songpress' ) . '<strong>' . esc_html( self::money( $earned ) ) . '</strong></li><li>' . esc_html__( 'Paid out', 'songpress' ) . '<strong>' . esc_html( self::money( $paid ) ) . '</strong></li><li>' . esc_html__( 'Expenses', 'songpress' ) . '<strong>' . esc_html( self::money( $spent ) ) . '</strong></li></ul>';
+		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top spm-topcards"><h2>' . esc_html__( 'Money', 'songpress' ) . '</h2>' . $cards . '</div>' . self::notes();
 		if ( ! $qs ) {
 			$o .= '<p class="spe-help">' . esc_html__( 'No earnings loaded yet. Load your old catalog file at the bottom of this page.', 'songpress' ) . '</p>';
 		}
-		$o .= '<ul class="songpress-stats spm-cards"><li>' . esc_html__( 'Earned, all time', 'songpress' ) . '<strong>' . esc_html( self::money( $earned ) ) . '</strong></li><li>' . esc_html__( 'Paid out', 'songpress' ) . '<strong>' . esc_html( self::money( $paid ) ) . '</strong></li><li>' . esc_html__( 'Expenses', 'songpress' ) . '<strong>' . esc_html( self::money( $spent ) ) . '</strong></li></ul>';
+
 
 		// all earnings by quarter: a stacked column per quarter, each income stream a part of the column
 		$grid = array();

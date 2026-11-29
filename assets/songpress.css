@@ -1573,3 +1573,10 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 /* Notes: the same heading row as every other page, above the full-height notes app */
 .spn-wrap>.spn-heading{margin:0;padding:10px 18px}
 @media(min-width:901px){.spn-wrap .spn{height:calc(100vh - 66px)}}
+
+/* Money: the three totals sit inline with the heading */
+.spm-topcards{flex-wrap:wrap}
+.spm-topcards .spm-cards{display:flex;gap:10px;margin:0 0 0 auto;padding:0;list-style:none;flex-wrap:wrap}
+.spm-topcards .spm-cards li{display:flex;align-items:baseline;gap:8px;padding:5px 12px;font-size:12px;white-space:nowrap;min-width:0}
+.spm-topcards .spm-cards li strong{font-size:16px}
+.spm-topcards h2{flex:none}
