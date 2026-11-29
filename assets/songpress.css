@@ -1590,3 +1590,9 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .songpress-pager .songpress-export{margin-left:auto;padding:7px 12px;border:1px solid var(--sp-line,#2a2d33);border-radius:8px;font-size:13px;text-decoration:none;color:var(--sp-text,inherit)}
 .songpress-pager .songpress-export:hover{border-color:var(--sp-accent,#e8a33d);color:var(--sp-accent,#e8a33d)}
 .songpress-pager{width:100%}
+
+/* One heading row on every page: same height, same place, so it stays put when you open another page */
+.sp-main .spe-top{min-height:68px;box-sizing:border-box;padding:10px 0;margin:0 0 12px}
+.sp-main .songpress-searchbar.spe-top{margin:0 0 12px}
+.sp-main .spn-wrap>.spn-heading{padding:10px 0}
+.sp-main .sp-tabs{margin-top:0}

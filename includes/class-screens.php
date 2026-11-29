@@ -21,6 +21,16 @@ class Songpress_Screens {
 		return '<a class="spe-back spe-ib" href="' . esc_url( $url ) . '" title="' . esc_attr( sprintf( /* translators: %s: the list to go back to */ __( 'Back to %s', 'songpress' ), $label ) ) . '"><svg class="spe-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg><span>' . esc_html( $label ) . '</span></a>';
 	}
 
+	/** Tab strips go under the page's heading row, so the heading sits in the same place on every page. */
+	private static function under_heading( $tabs, $page ) {
+		$at = strpos( $page, 'class="spe-top' );
+		if ( false === $at ) {
+			return $tabs . $page;
+		}
+		$end = strpos( $page, '</div>', $at );
+		return false === $end ? $tabs . $page : substr( $page, 0, $end + 6 ) . $tabs . substr( $page, $end + 6 );
+	}
+
 	public static function url( $slug, $args = array() ) {
 		return add_query_arg( array_merge( array( 'sp_page' => $slug ), $args ), Songpress_Editor::list_url() );
 	}
@@ -110,13 +120,13 @@ class Songpress_Screens {
 		if ( in_array( $slug, array( 'link', 'artists', 'people' ), true ) ) {
 			$kind = isset( $_GET['kind'] ) ? sanitize_key( wp_unslash( $_GET['kind'] ) ) : 'person'; // phpcs:ignore WordPress.Security.NonceVerification
 			$act  = 'link' === $slug ? 'link' : ( 'artists' === $slug ? 'artists' : ( in_array( $kind, array( 'band', 'label', 'publisher' ), true ) ? $kind : 'person' ) );
-			return self::settings_tabs( 'people' ) . self::people_tabs( $act ) . self::render_one( $slug );
+			return self::under_heading( self::settings_tabs( 'people' ) . self::people_tabs( $act ), self::render_one( $slug ) );
 		}
 		if ( in_array( $slug, array( 'registrations', 'agreements' ), true ) && Songpress_Caps::can( $slug ) ) {
-			return self::rights_tabs( $slug ) . self::render_one( $slug );
+			return self::under_heading( self::rights_tabs( $slug ), self::render_one( $slug ) );
 		}
 		if ( in_array( $slug, self::SETTINGS_TABS, true ) ) {
-			return self::settings_tabs( $slug ) . self::render_one( $slug ) . ( 'settings' === $slug && Songpress_Caps::can( 'settings' ) ? Songpress_Push::test_box() . Songpress_Art::settings_box() : '' );
+			return self::under_heading( self::settings_tabs( $slug ), self::render_one( $slug ) ) . ( 'settings' === $slug && Songpress_Caps::can( 'settings' ) ? Songpress_Push::test_box() . Songpress_Art::settings_box() : '' );
 		}
 		return self::render_one( $slug );
 	}
