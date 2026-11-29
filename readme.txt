@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.148
+Stable tag: 0.72.149
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.149 =
+* Money: "Payments entered twice" lists a misspelt name (like Mack Buts beside Mack Butts) whose every payment repeats the other name's, and removes it with one button. Never offered for a name in the catalog or earnings.
 
 = 0.72.148 =
 * Fix: Download CSV (and any form that goes by GET) sent you to the home page. A browser drops the address's query string on a GET form, so the door's mark was lost. The door now also accepts any SongPress action name, and every such form carries the mark.

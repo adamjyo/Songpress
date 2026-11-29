@@ -41,7 +41,7 @@ class Songpress_Money {
 
 	public static function init() {
 		add_action( 'wp_ajax_songpress_money_pay_csv', array( __CLASS__, 'handle_pay_csv' ) ); // admin-post.php is blocked on some hosts
-		foreach ( array( 'import', 'pay', 'payment', 'payment_update', 'payment_delete', 'expense_add', 'expense_delete', 'band_payee', 'stats_import' ) as $a ) {
+		foreach ( array( 'import', 'pay', 'payment', 'payment_update', 'payment_delete', 'expense_add', 'expense_delete', 'band_payee', 'stats_import', 'duplicate_remove' ) as $a ) {
 			add_action( 'admin_post_songpress_money_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 	}
@@ -1440,6 +1440,7 @@ class Songpress_Money {
 		}
 
 		$o .= self::band_ring();
+		$o .= self::twins_html();
 
 		$o .= self::people_html( $qs, $sel );
 		$o .= self::bands_html();
@@ -1477,6 +1478,119 @@ class Songpress_Money {
 		$o   .= '<script type="application/json" id="spc-data">' . wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP ) . '</script>';
 		$o   .= '<script>' . self::chart_js() . '</script>';
 		return $o;
+	}
+
+	/**
+	 * Payment rows entered twice under a misspelt name ("Mack Buts" beside "Mack Butts"). Pure.
+	 * $rows: objects with id, party, party_key, pay_year, pay_quarter, kind, amount. $keep: name keys that must never be removed
+	 * (a person with earnings or a credit in the catalog). Returns plans: remove_key, remove_name, keep_key, keep_name, ids, total.
+	 * A name is a twin only when it is one or two letters from another name, nothing in the catalog or earnings uses it,
+	 * and every payment under it matches a payment under the other name (same quarter, kind and amount).
+	 */
+	public static function twin_plan( array $rows, array $keep ) {
+		$by = array();
+		foreach ( $rows as $r ) {
+			$by[ $r->party_key ][] = $r;
+		}
+		$plans = array();
+		foreach ( $by as $bk => $brows ) {
+			if ( isset( $keep[ $bk ] ) || strlen( $bk ) < 5 ) {
+				continue;
+			}
+			$money = array_filter( $brows, function ( $r ) {
+				return abs( (float) $r->amount ) > 0.004;
+			} );
+			if ( ! $money ) {
+				continue;
+			}
+			$best = null;
+			foreach ( $by as $ak => $arows ) {
+				if ( $ak === $bk || levenshtein( $ak, $bk ) > 2 ) {
+					continue;
+				}
+				$hit = true;
+				foreach ( $money as $m ) {
+					$found = false;
+					foreach ( $arows as $a ) {
+						if ( (int) $a->pay_year === (int) $m->pay_year && (int) $a->pay_quarter === (int) $m->pay_quarter && $a->kind === $m->kind && abs( (float) $a->amount - (float) $m->amount ) < 0.005 ) {
+							$found = true;
+							break;
+						}
+					}
+					if ( ! $found ) {
+						$hit = false;
+						break;
+					}
+				}
+				if ( $hit && ( null === $best || count( $arows ) > count( $by[ $best ] ) ) ) {
+					$best = $ak;
+				}
+			}
+			if ( null !== $best ) {
+				$plans[] = array(
+					'remove_key'  => $bk,
+					'remove_name' => $brows[0]->party,
+					'keep_key'    => $best,
+					'keep_name'   => $by[ $best ][0]->party,
+					'ids'         => array_map( function ( $r ) {
+						return (int) $r->id;
+					}, $brows ),
+					'total'       => round( array_sum( array_map( function ( $r ) {
+						return (float) $r->amount;
+					}, $brows ) ), 2 ),
+				);
+			}
+		}
+		return $plans;
+	}
+
+	/** Names nothing may remove: anyone with earnings, a catalog credit or a band record. */
+	private static function protected_keys() {
+		global $wpdb;
+		$keep = array();
+		foreach ( (array) $wpdb->get_col( 'SELECT DISTINCT person_key FROM ' . self::t( 'person_earnings' ) ) as $k ) { // phpcs:ignore WordPress.DB
+			$keep[ (string) $k ] = true;
+		}
+		foreach ( (array) $wpdb->get_col( 'SELECT DISTINCT name FROM ' . self::t( 'credits' ) ) as $n ) { // phpcs:ignore WordPress.DB
+			$keep[ self::person_key( $n ) ] = true;
+		}
+		foreach ( (array) $wpdb->get_col( 'SELECT name_key FROM ' . self::t( 'profiles' ) . " WHERE kind = 'band'" ) as $k ) { // phpcs:ignore WordPress.DB
+			$keep[ (string) $k ] = true;
+		}
+		return $keep;
+	}
+
+	public static function twin_plans() {
+		global $wpdb;
+		$rows = (array) $wpdb->get_results( 'SELECT id, party, party_key, pay_year, pay_quarter, kind, amount FROM ' . self::t( 'payments' ) ); // phpcs:ignore WordPress.DB
+		return self::twin_plan( $rows, self::protected_keys() );
+	}
+
+	public static function twins_html() {
+		$plans = self::twin_plans();
+		if ( ! $plans ) {
+			return '';
+		}
+		$o = '<h3>' . esc_html__( 'Payments entered twice', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'These names are a letter or two away from another name, appear nowhere in your catalog or earnings, and every payment under them is already recorded under the other name for the same quarter and amount. Removing them does not change what the real person was paid.', 'songpress' ) . '</p><ul class="spm-twins">';
+		foreach ( $plans as $p ) {
+			$o .= '<li>' . self::form_open( 'songpress_money_duplicate_remove', 'spm-twin' ) . '<input type="hidden" name="key" value="' . esc_attr( $p['remove_key'] ) . '"><span>' . esc_html( sprintf( /* translators: 1: wrong name, 2: right name, 3: payment count, 4: total */ __( '%1$s repeats the payments of %2$s: %3$d payments, %4$s', 'songpress' ), $p['remove_name'], $p['keep_name'], count( $p['ids'] ), self::money( $p['total'] ) ) ) . '</span> <button type="submit" class="spe-btn danger">' . esc_html__( 'Remove the duplicates', 'songpress' ) . '</button></form></li>';
+		}
+		return $o . '</ul>';
+	}
+
+	public static function handle_duplicate_remove() {
+		self::guard( 'songpress_money_duplicate_remove' );
+		global $wpdb;
+		$key  = sanitize_text_field( wp_unslash( $_POST['key'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by guard().
+		$done = 0;
+		foreach ( self::twin_plans() as $p ) { // recomputed now, so only a name that is still a safe duplicate can go
+			if ( $p['remove_key'] === $key ) {
+				$ids = implode( ',', array_map( 'absint', $p['ids'] ) );
+				$done = (int) $wpdb->query( 'DELETE FROM ' . self::t( 'payments' ) . " WHERE id IN ({$ids})" ); // phpcs:ignore WordPress.DB
+				Songpress_Audit::log( 'money', 'Removed duplicate payments', $p['remove_name'], array( 'repeats' => $p['keep_name'], 'payments' => $done, 'total' => self::money( $p['total'] ) ) );
+			}
+		}
+		self::go( 'money', array( 'm_ok' => $done ? sprintf( /* translators: %d: payments removed */ _n( '%d duplicate payment removed.', '%d duplicate payments removed.', $done, 'songpress' ), $done ) : __( 'Nothing was removed: that name is no longer a safe duplicate.', 'songpress' ) ) );
 	}
 
 	/** Per-band, per-release cash (statement earnings) and streams (store stats), for the ring chart. */
