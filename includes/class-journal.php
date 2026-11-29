@@ -688,7 +688,7 @@ class Songpress_Journal {
 		);
 		$json = '{"notes":[' . implode( ',', $parts ) . '],' . substr( wp_json_encode( $data, $fl ), 1 );
 		unset( $parts );
-		$o    = '<div class="songpress sp-app spn-wrap"><div class="spn" id="spn">';
+		$o    = '<div class="songpress sp-app spn-wrap"><div class="spe-top spn-heading"><h2>' . esc_html__( 'Notes', 'songpress' ) . '</h2></div><div class="spn" id="spn">';
 		$o   .= '<div class="spn-tags" id="spn-tags"></div>';
 		$o   .= '<div class="spn-side"><div class="spn-top">';
 		foreach ( array( 'new' => array( '+', __( 'New note', 'songpress' ) ), 'imp' => array( '↓', __( 'Import notes (.bear, .md, .txt)', 'songpress' ) ), 'exp' => array( '↑', __( 'Export the open or selected notes as .md', 'songpress' ) ), 'sel' => array( '☑', __( 'Select several', 'songpress' ) ), 'sort' => array( '↕', __( 'Sort newest / oldest', 'songpress' ) ), 'foc' => array( '⛶', __( 'Focus: hide everything but the note', 'songpress' ) ), 'lay' => array( '▤', __( 'Show or hide the tag column', 'songpress' ) ) ) as $k => $b ) {
