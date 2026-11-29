@@ -1547,3 +1547,10 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .songpress-income{font-size:13px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .songpress-income.none{opacity:.4}
 .songpress-ch-income{text-align:right;color:var(--sp-mute);white-space:nowrap}
+
+/* Works list: previous / next, left of the search bar */
+.songpress-pager{display:flex;align-items:center;gap:10px;flex:none;white-space:nowrap;font-size:13px}
+.songpress-pager .songpress-pg{padding:7px 12px;border:1px solid var(--sp-line,#ddd);border-radius:8px;text-decoration:none;color:inherit}
+.songpress-pager a.songpress-pg:hover{border-color:var(--sp-accent,#c33);color:var(--sp-accent,#c33)}
+.songpress-pager .songpress-pg.off{opacity:.35}
+.songpress-pgn{opacity:.7}

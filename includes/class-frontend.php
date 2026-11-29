@@ -266,7 +266,8 @@ class Songpress_Frontend {
 		list( $order, $dir ) = Songpress_Steps::sort(); // the heading last clicked is remembered
 		$len    = isset( $_GET['sp_n'] ) ? absint( $_GET['sp_n'] ) : 100;
 		$len    = ( $len >= 100 && $len <= 1000 && 0 === $len % 100 ) ? $len : 100;
-		$res    = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'per_page' => $len, 'order' => $order, 'dir' => $dir, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : $uid ) );
+		$pg     = isset( $_GET['sp_pg'] ) ? max( 1, absint( $_GET['sp_pg'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification
+		$res    = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'per_page' => $len, 'page' => $pg, 'order' => $order, 'dir' => $dir, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : $uid ) );
 		$out    = '<div class="songpress sp-app">' . ( $desktop ? self::tabs( 'catalog', 'top' ) . self::head( __( 'Works', 'songpress' ) ) : self::userbar( 'catalog' ) );
 		if ( $desktop && isset( $_GET['sp_deleted'] ) ) {
 			$out .= '<p class="songpress-toast" role="status">' . esc_html( sprintf( /* translators: %d: number of songs */ _n( 'Deleted %d song.', 'Deleted %d songs.', absint( $_GET['sp_deleted'] ), 'songpress' ), absint( $_GET['sp_deleted'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
@@ -297,7 +298,19 @@ class Songpress_Frontend {
 		}
 		$exp    = $desktop ? '<a class="songpress-export" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'list', array_filter( array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => $dir ), 'strlen' ) ) ) . '" title="' . esc_attr__( 'Export this list as a PDF', 'songpress' ) . '">' . esc_html__( 'Export catalog', 'songpress' ) . '</a>' : '';
 		$add    = ( $desktop && Songpress_Caps::can( 'create' ) ) ? '<a class="songpress-add" href="' . esc_url( Songpress_Editor::edit_url( 0 ) ) . '" aria-label="' . esc_attr__( 'Add a song', 'songpress' ) . '" title="' . esc_attr__( 'Add a song', 'songpress' ) . '">+</a>' : '';
-		$out   .= '<div class="songpress-searchbar">' . $lenbox . '<form method="get" class="songpress-search">' . ( $desktop && 100 !== $len ? '<input type="hidden" name="sp_n" value="' . (int) $len . '">' : '' ) . '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search songs, people, lyrics, style', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '"></form>' . ( $desktop ? '<div class="songpress-addcol">' . $add . $exp . '</div>' : '' ) . '</div>';
+		$pager  = '';
+		if ( $desktop && (int) $res['total'] > $len ) { // previous and next, on the left of the search bar
+			$pages = (int) ceil( (int) $res['total'] / $len );
+			$pg    = min( $pg, $pages );
+			$from  = ( $pg - 1 ) * $len + 1;
+			$to    = min( (int) $res['total'], $pg * $len );
+			$prev  = $pg > 1 ? '<a class="songpress-pg" rel="prev" href="' . esc_url( add_query_arg( 'sp_pg', $pg > 2 ? $pg - 1 : false ) ) . '">&lsaquo; ' . esc_html__( 'Previous', 'songpress' ) . '</a>' : '<span class="songpress-pg off">&lsaquo; ' . esc_html__( 'Previous', 'songpress' ) . '</span>';
+			$next  = $pg < $pages ? '<a class="songpress-pg" rel="next" href="' . esc_url( add_query_arg( 'sp_pg', $pg + 1 ) ) . '">' . esc_html__( 'Next', 'songpress' ) . ' &rsaquo;</a>' : '<span class="songpress-pg off">' . esc_html__( 'Next', 'songpress' ) . ' &rsaquo;</span>';
+			/* translators: 1: first row, 2: last row, 3: total */
+			$range = sprintf( __( '%1$s–%2$s of %3$s', 'songpress' ), number_format_i18n( $from ), number_format_i18n( $to ), number_format_i18n( (int) $res['total'] ) );
+			$pager = '<nav class="songpress-pager" aria-label="' . esc_attr__( 'Pages', 'songpress' ) . '">' . $prev . '<span class="songpress-pgn">' . esc_html( $range ) . '</span>' . $next . '</nav>';
+		}
+		$out   .= '<div class="songpress-searchbar">' . $pager . $lenbox . '<form method="get" class="songpress-search">' . ( $desktop && 100 !== $len ? '<input type="hidden" name="sp_n" value="' . (int) $len . '">' : '' ) . '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search songs, people, lyrics, style', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '"></form>' . ( $desktop ? '<div class="songpress-addcol">' . $add . $exp . '</div>' : '' ) . '</div>';
 		if ( ! $desktop ) { // phone: the list follows the search box as you type
 			$out .= '<script>(function(){if(window.__spLive)return;window.__spLive=1;var t=0,seq=0;document.addEventListener("input",function(e){var i=e.target;if(!i||i.name!=="sp_q"||!i.closest||!i.closest(".songpress-search"))return;clearTimeout(t);t=setTimeout(function(){run(i)},260)});'
 				. 'function run(i){var u=new URL(location.href),n=++seq,q=i.value.trim();if(q)u.searchParams.set("sp_q",q);else u.searchParams.delete("sp_q");u.searchParams.delete("sp_song");fetch(u.href,{credentials:"same-origin"}).then(function(r){return r.ok?r.text():Promise.reject()}).then(function(h){if(n!==seq)return;var d=new DOMParser().parseFromString(h,"text/html"),nl=d.querySelector(".songpress-list"),ol=document.querySelector(".songpress-list");if(!nl||!ol)return;ol.parentNode.replaceChild(nl,ol);try{history.replaceState(history.state,"",u.href)}catch(x){}if(window.SPRX&&SPRX.rescan)SPRX.rescan();document.dispatchEvent(new Event("sp:swapped"))}).catch(function(){})}'
@@ -324,7 +337,7 @@ class Songpress_Frontend {
 				}
 				$on   = ( $k === $order );
 				$next = ( $on && 'asc' === $dir ) ? 'desc' : 'asc';
-				$out .= '<a class="songpress-ch-' . esc_attr( $k ) . ( $on ? ' on' : '' ) . '" href="' . esc_url( add_query_arg( ( $on && 'desc' === $dir ) ? array( 'sp_sort' => '', 'sp_dir' => '' ) : array( 'sp_sort' => $k, 'sp_dir' => $next ) ) ) . '"' . ( $on ? ' aria-sort="' . ( 'asc' === $dir ? 'ascending' : 'descending' ) . '"' : '' ) . '>' . esc_html( $label ) . ( $on ? ( 'asc' === $dir ? ' &#9650;' : ' &#9660;' ) : '' ) . '</a>';
+				$out .= '<a class="songpress-ch-' . esc_attr( $k ) . ( $on ? ' on' : '' ) . '" href="' . esc_url( add_query_arg( ( $on && 'desc' === $dir ) ? array( 'sp_sort' => '', 'sp_dir' => '', 'sp_pg' => '' ) : array( 'sp_sort' => $k, 'sp_dir' => $next, 'sp_pg' => '' ) ) ) . '"' . ( $on ? ' aria-sort="' . ( 'asc' === $dir ? 'ascending' : 'descending' ) . '"' : '' ) . '>' . esc_html( $label ) . ( $on ? ( 'asc' === $dir ? ' &#9650;' : ' &#9660;' ) : '' ) . '</a>';
 			}
 			$out .= '</span></div>';
 		}
