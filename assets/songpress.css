@@ -1609,3 +1609,6 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .spn-heading .sp-total{font-size:13px;color:var(--sp-mute);margin-left:4px}
 .sp-main .spn-heading h2{flex:none;overflow:visible}
 .sp-main .spn-heading .sp-total{flex:none;display:inline-block;visibility:visible;font-size:14px;color:var(--sp-mute);margin-left:10px;white-space:nowrap}
+
+.sp-pitch .spe-top .spp-intro{flex:1;min-width:0;margin:0 12px;font-size:12px;line-height:1.4;color:var(--sp-mute);overflow:visible}
+.sp-pitch .spe-top h2{flex:none}

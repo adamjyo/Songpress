@@ -667,8 +667,7 @@ class Songpress_Pitch {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can open this screen.', 'songpress' ) . '</p></div>';
 		}
 		$c   = self::counts();
-		$o   = '<div class="songpress sp-app sp-editor sp-pitch"><div class="spe-top"><h2>' . esc_html__( 'Pitch', 'songpress' ) . '</h2><button type="button" class="spe-save spp-go" id="spp-open">' . esc_html__( 'Pitch a song', 'songpress' ) . '</button></div>';
-		$o  .= '<p class="spe-help">' . esc_html__( 'Pitching means sending a song to someone who can help it be heard: a radio station, a playlist curator, a music supervisor. Press Pitch a song and we will walk you through it. This page keeps track of who you sent what, and reminds you when to follow up.', 'songpress' ) . '</p>';
+		$o   = '<div class="songpress sp-app sp-editor sp-pitch"><div class="spe-top"><h2>' . esc_html__( 'Pitch', 'songpress' ) . '</h2><p class="spe-help spp-intro">' . esc_html__( 'Pitching means sending a song to someone who can help it be heard: a radio station, a playlist curator, a music supervisor. Press Pitch a song and we will walk you through it. This page keeps track of who you sent what, and reminds you when to follow up.', 'songpress' ) . '</p><button type="button" class="spe-save spp-go" id="spp-open">' . esc_html__( 'Pitch a song', 'songpress' ) . '</button></div>';
 		if ( ! empty( $_GET['p_ok'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$o .= '<p class="spe-note ok">' . esc_html( sanitize_text_field( wp_unslash( $_GET['p_ok'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
