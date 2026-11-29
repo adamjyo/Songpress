@@ -1565,3 +1565,7 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 
 .songpress-pager .songpress-pg{font-size:20px;line-height:1;padding:5px 14px}
 .songpress-pgn{opacity:1;color:var(--sp-text,inherit)}
+
+/* Works: its heading sits inline on the top line, styled like every other page's .spe-top heading */
+.songpress-searchbar.spe-top{gap:14px;align-items:center;flex-wrap:nowrap}
+.songpress-searchbar.spe-top h2{flex:none;margin:0 6px 0 0;overflow:visible}
