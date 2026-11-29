@@ -25,7 +25,8 @@ class Songpress_Post {
 
 	/** Run the SongPress action named in the request, as admin-post.php would. */
 	public static function run() {
-		if ( ! isset( $_REQUEST['songpress_post'], $_REQUEST['action'] ) || ! is_user_logged_in() ) { // phpcs:ignore WordPress.Security.NonceVerification -- each handler checks its own nonce.
+		// A GET form drops the query string of its action address, so "songpress_post" can go missing: a SongPress action name alone is enough.
+		if ( ! isset( $_REQUEST['action'] ) || ! is_user_logged_in() || is_admin() ) { // phpcs:ignore WordPress.Security.NonceVerification -- each handler checks its own nonce.
 			return;
 		}
 		$action = sanitize_key( wp_unslash( $_REQUEST['action'] ) ); // phpcs:ignore WordPress.Security.NonceVerification

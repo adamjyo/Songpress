@@ -189,6 +189,10 @@ class Songpress_Screens {
 		}
 		$base = esc_attr( Songpress_Editor::list_url() );
 		$h    = preg_replace( '~(<form\b[^>]*(?:admin-post\.php|songpress_post=1)[^>]*>)~i', '$1<input type="hidden" name="sp_return" value="' . $base . '">', $h );
+		// A GET form drops the query string of its address, so a form that goes through the SongPress door carries the door's mark as a field.
+		$h    = preg_replace_callback( '~<form\b[^>]*>~i', function ( $m ) {
+			return ( preg_match( '~method=["\']?get~i', $m[0] ) && preg_match( '~songpress_post=1|admin-post\.php~i', $m[0] ) && false === strpos( $m[0], 'data-door' ) ) ? $m[0] . '<input type="hidden" name="songpress_post" value="1">' : $m[0];
+		}, $h );
 		$h    = preg_replace_callback( '~href="([^"]*admin\.php\?page=(songpress[a-z-]*)[^"]*)"~i', function ( $m ) {
 			$url = html_entity_decode( $m[1] );
 			$q   = array();
