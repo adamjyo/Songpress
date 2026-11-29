@@ -168,6 +168,7 @@ class Songpress_ChordTool {
 			if ( $frame ) {
 				echo '<div class="ct-bar ct-hb"><h1 class="ct-h">' . esc_html__( 'Transcriber', 'songpress' ) . '</h1><span class="ct-note ct-hnote">' . esc_html__( 'A tool for creating ChordPro charts for CCLI and personal use.', 'songpress' ) . '</span></div>';
 			}
+			ob_start(); // the toolbar goes under the steps, above the chart editor
 			echo '<div class="ct-bar ct-tools">';
 			echo $ib( 'down', __( 'Transpose down', 'songpress' ), 'down' ) . $ib( 'up', __( 'Transpose up', 'songpress' ), 'up' ) . '<label title="' . esc_attr__( 'Use flats', 'songpress' ) . '"><input type="checkbox" id="ct-flats"> ♭</label>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			echo '<span class="ct-sep"></span>' . $ib( 'chord', __( 'Chord: wrap the selection in [ ]', 'songpress' ), 'chord' ) . $ib( 'verse', __( 'Verse', 'songpress' ), 'verse' ) . $ib( 'chorus', __( 'Chorus', 'songpress' ), 'chorus' ) . $ib( 'bridge', __( 'Bridge', 'songpress' ), 'bridge' ); // phpcs:ignore WordPress.Security.EscapeOutput
@@ -181,8 +182,10 @@ class Songpress_ChordTool {
 			echo '<span class="ct-sep"></span><label class="ct-b">' . esc_html__( 'Open file', 'songpress' ) . '<input type="file" id="ct-open" accept=".pro,.cho,.chordpro,.crd,.txt" hidden></label>' . $b( 'save', 'Save .pro' ) . $b( 'savetxt', 'Save .txt' ) . $b( 'savehtml', 'Save .html' ) . $b( 'print', 'Print / Save PDF' ) . $b( 'copy', 'Copy' ) . $b( 'sample', 'Example' ) . $b( 'clear', 'Clear' ); // phpcs:ignore WordPress.Security.EscapeOutput
 		}
 		echo '</div><div class="ct-bar ct-sub"><label><input type="checkbox" id="ct-showdiag" checked> ' . esc_html__( 'Guitar chord diagrams', 'songpress' ) . '</label><label>' . esc_html__( 'Size', 'songpress' ) . ' <input type="range" id="ct-size" min="12" max="28" value="17"></label><label>' . esc_html__( 'Columns', 'songpress' ) . ' <select id="ct-cols"><option>1</option><option>2</option><option>3</option></select></label></div>';
+		$tools = $tr ? ob_get_clean() : '';
 		if ( $tr ) {
 			echo Songpress_Transcriber::panel(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside.
+		echo $tools; // phpcs:ignore WordPress.Security.EscapeOutput -- built above from escaped parts.
 		}
 		echo '<main class="ct-main"><section class="ct-edit"><textarea id="ct-text" spellcheck="false" aria-label="' . esc_attr__( 'ChordPro text', 'songpress' ) . '"></textarea><p class="ct-help">' . esc_html__( 'Write chords in square brackets before the word they fall on: [G]Walking down to the [D]water. Directives go in braces: {title: Name}, {key: G}, {start_of_chorus} … {end_of_chorus}, {comment: Slowly}.', 'songpress' ) . '</p>' . self::reference_html( 'ct-text' ) . '</section>';
 		if ( $tr ) { // the Transcriber shows the printable sheet itself, the same one the work editor and Print / Save PDF use
