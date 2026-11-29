@@ -1607,3 +1607,5 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 @media(min-width:901px){.sp-main:has(.spn) .spn-wrap .spn{height:calc(100vh - 96px)}}
 
 .spn-heading .sp-total{font-size:13px;color:var(--sp-mute);margin-left:4px}
+.sp-main .spn-heading h2{flex:none;overflow:visible}
+.sp-main .spn-heading .sp-total{flex:none;display:inline-block;visibility:visible;font-size:14px;color:var(--sp-mute);margin-left:10px;white-space:nowrap}
