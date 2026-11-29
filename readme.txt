@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.142
+Stable tag: 0.72.143
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.143 =
+* Works list: the Registered column is narrower and its chips stack into two rows; the Title column is narrower too, and the Writers column keeps room for its faces.
 
 = 0.72.142 =
 * Stats: hovering (or tapping) a bar now pops up a breakdown for that period: the total, then each service with its streams or income and its share, largest first. The line under the chart still shows the same figures.
