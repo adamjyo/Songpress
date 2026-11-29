@@ -1111,6 +1111,7 @@ class Songpress_Money {
 		$to = array_sum( $owed );
 		$base = Songpress_Editor::list_url();
 		$o  = '<h3>' . esc_html__( 'Income and accounting', 'songpress' ) . '</h3>';
+		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %s: quarter */ __( 'Band income in every quarter up to and including %s is shown as paid in full. Later quarters are new income.', 'songpress' ), str_replace( '-', ' ', self::band_settled_through() ) ) ) . '</p>';
 		$o .= '<ul class="spm-sum"><li><span>' . esc_html__( 'Earned to date', 'songpress' ) . '</span><b>' . esc_html( self::money( $te ) ) . '</b></li><li><span>' . esc_html__( 'Paid', 'songpress' ) . '</span><b>' . esc_html( self::money( $tp ) ) . '</b></li><li class="spm-due"><span>' . esc_html__( 'Still owed', 'songpress' ) . '</span><b>' . esc_html( self::money( $to ) ) . '</b></li></ul>';
 		$keep = array_filter( array( 'allq' => ! empty( $_GET['allq'] ) ? '1' : '', 'qy' => isset( $_GET['qy'] ) ? absint( $_GET['qy'] ) : '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$o .= '<div class="spe-help spm-tools"><input type="search" class="spm-find" placeholder="' . esc_attr__( 'Find a person', 'songpress' ) . '" aria-label="' . esc_attr__( 'Find a person', 'songpress' ) . '"> '
@@ -1157,7 +1158,7 @@ class Songpress_Money {
 				$h    = $rowsq[ $q ] ?? null;
 				$mark = '';
 				if ( 0.0 !== (float) $p ) {
-					$full = $v > 0 && $p + 0.005 >= $v;
+					$full = $v > 0 && $p + 0.01 >= $v;
 					$mark = ' <span class="' . ( $full ? 'spm-ok' : 'spm-part' ) . '" title="' . esc_attr( sprintf( /* translators: 1: amount paid, 2: amount earned */ __( 'Paid %1$s of %2$s', 'songpress' ), self::money( $p ), self::money( $v ) ) ) . '">&#10003;</span>';
 				}
 				$data = ' data-person="' . esc_attr( $names[ $k ] ) . '" data-q="' . esc_attr( $q ) . '" data-left="' . esc_attr( number_format( max( 0, $left ), 2, '.', '' ) ) . '"'
