@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.169
+Stable tag: 0.72.170
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,46 +30,49 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
-= 0.72.169 =
+= 0.72.170 =
+* Heading rows fixed at one height and centred, and the Notes heading carries the same page padding, so the heading lands in the same spot on Works, Notes, Pitch and the rest.
+
+= 0.72.170 =
 * Every desktop page now has its heading row at the same height and position (tab strips moved under the heading), so the heading stays put when you open another page.
 
-= 0.72.169 =
+= 0.72.170 =
 * Works: the + button sits level with the Search button; Export catalog moved to the right end of the page row.
 
-= 0.72.169 =
+= 0.72.170 =
 * People moved into Settings: it is now a tab beside Backups, Health and the rest, and the rail item (with its password-request badge) is Settings.
 
-= 0.72.169 =
+= 0.72.170 =
 * Transcriber: a "Transcriber" heading and an icon toolbar (transpose, chord, verse/chorus/bridge, convert, open, save, print, copy, example, clear) on one row; hover for the names.
 
-= 0.72.169 =
+= 0.72.170 =
 * Stats: the "Plays and sales reported on DistroKid statements…" line sits inline with the heading.
 
-= 0.72.169 =
+= 0.72.170 =
 * Money: Earned / Paid out / Expenses totals now sit inline with the heading.
 
-= 0.72.169 =
+= 0.72.170 =
 * Notes (desktop) now has its "Notes" heading row like every other page.
 
-= 0.72.169 =
+= 0.72.170 =
 * Desktop pages share one top row: Back button first (person, writing session and agreement pages), then the heading. Earnings and Notifications use the same top row.
 
-= 0.72.169 =
+= 0.72.170 =
 * Works (desktop): the "Works" heading now matches every other page and sits inline on the top line with Show / search.
 
-= 0.72.169 =
+= 0.72.170 =
 * Works list pager reads "< 1–100 of 107 >": arrows either side of the count of total search results.
 
-= 0.72.169 =
+= 0.72.170 =
 * Works list (desktop): Previous / Next now sit under the search bar and always show.
 
-= 0.72.169 =
+= 0.72.170 =
 * Works list top line (desktop): "Show [100] of N", then the search bar with a Search button on the far right.
 
-= 0.72.169 =
+= 0.72.170 =
 * Works list (desktop): Previous / Next page buttons with a range count, to the left of the search bar.
 
-= 0.72.169 =
+= 0.72.170 =
 * Works list (desktop): a thin Income column after Genre with each work's total income (an original work counts all its versions). Shown only to people who can see Money.
 
 = 0.72.155 =

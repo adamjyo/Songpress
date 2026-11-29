@@ -1596,3 +1596,12 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .sp-main .songpress-searchbar.spe-top{margin:0 0 12px}
 .sp-main .spn-wrap>.spn-heading{padding:10px 0}
 .sp-main .sp-tabs{margin-top:0}
+
+/* Heading rows: a fixed height with the content centred, so the heading's baseline is the same on every page */
+.sp-main .spe-top{height:68px;min-height:68px;align-items:center;flex-wrap:nowrap}
+.sp-main .spe-top>button,.sp-main .spe-top>a.spe-btn,.sp-main .spe-top>.spe-save{height:44px;min-height:0;padding-top:0;padding-bottom:0;align-self:center}
+.sp-main .spe-top .spe-topbtns{align-self:center}
+.sp-main .spe-top.spm-topcards,.sp-main .spe-top:has(.spc-inhead){flex-wrap:nowrap}
+/* Notes fills the screen, so its heading carries the page padding the other pages get from .sp-main */
+.sp-main:has(.spn) .spn-wrap>.spn-heading{height:96px;min-height:96px;box-sizing:border-box;padding:28px 36px 0;margin:0;display:flex;align-items:center}
+@media(min-width:901px){.sp-main:has(.spn) .spn-wrap .spn{height:calc(100vh - 96px)}}
