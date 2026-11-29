@@ -41,7 +41,7 @@ class Songpress_Money {
 
 	public static function init() {
 		add_action( 'wp_ajax_songpress_money_pay_csv', array( __CLASS__, 'handle_pay_csv' ) ); // admin-post.php is blocked on some hosts
-		foreach ( array( 'import', 'pay', 'payment', 'payment_update', 'payment_delete', 'expense_add', 'expense_delete', 'band_payee', 'stats_import', 'duplicate_remove' ) as $a ) {
+		foreach ( array( 'import', 'pay', 'payment', 'payment_update', 'payment_delete', 'expense_add', 'expense_delete', 'band_payee', 'stats_import', 'duplicate_remove', 'band_clear' ) as $a ) {
 			add_action( 'admin_post_songpress_money_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 	}
@@ -757,6 +757,9 @@ class Songpress_Money {
 		foreach ( $wpdb->get_results( "SELECT party_key, SUM(amount) AS total FROM {$t} WHERE paid = 1 AND kind = 'writer' GROUP BY party_key" ) as $r ) { // phpcs:ignore WordPress.DB
 			$out[ $r->party_key ] = (float) $r->total;
 		}
+		foreach ( self::settled_band() as $k => $qs ) { // band income up to the settled quarter counts as paid in full
+			$out[ $k ] = ( $out[ $k ] ?? 0 ) + array_sum( $qs );
+		}
 		return $out;
 	}
 
@@ -768,7 +771,96 @@ class Songpress_Money {
 		foreach ( (array) $wpdb->get_results( "SELECT party_key, pay_year, pay_quarter, SUM(amount) AS total FROM {$t} WHERE paid = 1 AND kind = 'writer' GROUP BY party_key, pay_year, pay_quarter" ) as $r ) { // phpcs:ignore WordPress.DB
 			$out[ $r->party_key ][ $r->pay_year . '-Q' . $r->pay_quarter ] = (float) $r->total;
 		}
+		foreach ( self::settled_band() as $k => $qs ) {
+			foreach ( $qs as $q => $amt ) {
+				$out[ $k ][ $q ] = ( $out[ $k ][ $q ] ?? 0 ) + $amt;
+			}
+		}
 		return $out;
+	}
+
+	/** Band income through this quarter was paid in full (cumulative payout); only later quarters are new income. */
+	const BAND_SETTLED = '2025-Q4';
+
+	public static function band_settled_through() {
+		$q = self::quarter( (string) get_option( 'songpress_band_settled', self::BAND_SETTLED ) );
+		return '' === $q ? self::BAND_SETTLED : $q;
+	}
+
+	/** Pure: band income rows (person_key, quarter, total) up to and including $through, as key => quarter => amount. */
+	public static function settled_of( array $bandrows, $through ) {
+		$out = array();
+		foreach ( $bandrows as $b ) {
+			if ( strcmp( (string) $b->quarter, $through ) <= 0 ) {
+				$out[ $b->person_key ][ $b->quarter ] = ( $out[ $b->person_key ][ $b->quarter ] ?? 0 ) + round( (float) $b->total, 2 );
+			}
+		}
+		return $out;
+	}
+
+	public static function settled_band() {
+		return self::settled_of( self::band_rows(), self::band_settled_through() );
+	}
+
+	/**
+	 * Pure: payments that were the cumulative band payout, for band payees: noted "Band payment", or paid on the day the payout was entered.
+	 * $payees: person keys. Returns the matching rows.
+	 */
+	public static function band_payout_rows( array $rows, array $payees, $day = '2026-10-01' ) {
+		$out = array();
+		foreach ( $rows as $r ) {
+			if ( ! isset( $payees[ $r->party_key ] ) || 'writer' !== $r->kind || abs( (float) $r->amount ) < 0.004 ) {
+				continue;
+			}
+			if ( 0 === strpos( (string) $r->notes, 'Band payment' ) || ( '' !== $day && (string) $r->paid_on === $day ) ) {
+				$out[] = $r;
+			}
+		}
+		return $out;
+	}
+
+	public static function band_payouts() {
+		global $wpdb;
+		$payees = array();
+		foreach ( self::band_detail() as $b ) {
+			if ( '' !== $b['payee'] ) {
+				$payees[ self::person_key( $b['payee'] ) ] = true;
+			}
+		}
+		$rows = (array) $wpdb->get_results( 'SELECT id, party, party_key, pay_year, pay_quarter, kind, amount, paid_on, notes FROM ' . self::t( 'payments' ) . ' WHERE paid = 1' ); // phpcs:ignore WordPress.DB
+		return self::band_payout_rows( $rows, $payees );
+	}
+
+	public static function band_payouts_html() {
+		$rows = self::band_payouts();
+		if ( ! $rows ) {
+			return '';
+		}
+		$thr = self::band_settled_through();
+		$tot = 0;
+		$li  = '';
+		foreach ( $rows as $r ) {
+			$tot += (float) $r->amount;
+			$li  .= '<li>' . esc_html( $r->party . ' · ' . $r->pay_year . ' Q' . $r->pay_quarter . ' · ' . self::money( $r->amount ) . ( '' !== (string) $r->paid_on ? ' · paid ' . $r->paid_on : '' ) ) . '</li>';
+		}
+		$o  = '<h3>' . esc_html__( 'Band payouts to clear', 'songpress' ) . '</h3><p class="spe-help">' . esc_html( sprintf( /* translators: 1: quarter, 2: count, 3: total */ __( 'Band income through %1$s is counted as paid in full, so these %2$d cumulative band payouts (%3$s) would be counted twice. Remove them, and only income after %1$s stays to be paid.', 'songpress' ), str_replace( '-', ' ', $thr ), count( $rows ), self::money( $tot ) ) ) . '</p><ul class="spm-twins">' . $li . '</ul>';
+		return $o . self::form_open( 'songpress_money_band_clear', 'spm-twin' ) . '<button type="submit" class="spe-btn danger">' . esc_html__( 'Remove these band payouts', 'songpress' ) . '</button></form>';
+	}
+
+	public static function handle_band_clear() {
+		self::guard( 'songpress_money_band_clear' );
+		global $wpdb;
+		$rows = self::band_payouts();
+		$n    = 0;
+		$tot  = 0.0;
+		foreach ( $rows as $r ) {
+			$n   += (int) $wpdb->delete( self::t( 'payments' ), array( 'id' => (int) $r->id ) );
+			$tot += (float) $r->amount;
+		}
+		if ( $n ) {
+			Songpress_Audit::log( 'money', 'Removed cumulative band payouts', $n . ' payments', array( 'total' => self::money( $tot ), 'settled through' => self::band_settled_through() ) );
+		}
+		self::go( 'money', array( 'm_ok' => $n ? sprintf( /* translators: %d: payments removed */ _n( '%d band payout removed.', '%d band payouts removed.', $n, 'songpress' ), $n ) : __( 'No band payouts to remove.', 'songpress' ) ) );
 	}
 
 	public static function payments_of( $key ) {
@@ -1441,6 +1533,7 @@ class Songpress_Money {
 
 		$o .= self::band_ring();
 		$o .= self::twins_html();
+		$o .= self::band_payouts_html();
 
 		$o .= self::people_html( $qs, $sel );
 		$o .= self::bands_html();

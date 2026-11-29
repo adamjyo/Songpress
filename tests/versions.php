@@ -462,6 +462,11 @@ check( 'twin payments: Mack Buts is a duplicate of Mack Butts', array( count( $t
 check( 'twin payments: a name used in the catalog is never removed', Songpress_Money::twin_plan( $twrows, array( 'mackbutts' => true, 'mackbuts' => true ) ), array() );
 $twrows[] = $tw( 6, 'Mack Buts', 2025, 1, 9.99 );
 check( 'twin payments: one payment that is not repeated keeps the name', Songpress_Money::twin_plan( $twrows, array( 'mackbutts' => true ) ), array() );
+$bq = function ( $k, $q, $t ) { return (object) array( 'person_key' => $k, 'quarter' => $q, 'total' => $t ); };
+check( 'band income through 2025-Q4 is settled, later quarters are not', Songpress_Money::settled_of( array( $bq( 'a', '2025-Q3', 10 ), $bq( 'a', '2025-Q4', 5.5 ), $bq( 'a', '2026-Q1', 99 ), $bq( 'b', '2024-Q1', 1 ) ), '2025-Q4' ), array( 'a' => array( '2025-Q3' => 10.0, '2025-Q4' => 5.5 ), 'b' => array( '2024-Q1' => 1.0 ) ) );
+$bp = function ( $id, $k, $amt, $on, $note ) { return (object) array( 'id' => $id, 'party_key' => $k, 'kind' => 'writer', 'amount' => $amt, 'paid_on' => $on, 'notes' => $note ); };
+$br = Songpress_Money::band_payout_rows( array( $bp( 1, 'darrendowler', 138.23, '2026-10-01', '' ), $bp( 2, 'darrendowler', 148.57, '', 'Band payment: Darren Dowler (Bands)' ), $bp( 3, 'darrendowler', 2.25, '2026-09-05', '' ), $bp( 4, 'someoneelse', 50, '2026-10-01', '' ) ), array( 'darrendowler' => true ) );
+check( 'band payouts: the cumulative ones for band payees only', array_map( function ( $r ) { return $r->id; }, $br ), array( 1, 2 ) );
 check( 'page with no stats gives a message', is_string( Songpress_Money::parse_stats_html( '<html></html>' ) ), true );
 $ri = Songpress_Money::import_stats_html( $sh );
 check( 'stats import counts', array( $ri['days'], $ri['rows'] ), array( 2, 4 ) );
