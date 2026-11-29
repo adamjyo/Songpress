@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.157
+Stable tag: 0.72.158
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,10 +30,13 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
-= 0.72.157 =
+= 0.72.158 =
+* Works list top line (desktop): "Show [100] of N", then the search bar with a Search button on the far right.
+
+= 0.72.158 =
 * Works list (desktop): Previous / Next page buttons with a range count, to the left of the search bar.
 
-= 0.72.157 =
+= 0.72.158 =
 * Works list (desktop): a thin Income column after Genre with each work's total income (an original work counts all its versions). Shown only to people who can see Money.
 
 = 0.72.155 =

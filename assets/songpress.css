@@ -1554,3 +1554,9 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .songpress-pager a.songpress-pg:hover{border-color:var(--sp-accent,#c33);color:var(--sp-accent,#c33)}
 .songpress-pager .songpress-pg.off{opacity:.35}
 .songpress-pgn{opacity:.7}
+
+/* Works list top line: Show [100] of N, then the search bar with its button at the far right */
+.songpress-search.has-go{display:flex;gap:8px;align-items:center}
+.songpress-search.has-go input[type=search]{flex:1;min-width:0}
+.songpress-searchgo{flex:none;height:48px;padding:0 20px;border:0;border-radius:12px;background:var(--sp-accent,#e8a33d);color:#111;font-weight:700;font-size:15px;cursor:pointer}
+.songpress-searchgo:hover{filter:brightness(1.08)}
