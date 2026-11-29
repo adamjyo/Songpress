@@ -74,7 +74,7 @@ class Songpress_Transcriber {
 		if ( ! self::can_use() ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Your account cannot use the Transcriber.', 'songpress' ) . '</p></div>';
 		}
-		return '<div class="sp-app sp-trframe"><iframe src="' . esc_url( self::url( array( 'frame' => 1 ) ) ) . '" title="' . esc_attr__( 'Transcriber', 'songpress' ) . '" allow="autoplay"></iframe></div>';
+		return '<div class="songpress sp-app sp-editor"><div class="spe-top"><h2>' . esc_html__( 'Transcriber', 'songpress' ) . '</h2><p class="spc-inhead">' . esc_html__( 'A tool for creating ChordPro charts for CCLI and personal use.', 'songpress' ) . '</p></div></div><div class="sp-app sp-trframe"><iframe src="' . esc_url( self::url( array( 'frame' => 1 ) ) ) . '" title="' . esc_attr__( 'Transcriber', 'songpress' ) . '" allow="autoplay"></iframe></div>';
 	}
 
 	public static function shortcode() {

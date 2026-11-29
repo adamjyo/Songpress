@@ -165,9 +165,6 @@ class Songpress_ChordTool {
 			echo '<div class="ct-bar ct-usebar"><button type="button" class="ct-b ct-go" data-ct="usesong">' . esc_html__( 'Use in song', 'songpress' ) . '</button><button type="button" class="ct-b" data-ct="cancelsong">' . esc_html__( 'Cancel', 'songpress' ) . '</button><button type="button" class="ct-b" data-ct="direct">' . esc_html__( 'Type in the song form instead', 'songpress' ) . '</button><span class="ct-note">' . esc_html__( 'Your ChordPro text goes into the song when you press Use in song.', 'songpress' ) . '</span></div>';
 		}
 		if ( $tr ) { // the Transcriber: a heading, then an icon toolbar on the same row
-			if ( $frame ) {
-				echo '<div class="ct-bar ct-hb"><h1 class="ct-h">' . esc_html__( 'Transcriber', 'songpress' ) . '</h1><span class="ct-note ct-hnote">' . esc_html__( 'A tool for creating ChordPro charts for CCLI and personal use.', 'songpress' ) . '</span></div>';
-			}
 			ob_start(); // the toolbar goes under the steps, above the chart editor
 			echo '<div class="ct-bar ct-tools">';
 			echo $ib( 'down', __( 'Transpose down', 'songpress' ), 'down' ) . $ib( 'up', __( 'Transpose up', 'songpress' ), 'up' ) . '<label title="' . esc_attr__( 'Use flats', 'songpress' ) . '"><input type="checkbox" id="ct-flats"> ♭</label>'; // phpcs:ignore WordPress.Security.EscapeOutput

@@ -1617,3 +1617,8 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 
 .sp-main .spe-top h2+.spc-inhead{flex:1;min-width:0;margin:0 0 0 12px;text-align:left;font-size:13px;line-height:1.4;color:var(--sp-mute)}
 .sp-main .spe-top:has(.spc-inhead) h2{flex:none}
+
+/* Transcriber: the heading row is the page's own (same place as every other page); the tool sits in a frame under it */
+.sp-trframe{margin:0 -18px -28px!important}
+.sp-trframe iframe{height:calc(100vh - 108px)}
+@media(max-width:860px){.sp-trframe{margin:0!important}.sp-trframe iframe{height:calc(100vh - 124px)}}
