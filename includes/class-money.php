@@ -754,13 +754,11 @@ class Songpress_Money {
 		global $wpdb;
 		$t   = self::t( 'payments' );
 		$out = array();
-		foreach ( $wpdb->get_results( "SELECT party_key, SUM(amount) AS total FROM {$t} WHERE paid = 1 AND kind = 'writer' GROUP BY party_key" ) as $r ) { // phpcs:ignore WordPress.DB
-			$out[ $r->party_key ] = (float) $r->total;
+		$thr = self::band_settled_through();
+		foreach ( $wpdb->get_results( $wpdb->prepare( "SELECT party_key, SUM(amount) AS total FROM {$t} WHERE paid = 1 AND kind = 'writer' AND pay_year * 10 + pay_quarter > %d AND (notes IS NULL OR notes <> 'Correction') GROUP BY party_key", (int) substr( $thr, 0, 4 ) * 10 + (int) substr( $thr, -1 ) ) ) as $r ) { // phpcs:ignore WordPress.DB
+			$out[ $r->party_key ] = (float) $r->total; // only payments after the settled quarter count; everything up to it is paid in full
 		}
-		foreach ( self::settled_band() as $k => $qs ) { // band income up to the settled quarter counts as paid in full
-			$out[ $k ] = ( $out[ $k ] ?? 0 ) + array_sum( $qs );
-		}
-		return $out;
+		return self::with_settled( $out );
 	}
 
 	/** What has been paid to each person toward each quarter: person key => quarter => amount. */
@@ -768,12 +766,16 @@ class Songpress_Money {
 		global $wpdb;
 		$t   = self::t( 'payments' );
 		$out = array();
-		foreach ( (array) $wpdb->get_results( "SELECT party_key, pay_year, pay_quarter, SUM(amount) AS total FROM {$t} WHERE paid = 1 AND kind = 'writer' GROUP BY party_key, pay_year, pay_quarter" ) as $r ) { // phpcs:ignore WordPress.DB
-			$out[ $r->party_key ][ $r->pay_year . '-Q' . $r->pay_quarter ] = (float) $r->total;
+		$thr = self::band_settled_through();
+		foreach ( (array) $wpdb->get_results( "SELECT party_key, pay_year, pay_quarter, notes, SUM(amount) AS total FROM {$t} WHERE paid = 1 AND kind = 'writer' GROUP BY party_key, pay_year, pay_quarter, notes" ) as $r ) { // phpcs:ignore WordPress.DB
+			$q = $r->pay_year . '-Q' . $r->pay_quarter;
+			if ( strcmp( $q, $thr ) > 0 && 'Correction' !== trim( (string) $r->notes ) ) { // "Correction" lines only patched the old accounting
+				$out[ $r->party_key ][ $q ] = (float) $r->total;
+			}
 		}
-		foreach ( self::settled_band() as $k => $qs ) {
+		foreach ( self::settled_cells() as $k => $qs ) {
 			foreach ( $qs as $q => $amt ) {
-				$out[ $k ][ $q ] = ( $out[ $k ][ $q ] ?? 0 ) + $amt;
+				$out[ $k ][ $q ] = $amt;
 			}
 		}
 		return $out;
@@ -787,19 +789,32 @@ class Songpress_Money {
 		return '' === $q ? self::BAND_SETTLED : $q;
 	}
 
-	/** Pure: band income rows (person_key, quarter, total) up to and including $through, as key => quarter => amount. */
-	public static function settled_of( array $bandrows, $through ) {
+	/** Pure: earnings rows (person_key, quarter, total) up to and including $through, summed: key => quarter => amount. Those quarters are paid in full. */
+	public static function settled_of( array $rows, $through ) {
 		$out = array();
-		foreach ( $bandrows as $b ) {
-			if ( strcmp( (string) $b->quarter, $through ) <= 0 ) {
-				$out[ $b->person_key ][ $b->quarter ] = ( $out[ $b->person_key ][ $b->quarter ] ?? 0 ) + round( (float) $b->total, 2 );
+		foreach ( $rows as $b ) {
+			if ( '' !== (string) $b->quarter && strcmp( (string) $b->quarter, $through ) <= 0 ) {
+				$out[ $b->person_key ][ $b->quarter ] = round( ( $out[ $b->person_key ][ $b->quarter ] ?? 0 ) + (float) $b->total, 2 );
 			}
 		}
 		return $out;
 	}
 
-	public static function settled_band() {
-		return self::settled_of( self::band_rows(), self::band_settled_through() );
+	/** Everything earned up to the settled quarter, by person and quarter (writers, performers and bands alike): all of it is paid in full. */
+	public static function settled_cells() {
+		return self::settled_of( self::person_grid(), self::band_settled_through() );
+	}
+
+	/** Pure: add each person's settled earnings to what they were paid after the settled quarter. */
+	public static function with_settled_of( array $paid, array $settled ) {
+		foreach ( $settled as $k => $qs ) {
+			$paid[ $k ] = round( ( $paid[ $k ] ?? 0 ) + array_sum( $qs ), 2 );
+		}
+		return $paid;
+	}
+
+	private static function with_settled( array $paid ) {
+		return self::with_settled_of( $paid, self::settled_cells() );
 	}
 
 	/**
@@ -1116,7 +1131,7 @@ class Songpress_Money {
 		$to = array_sum( $owed );
 		$base = Songpress_Editor::list_url();
 		$o  = '<h3>' . esc_html__( 'Income and accounting', 'songpress' ) . '</h3>';
-		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %s: quarter */ __( 'Band income in every quarter up to and including %s is shown as paid in full. Later quarters are new income.', 'songpress' ), str_replace( '-', ' ', self::band_settled_through() ) ) ) . '</p>';
+		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %s: quarter */ __( 'Every quarter up to and including %s is shown as paid in full, for writers, performers and bands. Later quarters are new income.', 'songpress' ), str_replace( '-', ' ', self::band_settled_through() ) ) ) . '</p>';
 		$o .= '<ul class="spm-sum"><li><span>' . esc_html__( 'Earned to date', 'songpress' ) . '</span><b>' . esc_html( self::money( $te ) ) . '</b></li><li><span>' . esc_html__( 'Paid', 'songpress' ) . '</span><b>' . esc_html( self::money( $tp ) ) . '</b></li><li class="spm-due"><span>' . esc_html__( 'Still owed', 'songpress' ) . '</span><b>' . esc_html( self::money( $to ) ) . '</b></li></ul>';
 		$keep = array_filter( array( 'allq' => ! empty( $_GET['allq'] ) ? '1' : '', 'qy' => isset( $_GET['qy'] ) ? absint( $_GET['qy'] ) : '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$o .= '<div class="spe-help spm-tools"><input type="search" class="spm-find" placeholder="' . esc_attr__( 'Find a person', 'songpress' ) . '" aria-label="' . esc_attr__( 'Find a person', 'songpress' ) . '"> '
@@ -1539,7 +1554,6 @@ class Songpress_Money {
 
 		$o .= self::band_ring();
 		$o .= self::twins_html();
-		$o .= self::band_payouts_html();
 
 		$o .= self::people_html( $qs, $sel );
 		$o .= self::bands_html();
