@@ -803,17 +803,20 @@ class Songpress_Money {
 	}
 
 	/**
-	 * Pure: payments that were the cumulative band payout, for band payees: noted "Band payment", or paid on the day the payout was entered.
-	 * $payees: person keys. Returns the matching rows.
+	 * Pure: payments that carry a cumulative band payout on top of the person's own pay: noted "Band payment", or paid on the day the payout was entered.
+	 * $keep maps "person key|quarter" to the part that was the person's own pay. Only rows with a known part are returned, each with ->keep set,
+	 * so the writer part stays and only the band part goes.
 	 */
-	public static function band_payout_rows( array $rows, array $payees, $day = '2026-10-01' ) {
+	public static function band_payout_rows( array $rows, array $keep, $day = '2026-10-01' ) {
 		$out = array();
 		foreach ( $rows as $r ) {
-			if ( ! isset( $payees[ $r->party_key ] ) || 'writer' !== $r->kind || abs( (float) $r->amount ) < 0.004 ) {
+			$id = $r->party_key . '|' . $r->pay_year . '-Q' . $r->pay_quarter;
+			if ( 'writer' !== $r->kind || ! array_key_exists( $id, $keep ) || abs( (float) $r->amount ) < 0.004 ) {
 				continue;
 			}
-			if ( 0 === strpos( (string) $r->notes, 'Band payment' ) || ( '' !== $day && (string) $r->paid_on === $day ) ) {
-				$out[] = $r;
+			if ( 0 === strpos( (string) $r->notes, 'Band payment' ) || false !== strpos( (string) $r->notes, "\nBand payment" ) || ( '' !== $day && (string) $r->paid_on === $day ) ) {
+				$r->keep = round( min( (float) $keep[ $id ], (float) $r->amount ), 2 );
+				$out[]   = $r;
 			}
 		}
 		return $out;
@@ -821,14 +824,9 @@ class Songpress_Money {
 
 	public static function band_payouts() {
 		global $wpdb;
-		$payees = array();
-		foreach ( self::band_detail() as $b ) {
-			if ( '' !== $b['payee'] ) {
-				$payees[ self::person_key( $b['payee'] ) ] = true;
-			}
-		}
+		$keep = (array) include SONGPRESS_DIR . 'includes/data-band-keep.php';
 		$rows = (array) $wpdb->get_results( 'SELECT id, party, party_key, pay_year, pay_quarter, kind, amount, paid_on, notes FROM ' . self::t( 'payments' ) . ' WHERE paid = 1' ); // phpcs:ignore WordPress.DB
-		return self::band_payout_rows( $rows, $payees );
+		return self::band_payout_rows( $rows, $keep );
 	}
 
 	public static function band_payouts_html() {
@@ -837,30 +835,37 @@ class Songpress_Money {
 			return '';
 		}
 		$thr = self::band_settled_through();
-		$tot = 0;
+		$cut = 0;
 		$li  = '';
 		foreach ( $rows as $r ) {
-			$tot += (float) $r->amount;
-			$li  .= '<li>' . esc_html( $r->party . ' · ' . $r->pay_year . ' Q' . $r->pay_quarter . ' · ' . self::money( $r->amount ) . ( '' !== (string) $r->paid_on ? ' · paid ' . $r->paid_on : '' ) ) . '</li>';
+			$cut += (float) $r->amount - (float) $r->keep;
+			$li  .= '<li>' . esc_html( $r->party . ' · ' . $r->pay_year . ' Q' . $r->pay_quarter . ' · ' . self::money( $r->amount ) . ' → ' . self::money( $r->keep ) . ' (the earlier writer pay stays; the band payout of ' . self::money( (float) $r->amount - (float) $r->keep ) . ' goes)' ) . '</li>';
 		}
-		$o  = '<h3>' . esc_html__( 'Band payouts to clear', 'songpress' ) . '</h3><p class="spe-help">' . esc_html( sprintf( /* translators: 1: quarter, 2: count, 3: total */ __( 'Band income through %1$s is counted as paid in full, so these %2$d cumulative band payouts (%3$s) would be counted twice. Remove them, and only income after %1$s stays to be paid.', 'songpress' ), str_replace( '-', ' ', $thr ), count( $rows ), self::money( $tot ) ) ) . '</p><ul class="spm-twins">' . $li . '</ul>';
-		return $o . self::form_open( 'songpress_money_band_clear', 'spm-twin' ) . '<button type="submit" class="spe-btn danger">' . esc_html__( 'Remove these band payouts', 'songpress' ) . '</button></form>';
+		$o  = '<h3>' . esc_html__( 'Band payouts to clear', 'songpress' ) . '</h3><p class="spe-help">' . esc_html( sprintf( /* translators: 1: quarter, 2: count, 3: total */ __( 'Band income through %1$s is counted as paid in full, so the band payouts added to these %2$d payments (%3$s) would be counted twice. Each payment keeps the person\'s own earlier pay; only the band part is taken off.', 'songpress' ), str_replace( '-', ' ', $thr ), count( $rows ), self::money( $cut ) ) ) . '</p><ul class="spm-twins">' . $li . '</ul>';
+		return $o . self::form_open( 'songpress_money_band_clear', 'spm-twin' ) . '<button type="submit" class="spe-btn danger">' . esc_html__( 'Take off the band payouts', 'songpress' ) . '</button></form>';
 	}
 
 	public static function handle_band_clear() {
 		self::guard( 'songpress_money_band_clear' );
 		global $wpdb;
-		$rows = self::band_payouts();
-		$n    = 0;
-		$tot  = 0.0;
-		foreach ( $rows as $r ) {
-			$n   += (int) $wpdb->delete( self::t( 'payments' ), array( 'id' => (int) $r->id ) );
-			$tot += (float) $r->amount;
+		$n   = 0;
+		$cut = 0.0;
+		foreach ( self::band_payouts() as $r ) {
+			$cut  += (float) $r->amount - (float) $r->keep;
+			$notes = trim( implode( "\n", array_filter( preg_split( '/\R/', (string) $r->notes ), function ( $l ) {
+				return 0 !== strpos( trim( $l ), 'Band payment' );
+			} ) ) );
+			if ( (float) $r->keep > 0.004 ) {
+				$wpdb->update( self::t( 'payments' ), array( 'amount' => (float) $r->keep, 'notes' => $notes, 'updated_at' => current_time( 'mysql' ) ), array( 'id' => (int) $r->id ) );
+			} else {
+				$wpdb->delete( self::t( 'payments' ), array( 'id' => (int) $r->id ) );
+			}
+			++$n;
 		}
 		if ( $n ) {
-			Songpress_Audit::log( 'money', 'Removed cumulative band payouts', $n . ' payments', array( 'total' => self::money( $tot ), 'settled through' => self::band_settled_through() ) );
+			Songpress_Audit::log( 'money', 'Took cumulative band payouts off payments', $n . ' payments', array( 'band part removed' => self::money( $cut ), 'settled through' => self::band_settled_through() ) );
 		}
-		self::go( 'money', array( 'm_ok' => $n ? sprintf( /* translators: %d: payments removed */ _n( '%d band payout removed.', '%d band payouts removed.', $n, 'songpress' ), $n ) : __( 'No band payouts to remove.', 'songpress' ) ) );
+		self::go( 'money', array( 'm_ok' => $n ? sprintf( /* translators: %d: payments changed */ _n( '%d payment cleared of its band payout.', '%d payments cleared of their band payouts.', $n, 'songpress' ), $n ) : __( 'No band payouts to clear.', 'songpress' ) ) );
 	}
 
 	public static function payments_of( $key ) {
