@@ -1930,7 +1930,7 @@ var D={statements:[],daily:[]};try{D=JSON.parse(document.getElementById('spc-dat
 var S={source:D.statements.length||!D.daily.length?'statements':'daily',mode:'streams',grain:'month',all:false,off:{}};
 if(S.source==='daily'){S.grain='day'}
 var COL=['#f5a623','#4fb3ff','#62d68b','#e377c2','#b48cf2','#ffd166','#ff7b72','#4dd0c8','#9aa4b2','#c7a27c'];
-var plot=document.getElementById('spc-plot'),tog=document.getElementById('spc-toggles'),note=document.getElementById('spc-note'),read=document.getElementById('spc-read');
+var plot=document.getElementById('spc-plot'),tog=document.getElementById('spc-toggles'),note=document.getElementById('spc-note'),read=document.getElementById('spc-read');var tp=document.querySelector('.sp-money .spe-top');if(tp&&note){note.classList.add('spc-inhead');tp.appendChild(note)}
 var RECENT={day:60,week:52,month:36,quarter:20};
 function pad(n){return (n<10?'0':'')+n}
 function key(day,g){
