@@ -1484,7 +1484,7 @@ class Songpress_Money {
 		$e  = self::t( 'earnings' );
 		$st = self::t( 'stats' );
 		$ar = self::t( 'artists' );
-		$rows = $wpdb->get_results( "SELECT s.id, s.title, s.release_title, COALESCE(NULLIF(TRIM(s.artist),''), a.name, '') AS band FROM {$s} s LEFT JOIN {$ar} a ON a.id = s.artist_id WHERE s.version_no > 0" ); // phpcs:ignore WordPress.DB
+		$rows = $wpdb->get_results( "SELECT s.id, s.title, s.release_title, s.release_date, COALESCE(NULLIF(TRIM(s.artist),''), a.name, '') AS band FROM {$s} s LEFT JOIN {$ar} a ON a.id = s.artist_id WHERE s.version_no > 0" ); // phpcs:ignore WordPress.DB
 		if ( ! $rows ) {
 			return array();
 		}
@@ -1508,10 +1508,15 @@ class Songpress_Money {
 			$rel  = '' !== trim( (string) $r->release_title ) ? trim( (string) $r->release_title ) : trim( (string) $r->title );
 			$k    = mb_strtolower( $rel );
 			if ( ! isset( $bands[ $band ][ $k ] ) ) {
-				$bands[ $band ][ $k ] = array( 'name' => $rel, 'cash' => 0.0, 'streams' => 0 );
+				$bands[ $band ][ $k ] = array( 'name' => $rel, 'cash' => 0.0, 'streams' => 0, 'tracks' => 0, 'date' => '' );
 			}
 			$bands[ $band ][ $k ]['cash']    += $c;
 			$bands[ $band ][ $k ]['streams'] += $n;
+			$bands[ $band ][ $k ]['tracks']++;
+			$rd = substr( (string) $r->release_date, 0, 10 );
+			if ( '' !== $rd && ( '' === $bands[ $band ][ $k ]['date'] || $rd < $bands[ $band ][ $k ]['date'] ) ) {
+				$bands[ $band ][ $k ]['date'] = $rd;
+			}
 		}
 		$out = array();
 		foreach ( $bands as $name => $rels ) {
@@ -1519,16 +1524,6 @@ class Songpress_Money {
 			usort( $rels, function ( $x, $y ) {
 				return ( $y['cash'] + $y['streams'] / 1e6 ) <=> ( $x['cash'] + $x['streams'] / 1e6 );
 			} );
-			if ( count( $rels ) > 8 ) { // keep the ring readable: the long tail folds into Other
-				$tail = array_slice( $rels, 7 );
-				$rels = array_slice( $rels, 0, 7 );
-				$oth  = array( 'name' => __( 'Other releases', 'songpress' ), 'cash' => 0.0, 'streams' => 0 );
-				foreach ( $tail as $t ) {
-					$oth['cash']    += $t['cash'];
-					$oth['streams'] += $t['streams'];
-				}
-				$rels[] = $oth;
-			}
 			$tc = 0;
 			$ts = 0;
 			foreach ( $rels as &$q ) {
@@ -1557,7 +1552,7 @@ class Songpress_Money {
 		foreach ( $d as $i => $b ) {
 			$o .= '<option value="' . (int) $i . '">' . esc_html( $b['name'] ) . '</option>';
 		}
-		$o .= '</select></div><div class="spb-body"><div class="spb-ring" id="spb-ring"></div><ul class="spb-key" id="spb-key"></ul></div></div>';
+		$o .= '</select><span class="spb-back" id="spb-back" hidden></span></div><div class="spb-body"><div class="spb-ring" id="spb-ring"></div><div class="spb-side"><input type="search" id="spb-find" placeholder="' . esc_attr__( 'Find a release', 'songpress' ) . '"><ul class="spb-key" id="spb-key"></ul></div></div></div>';
 		$o .= '<script type="application/json" id="spb-data">' . wp_json_encode( $d, JSON_HEX_TAG | JSON_HEX_AMP ) . '</script>';
 		$o .= '<script>' . self::ring_js() . '</script>';
 		return $o;
@@ -1566,12 +1561,14 @@ class Songpress_Money {
 	private static function ring_js() {
 		return <<<'JS'
 (function(){
- var raw=document.getElementById('spb-data'),sel=document.getElementById('spb-sel'),ring=document.getElementById('spb-ring'),key=document.getElementById('spb-key');
+ var raw=document.getElementById('spb-data'),sel=document.getElementById('spb-sel'),ring=document.getElementById('spb-ring'),key=document.getElementById('spb-key'),find=document.getElementById('spb-find'),back=document.getElementById('spb-back');
  if(!raw||!sel||!ring){return;}
- var D=JSON.parse(raw.textContent),NS='http://www.w3.org/2000/svg';
- var COL=['#2f6fb0','#e08a2c','#3a9a6b','#b0498f','#7a6bd0','#c4504a','#2a9aa8','#8a8f98'];
+ var D=JSON.parse(raw.textContent),NS='http://www.w3.org/2000/svg',TOP=10,GREY='#8a8f98';
+ var COL=['#2f6fb0','#e08a2c','#3a9a6b','#b0498f','#7a6bd0','#c4504a','#2a9aa8','#a8a23a','#d06a8f','#5a7a3a'];
  var tip=document.createElement('div');tip.className='spb-tip';tip.hidden=true;ring.appendChild(tip);
+ var stack=[],cur=null,segEls=[];
  function fmt(n){return Number(n).toLocaleString();}
+ function money(n){return '$'+Number(n).toLocaleString(undefined,{minimumFractionDigits:2,maximumFractionDigits:2});}
  function el(n,a){var e=document.createElementNS(NS,n);for(var k in a){e.setAttribute(k,a[k]);}return e;}
  function pt(r,a){return (100+r*Math.cos(a)).toFixed(2)+' '+(100+r*Math.sin(a)).toFixed(2);}
  function arc(a0,a1,ro,ri){
@@ -1586,46 +1583,70 @@ class Songpress_Money {
   tip.style.left=Math.max(4,Math.min(x+14,rb.width-tip.offsetWidth-4))+'px';
   tip.style.top=Math.max(4,Math.min(y+14,rb.height-tip.offsetHeight-4))+'px';
  }
- function show(i){
-  var b=D[i],tot=0,a=-Math.PI/2,gap=b.rels.length>1?0.014:0;
-  b.rels.forEach(function(r){tot+=r.cash;});
-  var useStreams=tot<=0;
-  if(useStreams){b.rels.forEach(function(r){tot+=r.streams;});}
+ function colour(i){return i<COL.length?COL[i]:'hsl('+Math.round((i*137.508)%360)+','+(i%2?'58%':'66%')+','+(i%3===0?'40%':(i%3===1?'52%':'62%'))+')';}
+ function sum(a,f){var t=0;a.forEach(function(r){t+=r[f];});return t;}
+ function view(rels){
+  /* the ring: every release is its own segment */
+  return rels.map(function(r,i){return {r:r,c:colour(i),rows:[r]};});
+ }
+ function draw(rels,title){
+  var segs=view(rels),tc=sum(rels,'cash'),ts=sum(rels,'streams'),byStreams=tc<=0,tot=byStreams?ts:tc,a=-Math.PI/2,gap=segs.length>60?0.003:(segs.length>1?0.012:0);
   Array.prototype.slice.call(ring.querySelectorAll('svg')).forEach(function(n){ring.removeChild(n);});
-  key.innerHTML='';tip.hidden=true;
-  var svg=el('svg',{viewBox:'0 0 200 200',role:'img','aria-label':b.name}),g=el('g',{});
-  svg.appendChild(g);
-  b.rels.forEach(function(r,k){
-   var v=useStreams?r.streams:r.cash,share=tot>0?v/tot:0,span=share*Math.PI*2;
-   var pct=(share*100).toFixed(share>=0.1?0:1)+'%',c=COL[Math.min(k,COL.length-1)];
+  tip.hidden=true;segEls=[];
+  var svg=el('svg',{viewBox:'0 0 200 200',role:'img','aria-label':title}),g=el('g',{});svg.appendChild(g);
+  segs.forEach(function(sg,k){
+   var r=sg.r,v=byStreams?r.streams:r.cash,share=tot>0?v/tot:0,span=share*Math.PI*2,pct=(share*100).toFixed(share>=0.1?0:1)+'%';
+   sg.pct=pct;
    if(span>0){
-    var d=el('path',{d:arc(a,a+span-gap,92,60),fill:c,'class':'spb-seg',tabindex:'0'});
+    var d=el('path',{d:arc(a,a+Math.max(span*0.5,span-gap),95,58),fill:sg.c,'class':'spb-seg',tabindex:'0'});
     var on=function(ev){
-     tip.innerHTML='<b></b><span></span><span></span><span></span>';
+     tip.innerHTML='<b></b><span></span><span></span><span></span><span class="spb-hint"></span>';
      tip.children[0].textContent=r.name;
-     tip.children[1].textContent=pct+' of '+(useStreams?'streams':'income');
+     tip.children[1].textContent=pct+' of '+(byStreams?'streams':'income')+' · #'+(k+1)+' of '+segs.length;
      tip.children[2].textContent=r.money+' cash';
      tip.children[3].textContent=fmt(r.streams)+' streams';
+     tip.children[4].textContent=(r.date?'Released '+r.date+' · ':'')+(r.tracks?r.tracks+(r.tracks===1?' version':' versions'):'');
      tip.hidden=false;place(ev,d);
+     var li=key.querySelector('[data-k="'+k+'"]');if(li){li.classList.add('spb-hl');li.scrollIntoView({block:'nearest'});}
     };
     d.addEventListener('mouseenter',on);d.addEventListener('mousemove',function(ev){place(ev,d);});
-    d.addEventListener('focus',on);d.addEventListener('click',on);
-    d.addEventListener('mouseleave',function(){tip.hidden=true;});d.addEventListener('blur',function(){tip.hidden=true;});
-    g.appendChild(d);
+    d.addEventListener('focus',on);
+    d.addEventListener('click',on);
+    var off=function(){tip.hidden=true;var h=key.querySelector('.spb-hl');if(h){h.classList.remove('spb-hl');}};d.addEventListener('mouseleave',off);d.addEventListener('blur',off);
+    g.appendChild(d);sg.el=d;
    }
    a+=span;
-   var li=document.createElement('li');
-   li.innerHTML='<i></i><span></span><em></em>';
-   li.children[0].style.background=c;li.children[1].textContent=r.name;
-   li.children[2].textContent=pct+' · '+r.money+' · '+fmt(r.streams)+' streams';
+  });
+  var t1=el('text',{x:100,y:98,'text-anchor':'middle','class':'spb-c1'});t1.textContent=money(tc);
+  var t2=el('text',{x:100,y:116,'text-anchor':'middle','class':'spb-c2'});t2.textContent=fmt(ts)+' streams · '+rels.length+' releases';
+  svg.appendChild(t1);svg.appendChild(t2);ring.insertBefore(svg,tip);
+  return segs;
+ }
+ function list(rels,segs){
+  key.innerHTML='';var q=(find.value||'').toLowerCase(),tot=sum(rels,'cash')||sum(rels,'streams'),byS=sum(rels,'cash')<=0;
+  var colorOf=new Map(),segOf=new Map();
+  segs.forEach(function(sg){sg.rows.forEach(function(r){colorOf.set(r,sg.c);segOf.set(r,sg);});});
+  rels.forEach(function(r,ix){
+   if(q&&r.name.toLowerCase().indexOf(q)<0){return;}
+   var v=byS?r.streams:r.cash,pc=tot>0?(100*v/tot).toFixed(v/tot>=0.1?0:1)+'%':'0%';
+   var li=document.createElement('li');li.setAttribute('data-k',ix);li.innerHTML='<i></i><span></span><em></em>';
+   li.children[0].style.background=colorOf.get(r)||GREY;li.children[1].textContent=r.name;
+   li.children[2].textContent=pc+' · '+r.money+' · '+fmt(r.streams)+' streams';
+   li.addEventListener('mouseenter',function(){var sg=segOf.get(r);if(sg&&sg.el){ring.classList.add('spb-hold');sg.el.classList.add('spb-on');}});
+   li.addEventListener('mouseleave',function(){ring.classList.remove('spb-hold');segs.forEach(function(x){if(x.el){x.el.classList.remove('spb-on');}});});
    key.appendChild(li);
   });
-  var t1=el('text',{x:100,y:98,'text-anchor':'middle','class':'spb-c1'});t1.textContent=b.money;
-  var t2=el('text',{x:100,y:116,'text-anchor':'middle','class':'spb-c2'});t2.textContent=fmt(b.streams)+' streams';
-  svg.appendChild(t1);svg.appendChild(t2);
-  ring.insertBefore(svg,tip);
+  if(!key.children.length){var e=document.createElement('li');e.className='spb-none';e.textContent='No release matches.';key.appendChild(e);}
  }
+ function paint(){
+  var segs=draw(cur.rels,cur.title);list(cur.rels,segs);
+  back.hidden=!stack.length;back.innerHTML='';
+  if(stack.length){var b=document.createElement('button');b.type='button';b.textContent='← Back to the top releases';b.addEventListener('click',function(){cur=stack.pop();paint();});back.appendChild(b);}
+ }
+ function drill(rels,title){stack.push(cur);cur={rels:rels,title:title};find.value='';paint();}
+ function show(i){stack=[];cur={rels:D[i].rels,title:D[i].name};find.value='';paint();}
  sel.addEventListener('change',function(){show(+sel.value);});
+ find.addEventListener('input',function(){list(cur.rels,view(cur.rels).map(function(sg){return sg;}));});
  show(0);
 })();
 JS;
