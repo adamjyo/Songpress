@@ -1535,7 +1535,16 @@ function draw(){
  plot.innerHTML='<svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="'+S.mode+' by '+S.grain+'" preserveAspectRatio="xMidYMid meet">'+g+'</svg>';
  function show(bi){var b=buckets[bi],part=agg[b]||{};var t=live.reduce(function(s,n){return s+(part[n]||0)},0);
   read.innerHTML='<b>'+b+'</b> · '+fmt(t)+' '+(S.mode==='income'?'':'streams')+live.filter(function(n){return part[n]}).map(function(n){return ' · <span style="color:'+COL[names.indexOf(n)%COL.length]+'">'+n.replace(/</g,'&lt;')+' '+fmt(part[n])+'</span>'}).join('')}
- plot.querySelectorAll('.spc-hit').forEach(function(r){r.addEventListener('mouseenter',function(){show(+r.getAttribute('data-b'))});r.addEventListener('click',function(){show(+r.getAttribute('data-b'))})});
+ var tip=document.createElement('div');tip.className='spc-tip';tip.hidden=true;plot.appendChild(tip);
+ function tipFill(bi){var b=buckets[bi],part=agg[b]||{},t=live.reduce(function(s,n){return s+(part[n]||0)},0);
+  var rows=live.filter(function(n){return part[n]}).sort(function(a,c){return part[c]-part[a]}).map(function(n){var pc=t?Math.round(part[n]/t*100):0;return '<li><i style="background:'+COL[names.indexOf(n)%COL.length]+'"></i><span>'+n.replace(/</g,'&lt;')+'</span><b>'+fmt(part[n])+'</b><em>'+pc+'%</em></li>'}).join('');
+  tip.innerHTML='<h5>'+b+'</h5><p>'+fmt(t)+' '+(S.mode==='income'?'total':'streams')+'</p><ul>'+(rows||'<li><span>Nothing reported</span></li>')+'</ul>'}
+ function tipMove(e){var pr=plot.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,x=e.clientX-pr.left+16,y=e.clientY-pr.top+12;if(x+w>pr.width-4)x=e.clientX-pr.left-w-16;if(x<4)x=4;if(y+h>pr.height)y=Math.max(4,pr.height-h-4);tip.style.left=x+'px';tip.style.top=y+'px'}
+ plot.querySelectorAll('.spc-hit').forEach(function(r){var bi=+r.getAttribute('data-b');
+  r.addEventListener('mouseenter',function(e){show(bi);tipFill(bi);tip.hidden=false;tipMove(e)});
+  r.addEventListener('mousemove',tipMove);r.addEventListener('mouseleave',function(){tip.hidden=true});
+  r.addEventListener('click',function(e){show(bi);tipFill(bi);tip.hidden=false;tipMove(e)})});
+ plot.addEventListener('mouseleave',function(){tip.hidden=true});
  show(buckets.length-1);
 }
 root.querySelectorAll('.spc-seg').forEach(function(seg){seg.addEventListener('click',function(e){var b=e.target.closest('button');if(!b)return;var k=seg.getAttribute('data-k');S[k]=b.getAttribute('data-v');if(k==='source'){S.off={};S.grain=S.source==='daily'?'day':'month'}draw()})});

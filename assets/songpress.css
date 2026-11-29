@@ -1480,3 +1480,13 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .songpress-list .songpress-writers .sp-face{flex:none;position:relative}
 .songpress-list .songpress-writers .sp-face+.sp-face{margin-left:calc(var(--sp-pic,56px)*-.42)!important}
 .songpress-list .songpress-writers .sp-face:hover{z-index:2}
+
+.spc-plot{position:relative}
+.spc-tip{position:absolute;z-index:5;pointer-events:none;min-width:200px;max-width:300px;padding:10px 12px;border-radius:10px;background:#1b1d22;color:#eee;border:1px solid rgba(255,255,255,.16);box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:13px}
+.spc-tip[hidden]{display:none}
+.spc-tip h5{margin:0;font-size:14px}.spc-tip p{margin:2px 0 8px;opacity:.7}
+.spc-tip ul{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.spc-tip li{display:grid;grid-template-columns:10px minmax(0,1fr) auto 38px;gap:8px;align-items:center}
+.spc-tip li i{width:10px;height:10px;border-radius:50%}
+.spc-tip li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.spc-tip li b{font-weight:600}.spc-tip li em{font-style:normal;opacity:.6;text-align:right}
