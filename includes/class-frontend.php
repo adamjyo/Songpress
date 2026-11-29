@@ -200,13 +200,13 @@ class Songpress_Frontend {
 			// on the desktop it opens inside the app, under the rail; a phone has no screens, so it goes to the page itself
 			$nav .= wp_is_mobile() ? self::nav_item( Songpress_Transcriber::url(), __( 'Transcriber', 'songpress' ), $wave, false ) : $mk( 'transcriber', __( 'Transcriber', 'songpress' ), $wave, 'edit_own' );
 		}
-		if ( Songpress_Caps::can( 'members' ) ) {
-			$cur = isset( $_GET['kind'] ) ? sanitize_key( wp_unslash( $_GET['kind'] ) ) : 'person';
-			$nav .= self::nav_item( add_query_arg( array( 'sp_page' => 'people', 'kind' => 'person' ), $cat_url ), __( 'People', 'songpress' ), $people, 'people' === $page || 'link' === $page || 'artists' === $page, count( Songpress_Access::asks() ), __( 'Asked for a new password', 'songpress' ) );
-		}
 		$nav .= self::nav_item( add_query_arg( 'sp_page', 'notifications', $cat_url ), __( 'Notifications', 'songpress' ), $svg( '<path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/>' ), 'notifications' === $page, Songpress_Push::unread( get_current_user_id() ), __( 'Not dealt with yet', 'songpress' ) );
 		$nav .= self::nav_memory();
-		$bot  = $mk( 'settings', __( 'Settings', 'songpress' ), $manage, 'settings' );
+		// People now lives in Settings: the rail item is there for anyone who can open either, and carries the password-request badge
+		$set_on = in_array( $page, array( 'settings', 'backups', 'health', 'earnings', 'activity', 'uploads', 'import', 'people', 'link', 'artists' ), true );
+		$bot    = ( Songpress_Caps::can( 'settings' ) || Songpress_Caps::can( 'members' ) )
+			? self::nav_item( add_query_arg( 'sp_page', Songpress_Caps::can( 'settings' ) ? 'settings' : 'people', $cat_url ), __( 'Settings', 'songpress' ), $manage, $set_on, Songpress_Caps::can( 'members' ) ? count( Songpress_Access::asks() ) : 0, __( 'Asked for a new password', 'songpress' ) )
+			: '';
 		$body = do_shortcode( 'catalog' === $which ? '[songpress_catalog]' : '[songpress_profile]' );
 		return Songpress_Push::install_banner() . '<div class="sp-shell"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . '<script>(function(){var s=document.querySelector(".sp-shell > .sp-side");if(!s){return;}var sh=s.parentNode,moved=false;function check(){if(moved||window.innerWidth<760||window.pageYOffset<40){return;}var b=document.getElementById("wpadminbar"),t=b&&getComputedStyle(b).position==="fixed"?b.offsetHeight:0;if(Math.abs(s.getBoundingClientRect().top-t)>2){moved=true;document.body.appendChild(sh);window.removeEventListener("scroll",check);}}window.addEventListener("scroll",check,{passive:true});})();</script>';
 	}

@@ -48,6 +48,7 @@ class Songpress_Screens {
 		$active = 'import' === $active ? 'uploads' : $active;
 		$items  = array(
 			'settings' => array( __( 'Settings', 'songpress' ), 'settings' ),
+			'people'   => array( __( 'People', 'songpress' ), 'members' ),
 			'backups'  => array( __( 'Backups', 'songpress' ), 'settings' ),
 			'health'   => array( __( 'Health', 'songpress' ), 'settings' ),
 			'earnings' => array( __( 'Earnings', 'songpress' ), 'settings' ),
@@ -109,7 +110,7 @@ class Songpress_Screens {
 		if ( in_array( $slug, array( 'link', 'artists', 'people' ), true ) ) {
 			$kind = isset( $_GET['kind'] ) ? sanitize_key( wp_unslash( $_GET['kind'] ) ) : 'person'; // phpcs:ignore WordPress.Security.NonceVerification
 			$act  = 'link' === $slug ? 'link' : ( 'artists' === $slug ? 'artists' : ( in_array( $kind, array( 'band', 'label', 'publisher' ), true ) ? $kind : 'person' ) );
-			return self::people_tabs( $act ) . self::render_one( $slug );
+			return self::settings_tabs( 'people' ) . self::people_tabs( $act ) . self::render_one( $slug );
 		}
 		if ( in_array( $slug, array( 'registrations', 'agreements' ), true ) && Songpress_Caps::can( $slug ) ) {
 			return self::rights_tabs( $slug ) . self::render_one( $slug );
