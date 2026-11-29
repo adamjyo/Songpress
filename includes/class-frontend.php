@@ -307,10 +307,17 @@ class Songpress_Frontend {
 		if ( $bulk ) {
 			$out .= self::bulk_open();
 		}
+		$inc = $desktop && Songpress_Caps::can( 'money' ); // a thin Income column after Genre, for those who see the money
 		if ( $desktop ) { // phones show the list with no column headings
 			$regs = Songpress_Caps::can( 'registrations' );
-			$out .= '<div class="songpress-colhead" role="row">' . ( $bulk ? '<input type="checkbox" class="songpress-pickall" aria-label="' . esc_attr__( 'Select all', 'songpress' ) . '">' : '' ) . '<span class="songpress-ch-play"></span><span class="songpress-ch-main">';
-			foreach ( array( 'serial' => __( 'No.', 'songpress' ), 'title' => __( 'Title', 'songpress' ), 'genre' => __( 'Genre', 'songpress' ), 'writer' => __( 'Writers', 'songpress' ), 'artist' => __( 'Band', 'songpress' ), 'regs' => __( 'Registered', 'songpress' ) ) as $k => $label ) {
+			$out .= '<div class="songpress-colhead' . ( $inc ? ' songpress-inc' : '' ) . '" role="row">' . ( $bulk ? '<input type="checkbox" class="songpress-pickall" aria-label="' . esc_attr__( 'Select all', 'songpress' ) . '">' : '' ) . '<span class="songpress-ch-play"></span><span class="songpress-ch-main">';
+			foreach ( array( 'serial' => __( 'No.', 'songpress' ), 'title' => __( 'Title', 'songpress' ), 'genre' => __( 'Genre', 'songpress' ), 'income' => __( 'Income', 'songpress' ), 'writer' => __( 'Writers', 'songpress' ), 'artist' => __( 'Band', 'songpress' ), 'regs' => __( 'Registered', 'songpress' ) ) as $k => $label ) {
+				if ( 'income' === $k ) {
+					if ( $inc ) {
+						$out .= '<span class="songpress-ch-income">' . esc_html( $label ) . '</span>';
+					}
+					continue;
+				}
 				if ( 'regs' === $k ) { // not sortable: the registry chips, for those who manage registrations
 					$out .= '<span class="songpress-ch-regs">' . esc_html( $regs ? $label : __( 'Status', 'songpress' ) ) . '</span>';
 					continue;
@@ -329,7 +336,8 @@ class Songpress_Frontend {
 			$ph   = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 			$isrc = array_flip( array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT song_id FROM ' . Songpress_Install::table( 'identifiers' ) . " WHERE kind = 'isrc' AND TRIM(value) <> '' AND song_id IN ({$ph})", $ids ) ) ) ); // phpcs:ignore WordPress.DB
 		}
-		$out .= '<ul class="songpress-list">';
+		$out .= '<ul class="songpress-list' . ( $inc ? ' songpress-inc' : '' ) . '">';
+		$income = $inc ? Songpress_Money::work_income( wp_list_pluck( $res['rows'], 'id' ) ) : array();
 		foreach ( $res['rows'] as $s ) {
 			$link  = esc_url( add_query_arg( 'sp_song', (int) $s->id ) );
 			$audio = Songpress_Media::audio_url( $s );
@@ -374,6 +382,7 @@ class Songpress_Frontend {
 				. '<span class="songpress-serial">' . esc_html( $s->serial ) . '</span>'
 				. '<span class="songpress-title">' . esc_html( Songpress_Songs::list_title( $s ) ) . ( ( 'released' === Songpress_Registrations::release_state( $s ) || ( isset( $isrc[ (int) $s->id ] ) && 0 !== (int) $s->version_no && '' === Songpress_Registrations::release_state( $s ) ) ) ? '<small class="songpress-tag">' . esc_html__( 'Released', 'songpress' ) . '</small>' : '' ) . '</span>'
 				. '<span class="songpress-genre">' . esc_html( $s->genre ) . '</span>'
+				. ( $inc ? '<span class="songpress-income' . ( ( $income[ (int) $s->id ] ?? 0 ) > 0 ? '' : ' none' ) . '">' . esc_html( Songpress_Money::money( $income[ (int) $s->id ] ?? 0, 2 ) ) . '</span>' : '' )
 				. '<span class="songpress-icons songpress-writers">' . $faces . '</span>'
 				. '<span class="songpress-icons">' . $band . '</span>'
 				. ( $desktop ? '<span class="songpress-regs">' . Songpress_Registrations::strip( $s, $regs ) . '</span>' : '<span class="songpress-icons songpress-labels">' . $lfaces . '</span>' )

@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.155
+Stable tag: 0.72.156
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.156 =
+* Works list (desktop): a thin Income column after Genre with each work's total income (an original work counts all its versions). Shown only to people who can see Money.
 
 = 0.72.155 =
 * Money: a person's card shows every quarter from their first to the newest, even a quarter with no income (shown as $0.00, dimmed), instead of leaving it off.

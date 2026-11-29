@@ -1667,6 +1667,39 @@ class Songpress_Money {
 		return $plans;
 	}
 
+	/** Total income per song row, for the Works list: an original work shows everything its versions earned; a version shows its own. */
+	public static function work_income( array $ids ) {
+		global $wpdb;
+		$ids = array_values( array_filter( array_map( 'absint', $ids ) ) );
+		if ( ! $ids ) {
+			return array();
+		}
+		$s  = self::t( 'songs' );
+		$e  = self::t( 'earnings' );
+		$in = implode( ',', $ids );
+		$out = array();
+		foreach ( (array) $wpdb->get_results( "SELECT id, family_id, version_no FROM {$s} WHERE id IN ({$in})" ) as $r ) { // phpcs:ignore WordPress.DB
+			$out[ (int) $r->id ] = array( (int) $r->family_id, (int) $r->version_no );
+		}
+		$fam = array_values( array_unique( array_filter( array_column( $out, 0 ) ) ) );
+		$own = array();
+		foreach ( (array) $wpdb->get_results( "SELECT song_id, SUM(amount) AS t FROM {$e} WHERE song_id IN ({$in}) GROUP BY song_id" ) as $r ) { // phpcs:ignore WordPress.DB
+			$own[ (int) $r->song_id ] = (float) $r->t;
+		}
+		$tot = array();
+		if ( $fam ) {
+			$fl = implode( ',', array_map( 'intval', $fam ) );
+			foreach ( (array) $wpdb->get_results( "SELECT s.family_id, SUM(e.amount) AS t FROM {$e} e JOIN {$s} s ON s.id = e.song_id WHERE s.family_id IN ({$fl}) GROUP BY s.family_id" ) as $r ) { // phpcs:ignore WordPress.DB
+				$tot[ (int) $r->family_id ] = (float) $r->t;
+			}
+		}
+		$res = array();
+		foreach ( $out as $id => $v ) {
+			$res[ $id ] = ( 0 === $v[1] && $v[0] ) ? ( $tot[ $v[0] ] ?? 0.0 ) : ( $own[ $id ] ?? 0.0 );
+		}
+		return $res;
+	}
+
 	/** Names nothing may remove: anyone with earnings, a catalog credit or a band record. */
 	private static function protected_keys() {
 		global $wpdb;
