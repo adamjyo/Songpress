@@ -165,7 +165,10 @@ class Songpress_ChordTool {
 			echo '<div class="ct-bar ct-usebar"><button type="button" class="ct-b ct-go" data-ct="usesong">' . esc_html__( 'Use in song', 'songpress' ) . '</button><button type="button" class="ct-b" data-ct="cancelsong">' . esc_html__( 'Cancel', 'songpress' ) . '</button><button type="button" class="ct-b" data-ct="direct">' . esc_html__( 'Type in the song form instead', 'songpress' ) . '</button><span class="ct-note">' . esc_html__( 'Your ChordPro text goes into the song when you press Use in song.', 'songpress' ) . '</span></div>';
 		}
 		if ( $tr ) { // the Transcriber: a heading, then an icon toolbar on the same row
-			echo '<div class="ct-bar ct-hb">' . ( $frame ? '<h1 class="ct-h">' . esc_html__( 'Transcriber', 'songpress' ) . '</h1><span class="ct-sep"></span>' : '' );
+			if ( $frame ) {
+				echo '<div class="ct-bar ct-hb"><h1 class="ct-h">' . esc_html__( 'Transcriber', 'songpress' ) . '</h1><span class="ct-note ct-hnote">' . esc_html__( 'A tool for creating ChordPro charts for CCLI and personal use.', 'songpress' ) . '</span></div>';
+			}
+			echo '<div class="ct-bar ct-tools">';
 			echo $ib( 'down', __( 'Transpose down', 'songpress' ), 'down' ) . $ib( 'up', __( 'Transpose up', 'songpress' ), 'up' ) . '<label title="' . esc_attr__( 'Use flats', 'songpress' ) . '"><input type="checkbox" id="ct-flats"> ♭</label>'; // phpcs:ignore WordPress.Security.EscapeOutput
 			echo '<span class="ct-sep"></span>' . $ib( 'chord', __( 'Chord: wrap the selection in [ ]', 'songpress' ), 'chord' ) . $ib( 'verse', __( 'Verse', 'songpress' ), 'verse' ) . $ib( 'chorus', __( 'Chorus', 'songpress' ), 'chorus' ) . $ib( 'bridge', __( 'Bridge', 'songpress' ), 'bridge' ); // phpcs:ignore WordPress.Security.EscapeOutput
 			echo '<span class="ct-sep"></span>' . $ib( 'convert', __( 'Chords over words → ChordPro', 'songpress' ), 'convert' ) . $ib( 'plain', __( 'Show as chords over words', 'songpress' ), 'plain' ); // phpcs:ignore WordPress.Security.EscapeOutput
@@ -202,7 +205,7 @@ class Songpress_ChordTool {
 		return ':root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#141118;color:#ece7f0;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}'
 			. '.ct-top{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #2e2836;flex-wrap:wrap}.ct-top h1{margin:0;font-size:20px}.ct-note{color:#9a93a6;font-size:13px}'
 			. '.ct-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 18px}.ct-bar label{font-size:13px;color:#cfc8da}.ct-sep{width:1px;height:22px;background:#2e2836;margin:0 4px}'
-			. '.ct-hb{padding:10px 18px;border-bottom:1px solid #2e2836}.ct-h{margin:0 4px 0 0;font-size:20px;font-weight:600}.ct-b.ct-ib{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:36px;height:36px;padding:0 9px}.ct-ib small{font-size:10px;font-weight:600;color:#9a93a6}.ct-ib:hover small{color:inherit}.ct-hb label{display:inline-flex;align-items:center;gap:4px;font-size:16px}'
+			. '.ct-hb{padding:10px 18px;border-bottom:1px solid #2e2836;gap:14px}.ct-hnote{font-size:13px}.ct-tools{padding:8px 18px}.ct-h{margin:0 4px 0 0;font-size:20px;font-weight:600}.ct-b.ct-ib{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:36px;height:36px;padding:0 9px}.ct-ib small{font-size:10px;font-weight:600;color:#9a93a6}.ct-ib:hover small{color:inherit}.ct-hb label{display:inline-flex;align-items:center;gap:4px;font-size:16px}'
 			. '.ct-b{background:#221d29;color:#ece7f0;border:1px solid #3a3342;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}.ct-b:hover{border-color:#f5c04a;color:#f5c04a}'
 			. '.ct-main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:8px 18px 24px}@media(max-width:860px){.ct-main{grid-template-columns:1fr}}'
 			. '#ct-text{width:100%;min-height:62vh;background:#100e13;color:#ece7f0;border:1px solid #3a3342;border-radius:10px;padding:12px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.ct-help{color:#9a93a6;font-size:12.5px}'
