@@ -1006,7 +1006,9 @@ class Songpress_Money {
 		foreach ( $earned as $k => $v ) {
 			$owed[ $k ] = round( $v - ( $paid[ $k ] ?? 0 ), 2 );
 		}
-		arsort( $owed );
+		uksort( $owed, function ( $x, $y ) use ( $names ) { // people cards run A to Z
+			return strcasecmp( (string) $names[ $x ], (string) $names[ $y ] );
+		} );
 		$qopts = $qs;
 		$cur   = self::quarter( gmdate( 'Y' ) . ' Q' . (int) ceil( (int) gmdate( 'n' ) / 3 ) );
 		if ( $cur && ! in_array( $cur, $qopts, true ) ) {
