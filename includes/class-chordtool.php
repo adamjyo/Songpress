@@ -134,6 +134,28 @@ class Songpress_ChordTool {
 		$b   = function ( $act, $label, $cls = '' ) {
 			return '<button type="button" class="ct-b ' . $cls . '" data-ct="' . esc_attr( $act ) . '">' . esc_html( $label ) . '</button>';
 		};
+		$ico = array(
+			'down'     => 'M12 5v14M6 13l6 6 6-6',
+			'up'       => 'M12 19V5M6 11l6-6 6 6',
+			'chord'    => 'M9 4H5v16h4M15 4h4v16h-4',
+			'verse'    => 'M4 6h16M4 12h16M4 18h10',
+			'chorus'   => 'M4 5v14M9 6h11M9 12h11M9 18h8',
+			'bridge'   => 'M3 17c3-9 15-9 18 0M3 17v3M21 17v3',
+			'convert'  => 'M4 8h14l-4-4M20 16H6l4 4',
+			'plain'    => 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9a3 3 0 100 6 3 3 0 000-6z',
+			'open'     => 'M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z',
+			'save'     => 'M12 3v12M7 10l5 5 5-5M5 21h14',
+			'print'    => 'M7 8V3h10v5M7 17H5a2 2 0 01-2-2v-5a2 2 0 012-2h14a2 2 0 012 2v5a2 2 0 01-2 2h-2M7 14h10v7H7z',
+			'copy'     => 'M9 9h11v11H9zM5 15V5a1 1 0 011-1h10',
+			'sample'   => 'M12 3l2.5 6 6.5.5-5 4.3 1.6 6.4L12 17l-5.6 3.2L8 13.8 3 9.5 9.5 9z',
+			'clear'    => 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+		);
+		$svg = function ( $k ) use ( $ico ) {
+			return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' . $ico[ $k ] . '"/></svg>';
+		};
+		$ib = function ( $act, $label, $k, $badge = '' ) use ( $svg ) { // an icon button: the words live in the tooltip and the screen-reader label
+			return '<button type="button" class="ct-b ct-ib" data-ct="' . esc_attr( $act ) . '" title="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '">' . $svg( $k ) . ( '' !== $badge ? '<small>' . esc_html( $badge ) . '</small>' : '' ) . '</button>';
+		};
 		echo '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html( $tr ? __( 'Transcriber', 'songpress' ) : __( 'ChordPro tool', 'songpress' ) ) . ' · ' . esc_html( get_bloginfo( 'name' ) ) . '</title><style id="ct-printcss">' . $css . '</style></head><body' . ( $embed ? ' class="ct-embed" data-embed="1"' : '' ) . ( $sheetview ? ' class="ct-sheetview" data-sheetview="1"' : '' ) . '>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		if ( $sheetview ) {
 			echo ( isset( $_GET['nobar'] ) ? '' : '<div class="ct-sv-bar"><button type="button" class="ct-b ct-go" id="ct-sheet-print">' . esc_html__( 'Print / Save PDF', 'songpress' ) . '</button></div>' ) . '<div id="ct-sheetbox"><div id="ct-sheet"></div></div>';
@@ -142,11 +164,19 @@ class Songpress_ChordTool {
 		if ( $embed ) {
 			echo '<div class="ct-bar ct-usebar"><button type="button" class="ct-b ct-go" data-ct="usesong">' . esc_html__( 'Use in song', 'songpress' ) . '</button><button type="button" class="ct-b" data-ct="cancelsong">' . esc_html__( 'Cancel', 'songpress' ) . '</button><button type="button" class="ct-b" data-ct="direct">' . esc_html__( 'Type in the song form instead', 'songpress' ) . '</button><span class="ct-note">' . esc_html__( 'Your ChordPro text goes into the song when you press Use in song.', 'songpress' ) . '</span></div>';
 		}
-		echo '<div class="ct-bar">';
-		echo $b( 'down', '− Transpose' ) . $b( 'up', 'Transpose +' ) . '<label><input type="checkbox" id="ct-flats"> ' . esc_html__( 'flats', 'songpress' ) . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '<span class="ct-sep"></span>' . $b( 'chord', '[ ] Chord' ) . $b( 'verse', 'Verse' ) . $b( 'chorus', 'Chorus' ) . $b( 'bridge', 'Bridge' ); // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '<span class="ct-sep"></span>' . $b( 'convert', 'Chords over words → ChordPro' ) . $b( 'plain', 'Show as chords over words' ); // phpcs:ignore WordPress.Security.EscapeOutput
-		echo '<span class="ct-sep"></span><label class="ct-b">' . esc_html__( 'Open file', 'songpress' ) . '<input type="file" id="ct-open" accept=".pro,.cho,.chordpro,.crd,.txt" hidden></label>' . $b( 'save', 'Save .pro' ) . $b( 'savetxt', 'Save .txt' ) . $b( 'savehtml', 'Save .html' ) . $b( 'print', 'Print / Save PDF' ) . $b( 'copy', 'Copy' ) . $b( 'sample', 'Example' ) . $b( 'clear', 'Clear' ); // phpcs:ignore WordPress.Security.EscapeOutput
+		if ( $tr ) { // the Transcriber: a heading, then an icon toolbar on the same row
+			echo '<div class="ct-bar ct-hb">' . ( $frame ? '<h1 class="ct-h">' . esc_html__( 'Transcriber', 'songpress' ) . '</h1><span class="ct-sep"></span>' : '' );
+			echo $ib( 'down', __( 'Transpose down', 'songpress' ), 'down' ) . $ib( 'up', __( 'Transpose up', 'songpress' ), 'up' ) . '<label title="' . esc_attr__( 'Use flats', 'songpress' ) . '"><input type="checkbox" id="ct-flats"> ♭</label>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<span class="ct-sep"></span>' . $ib( 'chord', __( 'Chord: wrap the selection in [ ]', 'songpress' ), 'chord' ) . $ib( 'verse', __( 'Verse', 'songpress' ), 'verse' ) . $ib( 'chorus', __( 'Chorus', 'songpress' ), 'chorus' ) . $ib( 'bridge', __( 'Bridge', 'songpress' ), 'bridge' ); // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<span class="ct-sep"></span>' . $ib( 'convert', __( 'Chords over words → ChordPro', 'songpress' ), 'convert' ) . $ib( 'plain', __( 'Show as chords over words', 'songpress' ), 'plain' ); // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<span class="ct-sep"></span><label class="ct-b ct-ib" title="' . esc_attr__( 'Open file', 'songpress' ) . '" aria-label="' . esc_attr__( 'Open file', 'songpress' ) . '">' . $svg( 'open' ) . '<input type="file" id="ct-open" accept=".pro,.cho,.chordpro,.crd,.txt" hidden></label>' . $ib( 'save', __( 'Save .pro', 'songpress' ), 'save', '.pro' ) . $ib( 'savetxt', __( 'Save .txt', 'songpress' ), 'save', '.txt' ) . $ib( 'savehtml', __( 'Save .html', 'songpress' ), 'save', '.html' ) . $ib( 'print', __( 'Print / Save PDF', 'songpress' ), 'print' ) . $ib( 'copy', __( 'Copy', 'songpress' ), 'copy' ) . $ib( 'sample', __( 'Example', 'songpress' ), 'sample' ) . $ib( 'clear', __( 'Clear', 'songpress' ), 'clear' ); // phpcs:ignore WordPress.Security.EscapeOutput
+		} else {
+			echo '<div class="ct-bar">';
+			echo $b( 'down', '− Transpose' ) . $b( 'up', 'Transpose +' ) . '<label><input type="checkbox" id="ct-flats"> ' . esc_html__( 'flats', 'songpress' ) . '</label>'; // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<span class="ct-sep"></span>' . $b( 'chord', '[ ] Chord' ) . $b( 'verse', 'Verse' ) . $b( 'chorus', 'Chorus' ) . $b( 'bridge', 'Bridge' ); // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<span class="ct-sep"></span>' . $b( 'convert', 'Chords over words → ChordPro' ) . $b( 'plain', 'Show as chords over words' ); // phpcs:ignore WordPress.Security.EscapeOutput
+			echo '<span class="ct-sep"></span><label class="ct-b">' . esc_html__( 'Open file', 'songpress' ) . '<input type="file" id="ct-open" accept=".pro,.cho,.chordpro,.crd,.txt" hidden></label>' . $b( 'save', 'Save .pro' ) . $b( 'savetxt', 'Save .txt' ) . $b( 'savehtml', 'Save .html' ) . $b( 'print', 'Print / Save PDF' ) . $b( 'copy', 'Copy' ) . $b( 'sample', 'Example' ) . $b( 'clear', 'Clear' ); // phpcs:ignore WordPress.Security.EscapeOutput
+		}
 		echo '</div><div class="ct-bar ct-sub"><label><input type="checkbox" id="ct-showdiag" checked> ' . esc_html__( 'Guitar chord diagrams', 'songpress' ) . '</label><label>' . esc_html__( 'Size', 'songpress' ) . ' <input type="range" id="ct-size" min="12" max="28" value="17"></label><label>' . esc_html__( 'Columns', 'songpress' ) . ' <select id="ct-cols"><option>1</option><option>2</option><option>3</option></select></label></div>';
 		if ( $tr ) {
 			echo Songpress_Transcriber::panel(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside.
@@ -172,6 +202,7 @@ class Songpress_ChordTool {
 		return ':root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#141118;color:#ece7f0;font:15px/1.5 system-ui,-apple-system,Segoe UI,sans-serif}'
 			. '.ct-top{display:flex;align-items:center;gap:12px;padding:12px 18px;border-bottom:1px solid #2e2836;flex-wrap:wrap}.ct-top h1{margin:0;font-size:20px}.ct-note{color:#9a93a6;font-size:13px}'
 			. '.ct-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;padding:8px 18px}.ct-bar label{font-size:13px;color:#cfc8da}.ct-sep{width:1px;height:22px;background:#2e2836;margin:0 4px}'
+			. '.ct-hb{padding:10px 18px;border-bottom:1px solid #2e2836}.ct-h{margin:0 4px 0 0;font-size:20px;font-weight:600}.ct-b.ct-ib{display:inline-flex;align-items:center;justify-content:center;gap:3px;min-width:36px;height:36px;padding:0 9px}.ct-ib small{font-size:10px;font-weight:600;color:#9a93a6}.ct-ib:hover small{color:inherit}.ct-hb label{display:inline-flex;align-items:center;gap:4px;font-size:16px}'
 			. '.ct-b{background:#221d29;color:#ece7f0;border:1px solid #3a3342;border-radius:8px;padding:6px 10px;font:inherit;font-size:13px;cursor:pointer}.ct-b:hover{border-color:#f5c04a;color:#f5c04a}'
 			. '.ct-main{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:8px 18px 24px}@media(max-width:860px){.ct-main{grid-template-columns:1fr}}'
 			. '#ct-text{width:100%;min-height:62vh;background:#100e13;color:#ece7f0;border:1px solid #3a3342;border-radius:10px;padding:12px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;resize:vertical}.ct-help{color:#9a93a6;font-size:12.5px}'
