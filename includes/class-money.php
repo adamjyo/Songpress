@@ -538,8 +538,23 @@ class Songpress_Money {
 
 
 	/** Everything the charts need: income and plays per month and store, streams per day and service. */
-	public static function chart_payload() {
+	public static function chart_payload( $search = null ) {
 		global $wpdb;
+		if ( is_array( $search ) ) { // a search: the matching statement lines only (the daily figures are not tied to songs, so they drop out)
+			$m   = array();
+			$top = array_slice( array_keys( $search['by_store'] ), 0, 9 );
+			foreach ( $search['chart'] as $r ) {
+				$name = '' === $r->store ? 'Unknown' : $r->store;
+				$name = in_array( $name, $top, true ) ? $name : 'Other';
+				$k    = $r->month . '|' . $name;
+				if ( ! isset( $m[ $k ] ) ) {
+					$m[ $k ] = array( $r->month, $name, 0, 0.0 );
+				}
+				$m[ $k ][2] += (int) $r->u;
+				$m[ $k ][3]  = round( $m[ $k ][3] + (float) $r->e, 4 );
+			}
+			return array( 'statements' => array_values( $m ), 'daily' => array(), 'filtered' => array( 'q' => (string) ( $search['q'] ?? '' ), 'songs' => (int) $search['total_songs'] ) );
+		}
 		$t   = self::t( 'stats' );
 		$top = $wpdb->get_col( "SELECT store FROM {$t} GROUP BY store ORDER BY SUM(units) DESC LIMIT 9" ); // phpcs:ignore WordPress.DB
 		$m   = array();
@@ -1591,8 +1606,8 @@ class Songpress_Money {
 
 
 	/** The chart for streams and income per day, week, month and quarter, with the stats import beside it. */
-	private static function chart_html() {
-		$data = self::chart_payload();
+	private static function chart_html( $search = null ) {
+		$data = self::chart_payload( $search );
 		$o    = '<div class="spc" id="spc"><div class="spc-bar">';
 		$o   .= '<div class="spc-seg" data-k="source"><button type="button" data-v="statements" class="on">' . esc_html__( 'DistroKid statements', 'songpress' ) . '</button><button type="button" data-v="daily">' . esc_html__( 'Daily estimates', 'songpress' ) . '</button></div>';
 		$o   .= '<div class="spc-seg" data-k="mode"><button type="button" data-v="streams" class="on">' . esc_html__( 'Streams', 'songpress' ) . '</button><button type="button" data-v="income">' . esc_html__( 'Income', 'songpress' ) . '</button></div>';
@@ -1927,7 +1942,8 @@ JS;
 (function(){
 var root=document.getElementById('spc');if(!root)return;
 var D={statements:[],daily:[]};try{D=JSON.parse(document.getElementById('spc-data').textContent)}catch(e){}
-var S={source:D.statements.length||!D.daily.length?'statements':'daily',mode:'streams',grain:'month',all:false,off:{}};
+var F=D.filtered||null;
+var S={source:F||D.statements.length||!D.daily.length?'statements':'daily',mode:'streams',grain:'month',all:false,off:{}};
 if(S.source==='daily'){S.grain='day'}
 var COL=['#f5a623','#4fb3ff','#62d68b','#e377c2','#b48cf2','#ffd166','#ff7b72','#4dd0c8','#9aa4b2','#c7a27c'];
 var plot=document.getElementById('spc-plot'),tog=document.getElementById('spc-toggles'),note=document.getElementById('spc-note'),read=document.getElementById('spc-read');
@@ -1956,14 +1972,14 @@ function draw(){
  var hasIncome=S.source==='statements';
  if(!hasIncome&&S.mode==='income')S.mode='streams';
  root.querySelectorAll('.spc-seg').forEach(function(seg){var k=seg.getAttribute('data-k');seg.querySelectorAll('button').forEach(function(b){var v=b.getAttribute('data-v');var ok=true;
-  if(k==='grain')ok=grains.indexOf(v)>=0;if(k==='mode'&&v==='income')ok=hasIncome;b.hidden=!ok;b.classList.toggle('on',S[k]===v)})});
+  if(k==='grain')ok=grains.indexOf(v)>=0;if(k==='source'&&F&&v==='daily')ok=false;if(k==='mode'&&v==='income')ok=hasIncome;b.hidden=!ok;b.classList.toggle('on',S[k]===v)})});
  var all=rows(),agg={},series={},order=[];
  all.forEach(function(r){var b=key(r[0],S.grain);agg[b]=agg[b]||{};agg[b][r[1]]=(agg[b][r[1]]||0)+r[2];series[r[1]]=(series[r[1]]||0)+r[2]});
  var names=Object.keys(series).sort(function(a,b){return series[b]-series[a]});
  var buckets=Object.keys(agg).sort();
- if(!buckets.length){plot.innerHTML='';tog.innerHTML='';read.textContent='';note.textContent=S.source==='daily'?'No daily stats yet. Import the DistroKid stats page below.':'No statements loaded yet. Load your catalog file on the Money page.';return}
+ if(!buckets.length){plot.innerHTML='';tog.innerHTML='';read.textContent='';note.textContent=F?'Nothing on the DistroKid statements matches that search.':S.source==='daily'?'No daily stats yet. Import the DistroKid stats page below.':'No statements loaded yet. Load your catalog file on the Money page.';return}
  var lim=RECENT[S.grain];if(!S.all&&buckets.length>lim)buckets=buckets.slice(-lim);
- note.textContent=(S.source==='statements'?'Plays and sales reported on DistroKid statements, by month. ':'Daily stream estimates from the DistroKid stats page (no income is reported daily). ')+buckets.length+' '+S.grain+(buckets.length===1?'':'s')+', '+buckets[0]+' to '+buckets[buckets.length-1]+'.';
+ note.textContent=(F?F.songs+' work'+(F.songs===1?'':'s')+' match. Statement plays and income, by month or quarter (daily and weekly figures are not kept per song). ':S.source==='statements'?'Plays and sales reported on DistroKid statements, by month. ':'Daily stream estimates from the DistroKid stats page (no income is reported daily). ')+buckets.length+' '+S.grain+(buckets.length===1?'':'s')+', '+buckets[0]+' to '+buckets[buckets.length-1]+'.';
  tog.innerHTML='';
  names.forEach(function(n,i){var b=document.createElement('button');b.type='button';b.className='spc-chip'+(S.off[n]?' off':'');b.innerHTML='<i style="background:'+COL[i%COL.length]+'"></i>'+n.replace(/</g,'&lt;');b.onclick=function(){S.off[n]=!S.off[n];draw()};tog.appendChild(b)});
  var live=names.filter(function(n){return !S.off[n]});
@@ -2004,6 +2020,37 @@ JS;
 	private static function render_stats() {
 		$months = self::months();
 		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top"><h2>' . esc_html__( 'Stats', 'songpress' ) . '</h2><p class="spc-inhead" id="spc-note"></p></div>' . self::notes();
+		$q      = isset( $_GET['sp_sq'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['sp_sq'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$o     .= '<form method="get" class="spss-form" action="' . esc_url( Songpress_Screens::url( 'stats' ) ) . '"><input type="hidden" name="sp_page" value="stats"><input type="search" name="sp_sq" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search the stats: a song, a band, a writer, a genre… try  artist:"Oh Hey Hi" year:2025 store:spotify -acoustic', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search the stats', 'songpress' ) . '"><button type="submit" class="spe-save">' . esc_html__( 'Search', 'songpress' ) . '</button>' . ( '' !== $q ? '<a class="spe-btn" href="' . esc_url( Songpress_Screens::url( 'stats' ) ) . '">' . esc_html__( 'Clear', 'songpress' ) . '</a>' : '' ) . '</form>';
+		$o     .= '<details class="spss-help-box"><summary>' . esc_html__( 'How to search', 'songpress' ) . '</summary>' . Songpress_Statsearch::help_html() . '</details>';
+		if ( '' !== $q ) {
+			$res      = Songpress_Statsearch::run( $q );
+			$res['q'] = $q;
+			$o       .= self::chart_html( $res );
+			$earned   = 0.0;
+			foreach ( $res['earned'] as $v ) {
+				$earned += is_array( $v ) ? (float) ( $v['total'] ?? $v[0] ?? 0 ) : (float) $v;
+			}
+			$o .= '<ul class="songpress-stats spm-cards spss-sum"><li><strong>' . esc_html( number_format( $res['total_songs'] ) ) . '</strong> ' . esc_html__( 'works', 'songpress' ) . '</li><li><strong>' . esc_html( number_format( $res['units'] ) ) . '</strong> ' . esc_html__( 'plays and sales', 'songpress' ) . '</li><li><strong>' . esc_html( self::money( $res['earnings'] ) ) . '</strong> ' . esc_html__( 'on DistroKid statements', 'songpress' ) . '</li>' . ( $earned > 0 ? '<li><strong>' . esc_html( self::money( $earned ) ) . '</strong> ' . esc_html__( 'earned, all sources', 'songpress' ) . '</li>' : '' ) . ( $res['first'] ? '<li>' . esc_html( $res['first'] . ' → ' . $res['last'] ) . '</li>' : '' ) . '</ul>';
+			if ( $res['by_store'] ) {
+				$items = array();
+				foreach ( array_slice( $res['by_store'], 0, 12, true ) as $name => $v ) {
+					$items[] = array( $name, (float) $v[1], self::money( $v[1] ) . ' · ' . number_format( $v[0] ) );
+				}
+				$o .= '<h3>' . esc_html__( 'Income by store, for this search', 'songpress' ) . '</h3>' . self::bars( $items );
+			}
+			if ( $res['songs'] ) {
+				$o .= '<h3>' . esc_html( sprintf( /* translators: %s: how many works */ _n( '%s work', '%s works', $res['total_songs'], 'songpress' ), number_format_i18n( $res['total_songs'] ) ) ) . ( $res['total_songs'] > Songpress_Statsearch::MAX_ROWS ? ' · ' . esc_html( sprintf( /* translators: %d: rows shown */ __( 'top %d by plays', 'songpress' ), Songpress_Statsearch::MAX_ROWS ) ) : '' ) . '</h3><div class="spm-scroll"><table class="spm-table"><thead><tr><th>' . esc_html__( 'Work', 'songpress' ) . '</th><th class="n">' . esc_html__( 'Plays', 'songpress' ) . '</th><th class="n">' . esc_html__( 'Statement income', 'songpress' ) . '</th><th class="n">' . esc_html__( 'Earned, all sources', 'songpress' ) . '</th></tr></thead><tbody>';
+				foreach ( array_slice( $res['songs'], 0, Songpress_Statsearch::MAX_ROWS ) as $sg ) {
+					$all = $sg['id'] && isset( $res['earned'][ $sg['id'] ] ) ? $res['earned'][ $sg['id'] ] : null;
+					$all = is_array( $all ) ? (float) ( $all['total'] ?? $all[0] ?? 0 ) : $all;
+					$lab = trim( $sg['serial'] . ' ' . $sg['title'] );
+					$o  .= '<tr><td>' . ( $sg['id'] ? self::song_link( $sg['id'], $lab ) : esc_html( $lab ) ) . '</td><td class="n">' . esc_html( number_format( $sg['units'] ) ) . '</td><td class="n">' . esc_html( self::money( $sg['earnings'] ) ) . '</td><td class="n">' . ( null === $all ? '&ndash;' : esc_html( self::money( $all ) ) ) . '</td></tr>';
+				}
+				$o .= '</tbody></table></div>';
+			}
+			return $o . '</div>';
+		}
 		$o     .= self::chart_html();
 		$o     .= '<p class="spe-help"><a href="' . esc_url( Songpress_Screens::url( 'uploads', array( 'type' => 'dk_stats' ) ) ) . '">' . esc_html__( 'Import the DistroKid stats page on the Upload / Download page.', 'songpress' ) . '</a></p>';
 		if ( ! $months && ! self::daily( 1 ) ) {

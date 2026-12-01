@@ -1622,3 +1622,12 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .sp-trframe{margin:0 -18px -28px!important}
 .sp-trframe iframe{height:calc(100vh - 108px)}
 @media(max-width:860px){.sp-trframe{margin:0!important}.sp-trframe iframe{height:calc(100vh - 124px)}}
+
+/* Stats search */
+.spss-form{display:flex;gap:10px;align-items:center;margin:0 0 10px}
+.spss-form input[type=search]{flex:1;min-width:0;height:48px;padding:0 16px;border:1px solid var(--sp-line);border-radius:12px;background:var(--sp-card,transparent);color:inherit;font-size:15px}
+.spss-form .spe-save{height:48px;padding:0 22px}
+.spss-help-box{margin:0 0 14px;font-size:13px;color:var(--sp-mute)}
+.spss-help-box summary{cursor:pointer;width:max-content}
+.spss-help code{background:rgba(255,255,255,.06);padding:2px 6px;border-radius:5px;white-space:nowrap}
+.spss-sum{margin:14px 0}

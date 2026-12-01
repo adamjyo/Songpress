@@ -1169,6 +1169,19 @@ $dec = json_decode( '[' . implode( ',', $partsx ) . ']', true );
 check( 'notes page data is valid JSON with daily logs', is_array( $dec ) && count( $dec ) === count( $rowsx ) && count( $dec ) > 0, true );
 
 
+// ---- stats search ----
+require_once __DIR__ . '/../includes/class-statsearch.php';
+$sq = Songpress_Statsearch::parse( 'oh hey "a little" -acoustic artist:"Oh Hey Hi" OR genre:folk streams>=1000 12:30 year:2025' );
+check( 'stats search: OR splits two groups', count( $sq ), 2 );
+check( 'stats search: words, a quoted phrase and a minus', array( $sq[0][0]['value'], $sq[0][2]['value'], $sq[0][3]['neg'] ), array( 'oh', 'a little', true ) );
+check( 'stats search: a field keeps its quoted value', array( $sq[0][4]['field'], $sq[0][4]['value'] ), array( 'artist', 'Oh Hey Hi' ) );
+check( 'stats search: a number test keeps its operator', array( $sq[1][1]['field'], $sq[1][1]['op'], $sq[1][1]['value'] ), array( 'streams', '>=', '1000' ) );
+check( 'stats search: 12:30 is a plain word, not a field', array( $sq[1][2]['field'], $sq[1][2]['value'] ), array( '', '12:30' ) );
+check( 'stats search: a quarter is three months', Songpress_Statsearch::month_range( 'quarter', '2025-Q3' ), array( '2025-07', '2025-09' ) );
+check( 'stats search: a year is twelve months', Songpress_Statsearch::month_range( 'year', '2025' ), array( '2025-01', '2025-12' ) );
+check( 'stats search: streams>1000 passes 1500 and fails 900', array( Songpress_Statsearch::passes( 1500, 0, array( 'field' => 'streams', 'op' => '>', 'value' => '1000', 'neg' => false ) ), Songpress_Statsearch::passes( 900, 0, array( 'field' => 'streams', 'op' => '>', 'value' => '1000', 'neg' => false ) ) ), array( true, false ) );
+check( 'stats search: income<5 tests income, not plays', Songpress_Statsearch::passes( 99999, 3.5, array( 'field' => 'income', 'op' => '<', 'value' => '5', 'neg' => false ) ), true );
+
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
