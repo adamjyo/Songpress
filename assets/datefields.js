@@ -23,6 +23,10 @@ el.addEventListener('blur',function(){fix(el)});
 el.addEventListener('keydown',function(e){if(e.key==='Enter')fix(el);if(e.key==='Escape')closeCal()});
 var w=document.createElement('span');w.className='spe-dwrap';el.parentNode.insertBefore(w,el);w.appendChild(el);
 var b=document.createElement('button');b.type='button';b.className='spe-dbtn';b.setAttribute('aria-label','Open calendar');b.tabIndex=-1;b.textContent='▾';w.appendChild(b);
+var x=document.createElement('button');x.type='button';x.className='spe-dclr';x.setAttribute('aria-label','Clear date');x.title='Clear date';x.tabIndex=-1;x.textContent='×';w.appendChild(x);
+function sync(){w.classList.toggle('has-date',el.value.trim()!=='')}sync();el.addEventListener('input',sync);el.addEventListener('change',sync);
+x.addEventListener('mousedown',function(e){e.preventDefault()});
+x.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();closeCal();el.value='';fire(el);sync();el.focus()});
 b.addEventListener('mousedown',function(e){e.preventDefault()});
 b.addEventListener('click',function(e){e.preventDefault();e.stopPropagation();if(cal&&cal.owner===el){closeCal();return}openCal(el,w)});
 }
@@ -32,10 +36,10 @@ function openCal(el,w){closeCal();var d=parse(el.value),t=d?new Date(+d.slice(0,
 function draw(){var y=t.getFullYear(),m=t.getMonth(),first=new Date(y,m,1).getDay(),n=new Date(y,m+1,0).getDate(),h='<div class="spe-calh"><button type="button" data-n="-1">‹</button><b>'+t.toLocaleString(undefined,{month:'long',year:'numeric'})+'</b><button type="button" data-n="1">›</button></div><div class="spe-calg">';
 'SMTWTFS'.split('').forEach(function(c){h+='<i>'+c+'</i>'});for(var i=0;i<first;i++)h+='<span></span>';var sel=parse(el.value),now=new Date(),td=fmt(now.getFullYear(),now.getMonth()+1,now.getDate());
 for(var k=1;k<=n;k++){var s2=y+'-'+p2(m+1)+'-'+p2(k);h+='<button type="button" data-d="'+s2+'"'+(s2===sel?' class="on"':s2===td?' class="td"':'')+'>'+k+'</button>'}
-cal.innerHTML=h+'</div><div class="spe-calf"><button type="button" data-d="'+td+'">Today</button><button type="button" data-x="1">Close</button></div>'}
+cal.innerHTML=h+'</div><div class="spe-calf"><button type="button" data-d="'+td+'">Today</button><button type="button" data-c="1">Clear</button><button type="button" data-x="1">Close</button></div>'}
 draw();
 cal.addEventListener('mousedown',function(e){e.preventDefault()});
-cal.addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('button');if(!b)return;if(b.dataset.n){t.setMonth(t.getMonth()+ +b.dataset.n);draw();return}if(b.dataset.x){closeCal();return}if(b.dataset.d){el.value=b.dataset.d;fire(el);closeCal()}})}
+cal.addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('button');if(!b)return;if(b.dataset.n){t.setMonth(t.getMonth()+ +b.dataset.n);draw();return}if(b.dataset.x){closeCal();return}if(b.dataset.c){el.value='';fire(el);closeCal();return}if(b.dataset.d){el.value=b.dataset.d;fire(el);closeCal()}})}
 document.addEventListener('click',function(e){if(cal&&!cal.contains(e.target))closeCal()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCal()});
 function run(root){(root||document).querySelectorAll('input[type=date]').forEach(function(el){if(el.closest('.spe-field,.spn-info,#spn-info,.spe-grid,.spe-form,form#spe-form'))enhance(el)})}
