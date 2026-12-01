@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.209
+Stable tag: 0.72.210
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.210 =
+* Date boxes: the calendar and × now attach even when the date script loads before the form (it also watches for fields added later).
 
 = 0.72.209 =
 * Date boxes holding old free-text dates (like "Dec 2025") now get the calendar and the × too, so they can be cleared.

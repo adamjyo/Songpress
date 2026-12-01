@@ -1,4 +1,4 @@
-(function(){
+(function(){if(window.spDateFields)return;window.spDateFields=1;
 var M={jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
 function p2(n){return (n<10?'0':'')+n}
 function ok(y,m,d){var t=new Date(y,m-1,d);return t.getFullYear()===y&&t.getMonth()===m-1&&t.getDate()===d}
@@ -43,5 +43,9 @@ cal.addEventListener('click',function(e){e.stopPropagation();var b=e.target.clos
 document.addEventListener('click',function(e){if(cal&&!cal.contains(e.target))closeCal()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCal()});
 function run(root){(root||document).querySelectorAll('input[type=date],input[data-date]').forEach(function(el){if(el.closest('.spe-field,.spn-info,#spn-info,.spe-grid,.spe-form,form#spe-form'))enhance(el)})}
+var t=null;function later(){if(t)return;t=setTimeout(function(){t=null;run()},60)}
 run();
+if(document.readyState==='loading'){document.addEventListener('DOMContentLoaded',run)}
+window.addEventListener('load',run);
+if(window.MutationObserver&&document.body){new MutationObserver(later).observe(document.body,{childList:true,subtree:true})}
 })();
