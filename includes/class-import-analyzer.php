@@ -8,7 +8,7 @@ defined( 'ABSPATH' ) || defined( 'SONGPRESS_TESTING' ) || exit;
 class Songpress_Import_Analyzer {
 
 	const IDENTIFIERS = array(
-		'mlc' => 'mlc', 'iswc' => 'iswc', 'work_id' => 'work_id', 'ccli' => 'ccli', 'bmi' => 'bmi',
+		'mlc' => 'mlc', 'iswc' => 'iswc', 'work_id' => 'ascap', 'ccli' => 'ccli', 'bmi' => 'bmi',
 		'copyright' => 'copyright_number', 'isrc' => 'isrc', 'distrokid' => 'distrokid',
 	);
 

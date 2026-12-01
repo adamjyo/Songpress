@@ -967,7 +967,7 @@ class Songpress_Songs {
 	const TIME_SIGNATURES = array( '4/4', '3/4', '2/4', '2/2', '6/8', '12/8', '9/8', '3/8', '5/4', '7/4', '5/8', '7/8', '6/4', '3/2' );
 	const TYPES = array( 'Raw', 'Studio', 'AI', 'Live', 'Lyrics' );
 
-	const CODE_KINDS = array( 'iswc', 'isrc', 'ccli', 'mlc', 'bmi', 'ascap', 'work_id', 'copyright', 'distrokid', 'upc' );
+	const CODE_KINDS = array( 'iswc', 'isrc', 'ccli', 'mlc', 'bmi', 'ascap', 'copyright', 'distrokid', 'upc' );
 	const LINK_KINDS = array( 'spotify', 'apple', 'itunes', 'amazon', 'youtube', 'tidal', 'deezer', 'pandora', 'tiktok', 'bandcamp', 'soundcloud', 'distrokid', 'other' );
 
 	public static function identifiers( $song_id ) {

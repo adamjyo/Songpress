@@ -10,7 +10,7 @@ class Songpress_Registrations {
 
 	const SOCIETIES = array(
 		'mlc'   => array( 'MLC', array( 'mlc' ) ),
-		'ascap' => array( 'ASCAP', array( 'ascap', 'work_id' ) ),
+		'ascap' => array( 'ASCAP', array( 'ascap' ) ),
 		'bmi'   => array( 'BMI', array( 'bmi' ) ),
 		'ccli'  => array( 'CCLI', array( 'ccli' ) ),
 		'iswc'  => array( 'ISWC', array( 'iswc' ) ),

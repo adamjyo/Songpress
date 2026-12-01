@@ -92,6 +92,14 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_pubs_filled', '1' );
 		}
+		// Work ID and ASCAP were the same number: Work ID is folded into ASCAP, once (a copy already there is dropped).
+		if ( '1' !== get_option( 'songpress_workid_merged' ) ) {
+			global $wpdb;
+			$ti = self::table( 'identifiers' );
+			$wpdb->query( "DELETE w FROM {$ti} w JOIN {$ti} a ON a.song_id = w.song_id AND a.kind = 'ascap' AND a.value = w.value WHERE w.kind = 'work_id'" ); // phpcs:ignore WordPress.DB
+			$wpdb->query( "UPDATE {$ti} SET kind = 'ascap' WHERE kind = 'work_id'" ); // phpcs:ignore WordPress.DB
+			update_option( 'songpress_workid_merged', '1' );
+		}
 		// Time signatures a spreadsheet turned into dates (3/4 became March 4) are put back, once.
 		if ( '1' !== get_option( 'songpress_timesig_fixed' ) ) {
 			global $wpdb;
