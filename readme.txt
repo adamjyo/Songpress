@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.187
+Stable tag: 0.72.188
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.188 =
+* The four classes stay apart: renaming a person only changes their writer, performer and producer credits (never a publisher or label with the same name), and the credit drop-downs never offer a band, publisher or label as a person, or a person as a publisher or label.
 
 = 0.72.187 =
 * Credits: the Publishers and Labels drop-downs say "+ New publisher…" / "+ New label…" instead of "Someone new". Publishers and labels are their own classes and are never made into people.

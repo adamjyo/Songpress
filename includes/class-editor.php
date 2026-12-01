@@ -448,7 +448,9 @@ class Songpress_Editor {
 			global $wpdb;
 			$t   = Songpress_Install::table( 'profiles' );
 			$out = array();
-			$bands = 'band' === $kind ? array() : array_flip( (array) $wpdb->get_col( "SELECT name_key FROM {$t} WHERE kind = 'band'" ) ); // phpcs:ignore WordPress.DB -- bands are not writers or performers
+			$others = array( 'person' => array( 'band', 'publisher', 'label' ), 'band' => array(), 'publisher' => array( 'band', 'person' ), 'label' => array( 'band', 'person' ) );
+			$not    = $others[ $kind ] ?? array();
+			$bands  = $not ? array_flip( (array) $wpdb->get_col( "SELECT name_key FROM {$t} WHERE kind IN ('" . implode( "','", $not ) . "')" ) ) : array(); // phpcs:ignore WordPress.DB -- each class has its own list: a band, publisher or label is never offered as a writer, and a person is never offered as a publisher or label
 			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT name, name_key, ipi FROM {$t} WHERE kind = %s ORDER BY name", $kind ) ) as $r ) {
 				if ( isset( $bands[ $r->name_key ] ) ) {
 					continue;

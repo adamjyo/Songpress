@@ -319,9 +319,9 @@ class Songpress_Persons {
 			return 0;
 		}
 		$ct = Songpress_Install::table( 'credits' );
-		$n  = (int) $wpdb->query( $wpdb->prepare( "UPDATE {$ct} SET name = %s WHERE LOWER(TRIM(name)) = %s", $new, strtolower( $old ) ) ); // phpcs:ignore WordPress.DB
+		$n  = (int) $wpdb->query( $wpdb->prepare( "UPDATE {$ct} SET name = %s WHERE role IN ('writer','performer','producer') AND LOWER(TRIM(name)) = %s", $new, strtolower( $old ) ) ); // phpcs:ignore WordPress.DB
 		if ( $ok !== strtolower( trim( $old ) ) ) {
-			$n += (int) $wpdb->query( $wpdb->prepare( "UPDATE {$ct} SET name = %s WHERE name = %s", $new, $old ) ); // phpcs:ignore WordPress.DB
+			$n += (int) $wpdb->query( $wpdb->prepare( "UPDATE {$ct} SET name = %s WHERE role IN ('writer','performer','producer') AND name = %s", $new, $old ) ); // phpcs:ignore WordPress.DB
 		}
 		if ( $user_id ) {
 			$n += (int) $wpdb->query( $wpdb->prepare( "UPDATE {$ct} SET name = %s WHERE user_id = %d AND name <> %s", $new, (int) $user_id, $new ) ); // phpcs:ignore WordPress.DB
