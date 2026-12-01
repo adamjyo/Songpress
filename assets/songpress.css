@@ -1636,6 +1636,8 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .spe-pill.is-on{opacity:1;font-weight:600;background:rgba(127,127,127,.18)}
 .sp-app .spe-top h2 .spe-nvtop{margin:0 8px;vertical-align:middle;font-size:13px;font-weight:600}
 .sp-app .spe-codes .spe-field{position:relative}
-.sp-app .spe-regp{position:absolute;right:10px;top:34px;display:flex;align-items:center}
-.sp-app .spe-regp input{width:18px;height:18px;accent-color:#f5a524;cursor:pointer}
-.sp-app .spe-codes .spe-field:has(.spe-regp)>input:not([type=hidden]){padding-right:38px}
+.sp-app .spe-codes .spe-field .spe-regp{position:absolute;right:12px;bottom:0;height:62px;display:flex;align-items:center;z-index:2}
+.sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-block;box-sizing:border-box;width:22px;height:22px;min-width:22px;min-height:22px;padding:0;margin:0;border:2px solid #f5a524;border-radius:6px;background:transparent;cursor:pointer;position:relative}
+.sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]:checked{background:#f5a524}
+.sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:1px;width:6px;height:11px;border:solid #1a1a1a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.sp-app .spe-codes .spe-field:has(.spe-regp)>input:not([type=hidden]){padding-right:46px}
