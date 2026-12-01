@@ -516,7 +516,8 @@ class Songpress_Editor {
 			if ( '' !== trim( $name ) && ! $seen ) {
 				$h .= '<option value="' . esc_attr( $name ) . '" selected>' . esc_html( $name ) . '</option>';
 			}
-			$h .= '<option value="__new">' . esc_html__( '+ Someone new…', 'songpress' ) . '</option></select>';
+			$newlab = 'publisher' === $kind ? __( '+ New publisher…', 'songpress' ) : ( 'label' === $kind ? __( '+ New label…', 'songpress' ) : __( '+ Someone new…', 'songpress' ) );
+			$h .= '<option value="__new">' . esc_html( $newlab ) . '</option></select>';
 			$h .= '<input class="spe-pickname" hidden name="' . esc_attr( $n ) . '[name]" value="' . esc_attr( $name ) . '" placeholder="' . esc_attr__( 'Name', 'songpress' ) . '"></span>';
 		} else {
 			$h .= '<input name="' . esc_attr( $n ) . '[name]" value="' . esc_attr( $name ) . '" placeholder="' . esc_attr__( 'Name', 'songpress' ) . '"></span>';
