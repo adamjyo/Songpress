@@ -776,6 +776,9 @@ class Songpress_Songs {
 				'user_id'  => ! empty( $r['user_id'] ) ? absint( $r['user_id'] ) : null,
 				'position' => $pos,
 			) );
+			if ( self::$auto_users && in_array( $role, array( 'publisher', 'label' ), true ) && class_exists( 'Songpress_Profiles' ) ) { // a company typed on a song joins the Publishers or Labels list, so it is offered next time
+				Songpress_Profiles::upsert( $role, $name, array( 'ipi' => $r['ipi'] ?? '' ) );
+			}
 		}
 		$after = self::credit_signature( self::credits( $song_id ) );
 		if ( $after !== $before ) {
