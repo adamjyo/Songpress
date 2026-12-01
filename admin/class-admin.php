@@ -1113,7 +1113,15 @@ class Songpress_Admin {
 		echo '<input type="hidden" name="action" value="songpress_profile_save"><input type="hidden" name="profile_id" value="' . (int) ( $p->id ?? 0 ) . '"><table class="form-table" role="presentation">';
 		$kind  = $p->kind ?? ( isset( $_GET['kind'] ) && in_array( $_GET['kind'], Songpress_Profiles::KINDS, true ) ? sanitize_key( $_GET['kind'] ) : 'person' );
 		$names = self::kind_names();
-		echo '<input type="hidden" name="kind" value="' . esc_attr( $kind ) . '">';
+		if ( $p && in_array( $kind, array( 'person', 'publisher', 'label' ), true ) ) { // entered under the wrong class? move it: a publisher is never a person
+			$sel = '';
+			foreach ( array( 'person' => __( 'Person (writer, performer, producer)', 'songpress' ), 'publisher' => __( 'Publisher', 'songpress' ), 'label' => __( 'Label', 'songpress' ) ) as $kk => $kl ) {
+				$sel .= '<option value="' . esc_attr( $kk ) . '"' . selected( $kind, $kk, false ) . '>' . esc_html( $kl ) . '</option>';
+			}
+			self::row( 'kind', __( 'Class', 'songpress' ), '<select name="kind">' . $sel . '</select>' );
+		} else {
+			echo '<input type="hidden" name="kind" value="' . esc_attr( $kind ) . '">';
+		}
 		self::row( 'name', __( 'Name', 'songpress' ), '<input class="regular-text" name="name" value="' . esc_attr( $p->name ?? '' ) . '" required' . ( 'person' !== $kind ? Songpress_Names::attrs( $kind, (int) ( $p->id ?? 0 ) ) : '' ) . '>' . ( 'person' !== $kind ? Songpress_Names::script() : '' ) );
 		self::row( 'aliases', __( 'Also known as', 'songpress' ), '<input class="regular-text" name="aliases" value="' . esc_attr( $p->aliases ?? '' ) . '" placeholder="' . esc_attr__( 'Other spellings, separated by commas', 'songpress' ) . '">' );
 		self::row( 'photo', __( 'Photo', 'songpress' ), ( 'person' === $kind && $p ? Songpress_Profiles::avatar_tool( (object) array( 'display_name' => $p->name ), $p->name, true ) . '<p class="sp-help">' . esc_html__( 'Or upload a picture as it is:', 'songpress' ) . '</p>' : '' ) . Songpress_Media::picker( 'photo', __( 'Choose a photo', 'songpress' ), 'image', (int) ( $p->photo_id ?? 0 ), (string) ( $p->photo_url ?? '' ) ) );
@@ -1179,6 +1187,9 @@ class Songpress_Admin {
 		// a form save replaces every field, so write directly; the photo keeps its old value unless changed or removed
 		$old   = $id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id = %d", $id ) ) : null;
 		$photo = absint( $in['photo_id'] ?? 0 );
+		if ( $old && $old->kind !== $kind && ( ! in_array( $old->kind, array( 'person', 'publisher', 'label' ), true ) || ! in_array( $kind, array( 'person', 'publisher', 'label' ), true ) || $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE kind = %s AND name_key = %s AND id <> %d", $kind, Songpress_Profiles::key( $name ), $id ) ) ) ) {
+			$kind = $old->kind; // only person, publisher and label can swap, and not onto a name that already exists there
+		}
 		$row   = array(
 			'kind'       => $kind,
 			'name'       => $name,
