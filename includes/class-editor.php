@@ -408,34 +408,53 @@ class Songpress_Editor {
 	/** The publishing numbers, always listed, empty or not. A second value of the same kind gets its own field labelled "Alt". */
 	private static function code_fields( $existing, $root, $song = null ) {
 		$prog = ( $song && Songpress_Caps::can( 'registrations' ) ) ? Songpress_Registrations::progress_of( (int) $song->family_id ) : null;
-		$shown = array( 'iswc' => 'ISWC', 'ascap' => 'ASCAP', 'bmi' => 'BMI', 'mlc' => 'MLC', 'ccli' => 'CCLI', 'copyright' => __( 'Copyright no.', 'songpress' ), 'ascap_date' => __( 'ASCAP registration date', 'songpress' ), 'mlc_date' => __( 'MLC registration date', 'songpress' ), 'ccli_date' => __( 'CCLI registration date', 'songpress' ) );
+		$labels = array(
+			'ascap' => 'ASCAP', 'iswc' => 'ISWC', 'bmi' => 'BMI', 'mlc' => 'MLC', 'ccli' => 'CCLI', 'copyright' => __( 'Copyright no.', 'songpress' ),
+			'ascap_date' => __( 'ASCAP date', 'songpress' ), 'mlc_date' => __( 'MLC date', 'songpress' ), 'ccli_date' => __( 'CCLI date', 'songpress' ),
+		);
+		// two rows of six: the numbers, then the registration dates under their own registry (blanks keep the columns lined up)
+		$slots = array( 'ascap', 'iswc', 'bmi', 'mlc', 'ccli', 'copyright', 'ascap_date', '_', '_', 'mlc_date', 'ccli_date', 'copyright_date' );
+		$later = array();
 		if ( ! $root ) { // these belong to one recording or release, so only a version has them
-			$shown['distrokid'] = 'DistroKid';
-			$shown['upc']       = 'UPC';
+			$later = array( 'distrokid' => 'DistroKid', 'upc' => 'UPC' );
 		}
 		$by = array();
 		foreach ( $existing as $c ) {
 			$by[ strtolower( (string) $c->kind ) ][] = (string) $c->value;
 		}
-		$fields = array();
-		foreach ( $shown as $k => $label ) {
+		$o       = '<div class="spe-codes">';
+		$i       = 0;
+		$seenreg = array();
+		$alts    = array();
+		$field   = function ( $k, $label, $v ) use ( &$o, &$i, &$seenreg, $root, $prog ) {
+			$date = '_date' === substr( $k, -5 ) && ( '' === $v || preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) );
+			$o   .= '<label class="spe-field' . ( ! $root && in_array( $k, array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . esc_html( $label ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $k ) . '"><input' . ( $date ? ' type="date"' : '' ) . ' name="codes[' . $i . '][value]" value="' . esc_attr( $v ) . '">' . ( null !== $prog && isset( Songpress_Registrations::SOCIETIES[ $k ] ) && ! isset( $seenreg[ $k ] ) ? self::reg_box( $k, ! empty( $prog[ $k ] ) ) : '' ) . '</label>';
+			$seenreg[ $k ] = true;
+			++$i;
+		};
+		foreach ( $slots as $k ) {
+			if ( '_' === $k ) {
+				$o .= '<span class="spe-blank" aria-hidden="true"></span>';
+			} elseif ( 'copyright_date' === $k ) {
+				$o .= self::input( 'copyright_date', __( 'Copyright date', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"', '' );
+			} else {
+				$vals = $by[ $k ] ?? array( '' );
+				$field( $k, $labels[ $k ], (string) $vals[0] );
+				foreach ( array_slice( $vals, 1 ) as $n => $v ) {
+					$alts[] = array( $k, $labels[ $k ] . ' Alt' . ( $n > 0 ? ' ' . ( $n + 2 ) : '' ), (string) $v );
+				}
+				unset( $by[ $k ] );
+			}
+		}
+		foreach ( $alts as $a ) {
+			$field( $a[0], $a[1], $a[2] );
+		}
+		foreach ( $later as $k => $label ) {
 			$vals = $by[ $k ] ?? array( '' );
 			foreach ( $vals as $n => $v ) {
-				$fields[] = array( $k, 0 === $n ? $label : $label . ' Alt' . ( $n > 1 ? ' ' . $n : '' ), $v );
+				$field( $k, 0 === $n ? $label : $label . ' Alt' . ( $n > 1 ? ' ' . $n : '' ), (string) $v );
 			}
 			unset( $by[ $k ] );
-		}
-		$o = '<div class="spe-codes">';
-		$i = 0;
-		$seenreg = array();
-		foreach ( $fields as $f ) {
-			$o .= '<label class="spe-field' . ( ! $root && in_array( $f[0], array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . esc_html( $f[1] ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $f[0] ) . '"><input' . ( '_date' === substr( $f[0], -5 ) && ( '' === $f[2] || preg_match( '/^\d{4}-\d{2}-\d{2}$/', $f[2] ) ) ? ' type="date"' : '' ) . ' name="codes[' . $i . '][value]" value="' . esc_attr( $f[2] ) . '">' . ( null !== $prog && isset( Songpress_Registrations::SOCIETIES[ $f[0] ] ) && ! isset( $seenreg[ $f[0] ] ) ? self::reg_box( $f[0], ! empty( $prog[ $f[0] ] ) ) : '' ) . '</label>';
-			$seenreg[ $f[0] ] = true;
-			if ( 'copyright' === $f[0] && ! isset( $did_cd ) ) { // the copyright date sits to the right of the copyright number
-				$did_cd = true;
-				$o     .= self::input( 'copyright_date', __( 'Copyright date', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"', '' );
-			}
-			++$i;
 		}
 		$o .= '</div>';
 		if ( ! $root ) {

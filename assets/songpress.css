@@ -1641,3 +1641,7 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]:checked{background:#f5a524}
 .sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:1px;width:6px;height:11px;border:solid #1a1a1a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .sp-app .spe-codes .spe-field:has(.spe-regp)>input:not([type=hidden]){padding-right:46px}
+.spe-codes{grid-template-columns:repeat(6,minmax(0,1fr))}
+.spe-codes .spe-blank{display:block}
+@media (max-width:1100px){.spe-codes{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){.spe-codes{grid-template-columns:repeat(2,minmax(0,1fr))}.spe-codes .spe-blank{display:none}}
