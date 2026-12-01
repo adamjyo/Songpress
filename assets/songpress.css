@@ -1637,10 +1637,13 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .sp-app .spe-top h2 .spe-nvtop{margin:0 8px;vertical-align:middle;font-size:13px;font-weight:600}
 .sp-app .spe-codes .spe-field{position:relative}
 .sp-app .spe-codes .spe-field .spe-regp{display:inline-flex;vertical-align:middle;margin-left:8px;position:static;height:auto}
-.sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-block;box-sizing:border-box;width:18px;height:18px;min-width:18px;min-height:18px;padding:0;margin:0;border:2px solid #f5a524;border-radius:6px;background:transparent;cursor:pointer;position:relative}
+.sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-block;box-sizing:border-box;width:18px;height:18px;min-width:18px;min-height:18px;padding:0;margin:0;border:2px solid #8a8f98;border-radius:6px;background:transparent;cursor:pointer;position:relative}
 .sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]:checked{background:#f5a524}
 .sp-app .spe-codes .spe-field .spe-regp input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #1a1a1a;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
 .spe-codes{grid-template-columns:repeat(6,minmax(0,1fr))}
 .spe-codes .spe-blank{display:block}
 @media (max-width:1100px){.spe-codes{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:700px){.spe-codes{grid-template-columns:repeat(2,minmax(0,1fr))}.spe-codes .spe-blank{display:none}}
+
+.sp-app .spe-codes .spe-field.has-val .spe-regp input[type=checkbox]{border-color:#2fb865;background:#2fb865}
+.sp-app .spe-codes .spe-field.has-val .spe-regp input[type=checkbox]::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #0b2415;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}

@@ -428,7 +428,7 @@ class Songpress_Editor {
 		$alts    = array();
 		$field   = function ( $k, $label, $v ) use ( &$o, &$i, &$seenreg, $root, $prog ) {
 			$date = '_date' === substr( $k, -5 ) && ( '' === $v || preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) );
-			$o   .= '<label class="spe-field' . ( ! $root && in_array( $k, array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . esc_html( $label ) . ( null !== $prog && isset( Songpress_Registrations::SOCIETIES[ $k ] ) && ! isset( $seenreg[ $k ] ) ? self::reg_box( $k, ! empty( $prog[ $k ] ) ) : '' ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $k ) . '"><input' . ( $date ? ' type="date"' : '' ) . ' name="codes[' . $i . '][value]" value="' . esc_attr( $v ) . '"></label>';
+			$o   .= '<label class="spe-field' . ( '' !== trim( $v ) ? ' has-val' : '' ) . ( ! $root && in_array( $k, array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . esc_html( $label ) . ( null !== $prog && isset( Songpress_Registrations::SOCIETIES[ $k ] ) && ! isset( $seenreg[ $k ] ) ? self::reg_box( $k, ! empty( $prog[ $k ] ) ) : '' ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $k ) . '"><input' . ( $date ? ' type="date"' : '' ) . ' name="codes[' . $i . '][value]" value="' . esc_attr( $v ) . '"></label>';
 			$seenreg[ $k ] = true;
 			++$i;
 		};
@@ -457,6 +457,9 @@ class Songpress_Editor {
 			unset( $by[ $k ] );
 		}
 		$o .= '</div>';
+		if ( null !== $prog ) { // a number in the field turns its tick green
+			$o .= '<script>(function(){if(window.spRegTick)return;window.spRegTick=1;document.addEventListener("input",function(e){var t=e.target,l=t.closest&&t.closest(".spe-codes .spe-field");if(l&&t.matches("input[name$=\"[value]\"]")){l.classList.toggle("has-val",t.value.trim()!=="");}});})();</script>';
+		}
 		if ( ! $root ) {
 			unset( $by['isrc'] ); // on a version the ISRC is entered under Release (isrc_fields), so it is not repeated here
 		}
