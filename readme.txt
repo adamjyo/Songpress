@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.184
+Stable tag: 0.72.185
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.185 =
+* New work: a Serial number box (for editors), empty for the next number or your own, like 0300 or 0012-04.
 
 = 0.72.184 =
 * New App screen, next to Stats: who does what in the app. Per-person plays, ratings, favorites, playlists, shares and edits; which songs are played and by whom; ratings, playlists, shares, edits and latest activity, for 7, 30, 90 days or all time. The phone-app panel and top-rated list no longer sit at the bottom of Stats.

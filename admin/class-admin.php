@@ -633,6 +633,13 @@ class Songpress_Admin {
 			if ( is_wp_error( $id ) ) {
 				self::back( 'songpress-song', array( 'err' => rawurlencode( $id->get_error_message() ) ) );
 			}
+			$want = isset( $_POST['new_serial'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['new_serial'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- checked above
+			if ( '' !== $want && Songpress_Caps::can( 'edit_any' ) ) {
+				$set = Songpress_Songs::set_serial( $id, $want );
+				if ( is_wp_error( $set ) ) { // the work is saved with the next free number; say why the typed one was not used
+					self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $set->get_error_message() ) ) );
+				}
+			}
 		}
 		$rows    = array();
 		$unknown = array();
