@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.194
+Stable tag: 0.72.195
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.195 =
+* Work editor: the even split for writers and publishers now follows every change (adding a row, picking or changing any name, removing a row), not just the first.
 
 = 0.72.194 =
 * Work editor: removing a writer or publisher now re-splits the shares for the people left.
