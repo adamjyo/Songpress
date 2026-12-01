@@ -1652,3 +1652,8 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .spe-dclr:hover{opacity:1;background:rgba(128,128,128,.2)}
 .spe-dwrap.has-date input{padding-right:64px}
 .spe-calf{display:flex;gap:6px;flex-wrap:wrap}
+
+.sp-app .spe-schedtick{display:inline-flex;vertical-align:middle;margin-left:8px}
+.sp-app .spe-schedtick input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-block;box-sizing:border-box;width:18px;height:18px;min-width:18px;min-height:18px;padding:0;margin:0;border:2px solid #8a8f98;border-radius:6px;background:transparent;cursor:pointer;position:relative}
+.sp-app .spe-schedtick input[type=checkbox]:checked{border-color:#f5a524}
+.sp-app .spe-schedtick input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #f5a524;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}

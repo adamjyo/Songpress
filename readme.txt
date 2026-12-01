@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.210
+Stable tag: 0.72.211
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+= 0.72.211 =
+* The Scheduled checkbox now sits beside the Release date label, styled like the registration ticks (grey, gold when checked).
+
 
 = 0.72.210 =
 * Date boxes: the calendar and × now attach even when the date script loads before the form (it also watches for fields added later).
