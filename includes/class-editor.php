@@ -161,7 +161,6 @@ class Songpress_Editor {
 			$o .= '</datalist>';
 		}
 		$o .= self::input( 'writing_date', __( 'Written on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"', 'adv' );
-		$o .= self::input( 'copyright_date', __( 'Copyright date', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"', 'adv' );
 		$o .= '<label class="spe-field wide adv"><span>' . esc_html__( 'Other titles', 'songpress' ) . '</span><textarea name="alt_titles" rows="2">' . esc_textarea( self::f( $song, 'alt_titles' ) ) . '</textarea></label>';
 		$o .= '</div>';
 		if ( ! $song ) {
@@ -432,6 +431,10 @@ class Songpress_Editor {
 		foreach ( $fields as $f ) {
 			$o .= '<label class="spe-field' . ( ! $root && in_array( $f[0], array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . esc_html( $f[1] ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $f[0] ) . '"><input name="codes[' . $i . '][value]" value="' . esc_attr( $f[2] ) . '">' . ( null !== $prog && isset( Songpress_Registrations::SOCIETIES[ $f[0] ] ) && ! isset( $seenreg[ $f[0] ] ) ? self::reg_box( $f[0], ! empty( $prog[ $f[0] ] ) ) : '' ) . '</label>';
 			$seenreg[ $f[0] ] = true;
+			if ( 'copyright' === $f[0] && ! isset( $did_cd ) ) { // the copyright date sits to the right of the copyright number
+				$did_cd = true;
+				$o     .= self::input( 'copyright_date', __( 'Copyright date', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"', '' );
+			}
 			++$i;
 		}
 		$o .= '</div>';
