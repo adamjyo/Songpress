@@ -31,6 +31,7 @@ function sanitize_title( $s ) { return trim( preg_replace( '/[^a-z0-9]+/', '-', 
 function home_url( $p = '' ) { return 'https://site.test' . $p; }
 function get_bloginfo( $k = '' ) { return 'Test Site'; }
 
+if ( ! defined( 'ARRAY_N' ) ) { define( 'ARRAY_N', 'ARRAY_N' ); }
 class FakeWpdb {
 	public $prefix = 'wp_', $insert_id = 0; public $pdo;
 	function __construct() {
@@ -77,8 +78,10 @@ class FakeWpdb {
 	function esc_like( $s ) { return $s; }
 	function get_var( $sql ) { if ( false !== strpos( $sql, 'GET_LOCK' ) ) { return 1; } $r = $this->pdo->query( $sql )->fetchColumn(); return false === $r ? null : $r; }
 	function get_row( $sql, $out = 'OBJECT' ) { return $this->pdo->query( $sql )->fetch( 'ARRAY_A' === $out ? PDO::FETCH_ASSOC : PDO::FETCH_OBJ ) ?: null; }
-	function get_col( $sql ) { return $this->pdo->query( $sql )->fetchAll( PDO::FETCH_COLUMN ); }
-	function get_results( $sql ) { return $this->pdo->query( $sql )->fetchAll( PDO::FETCH_OBJ ); }
+	public $last_error = '';
+	function flush() {}
+	function get_col( $sql, $x = 0 ) { if ( preg_match( '/^SHOW COLUMNS FROM (\w+)/', $sql, $m ) ) { return array_column( $this->pdo->query( 'PRAGMA table_info(' . $m[1] . ')' )->fetchAll( PDO::FETCH_ASSOC ), 'name' ); } return $this->pdo->query( $sql )->fetchAll( PDO::FETCH_COLUMN ); }
+	function get_results( $sql, $out = 'OBJECT' ) { return $this->pdo->query( $sql )->fetchAll( 'ARRAY_N' === $out ? PDO::FETCH_NUM : PDO::FETCH_OBJ ); }
 	function query( $sql ) { if ( false !== strpos( $sql, 'RELEASE_LOCK' ) ) { return 1; } return $this->pdo->exec( $sql ); }
 	function insert( $t, $d ) { $k = array_keys( $d ); $st = $this->pdo->prepare( "INSERT INTO $t (" . implode( ',', $k ) . ') VALUES (' . implode( ',', array_fill( 0, count( $k ), '?' ) ) . ')' ); $st->execute( array_values( $d ) ); $this->insert_id = (int) $this->pdo->lastInsertId(); return 1; }
 	function update( $t, $d, $w ) { $set = implode( ',', array_map( function ( $k ) { return "$k=?"; }, array_keys( $d ) ) ); $wh = implode( ' AND ', array_map( function ( $k ) { return "$k=?"; }, array_keys( $w ) ) ); $st = $this->pdo->prepare( "UPDATE $t SET $set WHERE $wh" ); $st->execute( array_merge( array_values( $d ), array_values( $w ) ) ); return $st->rowCount(); }

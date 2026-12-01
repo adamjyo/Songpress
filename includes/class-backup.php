@@ -53,24 +53,22 @@ class Songpress_Backup {
 		return array_values( array_diff( Songpress_Install::table_names(), self::SKIP ) );
 	}
 
-	/** Take a snapshot. Returns the file name, or '' if it could not be written. */
+	/** Rows read and written at a time. A snapshot never holds more than this in memory, however big the tables are. */
+	const CHUNK = 400;
+
+	/**
+	 * Take a snapshot. Returns the file name, or '' if it could not be written.
+	 * Written as it is read, a table in slices (one JSON line each) straight into the compressed file, so a large catalog
+	 * cannot run the server out of memory. Line 1 is the header; then per table a { t, cols } line and { t, rows } lines.
+	 */
 	public static function snapshot( $reason ) {
 		global $wpdb;
 		$dir = self::dir();
-		if ( '' === $dir || ! function_exists( 'gzencode' ) ) {
+		if ( '' === $dir || ! function_exists( 'gzopen' ) ) {
 			return '';
 		}
-		$data   = array( 'v' => 1, 'plugin' => SONGPRESS_VERSION, 'db' => SONGPRESS_DB_VERSION, 'created' => gmdate( 'Y-m-d H:i:s' ), 'reason' => (string) $reason, 'tables' => array() );
-		$counts = array();
-		foreach ( self::tables() as $t ) {
-			$rows = $wpdb->get_results( 'SELECT * FROM ' . Songpress_Install::table( $t ) ); // phpcs:ignore WordPress.DB
-			$cols = $rows ? array_keys( (array) $rows[0] ) : array();
-			$vals = array();
-			foreach ( $rows as $r ) {
-				$vals[] = array_values( (array) $r );
-			}
-			$data['tables'][ $t ] = array( 'cols' => $cols, 'rows' => $vals );
-			$counts[ $t ]         = count( $vals );
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		}
 		$slug = substr( trim( preg_replace( '/[^a-z0-9]+/', '-', strtolower( (string) $reason ) ), '-' ), 0, 40 );
 		$name = 'backup-' . gmdate( 'Ymd-His' ) . ( '' !== $slug ? '-' . $slug : '' ) . '.json.gz';
@@ -79,12 +77,71 @@ class Songpress_Backup {
 		while ( file_exists( $dir . '/' . $name ) ) {
 			$name = str_replace( '.json.gz', '-' . $n++ . '.json.gz', $base );
 		}
-		if ( false === file_put_contents( $dir . '/' . $name, gzencode( wp_json_encode( $data ), 6 ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$tmp = $dir . '/' . $name . '.part';
+		$gz  = gzopen( $tmp, 'wb6' );
+		if ( ! $gz ) {
 			return '';
 		}
-		file_put_contents( $dir . '/' . $name . '.meta', wp_json_encode( array( 'created' => $data['created'], 'reason' => (string) $reason, 'plugin' => SONGPRESS_VERSION, 'db' => SONGPRESS_DB_VERSION, 'counts' => $counts ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$created = gmdate( 'Y-m-d H:i:s' );
+		gzwrite( $gz, wp_json_encode( array( 'fmt' => 2, 'v' => 1, 'plugin' => SONGPRESS_VERSION, 'db' => SONGPRESS_DB_VERSION, 'created' => $created, 'reason' => (string) $reason ) ) . "\n" );
+		$counts = array();
+		$ok     = true;
+		foreach ( self::tables() as $t ) {
+			$tn   = Songpress_Install::table( $t );
+			$cols = $wpdb->get_col( "SHOW COLUMNS FROM {$tn}", 0 ); // phpcs:ignore WordPress.DB
+			if ( ! $cols ) {
+				$counts[ $t ] = 0;
+				continue;
+			}
+			gzwrite( $gz, wp_json_encode( array( 't' => $t, 'cols' => $cols ) ) . "\n" );
+			$order  = in_array( 'id', $cols, true ) ? 'id' : $cols[0];
+			$offset = 0;
+			$count  = 0;
+			while ( true ) {
+				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tn} ORDER BY {$order} LIMIT %d OFFSET %d", self::CHUNK, $offset ), ARRAY_N ); // phpcs:ignore WordPress.DB
+				if ( '' !== (string) $wpdb->last_error ) {
+					$ok = false;
+					break 2;
+				}
+				if ( ! $rows ) {
+					break;
+				}
+				gzwrite( $gz, wp_json_encode( array( 't' => $t, 'rows' => $rows ) ) . "\n" );
+				$count  += count( $rows );
+				$offset += self::CHUNK;
+				$done    = count( $rows ) < self::CHUNK;
+				unset( $rows );
+				$wpdb->flush();
+				if ( $done ) {
+					break;
+				}
+			}
+			$counts[ $t ] = $count;
+		}
+		gzclose( $gz );
+		if ( ! $ok || ! @rename( $tmp, $dir . '/' . $name ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+			@unlink( $tmp ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+			return '';
+		}
+		file_put_contents( $dir . '/' . $name . '.meta', wp_json_encode( array( 'created' => $created, 'reason' => (string) $reason, 'plugin' => SONGPRESS_VERSION, 'db' => SONGPRESS_DB_VERSION, 'counts' => $counts ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
 		self::prune();
 		return $name;
+	}
+
+	/** One whole line from a compressed file (lines can be longer than one read), or false at the end. */
+	private static function read_line( $gz ) {
+		$line = '';
+		while ( ! gzeof( $gz ) ) {
+			$part = gzgets( $gz, 65536 );
+			if ( false === $part ) {
+				break;
+			}
+			$line .= $part;
+			if ( "\n" === substr( $part, -1 ) ) {
+				break;
+			}
+		}
+		return '' === $line ? false : $line;
 	}
 
 	/** Pure: file names, newest first, that fall outside the newest $keep. */
@@ -132,38 +189,68 @@ class Songpress_Backup {
 		return $out;
 	}
 
-	/** Put a backup back. Returns array( ok, message ). Takes a snapshot of the present first. */
+	/** Put a backup back. Returns array( ok, message ). Takes a snapshot of the present first. Reads the file a line at a time. */
 	public static function restore( $file ) {
 		global $wpdb;
 		$dir = self::dir();
-		if ( ! self::valid_name( $file ) || '' === $dir || ! is_file( $dir . '/' . $file ) ) {
+		if ( ! self::valid_name( $file ) || '' === $dir || ! is_file( $dir . '/' . $file ) || ! function_exists( 'gzopen' ) ) {
 			return array( false, __( 'That backup was not found.', 'songpress' ) );
 		}
-		$raw  = function_exists( 'gzdecode' ) ? gzdecode( (string) file_get_contents( $dir . '/' . $file ) ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions
-		$data = $raw ? json_decode( $raw, true ) : null;
-		if ( ! is_array( $data ) || empty( $data['tables'] ) ) {
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		}
+		$gz   = gzopen( $dir . '/' . $file, 'rb' );
+		$line = $gz ? self::read_line( $gz ) : false;
+		$head = false === $line ? null : json_decode( $line, true );
+		if ( ! is_array( $head ) ) {
 			return array( false, __( 'That backup could not be read.', 'songpress' ) );
 		}
-		if ( (string) ( $data['db'] ?? '' ) !== (string) SONGPRESS_DB_VERSION ) {
-			return array( false, sprintf( /* translators: 1: backup database version, 2: this site's */ __( 'That backup was made on database version %1$s and this site is on %2$s, so it cannot be put back safely.', 'songpress' ), (string) ( $data['db'] ?? '?' ), SONGPRESS_DB_VERSION ) );
+		$old = empty( $head['fmt'] ); // the first kind of backup was one JSON document on one line
+		if ( $old && empty( $head['tables'] ) ) {
+			gzclose( $gz );
+			return array( false, __( 'That backup could not be read.', 'songpress' ) );
+		}
+		if ( (string) ( $head['db'] ?? '' ) !== (string) SONGPRESS_DB_VERSION ) {
+			gzclose( $gz );
+			return array( false, sprintf( /* translators: 1: backup database version, 2: this site's */ __( 'That backup was made on database version %1$s and this site is on %2$s, so it cannot be put back safely.', 'songpress' ), (string) ( $head['db'] ?? '?' ), (string) SONGPRESS_DB_VERSION ) );
 		}
 		$safe = self::snapshot( 'before restoring ' . $file );
 		if ( '' === $safe ) {
+			gzclose( $gz );
 			return array( false, __( 'Could not save how things are now first, so nothing was changed.', 'songpress' ) );
 		}
-		$n = 0;
-		foreach ( self::tables() as $t ) {
-			if ( ! isset( $data['tables'][ $t ] ) ) {
-				continue;
+		$known = self::tables();
+		$n     = 0;
+		if ( $old ) {
+			foreach ( $known as $t ) {
+				if ( ! isset( $head['tables'][ $t ] ) ) {
+					continue;
+				}
+				$tn = Songpress_Install::table( $t );
+				$wpdb->query( "DELETE FROM {$tn}" ); // phpcs:ignore WordPress.DB
+				if ( $head['tables'][ $t ]['cols'] && $head['tables'][ $t ]['rows'] ) {
+					$n += self::insert_rows( $tn, $head['tables'][ $t ]['cols'], $head['tables'][ $t ]['rows'] );
+				}
 			}
-			$tn = Songpress_Install::table( $t );
-			$wpdb->query( "DELETE FROM {$tn}" ); // phpcs:ignore WordPress.DB
-			$cols = $data['tables'][ $t ]['cols'];
-			$rows = $data['tables'][ $t ]['rows'];
-			if ( $cols && $rows ) {
-				$n += self::insert_rows( $tn, $cols, $rows );
+		} else {
+			$cols = array();
+			$cur  = '';
+			while ( false !== ( $line = self::read_line( $gz ) ) ) {
+				$o = json_decode( $line, true );
+				if ( ! is_array( $o ) || empty( $o['t'] ) || ! in_array( $o['t'], $known, true ) ) {
+					continue;
+				}
+				$tn = Songpress_Install::table( $o['t'] );
+				if ( isset( $o['cols'] ) ) { // a table starts: clear it, then its rows follow
+					$cur  = $o['t'];
+					$cols = (array) $o['cols'];
+					$wpdb->query( "DELETE FROM {$tn}" ); // phpcs:ignore WordPress.DB
+				} elseif ( isset( $o['rows'] ) && $o['t'] === $cur && $cols ) {
+					$n += self::insert_rows( $tn, $cols, $o['rows'] );
+				}
 			}
 		}
+		gzclose( $gz );
 		Songpress_Audit::log( 'other', 'Restored a backup', $file, array( 'rows' => $n, 'saved_first' => $safe ) );
 		return array( true, sprintf( /* translators: 1: rows, 2: backup taken first */ __( 'Restored %1$d rows. How things were just before is saved as %2$s.', 'songpress' ), $n, $safe ) );
 	}
