@@ -203,6 +203,29 @@ class Songpress_Registrations {
 		}
 	}
 
+	/** Turn "in progress" on or off for one registry from the work editor, keeping its start day, reference and note. */
+	public static function set_progress( $family_id, $key, $on ) {
+		global $wpdb;
+		if ( ! isset( self::SOCIETIES[ $key ] ) || ! $family_id ) {
+			return;
+		}
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t() . ' WHERE family_id = %d AND society = %s', (int) $family_id, $key ) ); // phpcs:ignore WordPress.DB
+		if ( (bool) ( $row->in_progress ?? 0 ) === (bool) $on ) {
+			return;
+		}
+		self::mark( $family_id, $key, $on, $on ? ( $row->started_on ?? '' ) : '', $row->reference ?? '', $row->note ?? '' );
+	}
+
+	/** Which registries are marked in progress for a work's family: key => true. */
+	public static function progress_of( $family_id ) {
+		global $wpdb;
+		$out = array();
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT society FROM ' . self::t() . ' WHERE family_id = %d AND in_progress = 1', (int) $family_id ) ) as $r ) { // phpcs:ignore WordPress.DB
+			$out[ $r->society ] = true;
+		}
+		return $out;
+	}
+
 	/* ---------- import ---------- */
 
 	/** The old catalog's gold ("in progress") chips. Dates were not kept, so they start undated. */

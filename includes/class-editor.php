@@ -196,7 +196,7 @@ class Songpress_Editor {
 
 		/* Publishing: the numbers, then who publishes and who releases it. Shared by every version except the ISRC. */
 		$o .= '<section class="spe-panel simple" data-panel="publishing"><h3>' . esc_html__( 'Publishing', 'songpress' ) . '</h3>';
-		$o .= self::code_fields( $song ? Songpress_Songs::identifiers( $id ) : array(), $root );
+		$o .= self::code_fields( $song ? Songpress_Songs::identifiers( $id ) : array(), $root, $song );
 		$o .= self::credit_group( 'publisher', __( 'Publishers', 'songpress' ), __( 'Add publisher', 'songpress' ), $by_role['publisher'], 1, false, true, true );
 		$o .= '</section>';
 
@@ -400,8 +400,15 @@ class Songpress_Editor {
 		return $o;
 	}
 
+	/** The "registration in progress" tick beside a publishing number: it turns that registry's tag gold in the Works list. */
+	private static function reg_box( $key, $on ) {
+		$t = __( 'Registration in progress', 'songpress' );
+		return '<span class="spe-regp" title="' . esc_attr( $t ) . '"><input type="hidden" name="reg_seen[' . esc_attr( $key ) . ']" value="1"><input type="checkbox" name="reg_prog[' . esc_attr( $key ) . ']" value="1" aria-label="' . esc_attr( $t ) . '"' . ( $on ? ' checked' : '' ) . '></span>';
+	}
+
 	/** The publishing numbers, always listed, empty or not. A second value of the same kind gets its own field labelled "Alt". */
-	private static function code_fields( $existing, $root ) {
+	private static function code_fields( $existing, $root, $song = null ) {
+		$prog = ( $song && Songpress_Caps::can( 'registrations' ) ) ? Songpress_Registrations::progress_of( (int) $song->family_id ) : null;
 		$shown = array( 'iswc' => 'ISWC', 'ascap' => 'ASCAP', 'bmi' => 'BMI', 'mlc' => 'MLC', 'ccli' => 'CCLI', 'copyright' => __( 'Copyright no.', 'songpress' ), 'work_id' => __( 'Work ID', 'songpress' ) );
 		if ( ! $root ) { // these belong to one recording or release, so only a version has them
 			$shown['distrokid'] = 'DistroKid';
@@ -421,8 +428,10 @@ class Songpress_Editor {
 		}
 		$o = '<div class="spe-codes">';
 		$i = 0;
+		$seenreg = array();
 		foreach ( $fields as $f ) {
-			$o .= '<label class="spe-field' . ( ! $root && in_array( $f[0], array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . esc_html( $f[1] ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $f[0] ) . '"><input name="codes[' . $i . '][value]" value="' . esc_attr( $f[2] ) . '"></label>';
+			$o .= '<label class="spe-field' . ( ! $root && in_array( $f[0], array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . esc_html( $f[1] ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $f[0] ) . '"><input name="codes[' . $i . '][value]" value="' . esc_attr( $f[2] ) . '">' . ( null !== $prog && isset( Songpress_Registrations::SOCIETIES[ $f[0] ] ) && ! isset( $seenreg[ $f[0] ] ) ? self::reg_box( $f[0], ! empty( $prog[ $f[0] ] ) ) : '' ) . '</label>';
+			$seenreg[ $f[0] ] = true;
 			++$i;
 		}
 		$o .= '</div>';

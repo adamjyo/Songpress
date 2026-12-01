@@ -441,6 +441,11 @@ check( 'ISWC is green because the work has the code', Songpress_Registrations::s
 check( 'MLC is gold from the old chip, undated', array( Songpress_Registrations::status( $rw, 'mlc', $now )['state'], Songpress_Registrations::status( $rw, 'mlc', $now )['days'] ), array( 'gold', null ) );
 check( 'BMI is red', Songpress_Registrations::status( $rw, 'bmi', $now )['state'], 'red' );
 Songpress_Registrations::mark( $rw->family_id, 'bmi', true, '2026-01-01', 'REF-9', 'sent form' );
+Songpress_Registrations::set_progress( $rw->family_id, 'bmi', false );
+check( 'editor tick turns a registry off, keeping its note', array( isset( Songpress_Registrations::progress_of( $rw->family_id )['bmi'] ), (string) $wpdb->get_var( "SELECT note FROM wp_songpress_registrations WHERE family_id = " . (int) $rw->family_id . " AND society = 'bmi'" ) ), array( false, 'sent form' ) );
+Songpress_Registrations::set_progress( $rw->family_id, 'bmi', true );
+check( 'editor tick turns it back on', isset( Songpress_Registrations::progress_of( $rw->family_id )['bmi'] ), true );
+Songpress_Registrations::mark( $rw->family_id, 'bmi', true, '2026-01-01', 'REF-9', 'sent form' );
 $rw2 = null;
 foreach ( Songpress_Registrations::works() as $w ) { if ( $w->family_id === 1 ) { $rw2 = $w; } }
 $b = Songpress_Registrations::status( $rw2, 'bmi', $now );

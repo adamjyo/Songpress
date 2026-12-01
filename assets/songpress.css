@@ -1635,3 +1635,7 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .spe-pill{padding:5px 12px;border:1px solid currentColor;border-radius:999px;font-size:13px;text-decoration:none;opacity:.7;white-space:nowrap}
 .spe-pill.is-on{opacity:1;font-weight:600;background:rgba(127,127,127,.18)}
 .sp-app .spe-top h2 .spe-nvtop{margin:0 8px;vertical-align:middle;font-size:13px;font-weight:600}
+.sp-app .spe-codes .spe-field{position:relative}
+.sp-app .spe-regp{position:absolute;right:10px;top:34px;display:flex;align-items:center}
+.sp-app .spe-regp input{width:18px;height:18px;accent-color:#f5a524;cursor:pointer}
+.sp-app .spe-codes .spe-field:has(.spe-regp)>input:not([type=hidden]){padding-right:38px}

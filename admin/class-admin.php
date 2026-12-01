@@ -682,6 +682,13 @@ class Songpress_Admin {
 		$ver     = (int) ( Songpress_Songs::get( $id )->version_no ?? 0 );
 		$codes   = isset( $_POST['codes'] ) && is_array( $_POST['codes'] ) ? array_values( array_filter( wp_unslash( $_POST['codes'] ), 'is_array' ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized in replace_identifiers().
 		$dropped = Songpress_Songs::replace_identifiers( $id, $codes, $ver );
+		if ( ! empty( $_POST['reg_seen'] ) && is_array( $_POST['reg_seen'] ) && Songpress_Caps::can( 'registrations' ) ) { // the "in progress" ticks beside the publishing numbers
+			$fam = (int) ( Songpress_Songs::get( $id )->family_id ?? 0 );
+			foreach ( array_keys( wp_unslash( $_POST['reg_seen'] ) ) as $rk ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+				$rk = sanitize_key( $rk );
+				Songpress_Registrations::set_progress( $fam, $rk, ! empty( $_POST['reg_prog'][ $rk ] ) );
+			}
+		}
 		$links   = isset( $_POST['links'] ) && is_array( $_POST['links'] ) ? array_values( array_filter( wp_unslash( $_POST['links'] ), 'is_array' ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized in replace_links().
 		foreach ( $links as &$l ) {
 			$l = array( 'kind' => $l['kind'] ?? '', 'url' => $l['value'] ?? '' );
