@@ -54,7 +54,7 @@ class Songpress_Editor {
 				return '<label class="spe-field ' . esc_attr( $class ) . '"><span>' . esc_html( $label ) . '</span><input type="date" name="' . esc_attr( $name ) . '" value="' . esc_attr( $v ) . '"></label>';
 			}
 		}
-		return '<label class="spe-field ' . esc_attr( $class ) . '"><span>' . esc_html( $label ) . '</span><input name="' . esc_attr( $name ) . '" value="' . esc_attr( self::f( $song, $name ) ) . '" ' . $extra . '></label>';
+		return '<label class="spe-field ' . esc_attr( $class ) . '"><span>' . esc_html( $label ) . '</span><input name="' . esc_attr( $name ) . '" value="' . esc_attr( self::f( $song, $name ) ) . '" ' . $extra . ( false !== strpos( $extra, 'placeholder="YYYY-MM-DD"' ) ? ' data-date="1"' : '' ) . '></label>';
 	}
 
 	/** The Scheduled box beside the release date: ticking it stamps the date and time of the click; clearing it clears the stamp. */

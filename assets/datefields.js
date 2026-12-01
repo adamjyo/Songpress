@@ -42,6 +42,6 @@ cal.addEventListener('mousedown',function(e){e.preventDefault()});
 cal.addEventListener('click',function(e){e.stopPropagation();var b=e.target.closest('button');if(!b)return;if(b.dataset.n){t.setMonth(t.getMonth()+ +b.dataset.n);draw();return}if(b.dataset.x){closeCal();return}if(b.dataset.c){el.value='';fire(el);closeCal();return}if(b.dataset.d){el.value=b.dataset.d;fire(el);closeCal()}})}
 document.addEventListener('click',function(e){if(cal&&!cal.contains(e.target))closeCal()});
 document.addEventListener('keydown',function(e){if(e.key==='Escape')closeCal()});
-function run(root){(root||document).querySelectorAll('input[type=date]').forEach(function(el){if(el.closest('.spe-field,.spn-info,#spn-info,.spe-grid,.spe-form,form#spe-form'))enhance(el)})}
+function run(root){(root||document).querySelectorAll('input[type=date],input[data-date]').forEach(function(el){if(el.closest('.spe-field,.spn-info,#spn-info,.spe-grid,.spe-form,form#spe-form'))enhance(el)})}
 run();
 })();
