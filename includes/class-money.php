@@ -2054,7 +2054,7 @@ JS;
 		$o     .= self::chart_html();
 		$o     .= '<p class="spe-help"><a href="' . esc_url( Songpress_Screens::url( 'uploads', array( 'type' => 'dk_stats' ) ) ) . '">' . esc_html__( 'Import the DistroKid stats page on the Upload / Download page.', 'songpress' ) . '</a></p>';
 		if ( ! $months && ! self::daily( 1 ) ) {
-			return $o . Songpress_Usage::panel() . '</div>';
+			return $o . '</div>';
 		}
 		if ( $months ) {
 			$items = array();
@@ -2087,14 +2087,6 @@ JS;
 			}
 			$o .= '<h3>' . esc_html__( 'Income by store', 'songpress' ) . '</h3>' . self::bars( $items );
 		}
-		$tr = Songpress_Journal::top_rated( 10 );
-		if ( $tr ) {
-			$items = array();
-			foreach ( $tr as $r ) {
-				$items[] = array( $r->serial . '  ' . $r->title, (float) $r->avg_stars, number_format( (float) $r->avg_stars, 1 ) . ' ★ · ' . (int) $r->votes );
-			}
-			$o .= '<h3>' . esc_html__( 'Top rated songs', 'songpress' ) . '</h3>' . self::bars( $items );
-		}
 		$ts = self::top_streamed( 15 );
 		if ( $ts ) {
 			$o .= '<h3>' . esc_html__( 'Most played songs', 'songpress' ) . '</h3><div class="spm-scroll"><table class="spm-table"><thead><tr><th>' . esc_html__( 'Song', 'songpress' ) . '</th><th class="n">' . esc_html__( 'Plays', 'songpress' ) . '</th><th class="n">' . esc_html__( 'Income', 'songpress' ) . '</th></tr></thead><tbody>';
@@ -2103,7 +2095,7 @@ JS;
 			}
 			$o .= '</tbody></table></div>';
 		}
-		return $o . Songpress_Usage::panel() . '</div>';
+		return $o . '</div>';
 	}
 
 	/** The writer's own earnings, shown on their Profile. Empty when nothing is recorded for them. */

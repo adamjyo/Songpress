@@ -171,6 +171,9 @@ class Songpress_Screens {
 		if ( 'pitch' === $slug ) {
 			return Songpress_Pitch::render();
 		}
+		if ( 'app' === $slug ) {
+			return Songpress_Caps::can( 'members' ) ? Songpress_Appstats::render() : '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'You do not have access to this screen.', 'songpress' ) . '</p></div>';
+		}
 		if ( in_array( $slug, array( 'money', 'stats' ), true ) ) {
 			return Songpress_Money::render( $slug );
 		}

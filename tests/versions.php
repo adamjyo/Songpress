@@ -1060,6 +1060,10 @@ Songpress_Usage::log( 'play', 900, 'radio', 7 ); Songpress_Usage::log( 'play', 9
 $ut = Songpress_Usage::totals();
 check( 'usage counts by kind', array( $ut['play'][0] ?? 0, $ut['rate'][0] ?? 0, isset( $ut['bogus'] ) ), array( 2, 1, false ) );
 check( 'usage knows the device', $wpdb->get_var( 'SELECT device FROM wp_songpress_usage LIMIT 1' ), 'phone' );
+require_once SONGPRESS_DIR . 'includes/class-appstats.php';
+$ad = Songpress_Appstats::data( 0 );
+check( 'app screen counts per person', array( $ad['people'][7]['kinds']['play'] ?? 0, $ad['people'][7]['kinds']['rate'] ?? 0 ), array( 2, 1 ) );
+check( 'app screen has every section', array_keys( array_diff_key( array_flip( array( 'plays', 'play_by', 'rated', 'favs', 'lists', 'shares', 'edits', 'recent' ) ), $ad ) ), array() );
 
 // a numbered placeholder must not be escaped in a single-quoted string ('%1\\$s' makes sprintf throw and the page go blank)
 $bad = array();
