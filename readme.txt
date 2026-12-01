@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.182
+Stable tag: 0.72.183
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,85 +30,88 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
-= 0.72.182 =
+= 0.72.183 =
+* Stats: the Clear button now clears the search (the page address was carrying it along).
+
+= 0.72.183 =
 * Fixes the "Allowed memory size exhausted" crashes (stats import, payments, band clear): the safety backup taken before big changes loaded every table into memory at once. It now writes the backup a slice at a time, and restoring reads it a slice at a time, so it no longer depends on how big the catalog is. Older backups still restore.
 
-= 0.72.182 =
+= 0.72.183 =
 * Stats: search the DistroKid statements. Words, "phrases", OR, -exclude, and fields (artist:, writer:, genre:, store:, year:, quarter:, from:/to:, streams>N, income>N). The chart (month and quarter), the totals, income by store and a table of works all follow the search. Daily and weekly figures are not kept per song, so they are not searchable.
 
-= 0.72.182 =
+= 0.72.183 =
 * Transcriber: its heading row is now the page's own, in the same place as every other page; the tool sits in a frame under it.
 
-= 0.72.182 =
+= 0.72.183 =
 * Transcriber toolbar restyled as one grouped toolbar: flat icon buttons on a single bar with dividers between groups, and the display options as its second strip.
 
-= 0.72.182 =
+= 0.72.183 =
 * Transcriber: the icon toolbar (and display options) now sit under the four steps, directly above the chart editor.
 
-= 0.72.182 =
+= 0.72.183 =
 * Transcriber: "A tool for creating ChordPro charts for CCLI and personal use." sits beside the heading; the icon toolbar moved to the next row.
 
-= 0.72.182 =
+= 0.72.183 =
 * Transcriber: steps 1 (recording) and 2 (lyrics) sit side by side, 3 (what it heard) and 4 (put the chart in a work) side by side below; step 3 is always visible with a note instead of appearing only after a run.
 
-= 0.72.182 =
+= 0.72.183 =
 * Stats: the "Plays and sales reported…" line is now part of the heading row itself, right after "Stats".
 
-= 0.72.182 =
+= 0.72.183 =
 * Money: "Money in and out by quarter" sits inline with the Money heading.
 
-= 0.72.182 =
+= 0.72.183 =
 * Pitch: the explanation sits inline with the heading.
 
-= 0.72.182 =
+= 0.72.183 =
 * Notes: the note tally now sits right after the heading.
 
-= 0.72.182 =
+= 0.72.183 =
 * Notes: the heading row shows how many notes are in the library.
 
-= 0.72.182 =
+= 0.72.183 =
 * Heading rows fixed at one height and centred, and the Notes heading carries the same page padding, so the heading lands in the same spot on Works, Notes, Pitch and the rest.
 
-= 0.72.182 =
+= 0.72.183 =
 * Every desktop page now has its heading row at the same height and position (tab strips moved under the heading), so the heading stays put when you open another page.
 
-= 0.72.182 =
+= 0.72.183 =
 * Works: the + button sits level with the Search button; Export catalog moved to the right end of the page row.
 
-= 0.72.182 =
+= 0.72.183 =
 * People moved into Settings: it is now a tab beside Backups, Health and the rest, and the rail item (with its password-request badge) is Settings.
 
-= 0.72.182 =
+= 0.72.183 =
 * Transcriber: a "Transcriber" heading and an icon toolbar (transpose, chord, verse/chorus/bridge, convert, open, save, print, copy, example, clear) on one row; hover for the names.
 
-= 0.72.182 =
+= 0.72.183 =
 * Stats: the "Plays and sales reported on DistroKid statements…" line sits inline with the heading.
 
-= 0.72.182 =
+= 0.72.183 =
 * Money: Earned / Paid out / Expenses totals now sit inline with the heading.
 
-= 0.72.182 =
+= 0.72.183 =
 * Notes (desktop) now has its "Notes" heading row like every other page.
 
-= 0.72.182 =
+= 0.72.183 =
 * Desktop pages share one top row: Back button first (person, writing session and agreement pages), then the heading. Earnings and Notifications use the same top row.
 
-= 0.72.182 =
+= 0.72.183 =
 * Works (desktop): the "Works" heading now matches every other page and sits inline on the top line with Show / search.
 
-= 0.72.182 =
+= 0.72.183 =
 * Works list pager reads "< 1–100 of 107 >": arrows either side of the count of total search results.
 
-= 0.72.182 =
+= 0.72.183 =
 * Works list (desktop): Previous / Next now sit under the search bar and always show.
 
-= 0.72.182 =
+= 0.72.183 =
 * Works list top line (desktop): "Show [100] of N", then the search bar with a Search button on the far right.
 
-= 0.72.182 =
+= 0.72.183 =
 * Works list (desktop): Previous / Next page buttons with a range count, to the left of the search bar.
 
-= 0.72.182 =
+= 0.72.183 =
 * Works list (desktop): a thin Income column after Genre with each work's total income (an original work counts all its versions). Shown only to people who can see Money.
 
 = 0.72.155 =
