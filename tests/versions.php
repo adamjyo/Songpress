@@ -1062,6 +1062,9 @@ check( 'usage counts by kind', array( $ut['play'][0] ?? 0, $ut['rate'][0] ?? 0, 
 check( 'usage knows the device', $wpdb->get_var( 'SELECT device FROM wp_songpress_usage LIMIT 1' ), 'phone' );
 require_once SONGPRESS_DIR . 'includes/class-appstats.php';
 $ad = Songpress_Appstats::data( 0 );
+$pp = Songpress_Songs::create( array( 'title' => 'Pub List Song' ), 1 );
+Songpress_Songs::replace_credits( $pp, array( array( 'role' => 'publisher', 'name' => 'Redbeard and Company LLC', 'ipi' => '123' ), array( 'role' => 'writer', 'name' => 'Some Writer' ) ) );
+check( 'a publisher on a song is a publisher profile, not a person', array( (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_profiles WHERE kind = 'publisher' AND name = 'Redbeard and Company LLC'" ), (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_profiles WHERE kind = 'person' AND name = 'Redbeard and Company LLC'" ) ), array( 1, 0 ) );
 check( 'app screen counts per person', array( $ad['people'][7]['kinds']['play'] ?? 0, $ad['people'][7]['kinds']['rate'] ?? 0 ), array( 2, 1 ) );
 check( 'app screen has every section', array_keys( array_diff_key( array_flip( array( 'plays', 'play_by', 'rated', 'favs', 'lists', 'shares', 'edits', 'recent' ) ), $ad ) ), array() );
 

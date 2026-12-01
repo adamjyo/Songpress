@@ -83,6 +83,15 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_roots_fixed3', '1' );
 		}
+		// Publishers and labels already credited on songs get their own People entries (as publishers and labels, never as people), once.
+		if ( '1' !== get_option( 'songpress_pubs_filled' ) ) {
+			global $wpdb;
+			$cr = self::table( 'credits' );
+			foreach ( (array) $wpdb->get_results( "SELECT role, name, MAX(ipi) AS ipi FROM {$cr} WHERE role IN ('publisher','label') AND name <> '' GROUP BY role, name" ) as $r ) { // phpcs:ignore WordPress.DB
+				Songpress_Profiles::upsert( $r->role, $r->name, array( 'ipi' => $r->ipi ) );
+			}
+			update_option( 'songpress_pubs_filled', '1' );
+		}
 		// Time signatures a spreadsheet turned into dates (3/4 became March 4) are put back, once.
 		if ( '1' !== get_option( 'songpress_timesig_fixed' ) ) {
 			global $wpdb;
