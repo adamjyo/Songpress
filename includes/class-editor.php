@@ -455,6 +455,28 @@ class Songpress_Editor {
 				}
 				$out[ $r->name ] = array( $r->name, (string) $r->ipi );
 			}
+			if ( in_array( $kind, array( 'publisher', 'label' ), true ) ) { // companies already used on songs, or set as an artist's publisher, are offered even when they have no People entry yet
+				$cr   = Songpress_Install::table( 'credits' );
+				$have = array();
+				foreach ( $out as $n => $x ) {
+					$have[ strtolower( $n ) ] = true;
+				}
+				foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT name, MAX(ipi) AS ipi FROM {$cr} WHERE role = %s AND name <> '' GROUP BY name", $kind ) ) as $r ) { // phpcs:ignore WordPress.DB
+					if ( ! isset( $have[ strtolower( trim( $r->name ) ) ] ) ) {
+						$out[ trim( $r->name ) ]     = array( trim( $r->name ), (string) $r->ipi );
+						$have[ strtolower( trim( $r->name ) ) ] = true;
+					}
+				}
+				if ( 'publisher' === $kind ) {
+					foreach ( (array) Songpress_Artists::all() as $a ) {
+						$pn = trim( (string) Songpress_Artists::setting( $a, 'publisher_name' ) );
+						if ( '' !== $pn && ! isset( $have[ strtolower( $pn ) ] ) ) {
+							$out[ $pn ]          = array( $pn, (string) Songpress_Artists::setting( $a, 'publisher_ipi' ) );
+							$have[ strtolower( $pn ) ] = true;
+						}
+					}
+				}
+			}
 			uksort( $out, 'strnatcasecmp' );
 			self::$pick_cache[ $kind ] = $out;
 		}
