@@ -14,6 +14,7 @@ class Songpress_Registrations {
 		'bmi'   => array( 'BMI', array( 'bmi' ) ),
 		'ccli'  => array( 'CCLI', array( 'ccli' ) ),
 		'iswc'  => array( 'ISWC', array( 'iswc' ) ),
+		'copyright' => array( 'Copyright', array( 'copyright' ) ),
 	);
 
 	public static function init() {
