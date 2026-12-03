@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.214
+Stable tag: 0.72.215
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,8 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
+= 0.72.215 =
+* Playlists: a song can now be added to a playlist you have just created, right away. Before, the new playlist did not accept it until the menu was closed and opened again.
 = 0.72.214 =
 * Phone: the song menu (Favorite, Rate, Add to playlist, Share) is no longer cut off by the bottom tab bar; it now opens above it.
 == Changelog ==

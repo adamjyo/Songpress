@@ -113,8 +113,9 @@ class Songpress_Radio {
 				wp_send_json_error( array( 'msg' => __( 'Give the playlist a name.', 'songpress' ) ) );
 			}
 			$wpdb->insert( $pt, array( 'user_id' => get_current_user_id(), 'name' => $name, 'shared' => 0, 'created_at' => current_time( 'mysql' ) ) );
+			$new = (int) $wpdb->insert_id; // read it now: logging the use is another insert, and it would replace this number
 			Songpress_Usage::log( 'playlist_new' );
-			wp_send_json_success( array( 'id' => (int) $wpdb->insert_id ) );
+			wp_send_json_success( array( 'id' => $new ) );
 		}
 		if ( ! $pl || ! self::can_edit( $pl ) ) {
 			wp_send_json_error( array( 'msg' => __( 'That playlist is not yours to change.', 'songpress' ) ), 403 );
