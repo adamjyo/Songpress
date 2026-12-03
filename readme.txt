@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.216
+Stable tag: 0.72.217
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
+= 0.72.217 =
+* The popup widget stays tucked away until you tap the caret at the top: it no longer appears when you switch views or a new song starts. Flick it up to hide it again
+* Flick the full player down to close it
+* Picking a song on the Radio page opens it in the full player
 = 0.72.216 =
 * The popup widget is orange like the Works player, and the caret at the top brings it back. A new up caret just above the bottom tab bar, on every phone screen, opens the full player
 * The full player works for every song with audio, including unreleased songs and songs with no art

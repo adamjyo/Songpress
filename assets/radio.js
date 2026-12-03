@@ -109,10 +109,12 @@
   var main = el('div', 'sp-rd-main'), mini = el('div', 'sp-rd-mini'), np = el('div', 'sp-rd-np');
   mini.hidden = true; np.hidden = true;
   /* the mini player lives at the top and tucks itself away a few seconds after it appears or is touched; the little tab brings it back */
-  var awayT = 0, pull = el('button', 'sp-rd-pull'); pull.type = 'button'; pull.hidden = true; pull.setAttribute('aria-label', I.open || 'Player');
+  var primed = false, awayT = 0, pull = el('button', 'sp-rd-pull'); pull.type = 'button'; pull.hidden = true; pull.setAttribute('aria-label', I.open || 'Player');
   pull.innerHTML = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function away() { if (!alive || mini.hidden) return; mini.classList.add('away'); pull.hidden = false; }
   function peek() { mini.classList.remove('away'); pull.hidden = true; clearTimeout(awayT); awayT = setTimeout(away, 4000); }
+  var my = null; mini.addEventListener('touchstart', function (e) { my = e.touches[0].clientY; }, { passive: true });
+  mini.addEventListener('touchend', function (e) { if (my != null && e.changedTouches[0].clientY - my < -24) { clearTimeout(awayT); away(); } my = null; }, { passive: true }); // flick the popup up to hide it
   pull.addEventListener('click', peek); mini.addEventListener('pointerdown', function () { clearTimeout(awayT); awayT = setTimeout(away, 4000); }, true);
   var wasPlaying = null;
   root.appendChild(main); document.body.appendChild(mini); document.body.appendChild(pull); document.body.appendChild(np); // the mini player lives on the page, so it stays when you leave Radio
@@ -189,8 +191,8 @@
     var eq = el('span', 'sp-rd-eq'); eq.setAttribute('aria-hidden', 'true'); eq.innerHTML = '<i></i><i></i><i></i>'; go.appendChild(eq);
     if (st(id).fav) { var hh = el('span', 'sp-rd-h', '\u2665'); hh.setAttribute('aria-label', I.fav); go.appendChild(hh); }
     go.addEventListener('click', function () {
-      if (Q.key === l.k && curId() === id && Q.pos >= 0) { toggle(); return; }
-      startList(l, id, Q.shuffle && Q.key === l.k);
+      if (Q.key === l.k && curId() === id && Q.pos >= 0) { openNP(); return; } // a song picked on Radio opens in the full player
+      startList(l, id, Q.shuffle && Q.key === l.k); openNP();
     });
     r.appendChild(go); return r;
   }
@@ -338,6 +340,10 @@
   window.addEventListener('popstate', function () { if (alive && !np.hidden) { npPushed = false; hideNP(); } });
   // no gesture code of its own: the phone's edge swipe / system back is a history step, and the player owns one (above)
   nHandle.addEventListener('click', closeNP);
+  /* flick the full player down to put it away */
+  var fy = null, fx = 0, fok = false;
+  np.addEventListener('touchstart', function (e) { var t = e.target; fok = !(t.closest && t.closest('input,.sp-np-q,[class*="queue"]')) && np.scrollTop <= 0; fy = e.touches[0].clientY; fx = e.touches[0].clientX; }, { passive: true });
+  np.addEventListener('touchend', function (e) { if (fy != null && fok) { var dy = e.changedTouches[0].clientY - fy, dx = Math.abs(e.changedTouches[0].clientX - fx); if (dy > 70 && dx < dy) closeNP(); } fy = null; }, { passive: true });
   // going to another screen (a bottom tab, a link) leaves the full-screen player behind; the music carries on
   function leaveNP() { if (!alive || np.hidden) return; neutral(); hideNP(); }
   document.addEventListener('click', function (e) { if (alive && !np.hidden && e.target.closest && e.target.closest('.songpress-tabs a, .songpress-userbar a')) leaveNP(); }, true);
@@ -404,7 +410,7 @@
   function ui(force) {
     var id = curId(), t = id ? T[id] : null, playing = !au.paused && !!id;
     mini.hidden = !t; document.documentElement.classList.toggle('sp-rd-has-mini', !!t);
-    if (!t) { pull.hidden = true; clearTimeout(awayT); } else if (wasPlaying !== playing || shownId !== id) { peek(); } wasPlaying = playing;
+    if (!t) { pull.hidden = true; clearTimeout(awayT); primed = false; } else if (!primed) { primed = true; away(); } wasPlaying = playing; // the popup stays tucked until the caret summons it
     if (t) {
       if (force || shownId !== id) {
         shownId = id; mArt.innerHTML = ''; mArt.appendChild(art(id)); mT.innerHTML = ''; mT.appendChild(el('b', 'bn-t', t.t)); mT.appendChild(el('span', 'bn-a', t.b));

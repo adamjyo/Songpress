@@ -51,6 +51,7 @@
     setTimeout(function () { if (bar && !bar.classList.contains('in')) bar.hidden = true; }, 300);
   }
   function showBar() { if (C.quiet) return; build(); if (pull) pull.hidden = true; bar.hidden = false; requestAnimationFrame(function () { requestAnimationFrame(function () { bar.classList.add('in'); }); }); arm(); }
+  function tuck() { if (C.quiet) return; build(); clearTimeout(hideT); bar.classList.remove('in'); bar.hidden = true; var pb = pullBtn(); pb.style.setProperty('--bn', bar.style.getPropertyValue('--bn')); pb.classList.toggle('lt', bar.classList.contains('lt')); pb.hidden = false; }
   function fill(m) {
     current = m; if (C.quiet) { if ('mediaSession' in navigator && window.MediaMetadata) navigator.mediaSession.metadata = new MediaMetadata({ title: m.title || '', artist: m.artist || '', artwork: m.art ? [{ src: m.art }] : [] }); return; } build();
     bar.querySelector('.bn-t').textContent = m.title || ''; bar.querySelector('.bn-a').textContent = m.artist || '';
@@ -79,7 +80,7 @@
     idx = n; var it = list[n]; btn = it.btn; fill(it);
     au.src = it.url; var p = au.play(); if (p && p.catch) p.catch(function () {});
     if (log) use({ id: it.id, src: 'list' });
-    showBar();
+    tuck(); // a new song doesn't pop the player down; the caret at the top summons it
   }
   function ownAudio() {
     if (own) return own;
@@ -140,7 +141,7 @@
     e.preventDefault();
     if (au && au !== own) { try { au.pause(); } catch (x) {} }
     au = ownAudio(); single = false;
-    if (btn === b && own.src) { if (own.paused) { var p = own.play(); if (p && p.catch) p.catch(function () {}); showBar(); } else { window.SPUSERPAUSE = Date.now(); own.pause(); } return; }
+    if (btn === b && own.src) { if (own.paused) { var p = own.play(); if (p && p.catch) p.catch(function () {}); tuck(); } else { window.SPUSERPAUSE = Date.now(); own.pause(); } return; }
     list = collect(); var n = -1; list.forEach(function (it, i) { if (it.btn === b) n = i; });
     if (n < 0) return;
     start(n, true);
@@ -154,7 +155,7 @@
       au = pa; single = true; btn = null;
       var h2 = document.querySelector('.songpress-song h2'), bd = document.querySelector('.songpress-song .songpress-band'), cv = document.querySelector('.songpress-song .songpress-cover img, .songpress-song img.songpress-cover');
       fill({ title: h2 ? h2.textContent.trim() : document.title, artist: bd ? bd.textContent.trim() : '', art: cv ? cv.getAttribute('src') : '' });
-      showBar(); paint();
+      tuck(); paint();
     });
     pa.addEventListener('pause', paint); pa.addEventListener('ended', paint);
   }
