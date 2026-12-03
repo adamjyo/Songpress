@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.217
+Stable tag: 0.72.218
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,8 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
+= 0.72.218 =
+* The carets (top and above the tab bar) and the popup are hidden when no song is loaded
 = 0.72.217 =
 * The popup widget stays tucked away until you tap the caret at the top: it no longer appears when you switch views or a new song starts. Flick it up to hide it again
 * Flick the full player down to close it

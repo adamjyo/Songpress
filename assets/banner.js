@@ -125,6 +125,7 @@
     var show = !!tabs && has && !document.documentElement.classList.contains('sp-np-open');
     if (!up) { if (!show) return; mkUp(); }
     up.hidden = !show; if (show) up.style.bottom = tabs.getBoundingClientRect().height + 'px';
+    if (!has) { [].forEach.call(document.querySelectorAll('.sp-ban-pull, .sp-rd-pull, .sp-ban, .sp-rd-mini'), function (e) { e.hidden = true; }); } // nothing loaded (or it ended): no carets, no popup
   }
   setInterval(syncUp, 600);
 
