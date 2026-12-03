@@ -81,7 +81,8 @@ class Songpress_Radio {
 		return $out;
 	}
 
-	private static function by( $s ) {
+	/** The band or act, or the writers' names when the work has none. */
+	public static function by( $s ) {
 		if ( '' !== trim( (string) $s->artist ) ) { // the band or act on the work
 			return (string) $s->artist;
 		}
@@ -90,7 +91,7 @@ class Songpress_Radio {
 				return (string) $c->name;
 			}
 		}
-		return '';
+		return Songpress_Songs::authors_line( (int) $s->id, 0 ); // no band: the writers
 	}
 
 	/* ---------- changes (admin-ajax) ---------- */
@@ -245,9 +246,17 @@ class Songpress_Radio {
 				'ids'    => $ids( self::tracks( $p->id ) ),
 			);
 		}
+		// every work with audio that this person can see can play in the full player, released or not, with or without art
+		$res = Songpress_Songs::query( array( 'per_page' => self::ALL_MAX, 'order' => 'release', 'dir' => 'desc', 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id() ) );
+		foreach ( $res['rows'] as $s ) {
+			if ( '' !== Songpress_Media::audio_url( $s ) ) {
+				$add( $s );
+			}
+		}
 		$state = Songpress_Reactions::bulk( array_keys( $tracks ) );
 		$cfg   = array(
 			'ajax'   => admin_url( 'admin-ajax.php' ),
+			'logo'   => SONGPRESS_URL . 'assets/seal-amber.svg',
 			'n'      => wp_create_nonce( 'songpress_radio' ),
 			'un'     => wp_create_nonce( 'songpress_use' ),
 			'rn'     => wp_create_nonce( 'songpress_react' ),

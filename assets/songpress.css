@@ -1657,3 +1657,17 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .sp-app .spe-schedtick input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-block;box-sizing:border-box;width:18px;height:18px;min-width:18px;min-height:18px;padding:0;margin:0;border:2px solid #8a8f98;border-radius:6px;background:transparent;cursor:pointer;position:relative}
 .sp-app .spe-schedtick input[type=checkbox]:checked{border-color:#f5a524}
 .sp-app .spe-schedtick input[type=checkbox]:checked::after{content:"";position:absolute;left:4px;top:0;width:5px;height:10px;border:solid #f5a524;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+
+/* Radio's mini player wears the Works player's orange card; it tucks away with its own slide */
+.sp-rd-mini.sp-ban{z-index:9990;display:block;overflow:visible;padding:16px 18px 8px;border:0;transform:none;transition:transform .28s ease,opacity .28s ease}
+.sp-rd-mini.sp-ban.away{transform:translateY(calc(-100% - 24px));opacity:0;pointer-events:none}
+.sp-rd-mini .sp-rd-mopen.bn-top{width:100%;border:0;background:none;color:inherit;text-align:left;padding:0;min-height:0;font:inherit}
+.sp-rd-mini .bn-art .sp-rd-art{width:100%;height:100%;border-radius:0;font-size:32px;display:flex;align-items:center;justify-content:center}
+.sp-rd-mini .bn-art .sp-rd-art img{width:100%;height:100%;object-fit:cover;display:block}
+.sp-rd-mini.sp-ban .sp-rd-mbar{left:18px;right:18px;bottom:0;background:rgba(27,20,6,.18)}.sp-rd-mini.sp-ban .sp-rd-mbar i{background:#1b1406}
+.sp-rd-mini.sp-ban .bn-ctl button{color:#1b1406!important}
+
+/* the up-caret above the tab bar: opens the full player */
+.sp-up{position:fixed;left:50%;transform:translateX(-50%);z-index:9985;width:72px;height:26px;border:0;border-radius:16px 16px 0 0;background:#f5a524;color:#1b1406;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 -4px 14px rgba(0,0,0,.35)}
+.sp-up[hidden]{display:none}
+html.sp-np-open .sp-up,html.sp-np-open .sp-ban-pull,html.sp-np-open .sp-rd-pull{display:none}

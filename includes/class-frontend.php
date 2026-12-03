@@ -357,7 +357,7 @@ class Songpress_Frontend {
 			$src   = Songpress_Media::art_url( $s, 'medium' );
 			$art   = '' !== $src ? '<img class="songpress-thumb" src="' . esc_url( $src ) . '" alt="" loading="lazy">' : '<span class="songpress-thumb songpress-noart" aria-hidden="true">&#9835;</span>';
 			if ( '' !== $audio ) {
-				$art = '<button type="button" class="songpress-play" data-src="' . esc_url( $audio ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: song title */ __( 'Play %s', 'songpress' ), $s->title ) ) . '">' . $art . '<span class="songpress-playicon" aria-hidden="true"></span></button>';
+				$art = '<button type="button" class="songpress-play" data-src="' . esc_url( $audio ) . '" data-by="' . esc_attr( Songpress_Radio::by( $s ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: song title */ __( 'Play %s', 'songpress' ), $s->title ) ) . '">' . $art . '<span class="songpress-playicon" aria-hidden="true"></span></button>';
 			} else {
 				$art = '<span class="songpress-play songpress-play-off">' . $art . '</span>';
 			}
@@ -578,7 +578,7 @@ class Songpress_Frontend {
 		$cover = self::art( $s, 'songpress-cover' );
 		$tap   = wp_is_mobile() && '' !== $audio; // on a phone the radio bar plays the work: the cover is the play button, so there is no separate player
 		if ( $tap ) {
-			$cover = '<button type="button" class="songpress-play songpress-coverplay" data-src="' . esc_url( $audio ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: song title */ __( 'Play %s', 'songpress' ), Songpress_Songs::display_title( $s ) ) ) . '">' . $cover . '<span class="songpress-playicon" aria-hidden="true"></span></button>';
+			$cover = '<button type="button" class="songpress-play songpress-coverplay" data-src="' . esc_url( $audio ) . '" data-by="' . esc_attr( Songpress_Radio::by( $s ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: song title */ __( 'Play %s', 'songpress' ), Songpress_Songs::display_title( $s ) ) ) . '">' . $cover . '<span class="songpress-playicon" aria-hidden="true"></span></button>';
 		}
 		$out  = '<article class="songpress-song" data-sp-id="' . $id . '">' . $top . '<header class="songpress-top"><div class="songpress-card2">' . $cover . '<div class="songpress-topl">';
 		$out .= '<p class="songpress-sub"><span class="songpress-serial">' . esc_html( $s->serial ) . '</span> ' . esc_html( Songpress_Songs::effective_status( $s ) ) . '</p>';

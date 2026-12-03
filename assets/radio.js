@@ -120,6 +120,7 @@
     alive = false; window.SPRD_SNAP = Q.pos >= 0 ? { key: Q.key, base: Q.base, order: Q.order, pos: Q.pos, shuffle: Q.shuffle, repeat: Q.repeat } : null;
     clearTimeout(awayT); try { mini.remove(); pull.remove(); np.remove(); } catch (e) {} document.documentElement.classList.remove('sp-np-open', 'sp-rd-has-mini');
   };
+  window.SPRD_OPEN = function () { if (!alive || Q.pos < 0) return false; openNP(); return true; }; // the up-caret on every phone screen opens this
   window.SPRD_YIELD = function () { if (!alive) return; Q = { base: [], order: [], pos: -1, key: '', shuffle: false, repeat: 'off' }; neutral(); hideNP(); ui(); }; // a track was started on the Works list
 
   function cover(ids, big) {
@@ -285,10 +286,23 @@
   }
 
   /* ---------- mini player ---------- */
-  var mArt = el('span', 'sp-rd-mart'), mT = el('span', 'tx'), mPP = btn('sp-rd-mbtn', I.play, 'play', 24, 'currentColor'), mNx = btn('sp-rd-mbtn', I.next, 'next', 24, 'currentColor'), mBar = el('span', 'sp-rd-mbar'); mBar.innerHTML = '<i></i>';
-  var mOpen = el('button', 'sp-rd-mopen'); mOpen.type = 'button'; mOpen.setAttribute('aria-label', I.open); mOpen.appendChild(mArt); mOpen.appendChild(mT);
-  mini.appendChild(mOpen); mini.appendChild(mPP); mini.appendChild(mNx); mini.appendChild(mBar);
-  mOpen.addEventListener('click', openNP); mPP.addEventListener('click', toggle); mNx.addEventListener('click', function () { step(1); });
+  /* the same card as the Works player: art, title and artist, our seal, then back / play / forward */
+  var BS = {
+    prev: '<svg viewBox="0 0 48 32" width="44" height="30" fill="currentColor" aria-hidden="true"><path d="M23 4L5 16l18 12zM44 4L26 16l18 12z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>',
+    next: '<svg viewBox="0 0 48 32" width="44" height="30" fill="currentColor" aria-hidden="true"><path d="M25 4l18 12L25 28zM4 4l18 12L4 28z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>',
+    play: '<svg viewBox="0 0 24 32" width="30" height="36" fill="currentColor" aria-hidden="true"><path d="M5 3l17 13L5 29z" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>',
+    pause: '<svg viewBox="0 0 24 32" width="30" height="36" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="6.5" height="26" rx="2"/><rect x="14.5" y="3" width="6.5" height="26" rx="2"/></svg>'
+  };
+  mini.className = 'sp-rd-mini sp-ban in lt';
+  var mArt = el('span', 'bn-art'), mT = el('span', 'bn-tx'), mBar = el('span', 'sp-rd-mbar'); mBar.innerHTML = '<i></i>';
+  var mOpen = el('button', 'sp-rd-mopen bn-top'); mOpen.type = 'button'; mOpen.setAttribute('aria-label', I.open); mOpen.appendChild(mArt); mOpen.appendChild(mT);
+  var mLogo = document.createElement('img'); mLogo.className = 'bn-logo'; mLogo.alt = ''; mLogo.setAttribute('aria-hidden', 'true'); mLogo.src = C.logo || ''; mOpen.appendChild(mLogo);
+  var mCtl = el('div', 'bn-ctl'), mPv = el('button', 'bn-prev'), mPP = el('button', 'bn-pp'), mNx = el('button', 'bn-next');
+  [mPv, mPP, mNx].forEach(function (b) { b.type = 'button'; }); mPv.setAttribute('aria-label', I.prev || 'Previous'); mNx.setAttribute('aria-label', I.next);
+  mPv.innerHTML = BS.prev; mNx.innerHTML = BS.next; mPP.innerHTML = BS.play;
+  mCtl.appendChild(mPv); mCtl.appendChild(mPP); mCtl.appendChild(mNx);
+  mini.appendChild(mOpen); mini.appendChild(el('hr', 'bn-hr')); mini.appendChild(mCtl); mini.appendChild(mBar);
+  mOpen.addEventListener('click', openNP); mPP.addEventListener('click', toggle); mNx.addEventListener('click', function () { step(1); }); mPv.addEventListener('click', function () { step(-1); });
 
   /* ---------- now playing ---------- */
   var nHandle = btn('sp-np-handle', I.close, 'down', 26), nArt = el('div', 'sp-np-art'), nT = el('b', 't'), nB = el('span', 'b');
@@ -393,7 +407,7 @@
     if (!t) { pull.hidden = true; clearTimeout(awayT); } else if (wasPlaying !== playing || shownId !== id) { peek(); } wasPlaying = playing;
     if (t) {
       if (force || shownId !== id) {
-        shownId = id; mArt.innerHTML = ''; mArt.appendChild(art(id)); mT.innerHTML = ''; mT.appendChild(el('b', '', t.t)); mT.appendChild(el('small', '', t.b));
+        shownId = id; mArt.innerHTML = ''; mArt.appendChild(art(id)); mT.innerHTML = ''; mT.appendChild(el('b', 'bn-t', t.t)); mT.appendChild(el('span', 'bn-a', t.b));
         nArt.innerHTML = ''; nArt.appendChild(art(id, 'sp-np-pic')); nT.textContent = t.t; nB.textContent = t.b; tint(id); meta();
         if (!qBox.hidden) drawQueue();
       }
@@ -401,7 +415,8 @@
       nHeart.classList.toggle('on', !!s.fav); nHeart.setAttribute('aria-pressed', s.fav ? 'true' : 'false'); nHeart.setAttribute('aria-label', s.fav ? I.unfav : I.fav); nHeart.querySelector('svg').setAttribute('fill', s.fav ? 'currentColor' : 'none');
       nStar.classList.toggle('on', !!s.mine); nStar.querySelector('svg').setAttribute('fill', s.mine ? 'currentColor' : 'none');
     }
-    [[mPP, 'play', 24], [cPP, 'play', 60]].forEach(function (a) { var b = a[0]; b.innerHTML = ''; b.appendChild(ico(playing ? 'pause' : 'play', a[2], 'currentColor')); b.setAttribute('aria-label', playing ? I.pause : I.play); });
+    mPP.innerHTML = playing ? BS.pause : BS.play; mPP.setAttribute('aria-label', playing ? I.pause : I.play);
+    [[cPP, 'play', 60]].forEach(function (a) { var b = a[0]; b.innerHTML = ''; b.appendChild(ico(playing ? 'pause' : 'play', a[2], 'currentColor')); b.setAttribute('aria-label', playing ? I.pause : I.play); });
     optFill(bSh, 'shuffle', Q.shuffle ? I.shon : I.shoff, Q.shuffle);
     optFill(bRp, 'repeat', Q.repeat === 'one' ? I.rpone : (Q.repeat === 'all' ? I.rpall : I.rpoff), Q.repeat !== 'off');
     if (Q.repeat === 'one') { var one = el('em', '', '1'); bRp.firstChild.appendChild(one); }
@@ -423,7 +438,7 @@
       var lid = 0; Object.keys(T).forEach(function (k) { if (!lid && T[k].s && abs(T[k].s) === abs(cur)) lid = +k; });
       if (lid) {
         if (snap && window.SPCTL === 'radio' && snap.order.indexOf(lid) > -1) { Q.base = snap.base; Q.order = snap.order; Q.pos = snap.order.indexOf(lid); Q.key = snap.key; Q.shuffle = snap.shuffle; Q.repeat = snap.repeat; }
-        else { var al = byK('all') || L[0]; if (al) { Q.base = al.ids.filter(function (x) { return T[x] && T[x].s; }); Q.key = al.k; Q.shuffle = false; build(lid); Q.pos = Q.order.indexOf(lid); } }
+        else { var al = byK('all') || L[0]; if (al) { Q.base = al.ids.filter(function (x) { return T[x] && T[x].s; }); if (Q.base.indexOf(lid) < 0) Q.base.unshift(lid); Q.key = al.k; Q.shuffle = false; build(lid); Q.pos = Q.order.indexOf(lid); } }
         if (Q.pos >= 0) { claim(); meta(); ui(true); if (!snap) openNP(); return; }
       }
       return; // a track that is not in Radio's lists keeps playing as it is
@@ -434,7 +449,7 @@
     if (!id) Object.keys(T).forEach(function (k) { if (!id && T[k].s && abs(T[k].s) === abs(d.url)) id = +k; });
     if (!id) return;
     var l = byK('all') || L[0]; if (!l) return;
-    Q.base = l.ids.filter(function (x) { return T[x] && T[x].s; }); Q.key = l.k; Q.shuffle = false; build(id); Q.pos = Q.order.indexOf(id);
+    Q.base = l.ids.filter(function (x) { return T[x] && T[x].s; }); if (Q.base.indexOf(id) < 0) Q.base.unshift(id); Q.key = l.k; Q.shuffle = false; build(id); Q.pos = Q.order.indexOf(id);
     if (Q.pos < 0) return;
     var at = (d.t || 0) + (d.playing ? Math.min(20, (Date.now() - d.ts) / 1000) : 0);
     claim(); au.src = T[id].s;

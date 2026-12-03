@@ -25,6 +25,9 @@
     bar.innerHTML = '<div class="bn-top"><span class="bn-art"></span><span class="bn-tx"><b class="bn-t"></b><span class="bn-a"></span></span><img class="bn-logo" alt="" aria-hidden="true" src="' + (C.logo || '') + '"></div><hr class="bn-hr"><div class="bn-ctl"><button type="button" class="bn-prev"></button><button type="button" class="bn-pp"></button><button type="button" class="bn-next"></button></div><button type="button" class="bn-hide">' + (I.hide || 'Hide player') + '</button>';
     accent(bar); document.body.appendChild(bar);
     ['touchstart', 'click'].forEach(function (n) { bar.addEventListener(n, function () { if (bar.classList.contains('in')) arm(); }, { passive: true }); });
+    // tap the art or the title: the full player (Radio's Now Playing page), with the song carrying on
+    bar.querySelector('.bn-top').addEventListener('click', function () { var r = document.querySelector('.songpress-tabs a[href*="sp_radio"]'); if (r) r.click(); });
+    bar.querySelector('.bn-top').style.cursor = 'pointer';
     bar.querySelector('.bn-prev').innerHTML = SVG.prev; bar.querySelector('.bn-next').innerHTML = SVG.next;
     bar.querySelector('.bn-pp').addEventListener('click', function () { if (!au) return; if (au.paused) { var p = au.play(); if (p && p.catch) p.catch(function () {}); } else { window.SPUSERPAUSE = Date.now(); au.pause(); } });
     bar.querySelector('.bn-prev').addEventListener('click', function () { move(-1); });
@@ -33,6 +36,7 @@
     var y0 = null; bar.addEventListener('touchstart', function (e) { y0 = e.touches[0].clientY; }, { passive: true });
     bar.addEventListener('touchend', function (e) { if (y0 != null && e.changedTouches[0].clientY - y0 < -28) hide(); y0 = null; }, { passive: true });
   }
+  function openFull() { if (window.SPRD_OPEN && window.SPRD_OPEN()) return; var r = document.querySelector('.songpress-tabs a[href*="sp_radio"]'); if (r) r.click(); }
   function arm() { clearTimeout(hideT); hideT = setTimeout(hide, 4500); }
   function pullBtn() {
     if (pull) return pull;
@@ -107,12 +111,28 @@
   bindMS();
   window.SPBAN = { hide: function () { if (bar) { bar.hidden = true; bar.classList.remove('in'); } if (pull) pull.hidden = true; } };
 
+
+  /* the up-caret: on every phone screen, just above the tab bar, while a song is loaded; it opens the full player */
+  var up = null;
+  function mkUp() {
+    up = mk('button', 'sp-up'); up.type = 'button'; up.hidden = true; up.setAttribute('aria-label', I.open || 'Open player');
+    up.innerHTML = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
+    up.addEventListener('click', openFull); document.body.appendChild(up);
+  }
+  function syncUp() {
+    var tabs = document.querySelector('.songpress-tabs-fixed'), a = window.SPAU, has = !!(a && (a.currentSrc || a.src) && !a.ended);
+    var show = !!tabs && has && !document.documentElement.classList.contains('sp-np-open');
+    if (!up) { if (!show) return; mkUp(); }
+    up.hidden = !show; if (show) up.style.bottom = tabs.getBoundingClientRect().height + 'px';
+  }
+  setInterval(syncUp, 600);
+
   /* ---------- the Works list: every play button joins one queue, in list order ---------- */
   function collect() {
     return [].map.call(document.querySelectorAll('.songpress-play[data-src]'), function (b) {
       var li = b.closest('li') || b.closest('.songpress-song') || document, ti = li.querySelector('.songpress-title') || li.querySelector('h2'), ar = li.querySelector('.songpress-bandicon') || li.querySelector('.songpress-genre-line'), im = li.querySelector('img.songpress-thumb') || li.querySelector('img.songpress-cover');
       var id = li.getAttribute && (li.getAttribute('data-rx-song') || li.getAttribute('data-sp-id')); if (!id) { var ck = li.querySelector && li.querySelector('.songpress-pick'); id = ck ? ck.value : 0; }
-      return { btn: b, url: b.getAttribute('data-src'), title: ti ? ti.textContent.trim() : '', artist: ar ? (ar.getAttribute('title') || ar.textContent).trim() : '', art: im ? im.getAttribute('src') : '', id: +id || 0 };
+      return { btn: b, url: b.getAttribute('data-src'), title: ti ? ti.textContent.trim() : '', artist: b.getAttribute('data-by') || (ar ? (ar.getAttribute('title') || ar.textContent).trim() : ''), art: im ? im.getAttribute('src') : '', id: +id || 0 };
     });
   }
   document.addEventListener('click', function (e) {
