@@ -1091,7 +1091,7 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
 .sp-rx-b{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;min-height:66px;padding:10px 4px;border:1px solid var(--sp-line);border-radius:14px;background:var(--sp-card);color:var(--sp-text);font:inherit;font-size:12px;cursor:pointer}
 .sp-rx-b.on{border-color:var(--sp-accent);background:#1d1c19}
 .sp-rx-b .l{text-align:center;line-height:1.25}
-.sp-rx-wrap{position:fixed;inset:0;z-index:99999;font-family:Inter,system-ui,-apple-system,sans-serif}
+.sp-rx-wrap{position:fixed;inset:0;z-index:100002;font-family:Inter,system-ui,-apple-system,sans-serif}
 .sp-rx-back{position:absolute;inset:0;background:rgba(8,8,10,.72)}
 .sp-rx-sheet{position:absolute;left:0;right:0;bottom:0;max-height:82vh;overflow:auto;border-radius:22px 22px 0 0;background:#1b1d22;border-top:1px solid #2e3138;padding:10px 16px calc(24px + env(safe-area-inset-bottom,0px));color:#eceef1;box-shadow:0 -18px 50px rgba(0,0,0,.5);animation:sp-rx-up .22s ease}
 @keyframes sp-rx-up{from{transform:translateY(40px);opacity:0}to{transform:none;opacity:1}}
@@ -1112,7 +1112,7 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
 .sp-rx-new{display:flex;gap:8px;margin-top:8px}
 .sp-rx-new input{flex:1;min-width:0;height:46px;border-radius:12px;border:1px solid #2e3138;background:#17181c;color:#eceef1;padding:0 14px;font:inherit;font-size:16px}
 .sp-rx-go{min-height:46px;padding:0 16px;border:0;border-radius:12px;background:#f5a524;color:#1b1406;font:inherit;font-weight:700;cursor:pointer}
-.sp-rx-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:100000;background:#23252b;color:#eceef1;border:1px solid #2e3138;border-radius:22px;padding:10px 16px;font-size:14px;transition:opacity .4s}
+.sp-rx-toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);z-index:100003;background:#23252b;color:#eceef1;border:1px solid #2e3138;border-radius:22px;padding:10px 16px;font-size:14px;transition:opacity .4s}
 .sp-rx-toast.out{opacity:0}
 
 /* Radio: lists, a playlist, edit mode, the mini player and Now Playing */
