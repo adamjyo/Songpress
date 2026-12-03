@@ -147,6 +147,7 @@
   function keep() { try { if (view.name === 'list' && !view.edit) localStorage.setItem(VK, view.k); else if (view.name === 'index') localStorage.removeItem(VK); } catch (e) {} }
   function go(v) { view = v; keep(); draw(); window.scrollTo(0, 0); }
   try { var kv = localStorage.getItem(VK); if (kv) view = { name: 'list', k: kv, edit: false }; } catch (e) {}
+  if (C.open) view = { name: 'list', k: C.open, edit: false }; // opened from a shared link
   document.addEventListener('click', function (e) { if (!alive) return; var a = e.target.closest && e.target.closest('.songpress-tabs a.on'); if (a) { try { localStorage.removeItem(VK); } catch (x) {} } });
   function draw() {
     main.innerHTML = '';
@@ -215,12 +216,36 @@
       var sw = el('label', 'sp-rd-share'); var cb = document.createElement('input'); cb.type = 'checkbox'; cb.checked = !!l.shared; sw.appendChild(cb); sw.appendChild(el('span', '', I.share));
       cb.addEventListener('change', function () { radioPost({ op: 'share', id: l.id, on: cb.checked ? 1 : 0 }).then(function () { l.shared = cb.checked ? 1 : 0; }).catch(function (e) { cb.checked = !cb.checked; toast(e.message); }); });
       main.appendChild(sw);
+      if (l.mine && l.id) { var off = el('button', 'sp-rd-sec2'); off.type = 'button'; off.appendChild(document.createTextNode(I.linkoff)); off.addEventListener('click', function () { radioPost({ op: 'unlink', id: l.id }).then(function () { toast(I.linkoffdone); }).catch(function (e) { toast(e.message); }); }); main.appendChild(off); }
     } else {
       var ac = el('div', 'sp-rd-acts');
       var pb = el('button', 'sp-rd-pri'); pb.type = 'button'; pb.appendChild(ico('play', 18, 'currentColor')); pb.appendChild(document.createTextNode(I.play));
       var sb = el('button', 'sp-rd-sec2'); sb.type = 'button'; sb.appendChild(ico('shuffle', 18)); sb.appendChild(document.createTextNode(I.shuffle));
       pb.addEventListener('click', function () { startList(l, 0, false); }); sb.addEventListener('click', function () { startList(l, 0, true); });
-      ac.appendChild(pb); ac.appendChild(sb); main.appendChild(ac);
+      ac.appendChild(pb); ac.appendChild(sb);
+      if (l.link) { // a playlist someone shared: keep it as one of yours
+        var sv = el('button', 'sp-rd-sec2'); sv.type = 'button'; sv.appendChild(document.createTextNode(I.savepl));
+        sv.addEventListener('click', function () {
+          sv.disabled = true;
+          radioPost({ op: 'save', tok: l.tok }).then(function (d) {
+            var nl = byK('p' + d.id); if (!nl) { nl = { k: 'p' + d.id, id: d.id, name: d.name, shared: 0, mine: true, by: '', edit: true, ids: d.ids }; L.push(nl); }
+            toast(I.saved); go({ name: 'list', k: nl.k, edit: false });
+          }).catch(function (e) { sv.disabled = false; toast(e.message); });
+        });
+        ac.appendChild(sv);
+      }
+      if (l.mine && l.id) { // a link anyone can open, with or without an account
+        var lk = el('button', 'sp-rd-sec2'); lk.type = 'button'; lk.appendChild(document.createTextNode(I.sharelink));
+        lk.addEventListener('click', function () {
+          radioPost({ op: 'link', id: l.id }).then(function (d) {
+            if (navigator.share) { navigator.share({ title: d.name || l.name, url: d.url }).catch(function () {}); return; }
+            if (navigator.clipboard) { navigator.clipboard.writeText(d.url).then(function () { toast(I.copied); }, function () { window.prompt('', d.url); }); return; }
+            window.prompt('', d.url);
+          }).catch(function (e) { toast(e.message); });
+        });
+        ac.appendChild(lk);
+      }
+      main.appendChild(ac);
     }
     var ids = l.ids.filter(function (id) { return T[id]; });
     var box = el('div', 'sp-rd-tracks' + (view.edit ? ' editing' : ''));

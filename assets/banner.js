@@ -122,10 +122,17 @@
   }
   function syncUp() {
     var tabs = document.querySelector('.songpress-tabs-fixed'), a = window.SPAU, has = !!(a && (a.currentSrc || a.src) && !a.ended);
-    var show = !!tabs && has && !document.documentElement.classList.contains('sp-np-open');
+    var going = has && !a.paused; // the carets only show while a song is actually playing
+    var show = !!tabs && going && !document.documentElement.classList.contains('sp-np-open');
     if (!up) { if (!show) return; mkUp(); }
     up.hidden = !show; if (show) up.style.bottom = tabs.getBoundingClientRect().height + 'px';
-    if (!has) { [].forEach.call(document.querySelectorAll('.sp-ban-pull, .sp-rd-pull, .sp-ban, .sp-rd-mini'), function (e) { e.hidden = true; }); } // nothing loaded (or it ended): no carets, no popup
+    if (!going) { [].forEach.call(document.querySelectorAll('.sp-ban-pull, .sp-rd-pull'), function (e) { e.hidden = true; }); } // paused or nothing loaded: no carets
+    if (going) { // playing again: the right caret comes back unless its popup is already out
+      var bp = document.querySelector('.sp-ban-pull'), rp = document.querySelector('.sp-rd-pull'), bb = document.querySelector('.sp-ban:not(.sp-rd-mini)'), mm = document.querySelector('.sp-rd-mini');
+      if (bp) bp.hidden = window.SPCTL !== 'banner' || !!(bb && !bb.hidden && bb.classList.contains('in'));
+      if (rp) rp.hidden = window.SPCTL === 'banner' || !!(mm && !mm.hidden && !mm.classList.contains('away'));
+    }
+    if (!has) { [].forEach.call(document.querySelectorAll('.sp-ban, .sp-rd-mini'), function (e) { e.hidden = true; }); }
   }
   setInterval(syncUp, 600);
 

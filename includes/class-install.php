@@ -64,6 +64,18 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_type_col', '1' );
 		}
+		// A playlist's public link: add its column to existing sites, once.
+		if ( '1' !== get_option( 'songpress_plsh_col' ) ) {
+			global $wpdb;
+			$tb = self::table( 'playlists' );
+			if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE 'share_token'" ) ) { // phpcs:ignore WordPress.DB
+				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN share_token varchar(32) NOT NULL DEFAULT '' AFTER shared" ); // phpcs:ignore WordPress.DB
+			}
+			if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE 'src_token'" ) ) { // phpcs:ignore WordPress.DB
+				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN src_token varchar(32) NOT NULL DEFAULT '' AFTER share_token" ); // phpcs:ignore WordPress.DB
+			}
+			update_option( 'songpress_plsh_col', '1' );
+		}
 		// The Scheduled box beside the release date: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_sched_col' ) ) {
 			global $wpdb;

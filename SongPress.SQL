@@ -326,6 +326,8 @@ CREATE TABLE {prefix}songpress_playlists (
   user_id bigint(20) unsigned NOT NULL,
   name varchar(120) NOT NULL,
   shared tinyint(1) NOT NULL DEFAULT 0,
+  share_token varchar(32) NOT NULL DEFAULT '',
+  src_token varchar(32) NOT NULL DEFAULT '',
   created_at datetime NULL,
   PRIMARY KEY  (id),
   KEY user_id (user_id)

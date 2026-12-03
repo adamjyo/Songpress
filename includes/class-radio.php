@@ -17,6 +17,7 @@ class Songpress_Radio {
 	const ALL_MAX  = 300;
 
 	public static function init() {
+		add_action( 'template_redirect', array( __CLASS__, 'shared_page' ), 1 );
 		add_action( 'wp_ajax_songpress_radio', array( __CLASS__, 'ajax' ) );
 	}
 
@@ -28,6 +29,28 @@ class Songpress_Radio {
 
 	private static function t( $n ) {
 		return Songpress_Install::table( $n );
+	}
+
+	/** The playlist behind a public link token, or null. */
+	public static function by_token( $tok ) {
+		global $wpdb;
+		if ( ! preg_match( '/^[A-Za-z0-9]{24}$/', (string) $tok ) ) {
+			return null;
+		}
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'playlists' ) . ' WHERE share_token = %s', $tok ) ) ?: null; // phpcs:ignore WordPress.DB
+	}
+
+	/** Every song in a playlist that has audio, in order, whoever is asking: this is what a link grants. */
+	public static function link_tracks( $id ) {
+		global $wpdb;
+		$out = array();
+		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SELECT song_id FROM ' . self::t( 'playlist_songs' ) . ' WHERE playlist_id = %d ORDER BY position ASC, id ASC', (int) $id ) ) as $sid ) { // phpcs:ignore WordPress.DB
+			$s = Songpress_Songs::get( (int) $sid );
+			if ( $s && '' !== Songpress_Media::audio_url( $s ) ) {
+				$out[] = $s;
+			}
+		}
+		return $out;
 	}
 
 	public static function get( $id ) {
@@ -57,10 +80,12 @@ class Songpress_Radio {
 	/** Songs in a playlist, in order, that this person may see and that have audio. */
 	public static function tracks( $id ) {
 		global $wpdb;
-		$out = array();
+		$out  = array();
+		$pl   = self::get( $id );
+		$viaL = $pl && '' !== (string) $pl->src_token; // a copy of a playlist shared by link keeps all its songs playable
 		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SELECT song_id FROM ' . self::t( 'playlist_songs' ) . ' WHERE playlist_id = %d ORDER BY position ASC, id ASC', (int) $id ) ) as $sid ) { // phpcs:ignore WordPress.DB
 			$s = Songpress_Songs::get( (int) $sid );
-			if ( $s && Songpress_Caps::can_see_song( (int) $s->id ) && '' !== Songpress_Media::audio_url( $s ) ) {
+			if ( $s && ( $viaL || Songpress_Caps::can_see_song( (int) $s->id ) ) && '' !== Songpress_Media::audio_url( $s ) ) {
 				$out[] = $s;
 			}
 		}
@@ -118,6 +143,24 @@ class Songpress_Radio {
 			Songpress_Usage::log( 'playlist_new' );
 			wp_send_json_success( array( 'id' => $new ) );
 		}
+		if ( 'save' === $op ) { // keep a playlist someone shared by link, as one of your own
+			$src = self::by_token( sanitize_text_field( wp_unslash( $_POST['tok'] ?? '' ) ) );
+			if ( ! $src ) {
+				wp_send_json_error( array( 'msg' => __( 'This link is no longer active.', 'songpress' ) ) );
+			}
+			$have = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$pt} WHERE user_id = %d AND src_token = %s", get_current_user_id(), (string) $src->share_token ) ); // phpcs:ignore WordPress.DB
+			if ( ! $have ) {
+				$wpdb->insert( $pt, array( 'user_id' => get_current_user_id(), 'name' => (string) $src->name, 'shared' => 0, 'src_token' => (string) $src->share_token, 'created_at' => current_time( 'mysql' ) ) );
+				$have = (int) $wpdb->insert_id;
+				foreach ( self::link_tracks( (int) $src->id ) as $k => $s ) {
+					$wpdb->query( $wpdb->prepare( "INSERT IGNORE INTO {$st} (playlist_id, song_id, position) VALUES (%d, %d, %d)", $have, (int) $s->id, $k + 1 ) ); // phpcs:ignore WordPress.DB
+				}
+				Songpress_Usage::log( 'playlist_save' );
+			}
+			wp_send_json_success( array( 'id' => $have, 'name' => (string) $src->name, 'ids' => array_map( function ( $s ) {
+				return (int) $s->id;
+			}, self::tracks( $have ) ) ) );
+		}
 		if ( ! $pl || ! self::can_edit( $pl ) ) {
 			wp_send_json_error( array( 'msg' => __( 'That playlist is not yours to change.', 'songpress' ) ), 403 );
 		}
@@ -131,6 +174,16 @@ class Songpress_Radio {
 				break;
 			case 'share':
 				$wpdb->update( $pt, array( 'shared' => empty( $_POST['on'] ) ? 0 : 1 ), array( 'id' => $id ) );
+				break;
+			case 'link': // a public link anyone can open, no account needed
+				if ( '' === (string) $pl->share_token ) {
+					$wpdb->update( $pt, array( 'share_token' => wp_generate_password( 24, false, false ) ), array( 'id' => $id ) );
+				}
+				$tok = (string) $wpdb->get_var( $wpdb->prepare( "SELECT share_token FROM {$pt} WHERE id = %d", $id ) ); // phpcs:ignore WordPress.DB
+				wp_send_json_success( array( 'ok' => 1, 'url' => add_query_arg( 'sp_list', $tok, home_url( '/' ) ), 'name' => (string) $pl->name ) );
+				break;
+			case 'unlink': // turn the public link off; a new one is made if they share again
+				$wpdb->update( $pt, array( 'share_token' => '' ), array( 'id' => $id ) );
 				break;
 			case 'delete':
 				$wpdb->delete( $st, array( 'playlist_id' => $id ) );
@@ -170,6 +223,52 @@ class Songpress_Radio {
 				wp_send_json_error( array( 'msg' => __( 'Unknown action.', 'songpress' ) ) );
 		}
 		wp_send_json_success( array( 'ok' => 1 ) );
+	}
+
+	/** A playlist's public page: /?sp_list=TOKEN. No login. Names, art and a player; nothing about money, splits or notes. */
+	public static function shared_page() {
+		if ( empty( $_GET['sp_list'] ) || ! empty( $_GET['sp_radio'] ) ) { // the app's own Radio page also carries sp_list
+			return;
+		}
+		global $wpdb;
+		$tok = sanitize_text_field( wp_unslash( $_GET['sp_list'] ) );
+		$pl  = self::by_token( $tok );
+		if ( $pl && is_user_logged_in() && Songpress_Caps::can_view() ) { // someone with the app opens it there: the usual player, with a Save button
+			$cat = Songpress_Frontend::main_id( 'catalog' );
+			wp_safe_redirect( add_query_arg( array( 'sp_radio' => 1, 'sp_list' => $tok ), $cat ? get_permalink( $cat ) : home_url( '/' ) ) );
+			exit;
+		}
+		nocache_headers();
+		header( 'X-Robots-Tag: noindex, nofollow' );
+		if ( ! $pl ) {
+			status_header( 404 );
+		}
+		$rows = array();
+		if ( $pl ) {
+			foreach ( self::link_tracks( (int) $pl->id ) as $s ) {
+				$rows[] = array( 'u' => Songpress_Media::audio_url( $s ), 't' => Songpress_Songs::display_title( $s ), 'b' => self::by( $s ), 'a' => Songpress_Media::art_url( $s, 'medium' ) );
+			}
+		}
+		$title = $pl ? (string) $pl->name : __( 'Playlist not found', 'songpress' );
+		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">';
+		echo '<title>' . esc_html( $title ) . '</title>';
+		echo '<meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:site_name" content="' . esc_attr( get_bloginfo( 'name' ) ) . '">';
+		if ( $rows && '' !== $rows[0]['a'] ) {
+			echo '<meta property="og:image" content="' . esc_url( $rows[0]['a'] ) . '"><meta name="twitter:card" content="summary_large_image">';
+		}
+		echo '<style>body{margin:0;background:#0f1012;color:#e9eaec;font:16px/1.4 system-ui,-apple-system,Segoe UI,sans-serif}main{max-width:560px;margin:0 auto;padding:18px 16px 40px}img.lg{display:block;width:44px;height:44px;margin:0 0 14px}h1{font-size:26px;margin:0 0 4px}p.s{margin:0 0 18px;color:#9aa0a6}button.r{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#16181c;color:inherit;border:1px solid #23262b;border-radius:14px;padding:10px;margin:0 0 8px;font:inherit;cursor:pointer}button.r.on{border-color:#f5a524}.ar{flex:0 0 52px;width:52px;height:52px;border-radius:10px;background:#0c0d0f center/cover;display:flex;align-items:center;justify-content:center;color:#f5a524;font-size:20px}.tx{min-width:0}.tx b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.tx small{color:#9aa0a6}audio{width:100%;margin:6px 0 16px}</style></head><body><main>';
+		echo '<img class="lg" src="' . esc_url( SONGPRESS_URL . 'assets/seal-amber.svg' ) . '" alt="SongPress">';
+		if ( $pl && $rows ) {
+			echo '<h1>' . esc_html( $title ) . '</h1><p class="s">' . esc_html( sprintf( /* translators: %d: number of songs */ _n( '%d song', '%d songs', count( $rows ), 'songpress' ), count( $rows ) ) ) . '</p><audio id="a" controls preload="none"></audio><div id="l">';
+			foreach ( $rows as $i => $r ) {
+				echo '<button type="button" class="r" data-i="' . (int) $i . '"><span class="ar"' . ( '' !== $r['a'] ? ' style="background-image:url(' . esc_url( $r['a'] ) . ')"' : '' ) . '>' . ( '' === $r['a'] ? '&#9835;' : '' ) . '</span><span class="tx"><b>' . esc_html( $r['t'] ) . '</b><small>' . esc_html( $r['b'] ) . '</small></span></button>';
+			}
+			echo '</div><script>var T=' . wp_json_encode( array_column( $rows, 'u' ) ) . ',a=document.getElementById("a"),B=document.querySelectorAll("#l .r"),k=-1;function go(i){if(i<0||i>=T.length)return;k=i;a.src=T[i];a.play();B.forEach(function(b,j){b.classList.toggle("on",j===i)})}B.forEach(function(b,i){b.onclick=function(){go(i)}});a.onended=function(){go(k+1)};</script>';
+		} else {
+			echo '<p>' . esc_html__( 'This link is no longer active.', 'songpress' ) . '</p>';
+		}
+		echo '</main></body></html>';
+		exit;
 	}
 
 	/* ---------- built-in playlists ---------- */
@@ -246,6 +345,23 @@ class Songpress_Radio {
 				'ids'    => $ids( self::tracks( $p->id ) ),
 			);
 		}
+		global $wpdb;
+		$open = '';
+		if ( ! empty( $_GET['sp_list'] ) && ( $lp = self::by_token( sanitize_text_field( wp_unslash( $_GET['sp_list'] ) ) ) ) ) {
+			$mine = null;
+			$copy = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'playlists' ) . ' WHERE user_id = %d AND src_token = %s', get_current_user_id(), (string) $lp->share_token ) ); // phpcs:ignore WordPress.DB
+			foreach ( $lists as $one ) {
+				if ( ! empty( $one['id'] ) && ( (int) $one['id'] === (int) $lp->id || ( $copy && (int) $one['id'] === $copy ) ) ) { // yours, or you already saved it
+					$mine = $one;
+				}
+			}
+			if ( $mine ) {
+				$open = $mine['k'];
+			} else {
+				$open    = 'x' . (int) $lp->id;
+				$lists[] = array( 'k' => $open, 'name' => (string) $lp->name, 'by' => (string) get_the_author_meta( 'display_name', (int) $lp->user_id ), 'link' => 1, 'tok' => (string) $lp->share_token, 'mine' => false, 'edit' => false, 'shared' => 0, 'ids' => $ids( self::link_tracks( (int) $lp->id ) ) );
+			}
+		}
 		// every work with audio that this person can see can play in the full player, released or not, with or without art
 		$res = Songpress_Songs::query( array( 'per_page' => self::ALL_MAX, 'order' => 'release', 'dir' => 'desc', 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id() ) );
 		foreach ( $res['rows'] as $s ) {
@@ -263,6 +379,7 @@ class Songpress_Radio {
 			'tracks' => (object) $tracks,
 			'st'     => (object) $state,
 			'lists'  => $lists,
+			'open'   => $open,
 			'max'    => self::NAME_MAX,
 			'i'      => self::strings(),
 		);
@@ -273,6 +390,7 @@ class Songpress_Radio {
 		return array(
 			'radio' => __( 'Radio', 'songpress' ), 'builtin' => __( 'Playlists', 'songpress' ), 'mine' => __( 'My playlists', 'songpress' ), 'shared' => __( 'Shared with you', 'songpress' ), 'sharedtag' => __( 'Shared', 'songpress' ),
 			'songs' => __( 'songs', 'songpress' ), 'song1' => __( '1 song', 'songpress' ), 'by' => __( 'by', 'songpress' ), 'play' => __( 'Play', 'songpress' ), 'pause' => __( 'Pause', 'songpress' ), 'shuffle' => __( 'Shuffle', 'songpress' ), 'edit' => __( 'Edit', 'songpress' ), 'done' => __( 'Done', 'songpress' ),
+			'savepl' => __( 'Save to my playlists', 'songpress' ), 'saved' => __( 'Saved to your playlists', 'songpress' ), 'sharelink' => __( 'Share link', 'songpress' ), 'linkoff' => __( 'Turn off the public link', 'songpress' ), 'linkoffdone' => __( 'Public link turned off', 'songpress' ), 'copied' => __( 'Link copied', 'songpress' ),
 			'newpl' => __( 'New playlist', 'songpress' ), 'name' => __( 'Name', 'songpress' ), 'create' => __( 'Create', 'songpress' ), 'share' => __( 'Share with everyone who can see these works', 'songpress' ),
 			'remove' => __( 'Remove', 'songpress' ), 'drag' => __( 'Drag to reorder', 'songpress' ), 'addworks' => __( 'Add works', 'songpress' ), 'search' => __( 'Search works', 'songpress' ), 'nomore' => __( 'No more works with audio match.', 'songpress' ),
 			'del' => __( 'Delete playlist', 'songpress' ), 'delarm' => __( 'Tap again to delete the playlist', 'songpress' ), 'empty' => __( 'Nothing here yet.', 'songpress' ), 'emptyfav' => __( 'Tap the heart on a song and it lands here.', 'songpress' ), 'emptyedit' => __( 'No works yet. Add some below.', 'songpress' ),
