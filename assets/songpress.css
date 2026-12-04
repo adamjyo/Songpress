@@ -1671,3 +1671,5 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .sp-up{position:fixed;left:50%;transform:translateX(-50%);z-index:9985;width:72px;height:26px;border:0;border-radius:16px 16px 0 0;background:#f5a524;color:#1b1406;display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer;box-shadow:0 -4px 14px rgba(0,0,0,.35)}
 .sp-up[hidden]{display:none}
 html.sp-np-open .sp-up,html.sp-np-open .sp-ban-pull,html.sp-np-open .sp-rd-pull{display:none}
+.spa-ai [hidden]{display:none!important}
+.spa-aih{margin-top:14px}

@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.220
+Stable tag: 0.72.221
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,8 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
+= 0.72.221 =
+* Album art: the Generate window now has an Earlier pictures section with every AI picture you have made, newest first, 24 at a time. Press one to see it larger, add it to the art, or drag it onto the square. Pressing one also brings back the description you used (kept from now on)
 = 0.72.220 =
 * Album art: new Remove text tool (the sparkle brush). Paint over text an AI added to a picture and lift: the area is rebuilt from the picture around it, smooth where the picture is smooth and with its grain put back. Undo brings the text back
 * Album art: the first stroke after picking a drawing tool is no longer lost while the picture loads

@@ -22,6 +22,7 @@ class Songpress_Art {
 		add_action( 'wp_ajax_songpress_art_claim', array( __CLASS__, 'ajax_claim' ) );
 		add_action( 'wp_ajax_songpress_art_lib', array( __CLASS__, 'ajax_lib' ) );
 		add_action( 'wp_ajax_songpress_art_lookup', array( __CLASS__, 'ajax_lookup' ) );
+		add_action( 'wp_ajax_songpress_art_history', array( __CLASS__, 'ajax_history' ) );
 		add_action( 'wp_ajax_songpress_art_rename', array( __CLASS__, 'ajax_rename' ) );
 	}
 
@@ -507,12 +508,40 @@ class Songpress_Art {
 				@unlink( $tmp ); // phpcs:ignore
 				continue;
 			}
+			$ask = sanitize_textarea_field( wp_unslash( $_POST['prompt'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
+			if ( '' !== $ask ) {
+				update_post_meta( $att, '_songpress_ai_prompt', mb_substr( $ask, 0, 500 ) );
+			}
 			$urls[] = (string) wp_get_attachment_url( $att );
 		}
 		if ( ! $urls ) {
 			wp_send_json_error( array( 'message' => '' !== $err ? $err : __( 'No picture came back. Try again.', 'songpress' ) ), 502 );
 		}
 		wp_send_json_success( array( 'images' => $urls ) );
+	}
+
+	/** Pictures made here before, newest first, 24 at a time. They live in the Media Library as songpress-ai-*. */
+	public static function ajax_history() {
+		self::guard();
+		$page = max( 1, (int) ( $_POST['page'] ?? 1 ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$q    = new WP_Query( array(
+			'post_type'      => 'attachment',
+			'post_status'    => 'inherit',
+			'post_mime_type' => 'image',
+			'posts_per_page' => 24,
+			'paged'          => $page,
+			'orderby'        => 'date',
+			'order'          => 'DESC',
+			'no_found_rows'  => false,
+			'meta_query'     => array( array( 'key' => '_wp_attached_file', 'value' => 'songpress-ai-', 'compare' => 'LIKE' ) ), // phpcs:ignore WordPress.DB.SlowDBQuery
+		) );
+		$out = array();
+		foreach ( $q->posts as $a ) {
+			$full  = (string) wp_get_attachment_url( $a->ID );
+			$thumb = wp_get_attachment_image_url( $a->ID, 'medium' );
+			$out[] = array( 'u' => $full, 't' => $thumb ? (string) $thumb : $full, 'p' => (string) get_post_meta( $a->ID, '_songpress_ai_prompt', true ), 'd' => mysql2date( get_option( 'date_format' ), $a->post_date ) );
+		}
+		wp_send_json_success( array( 'items' => $out, 'more' => $page < (int) $q->max_num_pages ) );
 	}
 
 	private static function guard() {
@@ -853,7 +882,7 @@ class Songpress_Art {
 		$o .= '<aside class="spa-right"><div class="spa-head"><h3>' . $tr( 'Layers' ) . '</h3><span><button type="button" class="spa-plus" id="spa-ladd" title="' . esc_attr__( 'New layer', 'songpress' ) . '">+</button></span></div><div class="spa-addmenu" id="spa-addmenu" hidden><button type="button" class="spe-btn" data-add="text">' . $tr( 'Text' ) . '</button><button type="button" class="spe-btn" data-add="rect">' . $tr( 'Box' ) . '</button><button type="button" class="spe-btn" data-add="ellipse">' . $tr( 'Circle' ) . '</button><button type="button" class="spe-btn" id="spa-newdraw">' . $tr( 'Drawing' ) . '</button></div><ul id="spa-layers" class="spa-layers"></ul><div id="spa-props" class="spa-props"></div></aside>';
 		$o .= '</div>';
 		// generate window
-		$o .= '<div class="spa-ai" id="spa-ai" hidden><div class="spa-head"><h3>' . $tr( 'Generate' ) . ' <small class="spa-ver">v' . esc_html( SONGPRESS_VERSION ) . '</small></h3><button type="button" class="spa-plus" id="spa-aiclose" aria-label="' . esc_attr__( 'Close', 'songpress' ) . '">×</button></div><p class="spe-help">' . $tr( 'Your description is sent to the service you pick below. Press a picture to see it larger; drag one onto the square to put it on the top layer. Every picture is kept in your Media Library.' ) . '</p><p class="spe-help"><b id="spa-provname"></b> &middot; <a href="' . esc_url( add_query_arg( 'sp_page', 'settings', Songpress_Editor::list_url() ) ) . '">' . esc_html__( 'Change service or key in Settings', 'songpress' ) . '</a></p><label class="spe-field"><span>' . esc_html__( 'Describe the picture', 'songpress' ) . '</span><textarea id="spa-prompt" rows="3"></textarea></label><label class="spe-check"><input type="checkbox" id="spa-aicover" checked> ' . esc_html__( 'Album cover (square, no lettering)', 'songpress' ) . '</label> <button type="button" class="spe-save" id="spa-aigo">' . esc_html__( 'Make three', 'songpress' ) . '</button><p class="spe-help" id="spa-aimsg"></p><div class="spa-aigrid" id="spa-aigrid"></div></div><div class="spa-prev" id="spa-prev" hidden><div class="spa-prevbox"><img id="spa-previmg" alt=""><div class="spa-prevbtns"><button type="button" class="spe-save" id="spa-prevtop">' . esc_html__( 'Add to top layer', 'songpress' ) . '</button><button type="button" class="spe-btn" id="spa-prevback">' . esc_html__( 'Use as background', 'songpress' ) . '</button><button type="button" class="spe-btn" id="spa-prevx">' . esc_html__( 'Close', 'songpress' ) . '</button></div></div></div>';
+		$o .= '<div class="spa-ai" id="spa-ai" hidden><div class="spa-head"><h3>' . $tr( 'Generate' ) . ' <small class="spa-ver">v' . esc_html( SONGPRESS_VERSION ) . '</small></h3><button type="button" class="spa-plus" id="spa-aiclose" aria-label="' . esc_attr__( 'Close', 'songpress' ) . '">×</button></div><p class="spe-help">' . $tr( 'Your description is sent to the service you pick below. Press a picture to see it larger; drag one onto the square to put it on the top layer. Every picture is kept in your Media Library.' ) . '</p><p class="spe-help"><b id="spa-provname"></b> &middot; <a href="' . esc_url( add_query_arg( 'sp_page', 'settings', Songpress_Editor::list_url() ) ) . '">' . esc_html__( 'Change service or key in Settings', 'songpress' ) . '</a></p><label class="spe-field"><span>' . esc_html__( 'Describe the picture', 'songpress' ) . '</span><textarea id="spa-prompt" rows="3"></textarea></label><label class="spe-check"><input type="checkbox" id="spa-aicover" checked> ' . esc_html__( 'Album cover (square, no lettering)', 'songpress' ) . '</label> <button type="button" class="spe-save" id="spa-aigo">' . esc_html__( 'Make three', 'songpress' ) . '</button><p class="spe-help" id="spa-aimsg"></p><div class="spa-aigrid" id="spa-aigrid"></div><div class="spa-head spa-aih"><h3>' . $tr( 'Earlier pictures' ) . '</h3><button type="button" class="spe-btn" id="spa-aihbtn">' . esc_html__( 'Show', 'songpress' ) . '</button></div><div class="spa-aigrid" id="spa-aihgrid" hidden></div><button type="button" class="spe-btn" id="spa-aihmore" hidden>' . esc_html__( 'Show more', 'songpress' ) . '</button><p class="spe-help" id="spa-aihmsg"></p></div><div class="spa-prev" id="spa-prev" hidden><div class="spa-prevbox"><img id="spa-previmg" alt=""><div class="spa-prevbtns"><button type="button" class="spe-save" id="spa-prevtop">' . esc_html__( 'Add to top layer', 'songpress' ) . '</button><button type="button" class="spe-btn" id="spa-prevback">' . esc_html__( 'Use as background', 'songpress' ) . '</button><button type="button" class="spe-btn" id="spa-prevx">' . esc_html__( 'Close', 'songpress' ) . '</button></div></div></div>';
 		$o .= '<script type="application/json" id="spa-cfg">' . wp_json_encode( $cfg, JSON_HEX_TAG | JSON_HEX_AMP ) . '</script><script>' . self::js() . '</script></div>';
 		return $o;
 	}
@@ -1096,6 +1125,12 @@ $('spa-prevx').onclick=prevClose;$('spa-prev').addEventListener('click',function
 $('spa-prevtop').onclick=function(){claimPick(prevU);prevClose()};$('spa-prevback').onclick=function(){backPick(prevU);prevClose()};
 function aiShow(u){var g=$('spa-aigrid'),b=document.createElement('button');b.type='button';b.className='spa-aipic';b.draggable=true;var im=document.createElement('img');im.src=u;im.alt='';b.appendChild(im);
  b.addEventListener('dragstart',function(e){e.dataTransfer.setData('application/x-spa-pick',u);e.dataTransfer.effectAllowed='copy'});b.onclick=function(){prevOpen(u)};g.insertBefore(b,g.firstChild)}
+var hPage=0,hBusy=false,hMore=false;function hSync(){$('spa-aihmore').hidden=$('spa-aihgrid').hidden||!hMore}
+function aiHist(it){var g=$('spa-aihgrid'),b=document.createElement('button');b.type='button';b.className='spa-aipic';b.draggable=true;b.title=(it.p?it.p+' - ':'')+it.d;var im=document.createElement('img');im.loading='lazy';im.src=it.t;im.alt='';b.appendChild(im);
+ b.addEventListener('dragstart',function(e){e.dataTransfer.setData('application/x-spa-pick',it.u);e.dataTransfer.effectAllowed='copy'});b.onclick=function(){if(it.p&&!$('spa-prompt').value)$('spa-prompt').value=it.p;prevOpen(it.u)};g.appendChild(b)}
+function histLoad(){if(hBusy)return;hBusy=true;$('spa-aihmsg').textContent='Loading...';post('songpress_art_history',{page:hPage+1}).then(function(j){hBusy=false;if(!j.success){$('spa-aihmsg').textContent='Could not load them.';return}hPage++;j.data.items.forEach(aiHist);hMore=!!j.data.more;hSync();$('spa-aihmsg').textContent=hPage===1&&!j.data.items.length?'Nothing here yet. Pictures you make are kept and show up here.':(hPage===1?'Press one to see it larger or drag it onto the square. Pressing it also brings back its description.':'')}).catch(function(){hBusy=false;$('spa-aihmsg').textContent='Could not load them.'})}
+$('spa-aihbtn').onclick=function(){var g=$('spa-aihgrid');g.hidden=!g.hidden;$('spa-aihbtn').textContent=g.hidden?'Show':'Hide';hSync();if(!g.hidden&&!hPage)histLoad()};
+$('spa-aihmore').onclick=histLoad;
 function aiShowAll(a){a.slice().reverse().forEach(aiShow);aimsg('Press a picture to see it larger, or drag one onto the square to put it on the top layer.')}
 function aiDone(){$('spa-aigo').disabled=false}
 function aiFail(j){aiDone();aimsg((j&&j.data&&j.data.message)||'Nothing came back');if(j&&j.data&&j.data.need_key)provUi()}
