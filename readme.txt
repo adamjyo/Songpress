@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.219
+Stable tag: 0.72.220
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,6 +28,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
+= 0.72.220 =
+* Album art: new Remove text tool (the sparkle brush). Paint over text an AI added to a picture and lift: the area is rebuilt from the picture around it, smooth where the picture is smooth and with its grain put back. Undo brings the text back
+* Album art: the first stroke after picking a drawing tool is no longer lost while the picture loads
 = 0.72.219 =
 * Playlists can be shared by link, including with people who have no account. Open one of your playlists in the phone app and tap Share link; the link opens a simple page with a player. "Turn off the public link" (in edit mode) stops it
 * Someone who has the app and opens the link lands in Radio, with the usual player, and can tap Save to my playlists to keep a copy

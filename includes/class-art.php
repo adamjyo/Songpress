@@ -827,6 +827,7 @@ class Songpress_Art {
 			. $tool( 'move', 'Move', '<path d="M8 1.5v13M1.5 8h13M8 1.5L6 3.5M8 1.5l2 2M8 14.5l-2-2M8 14.5l2-2M1.5 8l2-2M1.5 8l2 2M14.5 8l-2-2M14.5 8l-2 2" ' . $st . '/>' )
 			. $tool( 'brush', 'Draw', '<path d="M2 14l4-1 8-8-3-3-8 8z" ' . $st . '/>' )
 			. $tool( 'eraser', 'Eraser', '<path d="M3 11l5-7 5 4-4 6H6z" ' . $st . '/>' )
+			. $tool( 'heal', 'Remove text (heal)', '<path d="M3 13L13 3l1 1L4 14zM9 2v2M8 3h2M12 9v2M11 10h2M3 6v2M2 7h2" ' . $st . '/>' )
 			. $tool( 'bucket', 'Fill', '<path d="M3 8l5-5 5 5-5 5zM13 11c1 1.5 1 2.5 0 3" ' . $st . '/>' )
 			. $tool( 'gradient', 'Gradient', '<rect x="2.5" y="2.5" width="11" height="11" ' . $st . '/><path d="M2.5 8h11M2.5 5.5h11M2.5 10.5h11" ' . $st . ' opacity=".5"/>' )
 			. $tool( 'rect', 'Rectangle', '<rect x="2.5" y="4.5" width="11" height="7" ' . $st . '/>' )
@@ -978,10 +979,10 @@ function mkBitmap(l,done){
   var n=r.img,k=Math.min(1,BM/Math.max(n.naturalWidth,n.naturalHeight)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(n.naturalWidth*k));c.height=Math.max(1,Math.round(n.naturalHeight*k));c.getContext('2d').drawImage(n,0,0,c.width,c.height);l._bm=c;done(true)};
  if(r.ok)go();else{var t=setInterval(function(){if(imgs[l.src]&&imgs[l.src].ok){clearInterval(t);r=imgs[l.src];go()}},100);setTimeout(function(){clearInterval(t)},8000)}}
 function newDrawing(){L.push({type:'image',name:'Drawing',src:'',x:0,y:0,w:100,h:100,crop:{x:0,y:0,w:1,h:1},visible:1,opacity:1,rotate:0,text:'',font:'',size:32,color:'#ffffff',bold:0,italic:0,caps:0,align:'center',valign:'middle',shadow:0,shape:'rect'});sel=L.length-1;mkBitmap(L[sel],function(){});dirty=true;all();return L[sel]}
-var TIPS={move:['Move','Drag a layer on the square to move it. The corner handle scales it.'],brush:['Draw','Paint on the selected picture or drawing layer. Press + Drawing to start a new transparent layer.'],eraser:['Eraser','Rub out parts of the selected picture or drawing layer.'],bucket:['Fill','Click an area to fill it with the colour.'],gradient:['Gradient','Drag across the layer from one colour to the other.'],rect:['Rectangle','Drag out a box on the selected picture or drawing layer.'],ellipse:['Ellipse','Drag out an ellipse on the selected picture or drawing layer.'],marquee:['Select','Drag to choose an area; drawing then stays inside it. Delete clears it.'],eyedrop:['Pick colour','Click the square to take a colour from it.']};
+var TIPS={move:['Move','Drag a layer on the square to move it. The corner handle scales it.'],brush:['Draw','Paint on the selected picture or drawing layer. Press + Drawing to start a new transparent layer.'],eraser:['Eraser','Rub out parts of the selected picture or drawing layer.'],heal:['Remove text','Paint over the text (or any mark) you want gone, using a brush a little wider than the letters, then lift. That area is rebuilt from the picture around it. Undo brings it back.'],bucket:['Fill','Click an area to fill it with the colour.'],gradient:['Gradient','Drag across the layer from one colour to the other.'],rect:['Rectangle','Drag out a box on the selected picture or drawing layer.'],ellipse:['Ellipse','Drag out an ellipse on the selected picture or drawing layer.'],marquee:['Select','Drag to choose an area; drawing then stays inside it. Delete clears it.'],eyedrop:['Pick colour','Click the square to take a colour from it.']};
 function setTool(t){tool=t;document.querySelectorAll('[data-tool]').forEach(function(b){b.classList.toggle('on',b.getAttribute('data-tool')===t)});sq.style.touchAction=t==='move'?'':'none';sq.style.cursor=t==='move'?'':'crosshair';
- var tp=TIPS[t]||TIPS.move;$('spa-opt-title').textContent=tp[0];$('spa-hint').textContent=tp[1];$('spa-ink').hidden=t==='move';
- if(t!=='move'&&t!=='eyedrop'){var l=L[sel];if(!l||l.type!=='image'){newDrawing()}else if(!plain(l)){say('Set Rotate to 0 on this picture to draw on it, or press + Drawing.')}else{say('')}}else say('')}
+ var tp=TIPS[t]||TIPS.move;$('spa-opt-title').textContent=tp[0];$('spa-hint').textContent=tp[1];$('spa-ink').hidden=t==='move';['spa-bcolor','spa-bcolor2'].forEach(function(i){$(i).style.display=t==='heal'?'none':''});$('spa-outline').parentNode.style.display=t==='heal'?'none':'';
+ if(t!=='move'&&t!=='eyedrop'){var l=L[sel];if(!l||l.type!=='image'){newDrawing()}else if(!plain(l)){say('Set Rotate to 0 on this picture to draw on it, or press + Drawing.')}else{say('');if(!l._bm)mkBitmap(l,function(ok){if(ok)all()})}}else say('')}
 document.querySelectorAll('[data-tool]').forEach(function(b){b.onclick=function(){setTool(b.getAttribute('data-tool'))}});
 $('spa-newdraw').onclick=function(){newDrawing();if(tool==='move')setTool('brush')};
 function lp(e,l){var r=sq.getBoundingClientRect(),px=(e.clientX-r.left)/r.width*100,py=(e.clientY-r.top)/r.height*100;return{x:(px-l.x)/l.w*l._bm.width,y:(py-l.y)/l.h*l._bm.height,k:l._bm.width/(l.w/100*1000)}}
@@ -989,6 +990,7 @@ function seg(c,a,b,wd){c.lineWidth=wd;c.lineCap=c.lineJoin='round';c.beginPath()
 function drawStart(e){if(tool==='eyedrop'){eyedrop(e);return false}var l=L[sel];if(!l||l.type!=='image'||!plain(l)){say('Pick a picture or press + Drawing first.');return false}
  if(!l._bm){mkBitmap(l,function(ok){if(ok)all()});return true}
  if(tool==='bucket'){flood(l,lp(e,l));return false}
+ if(tool==='heal'){pushU({l:l,c:cvCopy(l._bm),d:!!l._dirty});var hm=document.createElement('canvas');hm.width=l._bm.width;hm.height=l._bm.height;l._st=hm;l._sa=0.6;stroke={l:l,heal:true,last:lp(e,l)};drawMove(e,true);e.preventDefault();return true}
  if(SHAPET[tool]){var a=lp(e,l);pushU({l:l,c:cvCopy(l._bm),d:!!l._dirty});stroke={l:l,t:tool,a:a,fl:parseInt($('spa-bflow').value,10)/100};if(tool!=='marquee'){var st=document.createElement('canvas');st.width=l._bm.width;st.height=l._bm.height;l._st=st;l._sa=stroke.fl}else msel=null;e.preventDefault();return true}
  pushU({l:l,c:cvCopy(l._bm),d:!!l._dirty});
  var er=tool==='eraser',fl=parseInt($('spa-bflow').value,10)/100;
@@ -996,10 +998,56 @@ function drawStart(e){if(tool==='eyedrop'){eyedrop(e);return false}var l=L[sel];
  if(!er){var st=document.createElement('canvas');st.width=l._bm.width;st.height=l._bm.height;l._st=st;l._sa=fl}
  drawMove(e,true);e.preventDefault();return true}
 function drawMove(e,first){if(!stroke)return;if(stroke.t){shapePreview(stroke.a,lp(e,stroke.l));return}var l=stroke.l,p=lp(e,l),pr=stroke.pen&&e.pressure?Math.max(0.15,e.pressure*1.6):1,wd=Math.max(1,parseInt($('spa-bsize').value,10)*p.k*pr),c;
- if(stroke.er){c=l._bm.getContext('2d');c.save();clipTo(c,l);c.globalCompositeOperation='destination-out';c.globalAlpha=stroke.fl;c.strokeStyle='#000';seg(c,stroke.last,p,wd);c.restore()}
+ if(stroke.heal){c=l._st.getContext('2d');c.save();clipTo(c,l);c.strokeStyle='#ff2d55';seg(c,stroke.last,p,wd);c.restore()}
+ else if(stroke.er){c=l._bm.getContext('2d');c.save();clipTo(c,l);c.globalCompositeOperation='destination-out';c.globalAlpha=stroke.fl;c.strokeStyle='#000';seg(c,stroke.last,p,wd);c.restore()}
  else{c=l._st.getContext('2d');c.save();clipTo(c,l);c.strokeStyle=$('spa-bcolor').value;seg(c,stroke.last,p,wd);c.restore()}
  stroke.last=p;l._dirty=true;dirty=true;draw()}
-function drawEnd(){if(!stroke)return;var l=stroke.l;if(stroke.t==='marquee'){stroke=null;if(msel&&(msel.w<3||msel.h<3)){msel=null}showSel();return}if(l._st){if(stroke.t)l._dirty=true;var c=l._bm.getContext('2d');c.save();c.globalAlpha=stroke.fl;clipTo(c,l);c.drawImage(l._st,0,0);c.restore();l._st=null}stroke=null;draw()}
+function drawEnd(){if(!stroke)return;var l=stroke.l;if(stroke.heal){var hs=l._st;l._st=null;stroke=null;healRun(l,hs);return}if(stroke.t==='marquee'){stroke=null;if(msel&&(msel.w<3||msel.h<3)){msel=null}showSel();return}if(l._st){if(stroke.t)l._dirty=true;var c=l._bm.getContext('2d');c.save();c.globalAlpha=stroke.fl;clipTo(c,l);c.drawImage(l._st,0,0);c.restore();l._st=null}stroke=null;draw()}
+
+/* remove text: rebuild what you painted over from the picture around it */
+function healRun(l,mc){var b=l._bm,W=b.width,H=b.height,m=mc.getContext('2d').getImageData(0,0,W,H).data,x0=W,y0=H,x1=-1,y1=-1,i,x,y;
+ for(i=0;i<W*H;i++){if(m[i*4+3]>20){x=i%W;y=(i/W)|0;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}}
+ if(x1<0){draw();return}
+ say('Healing...');draw();setTimeout(function(){var ok=healFill(l,m,x0,y0,x1,y1);l._dirty=true;dirty=true;draw();say(ok?'Done. Undo brings the text back.':'There was not enough picture around that to rebuild it. Try a smaller area.')},40)}
+function healFill(l,m,bx0,by0,bx1,by1){
+ /* 1 smooth the hole shut from its edge inward and relax it, so gradients carry across; 2 put the picture's own grain back in, taken from nearby clean pieces */
+ var b=l._bm,c=b.getContext('2d'),W=b.width,H=b.height,PAD=50,x0=Math.max(0,bx0-PAD),y0=Math.max(0,by0-PAD),x1=Math.min(W-1,bx1+PAD),y1=Math.min(H-1,by1+PAD),w=x1-x0+1,h=y1-y0+1,N=w*h,x,y,i,j,k,t;
+ var im=c.getImageData(x0,y0,w,h),d=im.data,hole=new Uint8Array(N);
+ for(y=0;y<h;y++)for(x=0;x<w;x++){if(m[((y+y0)*W+x+x0)*4+3]>20)hole[y*w+x]=1}
+ for(k=0;k<3;k++){var g=hole.slice();for(y=0;y<h;y++)for(x=0;x<w;x++){if(!hole[y*w+x])continue;if(x>0)g[y*w+x-1]=1;if(x<w-1)g[y*w+x+1]=1;if(y>0)g[(y-1)*w+x]=1;if(y<h-1)g[(y+1)*w+x]=1}hole=g}
+ var orig=hole.slice(),kn=new Uint8Array(N),todo=[],ch=[new Float32Array(N),new Float32Array(N),new Float32Array(N)];
+ for(i=0;i<N;i++){for(k=0;k<3;k++)ch[k][i]=d[i*4+k];if(hole[i])todo.push(i);else kn[i]=1}
+ if(!todo.length)return true;if(todo.length>N*0.85)return false;
+ var holes=todo.slice(),guard=0,dx,dy;
+ while(todo.length&&guard++<600){var fr=[],rest=[],vals=[];
+  for(j=0;j<todo.length;j++){i=todo[j];x=i%w;y=(i/w)|0;var s0=0,s1=0,s2=0,cn=0;
+   for(dy=-1;dy<=1;dy++)for(dx=-1;dx<=1;dx++){var xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=w||yy>=h||(!dx&&!dy))continue;var q=yy*w+xx;if(kn[q]){s0+=ch[0][q];s1+=ch[1][q];s2+=ch[2][q];cn++}}
+   if(cn){fr.push(i);vals.push(s0/cn,s1/cn,s2/cn)}else rest.push(i)}
+  if(!fr.length)break;
+  for(j=0;j<fr.length;j++){i=fr[j];ch[0][i]=vals[j*3];ch[1][i]=vals[j*3+1];ch[2][i]=vals[j*3+2];kn[i]=1}
+  todo=rest}
+ if(todo.length)return false;
+ var IT=Math.min(500,80+Math.round(Math.sqrt(holes.length)*4)),om=1.7,it;
+ for(it=0;it<IT;it++){for(j=0;j<holes.length;j++){i=holes[j];x=i%w;y=(i/w)|0;var cn2=0,a0=0,a1=0,a2=0;
+   if(x>0){a0+=ch[0][i-1];a1+=ch[1][i-1];a2+=ch[2][i-1];cn2++}if(x<w-1){a0+=ch[0][i+1];a1+=ch[1][i+1];a2+=ch[2][i+1];cn2++}
+   if(y>0){a0+=ch[0][i-w];a1+=ch[1][i-w];a2+=ch[2][i-w];cn2++}if(y<h-1){a0+=ch[0][i+w];a1+=ch[1][i+w];a2+=ch[2][i+w];cn2++}
+   ch[0][i]+=om*(a0/cn2-ch[0][i]);ch[1][i]+=om*(a1/cn2-ch[1][i]);ch[2][i]+=om*(a2/cn2-ch[2][i])}}
+ /* grain: what is left of each clean pixel once its 7x7 neighbourhood average is taken away */
+ var res=[new Float32Array(N),new Float32Array(N),new Float32Array(N)],R=3,tmp=new Float32Array(N),bl=new Float32Array(N);
+ for(k=0;k<3;k++){var src=ch[k];
+  for(y=0;y<h;y++){var sum=0,cnt=0;for(x=-R;x<=R;x++){if(x>=0&&x<w){sum+=src[y*w+x];cnt++}}for(x=0;x<w;x++){tmp[y*w+x]=sum/cnt;var xo=x-R,xn=x+R+1;if(xo>=0){sum-=src[y*w+xo];cnt--}if(xn<w){sum+=src[y*w+xn];cnt++}}}
+  for(x=0;x<w;x++){var sum2=0,cnt2=0;for(y=-R;y<=R;y++){if(y>=0&&y<h){sum2+=tmp[y*w+x];cnt2++}}for(y=0;y<h;y++){bl[y*w+x]=sum2/cnt2;var yo=y-R,yn=y+R+1;if(yo>=0){sum2-=tmp[yo*w+x];cnt2--}if(yn<h){sum2+=tmp[yn*w+x];cnt2++}}}
+  for(i=0;i<N;i++)res[k][i]=orig[i]?0:src[i]-bl[i]}
+ var sg=0,sn=0;for(i=0;i<N;i+=3){if(!orig[i]){sg+=Math.abs(res[0][i])+Math.abs(res[1][i])+Math.abs(res[2][i]);sn+=3}}sg=Math.max(1.5,(sn?sg/sn:2)*1.3);
+ var T=10,RANGE=Math.max(50,Math.round(Math.max(bx1-bx0,by1-by0)*0.8)),add=[new Float32Array(N),new Float32Array(N),new Float32Array(N)];
+ for(var ty=0;ty<h;ty+=T)for(var tx=0;tx<w;tx+=T){var any=false;for(dy=0;dy<T&&!any;dy++)for(dx=0;dx<T;dx++){if(tx+dx<w&&ty+dy<h&&hole[(ty+dy)*w+tx+dx]){any=true;break}}
+  if(!any)continue;var ok=false,sx=0,sy=0;
+  for(t=0;t<150&&!ok;t++){sx=tx+Math.round((Math.random()*2-1)*RANGE);sy=ty+Math.round((Math.random()*2-1)*RANGE);if(sx<0||sy<0||sx+T>w||sy+T>h)continue;ok=true;
+   for(dy=0;dy<T&&ok;dy++)for(dx=0;dx<T;dx++){var qi=(sy+dy)*w+sx+dx;if(orig[qi]||Math.abs(res[0][qi])>sg*4||Math.abs(res[1][qi])>sg*4||Math.abs(res[2][qi])>sg*4){ok=false;break}}}
+  if(!ok)continue;
+  for(dy=0;dy<T;dy++)for(dx=0;dx<T;dx++){if(tx+dx>=w||ty+dy>=h)continue;var di=(ty+dy)*w+tx+dx,si=(sy+dy)*w+sx+dx;if(hole[di]){add[0][di]=res[0][si];add[1][di]=res[1][si];add[2][di]=res[2][si]}}}
+ for(j=0;j<holes.length;j++){i=holes[j];for(k=0;k<3;k++){var v=ch[k][i]+add[k][i];d[i*4+k]=v<0?0:v>255?255:Math.round(v)}d[i*4+3]=255}
+ c.putImageData(im,x0,y0);return true}
 function undo(){var k=order.pop();if(!k){say('Nothing to undo.');return}
  if(k==='d'){var u=undos.pop();if(u&&L.indexOf(u.l)>=0){var c=u.l._bm.getContext('2d');c.save();c.globalCompositeOperation='copy';c.drawImage(u.c,0,0);c.restore();u.l._dirty=true}draw();upd();return}
  var sn=snaps.pop();if(!sn){upd();return}redos.push({L:copyL(L),sel:sel});L=sn.L;sel=Math.min(sel,L.length-1);dirty=true;all();upd()}
