@@ -117,12 +117,16 @@ class Songpress_Access {
 
 	private static function guard( $nonce ) {
 		check_admin_referer( $nonce );
-		if ( ! Songpress_Caps::can( 'members' ) ) {
+		if ( ! Songpress_Caps::can( 'access' ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
 	}
 
 	private static function back( $uid, $args ) {
+		if ( ! empty( $_POST['mob'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- checked by guard().
+			wp_safe_redirect( add_query_arg( $args, self::mobile_url() ) );
+			exit;
+		}
 		$u = $uid ? get_userdata( (int) $uid ) : false;
 		wp_safe_redirect( add_query_arg( $args, Songpress_Persons::url( $u ? array( 'person' => Songpress_Profiles::key( $u->display_name ) ) : array() ) ) );
 		exit;
@@ -133,6 +137,9 @@ class Songpress_Access {
 		$u = $uid ? get_userdata( (int) $uid ) : false;
 		if ( ! $u || '' === Songpress_Caps::class_of( $u->ID ) || ( Songpress_Caps::is_wp_admin( $u->ID ) && ! Songpress_Caps::is_wp_admin( get_current_user_id() ) ) ) {
 			return null;
+		}
+		if ( 'administrator' === Songpress_Caps::class_of( $u->ID ) && (int) $u->ID !== get_current_user_id() ) {
+			return null; // nobody can make a login link for another Administrator: that would be a way into the top account
 		}
 		return $u;
 	}
@@ -153,7 +160,7 @@ class Songpress_Access {
 	/** Make a fresh link and hand it back as text, so the button on a People row can copy it. */
 	public static function ajax_copy() {
 		check_ajax_referer( 'songpress_access_copy', 'n' );
-		if ( ! Songpress_Caps::can( 'members' ) ) {
+		if ( ! Songpress_Caps::can( 'access' ) ) {
 			wp_send_json_error( array( 'msg' => __( 'Not allowed.', 'songpress' ) ), 403 );
 		}
 		$u = self::target( absint( $_POST['uid'] ?? 0 ) );
@@ -210,7 +217,7 @@ class Songpress_Access {
 	/** The link just made for someone, once, as a box to copy; plus the buttons for a person who has a login. */
 	public static function link_box( $uid ) {
 		$u = get_userdata( (int) $uid );
-		if ( ! $u ) {
+		if ( ! $u || ! Songpress_Caps::can( 'access' ) ) {
 			return '';
 		}
 		if ( '' === Songpress_Caps::class_of( $u->ID ) ) {
@@ -233,6 +240,65 @@ class Songpress_Access {
 			$o .= $f( 'songpress_access_mail', sprintf( /* translators: %s: email */ __( 'Email it to %s', 'songpress' ), $u->user_email ), 'spe-btn' );
 		}
 		return $o . '</p><p class="spe-help">' . esc_html__( 'Use this for a new person and for anyone who forgets their password. The link opens a page where they choose their own password, then signs them in. It works once and lapses after a week; a new link cancels the old one.', 'songpress' ) . '</p>';
+	}
+
+	/** The People tab of the phone app. */
+	public static function mobile_url() {
+		return add_query_arg( 'sp_people', '1', self::app_url() );
+	}
+
+	/** People, for an Administrator on a phone: who asked for help, and a button per person that makes a one-time link and hands it to the share sheet. */
+	public static function mobile() {
+		if ( ! Songpress_Caps::can( 'access' ) ) {
+			return '<p class="songpress-note">' . esc_html__( 'Only an Administrator can open this.', 'songpress' ) . '</p>';
+		}
+		$me   = get_current_user_id();
+		$asks = self::asks();
+		$o    = '<div class="spm-mob"><h3 class="spm-mobh">' . esc_html__( 'People', 'songpress' ) . '</h3>';
+		if ( ! empty( $_GET['sp_saved'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			$o .= '<p class="spm-ok">' . esc_html( sanitize_text_field( rawurldecode( wp_unslash( $_GET['sp_saved'] ) ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
+		}
+		if ( ! empty( $_GET['sp_err'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			$o .= '<p class="spm-bad">' . esc_html( sanitize_text_field( rawurldecode( wp_unslash( $_GET['sp_err'] ) ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
+		}
+		$o .= '<p class="spe-help">' . esc_html__( 'Press Share link to make a one-time link for someone, then send it from your phone. It opens a page where they choose their own password, works once and lapses in a week. Use it for a new person and for anyone who forgot their password.', 'songpress' ) . '</p>';
+		$o .= '<input type="search" class="spm-mobq" placeholder="' . esc_attr__( 'Search people', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search people', 'songpress' ) . '">';
+		$users = get_users( array( 'fields' => array( 'ID', 'display_name', 'user_login', 'user_email' ), 'orderby' => 'display_name' ) );
+		usort( $users, function ( $a, $b ) use ( $asks ) {
+			$x = isset( $asks[ (int) $a->ID ] ) ? 0 : 1;
+			$y = isset( $asks[ (int) $b->ID ] ) ? 0 : 1;
+			return $x <=> $y ?: strcasecmp( $a->display_name, $b->display_name );
+		} );
+		$o .= '<ul class="spm-moblist">';
+		foreach ( $users as $u ) {
+			$cls = Songpress_Caps::class_of( (int) $u->ID );
+			if ( '' === $cls ) {
+				continue;
+			}
+			$lab  = Songpress_Caps::CLASSES[ $cls ][0] ?? $cls;
+			$o   .= '<li data-q="' . esc_attr( strtolower( $u->display_name . ' ' . $u->user_login ) ) . '"><div class="spm-mobwho"><b>' . esc_html( $u->display_name ) . '</b><small>' . esc_html( $u->user_login . ' · ' . $lab ) . '</small>';
+			if ( isset( $asks[ (int) $u->ID ] ) ) {
+				$o .= '<span class="spm-ask">' . esc_html__( 'Asked for help', 'songpress' ) . '</span>';
+			}
+			$o .= '</div>';
+			if ( 'administrator' === $cls && (int) $u->ID !== $me ) {
+				$o .= '<small class="spm-mobno">' . esc_html__( 'Administrators set their own password', 'songpress' ) . '</small>';
+			} else {
+				$o .= '<div class="spm-mobact"><button type="button" class="spe-save sp-sharelink" data-uid="' . (int) $u->ID . '" data-name="' . esc_attr( $u->display_name ) . '">' . esc_html__( 'Share link', 'songpress' ) . '</button>';
+				if ( self::real_email( $u->user_email ) ) {
+					$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_access_mail', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_access_mail"><input type="hidden" name="uid" value="' . (int) $u->ID . '"><input type="hidden" name="mob" value="1"><button class="spe-btn" type="submit">' . esc_html__( 'Email it', 'songpress' ) . '</button></form>';
+				}
+				$o .= '</div>';
+			}
+			$o .= '</li>';
+		}
+		$cfg = wp_json_encode( array( 'ajax' => admin_url( 'admin-ajax.php' ), 'n' => wp_create_nonce( 'songpress_access_copy' ) ) );
+		return $o . '</ul></div><script>(function(){var C=' . $cfg . ';var q=document.querySelector(".spm-mobq");if(q)q.addEventListener("input",function(){var v=q.value.toLowerCase();document.querySelectorAll(".spm-moblist li").forEach(function(li){li.hidden=v&&li.getAttribute("data-q").indexOf(v)<0})});'
+			. 'document.addEventListener("click",function(e){var b=e.target.closest(".sp-sharelink");if(!b||b.disabled)return;e.preventDefault();var old=b.textContent;b.disabled=true;b.textContent="\u2026";function say(t){b.disabled=false;b.textContent=t;setTimeout(function(){b.textContent=old},3000)}'
+			. 'var fd=new FormData();fd.append("action","songpress_access_copy");fd.append("n",C.n);fd.append("uid",b.getAttribute("data-uid"));'
+			. 'fetch(C.ajax,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){if(!j||!j.success){say((j&&j.data&&j.data.msg)||"Failed");return}var t=j.data.text;'
+			. 'function cp(){if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(function(){say("Copied \u2713")},function(){window.prompt("",t);say(old)})}else{window.prompt("",t);say(old)}}'
+			. 'if(navigator.share){navigator.share({text:t}).then(function(){say("Shared \u2713")},function(x){if(x&&x.name==="AbortError"){say(old)}else{cp()}})}else{cp()}}).catch(function(){say("Failed")})});})();</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- a fixed script.
 	}
 
 	/* ---------- "I forgot my password" ---------- */
@@ -288,6 +354,9 @@ class Songpress_Access {
 	/** The box at the top of People: who asked, with the buttons to answer them. */
 	public static function asks_box() {
 		$rows = '';
+		if ( ! Songpress_Caps::can( 'access' ) ) {
+			return '';
+		}
 		foreach ( self::asks() as $uid => $t ) {
 			$u = get_userdata( $uid );
 			if ( ! $u ) {
@@ -347,6 +416,9 @@ class Songpress_Access {
 
 	/** A box for the People screen when old accounts are waiting. */
 	public static function old_box() {
+		if ( ! Songpress_Caps::can( 'access' ) ) {
+			return '';
+		}
 		$todo = array_filter( self::plan(), function ( $p ) {
 			return 'skip' !== $p['action'];
 		} );

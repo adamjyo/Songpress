@@ -534,7 +534,7 @@ class Songpress_Persons {
 			} elseif ( $u ) {
 				$class = Songpress_Caps::class_of( $u->ID );
 				$o    .= '<select name="class[' . (int) $u->ID . ']"><option value="">' . esc_html__( 'No access (remove)', 'songpress' ) . '</option>';
-				foreach ( Songpress_Caps::assignable() as $ck => $c ) {
+				foreach ( Songpress_Caps::assignable_now() as $ck => $c ) {
 					$o .= '<option value="' . esc_attr( $ck ) . '"' . selected( $class, $ck, false ) . '>' . esc_html( $c[0] ) . '</option>';
 				}
 				$o .= '</select><input name="pw[' . (int) $u->ID . ']" autocomplete="off" placeholder="' . esc_attr__( 'leave blank to keep', 'songpress' ) . '">';
@@ -572,7 +572,7 @@ class Songpress_Persons {
 
 		if ( ! $u ) {
 			$o .= '<h3>' . esc_html__( 'Give them a login', 'songpress' ) . '</h3><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="spe-addmember">' . wp_nonce_field( 'songpress_member_add', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_member_add"><input type="hidden" name="first" value="' . esc_attr( $first ) . '"><input type="hidden" name="last" value="' . esc_attr( $last ) . '"><label class="spe-field"><span>' . esc_html__( 'Class', 'songpress' ) . '</span><select name="class_new">';
-			foreach ( Songpress_Caps::assignable() as $ck => $c ) {
+			foreach ( Songpress_Caps::assignable_now() as $ck => $c ) {
 				$o .= '<option value="' . esc_attr( $ck ) . '"' . selected( 'viewer', $ck, false ) . '>' . esc_html( $c[0] ) . '</option>';
 			}
 			$o .= '</select></label><label class="spe-field"><span>' . esc_html__( 'Password (blank makes one)', 'songpress' ) . '</span><input name="pass" autocomplete="off"></label><button class="spe-save" type="submit">' . esc_html__( 'Create login', 'songpress' ) . '</button></form>';

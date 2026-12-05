@@ -1673,3 +1673,9 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 html.sp-np-open .sp-up,html.sp-np-open .sp-ban-pull,html.sp-np-open .sp-rd-pull{display:none}
 .spa-ai [hidden]{display:none!important}
 .spa-aih{margin-top:14px}
+
+/* People on the phone (Administrators) */
+.spm-mob{padding:0 14px 90px}.spm-mobh{margin:6px 0 8px}.spm-mobq{width:100%;box-sizing:border-box;margin:6px 0 12px;padding:10px 12px;border-radius:10px;border:1px solid #3a3342;background:#17141b;color:inherit;font:inherit}
+.spm-moblist{list-style:none;margin:0;padding:0}.spm-moblist li{padding:12px 0;border-bottom:1px solid #2a2530}.spm-moblist li[hidden]{display:none}
+.spm-mobwho b{display:block}.spm-mobwho small{color:#9a93a6}.spm-ask{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:99px;background:#f5a524;color:#1b1406;font-size:12px;font-weight:700}
+.spm-mobact{display:flex;gap:8px;margin-top:8px}.spm-mobact form{margin:0}.spm-mobno{display:block;margin-top:6px;color:#9a93a6}.spm-ok{color:#7ddc8f}.spm-bad{color:#ff8a8a}

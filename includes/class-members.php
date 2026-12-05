@@ -76,7 +76,7 @@ class Songpress_Members {
 		if ( '' === $first || '' === $last ) {
 			self::go( array( 'sp_err' => rawurlencode( __( 'Enter a first and last name.', 'songpress' ) ) ) );
 		}
-		if ( ! isset( Songpress_Caps::assignable()[ $class ] ) ) {
+		if ( ! isset( Songpress_Caps::assignable_now()[ $class ] ) ) {
 			self::go( array( 'sp_err' => rawurlencode( __( 'Choose a class.', 'songpress' ) ) ) );
 		}
 		if ( '' === $pass ) {
@@ -102,7 +102,7 @@ class Songpress_Members {
 
 	public static function handle_update() {
 		self::guard( 'songpress_member_update' );
-		$valid   = array_keys( Songpress_Caps::assignable() );
+		$valid   = array_keys( Songpress_Caps::assignable_now() );
 		$classes = isset( $_POST['class'] ) && is_array( $_POST['class'] ) ? wp_unslash( $_POST['class'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- checked against the class list below.
 		$passes  = isset( $_POST['pw'] ) && is_array( $_POST['pw'] ) ? wp_unslash( $_POST['pw'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- stored hashed.
 		$n       = 0;
@@ -112,7 +112,7 @@ class Songpress_Members {
 			$uid   = absint( $uid );
 			$class = sanitize_key( $class );
 			$u     = $uid ? get_userdata( $uid ) : false;
-			if ( ! $u || Songpress_Caps::is_wp_admin( $uid ) || ( '' !== $class && ! in_array( $class, $valid, true ) ) ) {
+			if ( ! $u || Songpress_Caps::is_wp_admin( $uid ) || ( 'administrator' === Songpress_Caps::class_of( $uid ) && ! Songpress_Caps::can( 'access' ) ) || ( '' !== $class && ! in_array( $class, $valid, true ) ) ) {
 				continue;
 			}
 			if ( Songpress_Caps::class_of( $uid ) !== $class ) {
@@ -179,7 +179,7 @@ class Songpress_Members {
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'First name', 'songpress' ) . '</span><input name="first" required autocomplete="off"></label>';
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Last name', 'songpress' ) . '</span><input name="last" required autocomplete="off"></label>';
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Class', 'songpress' ) . '</span><select name="class_new">';
-		foreach ( Songpress_Caps::assignable() as $k => $c ) {
+		foreach ( Songpress_Caps::assignable_now() as $k => $c ) {
 			$o .= '<option value="' . esc_attr( $k ) . '"' . selected( 'viewer', $k, false ) . '>' . esc_html( $c[0] ) . '</option>';
 		}
 		$o .= '</select></label><label class="spe-field"><span>' . esc_html__( 'Password (blank makes one)', 'songpress' ) . '</span><input name="pass" autocomplete="off" placeholder="' . esc_attr__( 'at least 8 characters', 'songpress' ) . '"></label></div>';

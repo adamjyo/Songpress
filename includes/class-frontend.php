@@ -205,7 +205,7 @@ class Songpress_Frontend {
 		// People now lives in Settings: the rail item is there for anyone who can open either, and carries the password-request badge
 		$set_on = in_array( $page, array( 'settings', 'backups', 'health', 'earnings', 'activity', 'uploads', 'import', 'people', 'link', 'artists' ), true );
 		$bot    = ( Songpress_Caps::can( 'settings' ) || Songpress_Caps::can( 'members' ) )
-			? self::nav_item( add_query_arg( 'sp_page', Songpress_Caps::can( 'settings' ) ? 'settings' : 'people', $cat_url ), __( 'Settings', 'songpress' ), $manage, $set_on, Songpress_Caps::can( 'members' ) ? count( Songpress_Access::asks() ) : 0, __( 'Asked for a new password', 'songpress' ) )
+			? self::nav_item( add_query_arg( 'sp_page', Songpress_Caps::can( 'settings' ) ? 'settings' : 'people', $cat_url ), __( 'Settings', 'songpress' ), $manage, $set_on, Songpress_Caps::can( 'access' ) ? count( Songpress_Access::asks() ) : 0, __( 'Asked for a new password', 'songpress' ) )
 			: '';
 		$body = do_shortcode( 'catalog' === $which ? '[songpress_catalog]' : '[songpress_profile]' );
 		return Songpress_Push::install_banner() . '<div class="sp-shell"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . '<script>(function(){var s=document.querySelector(".sp-shell > .sp-side");if(!s){return;}var sh=s.parentNode,moved=false;function check(){if(moved||window.innerWidth<760||window.pageYOffset<40){return;}var b=document.getElementById("wpadminbar"),t=b&&getComputedStyle(b).position==="fixed"?b.offsetHeight:0;if(Math.abs(s.getBoundingClientRect().top-t)>2){moved=true;document.body.appendChild(sh);window.removeEventListener("scroll",check);}}window.addEventListener("scroll",check,{passive:true});})();</script>';
@@ -241,6 +241,10 @@ class Songpress_Frontend {
 		if ( ! $desktop && isset( $_GET['sp_radio'] ) ) { // Radio (phone only): playlists, on the desktop and on the phone
 			wp_enqueue_style( 'songpress' );
 			return '<div class="songpress sp-app">' . ( $desktop ? '' : self::userbar( 'catalog' ) ) . Songpress_Radio::render() . self::tabs( 'radio' ) . '</div>';
+		}
+		if ( ! $desktop && isset( $_GET['sp_people'] ) && Songpress_Caps::can( 'access' ) ) { // People (phone, Administrators)
+			wp_enqueue_style( 'songpress' );
+			return '<div class="songpress sp-app">' . self::userbar( 'catalog' ) . Songpress_Access::mobile() . self::tabs( 'people' ) . '</div>';
 		}
 		if ( $desktop && isset( $_GET['sp_page'] ) ) {
 			return Songpress_Screens::render( sanitize_key( wp_unslash( $_GET['sp_page'] ) ) );
@@ -516,6 +520,9 @@ class Songpress_Frontend {
 			'radio'   => array( add_query_arg( 'sp_radio', '1', get_permalink( $c ) ), __( 'Radio', 'songpress' ), $ic( '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.7 5.7 0 000 8M16 8a5.7 5.7 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>' ) ),
 			'profile' => array( get_permalink( $p ), __( 'Profile', 'songpress' ), $ic( '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>' ) ),
 		);
+		if ( wp_is_mobile() && Songpress_Caps::can( 'access' ) ) { // Administrators: the People tab, to send setup and password links from the phone
+			$items['people'] = array( Songpress_Access::mobile_url(), __( 'People', 'songpress' ), $ic( '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2.2.6 3.5 2.2 3.5 5.2"/>' ) );
+		}
 		$o = '<nav class="songpress-tabs songpress-tabs-' . $pos . ( wp_is_mobile() && 'bottom' === $pos ? ' songpress-tabs-fixed' : '' ) . '" aria-label="SongPress">';
 		foreach ( $items as $k => $it ) {
 			$o .= '<a class="' . ( $k === $on ? 'on' : '' ) . '"' . ( $k === $on ? ' aria-current="page"' : '' ) . ' href="' . esc_url( $it[0] ) . '">' . $it[2] . '<span>' . esc_html( $it[1] ) . '</span></a>';

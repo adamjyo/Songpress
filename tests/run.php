@@ -117,10 +117,12 @@ check( 'video refused', Songpress_Media::field_for_mime( 'video/mp4' ), '' );
 // member classes: Manager, Writer, Viewer
 require_once __DIR__ . '/../includes/class-caps.php';
 $P = function ( $c, $p ) { return in_array( $p, Songpress_Caps::perms_for( $c ), true ); };
-check( 'exactly three classes', array_keys( Songpress_Caps::CLASSES ), array( 'manager', 'writer', 'viewer' ) );
+check( 'exactly four classes', array_keys( Songpress_Caps::CLASSES ), array( 'administrator', 'manager', 'writer', 'viewer' ) );
 check( 'every class has permissions defined', array_diff( array_keys( Songpress_Caps::CLASSES ), array_keys( Songpress_Caps::PERMS ) ), array() );
 check( 'manager has every permission anyone has', array_diff( array_merge( Songpress_Caps::perms_for( 'writer' ), Songpress_Caps::perms_for( 'viewer' ) ), Songpress_Caps::perms_for( 'manager' ) ), array() );
 check( 'only manager runs members, import, settings, export, archive, create', array_filter( array( 'writer', 'viewer' ), fn( $c ) => $P( $c, 'members' ) || $P( $c, 'import' ) || $P( $c, 'settings' ) || $P( $c, 'export' ) || $P( $c, 'archive' ) || $P( $c, 'create' ) ), array() );
+check( 'administrator has everything a manager has, plus alerts and access', array( array_diff( Songpress_Caps::perms_for( 'manager' ), Songpress_Caps::perms_for( 'administrator' ) ), $P( 'administrator', 'alerts' ), $P( 'administrator', 'access' ) ), array( array(), true, true ) );
+check( 'nobody below administrator gets alerts or links', array_filter( array( 'manager', 'writer', 'viewer' ), fn( $c ) => $P( $c, 'alerts' ) || $P( $c, 'access' ) ), array() );
 check( 'writer sees all', $P( 'writer', 'view_all' ), true );
 check( 'writer edits and shares only own', array( $P( 'writer', 'edit_own' ), $P( 'writer', 'edit_any' ), $P( 'writer', 'share_own' ), $P( 'writer', 'share_any' ) ), array( true, false, true, false ) );
 check( 'writer can upload', $P( 'writer', 'upload' ), true );

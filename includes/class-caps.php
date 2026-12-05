@@ -6,7 +6,8 @@ defined( 'ABSPATH' ) || exit;
  * (SongPress > Members). A WordPress administrator is always a Manager, with every permission, and cannot be lowered.
  * Everyone else has only the class a Manager gave them, whatever their WordPress role is.
  *
- *   manager  everything
+ *   administrator  a Manager plus notifications from users and sending setup / password links
+ *   manager  everything else
  *   writer   sees every song, but edits and shares only the songs they are credited on
  *   viewer   sees every song, changes nothing
  */
@@ -14,12 +15,14 @@ class Songpress_Caps {
 	const META = 'songpress_class';
 
 	const CLASSES = array(
+		'administrator' => array( 'Administrator', 'Everything a Manager has, plus the notifications from users (password requests and the like) on their phone and desktop, and sending setup and password links from the People tab. WordPress administrators are always Administrators.' ),
 		'manager' => array( 'Manager', 'Everything: add, edit, archive, delete, share and export any song, money and stats, import, settings and members. WordPress administrators are always Managers.' ),
 		'writer'  => array( 'Writer', 'Sees every song. Edits and shares only the songs they are credited on, and can upload files for them.' ),
 		'viewer'  => array( 'Viewer', 'Sees every song. Changes nothing.' ),
 	);
 
 	const PERMS = array(
+		'administrator' => array( 'view_all', 'view_own', 'create', 'edit_any', 'edit_own', 'archive', 'delete', 'share_any', 'share_own', 'export', 'upload', 'link', 'import', 'settings', 'members', 'artists', 'money', 'journal', 'art', 'agreements', 'registrations', 'sessions', 'activity', 'pitch', 'alerts', 'access' ),
 		'manager' => array( 'view_all', 'view_own', 'create', 'edit_any', 'edit_own', 'archive', 'delete', 'share_any', 'share_own', 'export', 'upload', 'link', 'import', 'settings', 'members', 'artists', 'money', 'journal', 'art', 'agreements', 'registrations', 'sessions', 'activity', 'pitch' ),
 		'writer'  => array( 'view_all', 'view_own', 'edit_own', 'share_own', 'upload', 'sessions' ),
 		'viewer'  => array( 'view_all', 'view_own' ),
@@ -32,9 +35,18 @@ class Songpress_Caps {
 		return self::PERMS[ $class ] ?? array();
 	}
 
-	/** The classes a Manager may give to other people. */
+	/** Every class there is. */
 	public static function assignable() {
 		return self::CLASSES;
+	}
+
+	/** The classes the signed-in person may give out: only an Administrator can make another Administrator. */
+	public static function assignable_now() {
+		$c = self::CLASSES;
+		if ( ! self::can( 'access' ) ) {
+			unset( $c['administrator'] );
+		}
+		return $c;
 	}
 
 	/** True for WordPress administrators (and network super admins). They are Managers automatically. */
@@ -53,7 +65,7 @@ class Songpress_Caps {
 		}
 		$class = '';
 		if ( self::is_wp_admin( $user_id ) ) {
-			$class = 'manager';
+			$class = 'administrator';
 		} else {
 			$set   = (string) get_user_meta( $user_id, self::META, true );
 			$class = isset( self::CLASSES[ $set ] ) ? $set : '';

@@ -406,27 +406,16 @@ JS;
 
 	/* ---------- alerts: what happens on the site, sent to the phones you choose ---------- */
 
-	/** Who gets alerts: the people chosen under People; until someone is chosen, adam.page, else every Manager. */
+	/** Who gets alerts: Administrators. If some have been picked under People, only those of them; otherwise all of them. */
 	public static function alert_ids() {
-		$ids = array();
-		foreach ( (array) get_option( self::ALERTS, array() ) as $id ) {
-			if ( get_userdata( (int) $id ) && '' !== Songpress_Caps::class_of( (int) $id ) ) {
-				$ids[] = (int) $id;
-			}
-		}
-		if ( $ids ) {
-			return $ids;
-		}
-		$u = get_user_by( 'login', 'adam.page' );
-		if ( $u && '' !== Songpress_Caps::class_of( $u->ID ) ) {
-			return array( (int) $u->ID );
-		}
+		$all = array();
 		foreach ( get_users( array( 'fields' => 'ID' ) ) as $id ) {
-			if ( 'manager' === Songpress_Caps::class_of( (int) $id ) ) {
-				$ids[] = (int) $id;
+			if ( Songpress_Caps::can( 'alerts', (int) $id ) ) {
+				$all[] = (int) $id;
 			}
 		}
-		return $ids;
+		$pick = array_values( array_intersect( $all, array_map( 'intval', (array) get_option( self::ALERTS, array() ) ) ) );
+		return $pick ? $pick : $all;
 	}
 
 	/** Send an alert to every phone chosen. Returns the number of phones reached. */
@@ -446,7 +435,9 @@ JS;
 
 	public static function handle_alerts() {
 		check_admin_referer( 'songpress_push_alerts' );
-		self::guard_people();
+		if ( ! Songpress_Caps::can( 'alerts' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
 		$ids = array_values( array_unique( array_filter( array_map( 'absint', (array) wp_unslash( $_POST['alert'] ?? array() ) ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- ids only.
 		update_option( self::ALERTS, $ids, false );
 		$names = array_map( function ( $id ) {
@@ -544,11 +535,14 @@ JS;
 
 	/** People: choose who gets the alerts, and test them. */
 	public static function alerts_box() {
+		if ( ! Songpress_Caps::can( 'alerts' ) ) {
+			return '';
+		}
 		$on = self::alert_ids();
 		$n  = count( $on );
 		$o  = '<details class="spm-alertbox"><summary><b>' . esc_html__( 'Alerts to your phone', 'songpress' ) . '</b> <small>' . esc_html( sprintf( /* translators: %d: people */ _n( '%d person gets them', '%d people get them', $n, 'songpress' ), $n ) ) . '</small></summary><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="spe-addmember">' . wp_nonce_field( 'songpress_push_alerts', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_push_alerts"><div class="spm-alerts">';
 		foreach ( get_users( array( 'fields' => array( 'ID', 'display_name', 'user_login' ) ) ) as $u ) {
-			if ( '' === Songpress_Caps::class_of( (int) $u->ID ) ) {
+			if ( ! Songpress_Caps::can( 'alerts', (int) $u->ID ) ) {
 				continue;
 			}
 			$o .= '<label><input type="checkbox" name="alert[]" value="' . (int) $u->ID . '"' . ( in_array( (int) $u->ID, $on, true ) ? ' checked' : '' ) . '> ' . esc_html( $u->display_name ) . ' <small title="' . esc_attr( self::devices( (int) $u->ID ) ? __( 'phone is on', 'songpress' ) : __( 'phone not on yet', 'songpress' ) ) . '">' . ( self::devices( (int) $u->ID ) ? '&#9679;' : '&#9675;' ) . '</small></label>';
