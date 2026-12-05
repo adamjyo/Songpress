@@ -22,8 +22,8 @@ class Songpress_Caps {
 	);
 
 	const PERMS = array(
-		'administrator' => array( 'view_all', 'view_own', 'create', 'edit_any', 'edit_own', 'archive', 'delete', 'share_any', 'share_own', 'export', 'upload', 'link', 'import', 'settings', 'members', 'artists', 'money', 'journal', 'art', 'agreements', 'registrations', 'sessions', 'activity', 'pitch', 'alerts', 'access' ),
-		'manager' => array( 'view_all', 'view_own', 'create', 'edit_any', 'edit_own', 'archive', 'delete', 'share_any', 'share_own', 'export', 'upload', 'link', 'import', 'settings', 'members', 'artists', 'money', 'journal', 'art', 'agreements', 'registrations', 'sessions', 'activity', 'pitch' ),
+		'administrator' => array( 'view_all', 'view_own', 'create', 'edit_any', 'edit_own', 'archive', 'delete', 'share_any', 'share_own', 'export', 'upload', 'link', 'import', 'settings', 'members', 'artists', 'money', 'journal', 'art', 'agreements', 'registrations', 'sessions', 'activity', 'pitch', 'logins', 'alerts', 'access' ),
+		'manager' => array( 'view_all', 'view_own', 'create', 'edit_any', 'edit_own', 'archive', 'delete', 'share_any', 'share_own', 'export', 'upload', 'link', 'import', 'settings', 'members', 'artists', 'money', 'journal', 'art', 'agreements', 'registrations', 'sessions', 'activity', 'pitch', 'logins' ),
 		'writer'  => array( 'view_all', 'view_own', 'edit_own', 'share_own', 'upload', 'sessions' ),
 		'viewer'  => array( 'view_all', 'view_own' ),
 	);

@@ -117,7 +117,7 @@ class Songpress_Access {
 
 	private static function guard( $nonce ) {
 		check_admin_referer( $nonce );
-		if ( ! Songpress_Caps::can( 'access' ) ) {
+		if ( ! Songpress_Caps::can( 'logins' ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
 	}
@@ -160,7 +160,7 @@ class Songpress_Access {
 	/** Make a fresh link and hand it back as text, so the button on a People row can copy it. */
 	public static function ajax_copy() {
 		check_ajax_referer( 'songpress_access_copy', 'n' );
-		if ( ! Songpress_Caps::can( 'access' ) ) {
+		if ( ! Songpress_Caps::can( 'logins' ) ) {
 			wp_send_json_error( array( 'msg' => __( 'Not allowed.', 'songpress' ) ), 403 );
 		}
 		$u = self::target( absint( $_POST['uid'] ?? 0 ) );
@@ -217,7 +217,7 @@ class Songpress_Access {
 	/** The link just made for someone, once, as a box to copy; plus the buttons for a person who has a login. */
 	public static function link_box( $uid ) {
 		$u = get_userdata( (int) $uid );
-		if ( ! $u || ! Songpress_Caps::can( 'access' ) ) {
+		if ( ! $u || ! Songpress_Caps::can( 'logins' ) ) {
 			return '';
 		}
 		if ( '' === Songpress_Caps::class_of( $u->ID ) ) {
@@ -354,7 +354,7 @@ class Songpress_Access {
 	/** The box at the top of People: who asked, with the buttons to answer them. */
 	public static function asks_box() {
 		$rows = '';
-		if ( ! Songpress_Caps::can( 'access' ) ) {
+		if ( ! Songpress_Caps::can( 'logins' ) ) {
 			return '';
 		}
 		foreach ( self::asks() as $uid => $t ) {
@@ -416,7 +416,7 @@ class Songpress_Access {
 
 	/** A box for the People screen when old accounts are waiting. */
 	public static function old_box() {
-		if ( ! Songpress_Caps::can( 'access' ) ) {
+		if ( ! Songpress_Caps::can( 'logins' ) ) {
 			return '';
 		}
 		$todo = array_filter( self::plan(), function ( $p ) {

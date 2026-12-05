@@ -123,6 +123,7 @@ check( 'manager has every permission anyone has', array_diff( array_merge( Songp
 check( 'only manager runs members, import, settings, export, archive, create', array_filter( array( 'writer', 'viewer' ), fn( $c ) => $P( $c, 'members' ) || $P( $c, 'import' ) || $P( $c, 'settings' ) || $P( $c, 'export' ) || $P( $c, 'archive' ) || $P( $c, 'create' ) ), array() );
 check( 'administrator has everything a manager has, plus alerts and access', array( array_diff( Songpress_Caps::perms_for( 'manager' ), Songpress_Caps::perms_for( 'administrator' ) ), $P( 'administrator', 'alerts' ), $P( 'administrator', 'access' ) ), array( array(), true, true ) );
 check( 'nobody below administrator gets alerts or links', array_filter( array( 'manager', 'writer', 'viewer' ), fn( $c ) => $P( $c, 'alerts' ) || $P( $c, 'access' ) ), array() );
+check( 'managers make links on desktop but have no phone People tab', array( $P( 'manager', 'logins' ), $P( 'manager', 'access' ), $P( 'writer', 'logins' ) ), array( true, false, false ) );
 check( 'writer sees all', $P( 'writer', 'view_all' ), true );
 check( 'writer edits and shares only own', array( $P( 'writer', 'edit_own' ), $P( 'writer', 'edit_any' ), $P( 'writer', 'share_own' ), $P( 'writer', 'share_any' ) ), array( true, false, true, false ) );
 check( 'writer can upload', $P( 'writer', 'upload' ), true );
