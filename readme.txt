@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 = 0.72.222 =
+* New top user class, Administrator. It has everything a Manager has, plus it gets the alerts from users (password set, password help, and anything added later) on the phone and the desktop app.
+* New People tab in the phone app menu for Administrators: press Share link to make a one-time setup or password-reset link and send it from your phone, or email it. Links work once and lapse in a week.
+* Only an Administrator can make another Administrator, and no one can make a link for another Administrator. WordPress administrators are Administrators automatically. Managers no longer make links or get alerts.
+
+= 0.72.221 =
 * Album art: the Generate window now has an Earlier pictures section with every AI picture you have made, newest first, 24 at a time. Press one to see it larger, add it to the art, or drag it onto the square. Pressing one also brings back the description you used (kept from now on)
 = 0.72.220 =
 * Album art: new Remove text tool (the sparkle brush). Paint over text an AI added to a picture and lift: the area is rebuilt from the picture around it, smooth where the picture is smooth and with its grain put back. Undo brings the text back
