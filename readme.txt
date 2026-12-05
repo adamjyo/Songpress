@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.224
+Stable tag: 0.72.225
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.225 =
+* Fix: old WordPress Contributor accounts brought in from the previous setup are still made Writers, not the new Contributor class.
 
 = 0.72.224 =
 * New class, Contributor: everything a Viewer has, plus editing on the desktop the works they are credited on. Contributors cannot change who is credited.
