@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.229
+Stable tag: 0.72.230
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.230 =
+* Art tool: the Size choice is gone. Covers and downloads are always 1000 x 1000.
 
 = 0.72.229 =
 * Fix: album art made in the art tool did not become the work's cover when the picture was bigger than the server's upload limit. The picture was dropped, and the tool said "Add the work's serial" even though one was entered. The tool now shrinks the cover until it fits, says so, and shows a plain message if the server still refuses it.
