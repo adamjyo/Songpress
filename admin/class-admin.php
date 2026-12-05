@@ -678,7 +678,20 @@ class Songpress_Admin {
 				}
 			}
 		}
-		Songpress_Songs::replace_credits( $id, $rows );
+		if ( Songpress_Caps::can( 'create' ) || Songpress_Caps::can( 'edit_any' ) ) { // Contributors edit a work but do not change who is credited on it
+			if ( ! Songpress_Caps::can( 'edit_any' ) ) { // a Writer always stays on the works they make, or they could not open them again
+				$mine = false;
+				foreach ( $rows as $r ) {
+					if ( (int) $r['user_id'] === get_current_user_id() ) {
+						$mine = true;
+					}
+				}
+				if ( ! $mine && ! Songpress_Songs::user_is_credited( $id, get_current_user_id() ) ) {
+					$rows[] = array( 'role' => 'writer', 'name' => wp_get_current_user()->display_name, 'ipi' => '', 'share' => '', 'user_id' => get_current_user_id() );
+				}
+			}
+			Songpress_Songs::replace_credits( $id, $rows );
+		}
 		$ver     = (int) ( Songpress_Songs::get( $id )->version_no ?? 0 );
 		$codes   = isset( $_POST['codes'] ) && is_array( $_POST['codes'] ) ? array_values( array_filter( wp_unslash( $_POST['codes'] ), 'is_array' ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized in replace_identifiers().
 		$dropped = Songpress_Songs::replace_identifiers( $id, $codes, $ver );

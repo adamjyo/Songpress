@@ -179,26 +179,26 @@ class Songpress_Frontend {
 		$who     = '' !== trim( (string) $cu->display_name ) ? $cu->display_name : __( 'Profile', 'songpress' );
 		$face    = $avatar ? '<img class="sp-me" src="' . esc_url( $avatar ) . '" width="22" height="22" alt="">' : $me;
 		$nav     = '<div class="sp-who">' . self::nav_item( $pro_url, $who, $face, 'profile' === $which ) . Songpress_Push::item() . '</div>' . self::nav_item( $cat_url, __( 'Works', 'songpress' ), $songs, 'catalog' === $which && $in_app );
-		if ( wp_is_mobile() ) {
+		if ( Songpress_Caps::is_phone() ) {
 			$nav .= self::nav_item( add_query_arg( 'sp_radio', '1', $cat_url ), __( 'Radio', 'songpress' ), $svg( '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.7 5.7 0 000 8M16 8a5.7 5.7 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>' ), 'catalog' === $which && isset( $_GET['sp_radio'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		}
 		$mk = function ( $slug, $label, $icon, $cap, $badge = 0 ) use ( $cat_url, $page ) {
 			$on = $page === $slug || ( 'settings' === $slug && in_array( $page, array( 'backups', 'health', 'earnings', 'activity', 'uploads', 'import' ), true ) ) || ( 'registrations' === $slug && 'agreements' === $page ) || ( 'agreements' === $slug && 'registrations' === $page );
 			return Songpress_Caps::can( $cap ) ? self::nav_item( add_query_arg( 'sp_page', $slug, $cat_url ), $label, $icon, $on, $badge ) : '';
 		};
-		if ( Songpress_Caps::can( 'journal' ) && ! wp_is_mobile() ) {
+		if ( Songpress_Caps::can( 'journal' ) && ! Songpress_Caps::is_phone() ) {
 			$nav .= $mk( 'notes', __( 'Notes', 'songpress' ), $svg( '<path d="M6 3h12a1 1 0 011 1v16a1 1 0 01-1 1H6zM6 3v18M10 8h5M10 12h5"/>' ), 'journal' );
 		}
-		if ( Songpress_Caps::can( 'pitch' ) && ! wp_is_mobile() ) {
+		if ( Songpress_Caps::can( 'pitch' ) && ! Songpress_Caps::is_phone() ) {
 			$nav .= $mk( 'pitch', __( 'Pitch', 'songpress' ), $svg( '<path d="M3 11v2a1 1 0 001 1h2l5 4V6L6 10H4a1 1 0 00-1 1zM15 9a4 4 0 010 6M18 6.5a8 8 0 010 11"/>' ), 'pitch', Songpress_Pitch::due_count() );
 		}
-		if ( Songpress_Caps::can( 'money' ) && ! wp_is_mobile() ) {
+		if ( Songpress_Caps::can( 'money' ) && ! Songpress_Caps::is_phone() ) {
 			$nav .= $mk( 'money', __( 'Money', 'songpress' ), $svg( '<circle cx="12" cy="12" r="9"/><path d="M14.5 9a2.5 2 0 00-2.5-1.5c-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2A2.5 2 0 019.5 15M12 6v1.5M12 16.5V18"/>' ), 'money' ) . $mk( 'stats', __( 'Stats', 'songpress' ), $svg( '<path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/>' ), 'money' ) . $mk( 'app', __( 'App', 'songpress' ), $svg( '<rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/>' ), 'members' );
 		}
 		if ( Songpress_Transcriber::can_use() ) {
 			$wave = $svg( '<path d="M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4"/>' );
 			// on the desktop it opens inside the app, under the rail; a phone has no screens, so it goes to the page itself
-			$nav .= wp_is_mobile() ? self::nav_item( Songpress_Transcriber::url(), __( 'Transcriber', 'songpress' ), $wave, false ) : $mk( 'transcriber', __( 'Transcriber', 'songpress' ), $wave, 'edit_own' );
+			$nav .= Songpress_Caps::is_phone() ? self::nav_item( Songpress_Transcriber::url(), __( 'Transcriber', 'songpress' ), $wave, false ) : $mk( 'transcriber', __( 'Transcriber', 'songpress' ), $wave, 'edit_own' );
 		}
 		$nav .= self::nav_item( add_query_arg( 'sp_page', 'notifications', $cat_url ), __( 'Notifications', 'songpress' ), $svg( '<path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/>' ), 'notifications' === $page, Songpress_Push::unread( get_current_user_id() ), __( 'Not dealt with yet', 'songpress' ) );
 		$nav .= self::nav_memory();
@@ -208,7 +208,7 @@ class Songpress_Frontend {
 			? self::nav_item( add_query_arg( 'sp_page', Songpress_Caps::can( 'settings' ) ? 'settings' : 'people', $cat_url ), __( 'Settings', 'songpress' ), $manage, $set_on, Songpress_Caps::can( 'logins' ) ? count( Songpress_Access::asks() ) : 0, __( 'Asked for a new password', 'songpress' ) )
 			: '';
 		$body = do_shortcode( 'catalog' === $which ? '[songpress_catalog]' : '[songpress_profile]' );
-		return Songpress_Push::install_banner() . '<div class="sp-shell"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . '<script>(function(){var s=document.querySelector(".sp-shell > .sp-side");if(!s){return;}var sh=s.parentNode,moved=false;function check(){if(moved||window.innerWidth<760||window.pageYOffset<40){return;}var b=document.getElementById("wpadminbar"),t=b&&getComputedStyle(b).position==="fixed"?b.offsetHeight:0;if(Math.abs(s.getBoundingClientRect().top-t)>2){moved=true;document.body.appendChild(sh);window.removeEventListener("scroll",check);}}window.addEventListener("scroll",check,{passive:true});})();</script>';
+		return Songpress_Push::install_banner() . '<div class="sp-shell' . ( ! wp_is_mobile() && Songpress_Caps::is_phone() ? ' sp-phone' : '' ) . '"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . '<script>(function(){var s=document.querySelector(".sp-shell > .sp-side");if(!s){return;}var sh=s.parentNode,moved=false;function check(){if(moved||window.innerWidth<760||window.pageYOffset<40){return;}var b=document.getElementById("wpadminbar"),t=b&&getComputedStyle(b).position==="fixed"?b.offsetHeight:0;if(Math.abs(s.getBoundingClientRect().top-t)>2){moved=true;document.body.appendChild(sh);window.removeEventListener("scroll",check);}}window.addEventListener("scroll",check,{passive:true});})();</script>';
 	}
 
 	private static function gate() {
@@ -237,10 +237,14 @@ class Songpress_Frontend {
 		if ( $msg = self::gate() ) {
 			return $msg;
 		}
-		$desktop = ! wp_is_mobile(); // phones and tablets only view; managing and editing is for the desktop app
+		$desktop = ! Songpress_Caps::is_phone(); // phones and tablets only view; managing and editing is for the desktop app
 		if ( ! $desktop && isset( $_GET['sp_radio'] ) ) { // Radio (phone only): playlists, on the desktop and on the phone
 			wp_enqueue_style( 'songpress' );
 			return '<div class="songpress sp-app">' . ( $desktop ? '' : self::userbar( 'catalog' ) ) . Songpress_Radio::render() . self::tabs( 'radio' ) . '</div>';
+		}
+		if ( ! $desktop && isset( $_GET['sp_notes'] ) && Songpress_Caps::can( 'alerts' ) ) { // Notifications (phone, Administrators)
+			wp_enqueue_style( 'songpress' );
+			return '<div class="songpress sp-app">' . self::userbar( 'catalog' ) . Songpress_Push::inbox_html() . self::tabs( 'people' ) . '</div>';
 		}
 		if ( ! $desktop && isset( $_GET['sp_people'] ) && Songpress_Caps::can( 'access' ) ) { // People (phone, Administrators)
 			wp_enqueue_style( 'songpress' );
@@ -430,7 +434,18 @@ class Songpress_Frontend {
 		}
 		$pic = '' !== $face ? '<img class="songpress-userpic" src="' . esc_url( $face ) . '" width="36" height="36" alt="">' : '<span class="songpress-userpic songpress-userpic-ini" aria-hidden="true">' . esc_html( function_exists( 'mb_substr' ) ? mb_strtoupper( mb_substr( $name, 0, 1 ) ) : strtoupper( substr( $name, 0, 1 ) ) ) . '</span>';
 		$arrow = '' !== $back ? self::swipe_back() : ''; // no back button: a swipe in from the left edge goes back (the bar carries where to)
-		return '<nav class="songpress-userbar"' . ( '' !== $back ? ' data-back="' . esc_url( $back ) . '"' : '' ) . ' aria-label="SongPress">' . $arrow . '<span class="songpress-userl"><a class="songpress-userlink" href="' . esc_url( $p ? get_permalink( $p ) : '#' ) . '">' . $pic . '<span class="songpress-username">' . esc_html( $name ) . '</span></a></span>' . Songpress_Push::item() . ( $share_id ? self::share_icon( $share_id ) : '' ) . '</nav>';
+		return '<nav class="songpress-userbar"' . ( '' !== $back ? ' data-back="' . esc_url( $back ) . '"' : '' ) . ' aria-label="SongPress">' . $arrow . '<span class="songpress-userl"><a class="songpress-userlink" href="' . esc_url( $p ? get_permalink( $p ) : '#' ) . '">' . $pic . '<span class="songpress-username">' . esc_html( $name ) . '</span></a></span>' . self::note_bell() . Songpress_Push::item() . ( $share_id ? self::share_icon( $share_id ) : '' ) . '</nav>';
+	}
+
+	/** Administrators, on a phone: a bell beside the name that opens what users did and asked for, with a count of what is not dealt with yet. */
+	private static function note_bell() {
+		if ( ! Songpress_Caps::can( 'alerts' ) ) {
+			return '';
+		}
+		$n = Songpress_Push::unread( get_current_user_id() );
+		$c = self::main_id( 'catalog' );
+		$u = add_query_arg( 'sp_notes', '1', $c ? get_permalink( $c ) : home_url( '/' ) );
+		return '<a class="sp-notebell" href="' . esc_url( $u ) . '" title="' . esc_attr__( 'Notifications', 'songpress' ) . '" aria-label="' . esc_attr__( 'Notifications', 'songpress' ) . '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/></svg>' . ( $n > 0 ? '<span class="sp-nb">' . ( $n > 99 ? '99+' : (int) $n ) . '</span>' : '' ) . '</a>';
 	}
 
 	/** The swipe-in-from-the-left-edge gesture that replaces the back button on a phone. Bound once; it reads the target from the bar on the current page. */
@@ -520,10 +535,10 @@ class Songpress_Frontend {
 			'radio'   => array( add_query_arg( 'sp_radio', '1', get_permalink( $c ) ), __( 'Radio', 'songpress' ), $ic( '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.7 5.7 0 000 8M16 8a5.7 5.7 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>' ) ),
 			'profile' => array( get_permalink( $p ), __( 'Profile', 'songpress' ), $ic( '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>' ) ),
 		);
-		if ( wp_is_mobile() && Songpress_Caps::can( 'access' ) ) { // Administrators: the People tab, to send setup and password links from the phone
+		if ( Songpress_Caps::is_phone() && Songpress_Caps::can( 'access' ) ) { // Administrators: the People tab, to send setup and password links from the phone
 			$items['people'] = array( Songpress_Access::mobile_url(), __( 'People', 'songpress' ), $ic( '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2.2.6 3.5 2.2 3.5 5.2"/>' ) );
 		}
-		$o = '<nav class="songpress-tabs songpress-tabs-' . $pos . ( wp_is_mobile() && 'bottom' === $pos ? ' songpress-tabs-fixed' : '' ) . '" aria-label="SongPress">';
+		$o = '<nav class="songpress-tabs songpress-tabs-' . $pos . ( Songpress_Caps::is_phone() && 'bottom' === $pos ? ' songpress-tabs-fixed' : '' ) . '" aria-label="SongPress">';
 		foreach ( $items as $k => $it ) {
 			$o .= '<a class="' . ( $k === $on ? 'on' : '' ) . '"' . ( $k === $on ? ' aria-current="page"' : '' ) . ' href="' . esc_url( $it[0] ) . '">' . $it[2] . '<span>' . esc_html( $it[1] ) . '</span></a>';
 		}
@@ -546,9 +561,9 @@ class Songpress_Frontend {
 		if ( ! $s ) {
 			return '<p class="songpress-note">' . esc_html__( 'That song does not exist.', 'songpress' ) . '</p>';
 		}
-		$edit = ( ! wp_is_mobile() && Songpress_Caps::can_edit_song( $id ) ) ? '<a class="songpress-editlink" href="' . esc_url( Songpress_Editor::edit_url( $id ) ) . '">' . esc_html__( 'Edit', 'songpress' ) . '</a>' : '';
-		$edit .= wp_is_mobile() ? '' : '<a class="songpress-editlink songpress-exportlink" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'work', array( 'song' => (int) $id ) ) ) . '">' . esc_html__( 'Export PDF', 'songpress' ) . '</a>';
-		return '<div class="songpress sp-app">' . ( wp_is_mobile() ? self::userbar( 'catalog', $id, remove_query_arg( 'sp_song' ) ) : self::tabs( 'catalog', 'top' ) ) . self::song_body( $s, $uid, $edit . ( wp_is_mobile() ? '' : '<a class="songpress-back" href="' . esc_url( remove_query_arg( 'sp_song' ) ) . '">&lsaquo; ' . esc_html__( 'Works', 'songpress' ) . '</a>' ) ) . self::tabs( 'catalog' ) . '</div>';
+		$edit = ( ! Songpress_Caps::is_phone() && Songpress_Caps::can_edit_song( $id ) ) ? '<a class="songpress-editlink" href="' . esc_url( Songpress_Editor::edit_url( $id ) ) . '">' . esc_html__( 'Edit', 'songpress' ) . '</a>' : '';
+		$edit .= Songpress_Caps::is_phone() ? '' : '<a class="songpress-editlink songpress-exportlink" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'work', array( 'song' => (int) $id ) ) ) . '">' . esc_html__( 'Export PDF', 'songpress' ) . '</a>';
+		return '<div class="songpress sp-app">' . ( Songpress_Caps::is_phone() ? self::userbar( 'catalog', $id, remove_query_arg( 'sp_song' ) ) : self::tabs( 'catalog', 'top' ) ) . self::song_body( $s, $uid, $edit . ( Songpress_Caps::is_phone() ? '' : '<a class="songpress-back" href="' . esc_url( remove_query_arg( 'sp_song' ) ) . '">&lsaquo; ' . esc_html__( 'Works', 'songpress' ) . '</a>' ) ) . self::tabs( 'catalog' ) . '</div>';
 	}
 
 	/** The ChordPro level as the printable chord sheet (the PDF layout), with print and share icons above it. */
@@ -583,7 +598,7 @@ class Songpress_Frontend {
 		$name    = $is_root ? $s->title : $s->release_title; // only an original work shows the work name; a version shows its release title
 		$audio = Songpress_Media::audio_url( $s );
 		$cover = self::art( $s, 'songpress-cover' );
-		$tap   = wp_is_mobile() && '' !== $audio; // on a phone the radio bar plays the work: the cover is the play button, so there is no separate player
+		$tap   = Songpress_Caps::is_phone() && '' !== $audio; // on a phone the radio bar plays the work: the cover is the play button, so there is no separate player
 		if ( $tap ) {
 			$cover = '<button type="button" class="songpress-play songpress-coverplay" data-src="' . esc_url( $audio ) . '" data-by="' . esc_attr( Songpress_Radio::by( $s ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: song title */ __( 'Play %s', 'songpress' ), Songpress_Songs::display_title( $s ) ) ) . '">' . $cover . '<span class="songpress-playicon" aria-hidden="true"></span></button>';
 		}
@@ -745,10 +760,10 @@ class Songpress_Frontend {
 		}
 		$pf   = Songpress_Profiles::find( $u->display_name, 'person' );
 		$face = $pf ? Songpress_Profiles::photo_url( $pf ) : '';
-		$out  = '<div class="songpress songpress-profile sp-app">' . ( wp_is_mobile() ? self::userbar( 'profile' ) : self::tabs( 'profile', 'top' ) ) . '<div class="songpress-profile-head"><div class="songpress-avatar" aria-hidden="true">' . ( '' !== $face ? '<img src="' . esc_url( $face ) . '" alt="">' : esc_html( $ini ) ) . '</div><div><h2>' . esc_html( $u->display_name ) . '</h2>';
+		$out  = '<div class="songpress songpress-profile sp-app">' . ( Songpress_Caps::is_phone() ? self::userbar( 'profile' ) : self::tabs( 'profile', 'top' ) ) . '<div class="songpress-profile-head"><div class="songpress-avatar" aria-hidden="true">' . ( '' !== $face ? '<img src="' . esc_url( $face ) . '" alt="">' : esc_html( $ini ) ) . '</div><div><h2>' . esc_html( $u->display_name ) . '</h2>';
 		$out .= '<p class="songpress-sub">' . esc_html( sprintf( /* translators: %d: number of songs */ _n( 'Credited on %d work', 'Credited on %d works', count( $orig ), 'songpress' ), count( $orig ) ) ) . '</p></div></div>';
 		$out .= '<ul class="songpress-stats"><li>' . esc_html__( 'Works', 'songpress' ) . '<strong>' . count( $orig ) . '</strong></li><li>' . esc_html__( 'Releases', 'songpress' ) . '<strong>' . (int) $rel . '</strong></li></ul>';
-		if ( wp_is_mobile() ) {
+		if ( Songpress_Caps::is_phone() ) {
 			$out .= '<p class="songpress-mycat"><a class="songpress-mycatbtn" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'list', array( 'mine' => 1 ) ) ) . '">' . esc_html__( 'Export my Catalog', 'songpress' ) . '</a></p>';
 		}
 		$out .= Songpress_Profiles::avatar_tool( $u ) . Songpress_Profiles::mine_form( $u );
@@ -770,7 +785,7 @@ class Songpress_Frontend {
 			$dk   = Songpress_Money::my_song_totals( $u->display_name );
 			$cat  = self::main_id( 'catalog' );
 			$base = $cat ? get_permalink( $cat ) : home_url( '/' );
-			$out .= '<h3>' . esc_html__( 'Releases', 'songpress' ) . '</h3>' . ( wp_is_mobile() ? '<input type="search" class="songpress-mysearch" placeholder="' . esc_attr__( 'Search your works', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search your works', 'songpress' ) . '" autocomplete="off"><p class="songpress-note songpress-mynone" hidden>' . esc_html__( 'No works match.', 'songpress' ) . '</p>' : '' ) . '<ul class="songpress-mysongs">';
+			$out .= '<h3>' . esc_html__( 'Releases', 'songpress' ) . '</h3>' . ( Songpress_Caps::is_phone() ? '<input type="search" class="songpress-mysearch" placeholder="' . esc_attr__( 'Search your works', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search your works', 'songpress' ) . '" autocomplete="off"><p class="songpress-note songpress-mynone" hidden>' . esc_html__( 'No works match.', 'songpress' ) . '</p>' : '' ) . '<ul class="songpress-mysongs">';
 			foreach ( $mine as $s ) {
 				$id    = (int) $s->id;
 				$r     = array();
@@ -783,9 +798,9 @@ class Songpress_Frontend {
 				$amt   = $dk['id'][ $id ] ?? ( $dk['title'][ Songpress_Money::norm_title( $s->title ) ] ?? 0 );
 				$out  .= '<li><a href="' . esc_url( add_query_arg( 'sp_song', $id, $base ) ) . '"><span class="songpress-mytitle"><span class="songpress-serial">' . esc_html( $s->serial ) . '</span> ' . esc_html( $title ) . '</span><span class="songpress-myrole">' . esc_html( implode( ' · ', $r ) ) . '</span></a><span class="songpress-mydk">' . ( $amt ? esc_html( Songpress_Money::money( $amt ) ) : '&ndash;' ) . '</span></li>';
 			}
-			$out .= '</ul>' . ( wp_is_mobile() ? '<script>(function(){var i=document.querySelector(".songpress-mysearch"),l=document.querySelector(".songpress-mysongs"),n=document.querySelector(".songpress-mynone");if(!i||!l)return;i.addEventListener("input",function(){var q=i.value.toLowerCase().trim(),c=0;[].forEach.call(l.children,function(li){var m=!q||li.textContent.toLowerCase().indexOf(q)>-1;li.hidden=!m;if(m)c++});n.hidden=c>0})})()</script>' : '' ) . '<p class="songpress-note">' . esc_html__( 'Amounts are what you have earned from each song.', 'songpress' ) . '</p>';
+			$out .= '</ul>' . ( Songpress_Caps::is_phone() ? '<script>(function(){var i=document.querySelector(".songpress-mysearch"),l=document.querySelector(".songpress-mysongs"),n=document.querySelector(".songpress-mynone");if(!i||!l)return;i.addEventListener("input",function(){var q=i.value.toLowerCase().trim(),c=0;[].forEach.call(l.children,function(li){var m=!q||li.textContent.toLowerCase().indexOf(q)>-1;li.hidden=!m;if(m)c++});n.hidden=c>0})})()</script>' : '' ) . '<p class="songpress-note">' . esc_html__( 'Amounts are what you have earned from each song.', 'songpress' ) . '</p>';
 		}
-		$out .= ( wp_is_mobile() ? Songpress_Reactions::banner() : '' ) . wp_kses_post( songpress_public_donate_link() ) . self::tabs( 'profile' ) . '</div>'; // the player script is on every phone screen, so a tap on a tab never reloads the app
+		$out .= ( Songpress_Caps::is_phone() ? Songpress_Reactions::banner() : '' ) . wp_kses_post( songpress_public_donate_link() ) . self::tabs( 'profile' ) . '</div>'; // the player script is on every phone screen, so a tap on a tab never reloads the app
 		return $out;
 	}
 }

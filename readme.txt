@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.223
+Stable tag: 0.72.224
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,13 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.224 =
+* New class, Contributor: everything a Viewer has, plus editing on the desktop the works they are credited on. Contributors cannot change who is credited.
+* Viewers (and anyone not signed in) now get the phone app only, even in a full browser: no side rail, a phone-width column with the bottom tabs.
+* Writers now create new works and credit other writers and contributors, and use the album art tool. They see the works list and editor, but not money, stats, people or settings. A Writer is credited on the works they make, so they can always reopen them.
+* Administrators get a bell in the phone app with a count of unread notifications. It opens the list of what users did and asked for.
+* The class ladder, top to bottom: Administrator, Manager, Writer, Contributor, Viewer.
 
 = 0.72.223 =
 * Managers can make setup and password links again, on the desktop. The People tab and its tools stay out of the phone app for them; that is for Administrators.

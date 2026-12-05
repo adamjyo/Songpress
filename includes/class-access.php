@@ -10,7 +10,7 @@ class Songpress_Access {
 	const META = 'songpress_link';
 	const LIFE = 604800; // seven days
 	const ASKS = 'songpress_pw_asks';
-	const ROLE = array( 'editor' => 'writer', 'contributor' => 'writer', 'member' => 'viewer' );
+	const ROLE = array( 'editor' => 'writer', 'contributor' => 'contributor', 'member' => 'viewer' );
 
 	public static function init() {
 		add_action( 'init', array( __CLASS__, 'forgot' ), 1 );
