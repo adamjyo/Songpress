@@ -222,6 +222,10 @@ class Songpress_Art {
 		$sid    = '' === $ser ? 0 : (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE serial = %s', $ser ) ); // phpcs:ignore WordPress.DB
 		$row    = array( 'song_id' => $sid, 'name' => '' === $name ? __( 'Untitled art', 'songpress' ) : $name, 'layers' => wp_json_encode( $layers ), 'updated_at' => current_time( 'mysql' ) );
 		$cover  = false;
+		if ( isset( $_FILES['file']['error'] ) && UPLOAD_ERR_OK !== (int) $_FILES['file']['error'] && UPLOAD_ERR_NO_FILE !== (int) $_FILES['file']['error'] ) { // the host refused the picture (usually: bigger than its upload limit). Say so, instead of saving without the cover.
+			/* translators: %s: the largest upload this server accepts, such as 8 MB */
+			wp_send_json_error( array( 'message' => sprintf( __( 'This server would not accept the picture (it allows uploads up to %s). Nothing was changed.', 'songpress' ), size_format( wp_max_upload_size() ) ) ), 413 );
+		}
 		if ( ! empty( $_FILES['file']['tmp_name'] ) ) {
 			if ( ! Songpress_Caps::can( 'upload' ) ) {
 				wp_send_json_error( array( 'message' => __( 'You are not allowed to upload files.', 'songpress' ) ), 403 );
@@ -239,7 +243,10 @@ class Songpress_Art {
 			}
 			$row['preview_id']  = (int) $att;
 			$row['preview_url'] = (string) wp_get_attachment_url( $att );
-			if ( $sid && ! empty( $_POST['set_cover'] ) && Songpress_Caps::can_edit_song( $sid ) ) {
+			if ( $sid && ! empty( $_POST['set_cover'] ) ) {
+				if ( ! Songpress_Caps::can_edit_song( $sid ) ) {
+					wp_send_json_error( array( 'message' => __( 'You are not allowed to change the cover of that work.', 'songpress' ) ), 403 );
+				}
 				Songpress_Songs::update( $sid, array( 'art_id' => (int) $att ) );
 				$cover = true;
 			}
@@ -819,6 +826,7 @@ class Songpress_Art {
 			'layers' => $layers,
 			'ajax'   => admin_url( 'admin-ajax.php' ),
 			'nonce'  => wp_create_nonce( 'songpress_art' ),
+			'max'    => (int) wp_max_upload_size(),
 			'upload' => wp_create_nonce( 'songpress_upload' ),
 			'list'   => add_query_arg( array( 'sp_page' => 'art' ), Songpress_Editor::list_url() ),
 			'ai'     => true,
@@ -1174,9 +1182,9 @@ function save(cover){
  say(cover?'Rendering the cover…':'Saving…');
  var go=function(b){if(b){fd.append('file',b,'cover-'+Date.now()+ext());if(cover)fd.append('set_cover','1')}
   fetch(C.ajax,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(!j.success){say((j.data&&j.data.message)||'Could not save');return}
-   id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the work\'s cover.':'Saved. Add the work\'s serial to set it as the cover.'):'Saved.');if(!C.id){C.id=id;history.replaceState(null,'',j.data.url)}refreshList(j.data.id)}).catch(function(){say('Could not save')})};
- var w=Math.min(3000,parseInt($('spa-size').value,10)||3000);
- blob(cover?w:1000,cover?mime():'image/png').then(go,function(){say('A picture on this project could not be copied into the cover (it is hosted elsewhere). Save the project without the cover, or upload that picture here.')});
+   id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the work\'s cover'+(used<w?' (shrunk to '+used+'px to fit this server\'s upload limit)':'')+'.':'Saved. Add the work\'s serial to set it as the cover.'):'Saved.');if(!C.id){C.id=id;history.replaceState(null,'',j.data.url)}refreshList(j.data.id)}).catch(function(){say('Could not save')})};
+ var w=Math.min(3000,parseInt($('spa-size').value,10)||3000),used=w,fit=function(x){return blob(x,cover?mime():'image/png').then(function(b){if(cover&&C.max&&b.size>C.max*0.9&&x>600){return fit(Math.round(x*0.8))}used=x;return b})};
+ fit(cover?w:1000).then(go,function(){say('A picture on this project could not be copied into the cover (it is hosted elsewhere). Save the project without the cover, or upload that picture here.')});
 }
 function flush(){var jobs=L.filter(function(l){return l._bm&&l._dirty});if(!jobs.length)return Promise.resolve();say('Saving your drawing…');
  return jobs.reduce(function(p,l){return p.then(function(){return new Promise(function(res,rej){try{l._bm.toBlob(function(b){if(!b){rej(new Error('x'));return}var fd=new FormData();fd.append('action','songpress_upload');fd.append('nonce',C.upload);fd.append('file',b,'drawing-'+Date.now()+'.png');
