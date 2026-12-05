@@ -489,6 +489,13 @@ class Songpress_Editor {
 			$others = array( 'person' => array( 'band', 'publisher', 'label' ), 'band' => array(), 'publisher' => array( 'band', 'person' ), 'label' => array( 'band', 'person' ) );
 			$not    = $others[ $kind ] ?? array();
 			$bands  = $not ? array_flip( (array) $wpdb->get_col( "SELECT name_key FROM {$t} WHERE kind IN ('" . implode( "','", $not ) . "')" ) ) : array(); // phpcs:ignore WordPress.DB -- each class has its own list: a band, publisher or label is never offered as a writer, and a person is never offered as a publisher or label
+			if ( 'person' === $kind ) { // a person who is also a band of their own (a band paid to the person with the same name) stays on the writer list
+				foreach ( (array) $wpdb->get_results( "SELECT name_key, payee FROM {$t} WHERE kind = 'band'" ) as $b ) { // phpcs:ignore WordPress.DB
+					if ( Songpress_Profiles::key( (string) $b->payee ) === (string) $b->name_key ) {
+						unset( $bands[ $b->name_key ] );
+					}
+				}
+			}
 			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT name, name_key, ipi FROM {$t} WHERE kind = %s ORDER BY name", $kind ) ) as $r ) {
 				if ( isset( $bands[ $r->name_key ] ) ) {
 					continue;

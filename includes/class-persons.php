@@ -46,8 +46,11 @@ class Songpress_Persons {
 			$out[ Songpress_Profiles::key( $p->name ) ] = array( 'name' => $p->name, 'profile' => $p, 'user' => null );
 		}
 		// A name that is a band is not a person: leave it out unless someone has a login under that name.
-		foreach ( $wpdb->get_col( "SELECT name_key FROM {$t} WHERE kind = 'band'" ) as $bk ) { // phpcs:ignore WordPress.DB
-			unset( $out[ $bk ] );
+		// Except a person who is also a band of their own: a band paid to the person with the same name (a solo act) is that person, so they stay.
+		foreach ( $wpdb->get_results( "SELECT name_key, payee FROM {$t} WHERE kind = 'band'" ) as $b ) { // phpcs:ignore WordPress.DB
+			if ( Songpress_Profiles::key( (string) $b->payee ) !== (string) $b->name_key ) {
+				unset( $out[ $b->name_key ] );
+			}
 		}
 		$ids = array_map( 'intval', get_users( array( 'meta_key' => Songpress_Caps::META, 'meta_compare' => 'EXISTS', 'fields' => 'ID' ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		foreach ( get_users( array( 'capability' => 'manage_options', 'fields' => 'ID' ) ) as $a ) {
