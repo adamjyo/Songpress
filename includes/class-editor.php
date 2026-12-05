@@ -206,7 +206,7 @@ class Songpress_Editor {
 		$legacy = $song && 0 === $version && ( '' !== self::f( $song, 'artist' ) . self::f( $song, 'album' ) . self::f( $song, 'release_title' ) . self::f( $song, 'release_date' ) );
 		$rel    = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="release"><h3 class="spe-relh">' . esc_html__( 'Release', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'create' ) ) ? ' <button type="submit" form="spe-nv-form" class="spe-nvbtn" title="' . esc_attr__( 'Create a new version of this work', 'songpress' ) . '">+ ' . esc_html__( 'Create a version', 'songpress' ) . '</button>' : '' ) . '</h3>';
 		if ( $song && $version > 0 ) {
-			$rel .= '<p class="spe-help">' . esc_html__( 'These belong to this version only: a new version gets its own release name, band, key, tempo and genre. The ISRC is here; the DistroKid and UPC numbers go in Publishing.', 'songpress' ) . '</p>';
+			$rel .= '<p class="spe-help">' . esc_html__( 'These belong to this version only: a new version gets its own release name, band, key, tempo and genre. The ISRC, DistroKid and UPC numbers are here.', 'songpress' ) . '</p>';
 			if ( $legacy ) {
 				$rel .= '<p class="spe-note warn">' . esc_html__( 'This is the original work, which should not have release information. It came from the old catalog. Add a version and enter it there.', 'songpress' ) . '</p>';
 			}
@@ -385,20 +385,23 @@ class Songpress_Editor {
 		return '<label class="spe-field spe-own"><span>' . esc_html__( 'Time signature', 'songpress' ) . '</span><select name="time_signature">' . $o . '</select></label>';
 	}
 
-	/** The ISRC belongs to one recording, so it sits with the Release details. A second value gets its own field labelled "Alt". */
+	/** The ISRC, DistroKid and UPC numbers belong to one recording or release, so they sit with the Release details. A second value gets its own field labelled "Alt". */
 	private static function isrc_fields( $existing ) {
-		$vals = array();
-		foreach ( $existing as $c ) {
-			if ( 'isrc' === strtolower( (string) $c->kind ) ) {
-				$vals[] = (string) $c->value;
+		$kinds = array( 'isrc' => 'ISRC', 'distrokid' => 'DistroKid', 'upc' => 'UPC' ); // in this order: the ISRC, then DistroKid, then UPC
+		$o     = '';
+		foreach ( $kinds as $k => $label ) {
+			$vals = array();
+			foreach ( $existing as $c ) {
+				if ( $k === strtolower( (string) $c->kind ) ) {
+					$vals[] = (string) $c->value;
+				}
 			}
-		}
-		if ( ! $vals ) {
-			$vals = array( '' );
-		}
-		$o = '';
-		foreach ( $vals as $n => $v ) {
-			$o .= '<label class="spe-field spe-own"><span>' . esc_html( 0 === $n ? 'ISRC' : 'ISRC Alt' . ( $n > 1 ? ' ' . $n : '' ) ) . '</span><input type="hidden" name="codes[isrc' . (int) $n . '][kind]" value="isrc"><input name="codes[isrc' . (int) $n . '][value]" value="' . esc_attr( $v ) . '"></label>';
+			if ( ! $vals ) {
+				$vals = array( '' );
+			}
+			foreach ( $vals as $n => $v ) {
+				$o .= '<label class="spe-field spe-own' . ( '' !== trim( $v ) ? ' has-val' : '' ) . '"><span>' . esc_html( 0 === $n ? $label : $label . ' Alt' . ( $n > 1 ? ' ' . $n : '' ) ) . '</span><input type="hidden" name="codes[' . $k . (int) $n . '][kind]" value="' . $k . '"><input name="codes[' . $k . (int) $n . '][value]" value="' . esc_attr( $v ) . '"></label>';
+			}
 		}
 		return $o;
 	}
@@ -418,10 +421,7 @@ class Songpress_Editor {
 		);
 		// two rows of six: the numbers, then the registration dates under their own registry (blanks keep the columns lined up)
 		$slots = array( 'ascap', 'iswc', 'bmi', 'mlc', 'ccli', 'copyright', 'ascap_date', '_', '_', 'mlc_date', 'ccli_date', 'copyright_date' );
-		$later = array();
-		if ( ! $root ) { // these belong to one recording or release, so only a version has them
-			$later = array( 'distrokid' => 'DistroKid', 'upc' => 'UPC' );
-		}
+		$later = array(); // DistroKid and UPC belong to one release, so they sit under Release after the ISRC (isrc_fields)
 		$by = array();
 		foreach ( $existing as $c ) {
 			$by[ strtolower( (string) $c->kind ) ][] = (string) $c->value;
@@ -465,7 +465,7 @@ class Songpress_Editor {
 			$o .= '<script>(function(){if(window.spRegTick)return;window.spRegTick=1;document.addEventListener("input",function(e){var t=e.target,l=t.closest&&t.closest(".spe-codes .spe-field");if(l&&t.matches("input[name$=\"[value]\"]")){l.classList.toggle("has-val",t.value.trim()!=="");}});})();</script>';
 		}
 		if ( ! $root ) {
-			unset( $by['isrc'] ); // on a version the ISRC is entered under Release (isrc_fields), so it is not repeated here
+			unset( $by['isrc'], $by['distrokid'], $by['upc'] ); // on a version these are entered under Release (isrc_fields), so they are not repeated here
 		}
 		foreach ( $by as $k => $vals ) { // a kind this form has no field for (an old import, or an ISRC on the original): kept, not shown
 			foreach ( $vals as $v ) {
