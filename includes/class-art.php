@@ -436,9 +436,13 @@ class Songpress_Art {
 			$o .= '<option value="' . esc_attr( $k ) . '"' . selected( $cur, $k, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		$o .= '</select></label>';
-		$fams = array( 'together' => __( 'Together AI key (the third-party sharing switch must be on in your Together organization settings)', 'songpress' ), 'openai' => __( 'OpenAI key', 'songpress' ), 'gemini' => __( 'Google Gemini key (for Nano Banana; make one free in Google AI Studio, and turn on billing there to make pictures)', 'songpress' ) );
-		foreach ( $fams as $f => $label ) {
-			$o .= '<div class="spa-sfam" data-fam="' . esc_attr( $f ) . '"><label class="spe-field"><span>' . esc_html( $label ) . '</span><input type="password" autocomplete="off" placeholder="' . esc_attr__( 'Paste key', 'songpress' ) . '"></label><p class="spe-help spa-shint">' . esc_html( self::key_hint( $f ) ) . '</p><button type="button" class="spe-btn" data-act="save">' . esc_html__( 'Save key', 'songpress' ) . '</button> <button type="button" class="spe-btn danger" data-act="clear">' . esc_html__( 'Remove key', 'songpress' ) . '</button></div>';
+		$fams = array(
+			'together' => array( __( 'Together AI key', 'songpress' ), __( 'The third-party sharing switch must be on in your Together organization settings.', 'songpress' ) ),
+			'openai'   => array( __( 'OpenAI key', 'songpress' ), '' ),
+			'gemini'   => array( __( 'Google Gemini key', 'songpress' ), __( 'For Nano Banana. Make one in Google AI Studio, and turn on billing there to make pictures.', 'songpress' ) ),
+		);
+		foreach ( $fams as $f => $info ) {
+			$o .= '<div class="spa-sfam" data-fam="' . esc_attr( $f ) . '"><label class="spe-field"><span>' . esc_html( $info[0] ) . '</span><input type="password" autocomplete="off" placeholder="' . esc_attr__( 'Paste key', 'songpress' ) . '"></label><button type="button" class="spe-btn" data-act="save">' . esc_html__( 'Save key', 'songpress' ) . '</button><button type="button" class="spe-btn danger" data-act="clear">' . esc_html__( 'Remove key', 'songpress' ) . '</button>' . ( '' !== $info[1] ? '<p class="spe-help spa-sdesc">' . esc_html( $info[1] ) . '</p>' : '' ) . '<p class="spe-help spa-shint">' . esc_html( self::key_hint( $f ) ) . '</p></div>';
 		}
 		$o .= '<p class="spe-help" id="spa-smsg" role="status"></p></section>';
 		$js = "(function(){var box=document.getElementById('spa-set');if(!box)return;var N=" . wp_json_encode( wp_create_nonce( 'songpress_art' ) ) . ",A=" . wp_json_encode( admin_url( 'admin-ajax.php' ) ) . ",m=document.getElementById('spa-smsg');"

@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.238
+Stable tag: 0.72.239
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.239 =
+* Settings page redesign: Notifications and Cover art pictures are now cards, key fields are narrow and dark with Save and Remove beside them, and the other fields and file pickers on the page match instead of stretching across it in white.
 
 = 0.72.238 =
 * Settings > Cover art pictures: only the key box for the chosen picture service is shown, so a key can't be pasted into the wrong service's box.

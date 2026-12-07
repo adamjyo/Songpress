@@ -1692,3 +1692,26 @@ html.sp-np-open .sp-up,html.sp-np-open .sp-ban-pull,html.sp-np-open .sp-rd-pull{
 .sp-shell.sp-phone .sp-main .songpress-tabs-fixed{display:flex!important}
 
 .spe-serial-ro{opacity:.85;cursor:default}
+
+/* Settings page: cards, narrow dark fields */
+.sp-app.spm-testbox,.sp-app.spa-set{max-width:760px;margin:22px 0 0;padding:20px 22px 18px;background:var(--sp-card);border:1px solid var(--sp-line);border-radius:16px;overflow:visible}
+.sp-app.spm-testbox h3,.sp-app.spa-set h3{font-size:18px;margin:0 0 6px}
+.sp-app.spm-testbox p,.sp-app.spa-set p{margin:0 0 10px}
+.sp-app.spa-set .spe-field{margin:0}
+.sp-app.spa-set .spe-field>span{font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--sp-mute)}
+.sp-app.spa-set select,.sp-app.spa-set input[type=password]{box-sizing:border-box;width:100%;max-width:520px;height:42px;padding:0 12px;border-radius:10px;border:1px solid #2a2d33;background:var(--sp-field);color:var(--sp-text);font:inherit;font-size:15px;box-shadow:none;color-scheme:dark}
+.sp-app.spa-set select:focus,.sp-app.spa-set input:focus{outline:2px solid var(--sp-accent);outline-offset:1px}
+.sp-app.spa-set input::placeholder{color:var(--sp-mute);opacity:1}
+.sp-app.spa-set>.spe-field{margin:14px 0 4px}
+.spa-sfam{display:flex;flex-wrap:wrap;align-items:flex-end;gap:8px;margin:16px 0 0;padding-top:16px;border-top:1px solid var(--sp-line)}
+.spa-sfam[hidden]{display:none}
+.spa-sfam .spe-field{flex:0 1 420px;min-width:0}
+.spa-sfam .spa-sdesc,.spa-sfam .spa-shint{flex:0 0 100%;margin:2px 0 0;font-size:13px}
+.spa-sfam .spa-shint:empty{display:none}
+#spa-smsg{margin:12px 0 0}
+/* Other settings fields: no full-width white boxes */
+.sp-wp input[type=text],.sp-wp input[type=password],.sp-wp input[type=url],.sp-wp input[type=email],.sp-wp input[type=number],.sp-wp select{width:100%;max-width:460px}
+.sp-wp textarea{max-width:560px}
+.sp-wp input[type=file]{max-width:460px;padding:6px 8px;color:var(--sp-soft);color-scheme:dark;background:var(--sp-field);border:1px solid #2a2d33;border-radius:10px;font-size:14px}
+.sp-wp input[type=file]::file-selector-button{margin-right:10px;padding:6px 12px;border:1px solid #33363d;border-radius:8px;background:var(--sp-chip);color:var(--sp-text);font:inherit;font-size:13px;cursor:pointer}
+.sp-app.spa-set input[type=password]{max-width:420px}
