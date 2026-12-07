@@ -393,6 +393,7 @@ class Songpress_Art {
 
 	const TOGETHER = 'https://api.together.ai/v1/images/generations';
 	const OPENAI   = 'https://api.openai.com/v1/images/generations';
+	const GEMINI   = 'https://generativelanguage.googleapis.com/v1beta/models/';
 	const HORDE    = 'https://aihorde.net/api/v2/generate/';
 	const HORDEKEY = '0000000000'; // The AI Horde's public "anonymous" key.
 
@@ -401,6 +402,7 @@ class Songpress_Art {
 		'togetherdev' => 'Together AI, FLUX.2 dev (about 1.5 cents a picture)',
 		'together'    => 'Together AI, Juggernaut Lightning Flux (about 0.2 cents a picture)',
 		'openai'      => 'OpenAI GPT Image (about 1 cent a picture)',
+		'gemini'      => 'Google Nano Banana, Gemini image (about 4 cents a picture)',
 		'horde'       => 'AI Horde (free, no key, can queue)',
 	);
 
@@ -434,7 +436,7 @@ class Songpress_Art {
 			$o .= '<option value="' . esc_attr( $k ) . '"' . selected( $cur, $k, false ) . '>' . esc_html( $label ) . '</option>';
 		}
 		$o .= '</select></label>';
-		$fams = array( 'together' => __( 'Together AI key (the third-party sharing switch must be on in your Together organization settings)', 'songpress' ), 'openai' => __( 'OpenAI key', 'songpress' ) );
+		$fams = array( 'together' => __( 'Together AI key (the third-party sharing switch must be on in your Together organization settings)', 'songpress' ), 'openai' => __( 'OpenAI key', 'songpress' ), 'gemini' => __( 'Google Gemini key (for Nano Banana; make one free in Google AI Studio, and turn on billing there to make pictures)', 'songpress' ) );
 		foreach ( $fams as $f => $label ) {
 			$o .= '<div class="spa-sfam" data-fam="' . esc_attr( $f ) . '"><label class="spe-field"><span>' . esc_html( $label ) . '</span><input type="password" autocomplete="off" placeholder="' . esc_attr__( 'Paste key', 'songpress' ) . '"></label><p class="spe-help spa-shint">' . esc_html( self::key_hint( $f ) ) . '</p><button type="button" class="spe-btn" data-act="save">' . esc_html__( 'Save key', 'songpress' ) . '</button> <button type="button" class="spe-btn danger" data-act="clear">' . esc_html__( 'Remove key', 'songpress' ) . '</button></div>';
 		}
@@ -448,7 +450,12 @@ class Songpress_Art {
 	}
 
 	private static function tk_key( $fam = 'openai' ) {
-		return trim( (string) get_option( 'together' === $fam ? 'songpress_together_key' : 'songpress_openai_key', '' ) );
+		return trim( (string) get_option( self::key_option( $fam ), '' ) );
+	}
+
+	/** The option that holds a service's key. */
+	private static function key_option( $fam ) {
+		return 'together' === $fam ? 'songpress_together_key' : ( 'gemini' === $fam ? 'songpress_gemini_key' : 'songpress_openai_key' );
 	}
 
 	public static function ajax_key() {
@@ -456,8 +463,9 @@ class Songpress_Art {
 		if ( ! Songpress_Caps::can( 'art' ) ) {
 			wp_send_json_error( array( 'message' => __( 'Only Managers can do this.', 'songpress' ) ), 403 );
 		}
-		$fam = 'together' === sanitize_key( wp_unslash( $_POST['fam'] ?? '' ) ) ? 'together' : 'openai'; // phpcs:ignore WordPress.Security.NonceVerification
-		$opt = 'together' === $fam ? 'songpress_together_key' : 'songpress_openai_key';
+		$fam = sanitize_key( wp_unslash( $_POST['fam'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$fam = in_array( $fam, array( 'together', 'gemini' ), true ) ? $fam : 'openai';
+		$opt = self::key_option( $fam );
 		$raw = trim( (string) wp_unslash( $_POST['key'] ?? '' ) ); // phpcs:ignore
 		$k   = preg_replace( '/[^A-Za-z0-9_\-.]/', '', $raw );
 		if ( $k !== $raw ) {
@@ -628,13 +636,64 @@ class Songpress_Art {
 		self::keep_files( $tmps );
 	}
 
-	/** Three versions per press from OpenAI GPT Image or Together AI, each with the site's own key. */
+	/** Google Nano Banana (Gemini image): three pictures, one request each, with the site's own key. */
+	private static function gemini_run( $prompt ) {
+		$key = self::tk_key( 'gemini' );
+		if ( '' === $key ) {
+			wp_send_json_error( array( 'message' => __( 'Add your Google Gemini key first.', 'songpress' ), 'need_key' => true ), 400 );
+		}
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		$model = apply_filters( 'songpress_art_gemini_model', 'gemini-2.5-flash-image' );
+		$body  = wp_json_encode( array( 'contents' => array( array( 'parts' => array( array( 'text' => $prompt . ' Make it a square picture.' ) ) ) ), 'generationConfig' => array( 'responseModalities' => array( 'IMAGE' ) ) ) );
+		$tmps  = array();
+		$msg   = '';
+		$code  = 0;
+		for ( $i = 0; $i < 3; $i++ ) {
+			$r = wp_remote_post( apply_filters( 'songpress_art_gemini_base', self::GEMINI ) . rawurlencode( $model ) . ':generateContent', array( 'timeout' => 120, 'headers' => array( 'x-goog-api-key' => $key, 'Content-Type' => 'application/json' ), 'body' => $body ) );
+			if ( is_wp_error( $r ) ) {
+				$msg = $r->get_error_message();
+				$code = 502;
+				break;
+			}
+			$code = (int) wp_remote_retrieve_response_code( $r );
+			$j    = json_decode( wp_remote_retrieve_body( $r ), true );
+			if ( $code >= 400 ) {
+				$msg = is_array( $j ) ? (string) ( $j['error']['message'] ?? '' ) : '';
+				break;
+			}
+			$found = false;
+			foreach ( (array) ( $j['candidates'][0]['content']['parts'] ?? array() ) as $part ) {
+				$b64 = $part['inlineData']['data'] ?? ( $part['inline_data']['data'] ?? '' );
+				if ( '' !== $b64 ) {
+					$bin = base64_decode( (string) $b64, true ); // phpcs:ignore
+					$t   = wp_tempnam( 'songpress-ai.png' );
+					if ( false !== $bin && $t && false !== file_put_contents( $t, $bin ) ) { // phpcs:ignore
+						$tmps[] = $t;
+						$found  = true;
+					}
+					break;
+				}
+			}
+			if ( ! $found ) {
+				$msg = $msg ? $msg : (string) ( $j['promptFeedback']['blockReason'] ?? '' );
+			}
+		}
+		if ( ! $tmps ) {
+			wp_send_json_error( array( 'message' => ( in_array( $code, array( 400, 401, 403 ), true ) && false !== stripos( $msg, 'key' ) ? __( 'Google did not accept the key.', 'songpress' ) . ' ' : '' ) . ( '' !== $msg ? $msg : sprintf( /* translators: %d: HTTP status */ __( 'No picture came back (Google answered %d). Try again.', 'songpress' ), $code ) ) ), $code >= 400 ? $code : 502 );
+		}
+		self::keep_files( $tmps );
+	}
+
+	/** Three versions per press from OpenAI GPT Image, Together AI or Google Nano Banana, each with the site's own key. */
 	public static function ajax_generate() {
 		self::guard();
 		$prompt = self::prompt_in();
 		$prov   = sanitize_key( wp_unslash( $_POST['provider'] ?? 'openai' ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		if ( 0 === strpos( $prov, 'together' ) ) {
 			self::together_run( $prompt, 'togetherdev' === $prov );
+		}
+		if ( 'gemini' === $prov ) {
+			self::gemini_run( $prompt );
 		}
 		$key    = self::tk_key( 'openai' );
 		if ( '' === $key ) {
@@ -835,6 +894,7 @@ class Songpress_Art {
 			'keys'   => array(
 				'openai'   => array( 'has' => '' !== self::tk_key( 'openai' ), 'hint' => self::key_hint( 'openai' ) ),
 				'together' => array( 'has' => '' !== self::tk_key( 'together' ), 'hint' => self::key_hint( 'together' ) ),
+				'gemini'   => array( 'has' => '' !== self::tk_key( 'gemini' ), 'hint' => self::key_hint( 'gemini' ) ),
 			),
 			'prompt' => (string) ( $s->art_prompt ?? '' ),
 			'logos'  => self::logos(),
@@ -1122,7 +1182,7 @@ $('spa-aibtn').onclick=function(){if(ai.hidden)aiOpen();else ai.hidden=true};
 $('spa-aiclose').onclick=function(){ai.hidden=true};
 function aimsg(t){$('spa-aimsg').textContent=t||''}
 function post(action,data){var fd=new FormData();fd.append('action',action);fd.append('nonce',C.nonce);for(var k in data)fd.append(k,data[k]);return fetch(C.ajax,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()})}
-function fam(){var v=C.prov;return v==='openai'?'openai':(/^together/.test(v)?'together':'')}
+function fam(){var v=C.prov;return v==='openai'?'openai':(v==='gemini'?'gemini':(/^together/.test(v)?'together':''))}
 function provUi(){$('spa-provname').textContent=(C.provs&&C.provs[C.prov])||C.prov}
 function claimPick(u){addPicture(u,'AI picture','top');aimsg('Added on top.');return Promise.resolve()}
 function backPick(u){addPicture(u,'AI picture',true);aimsg('Added to the back layer.')}
