@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.236
+Stable tag: 0.72.237
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.237 =
+* Art tool: fixed "Add your key for this service in Settings first" showing after the key was saved. The studio no longer judges the key from the page it loaded; the server checks the saved key when you press Make three.
 
 = 0.72.236 =
 * Art tool: Google Nano Banana (Gemini image) is now a picture service in the AI panel. Add a Google Gemini key in Settings (from Google AI Studio, billing on); each request returns three pictures, which are kept like the other services' results.
