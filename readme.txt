@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.232
+Stable tag: 0.72.233
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.233 =
+* Works editor: the serial number is now always the first field in Basics, above the Title or Release title. On a saved work it is shown for reference; on a new work you can type one or leave it blank to get the next.
 
 = 0.72.232 =
 * Works editor: a version now shows its sections in this order: Art and audio with Basics, Release, Publishing, People and splits, Notation, Links, then the rest. A new work and an original work keep the order they had.
