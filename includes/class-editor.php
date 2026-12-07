@@ -189,6 +189,8 @@ class Songpress_Editor {
 				$by_role[ $role ] = $rows;
 			}
 		}
+		$before = $o; // the panels from here down to Release are built apart, so a version can show them in its own order
+		$o      = '';
 		$o .= '<section class="spe-panel simple" data-panel="people"><h3>' . esc_html__( 'People and splits', 'songpress' ) . '</h3>';
 		$o .= self::credit_group( 'writer', __( 'Writers', 'songpress' ), __( 'Add writer', 'songpress' ), $by_role['writer'], 4, true, true, true );
 		if ( ! $root ) {
@@ -196,6 +198,8 @@ class Songpress_Editor {
 			$o .= self::credit_group( 'producer', __( 'Producers', 'songpress' ), __( 'Add producer', 'songpress' ), $by_role['producer'], 1, false, true, false ) . '</div>';
 		}
 		$o .= '</section>';
+		$people = $o;
+		$o      = '';
 
 		/* Publishing: the numbers, then who publishes and who releases it. Shared by every version except the ISRC. */
 		$o .= '<section class="spe-panel simple" data-panel="publishing"><h3>' . esc_html__( 'Publishing', 'songpress' ) . '</h3>';
@@ -224,7 +228,9 @@ class Songpress_Editor {
 		}
 		$rel .= '</section>';
 
-		$o .= $rel;
+		$pub = $o;
+		// A new work keeps People, Publishing, Release. A version puts what is its own first: Release, then Publishing, then People.
+		$o = $before . ( $root ? $people . $pub . $rel : $rel . $pub . $people );
 
 		/* Lyrics and chords */
 		$o .= '<section class="spe-panel simple" data-panel="chart"><h3>' . esc_html__( 'Notation', 'songpress' ) . '</h3>';
