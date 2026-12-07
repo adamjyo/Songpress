@@ -29,7 +29,7 @@ class Songpress_Editor {
 	}
 
 	public static function list_url() {
-		return remove_query_arg( array( 'songpress_post', 'action', '_wpnonce', 'sp_edit', 'sp_saved', 'sp_err', 'sp_noacct', 'sp_shares', 'sp_dropped', 'sp_archived', 'sp_tab', 'sp_song', 'sp_view', 'sp_page', 'sp_members', 'saved', 'err', 'done', 'skipped', 'accounts', 'left', 'nomedia', 'profile', 'kind', 'loaded', 'b', 'p', 'loaderr', 'artist', 'checked', 'person', 'type', 'm_ok', 'm_err' ), self::return_base() );
+		return remove_query_arg( array( 'songpress_post', 'action', '_wpnonce', 'sp_edit', 'sp_saved', 'sp_err', 'sp_noacct', 'sp_shares', 'sp_dropped', 'sp_deleted', 'sp_archived', 'sp_tab', 'sp_song', 'sp_view', 'sp_page', 'sp_members', 'saved', 'err', 'done', 'skipped', 'accounts', 'left', 'nomedia', 'profile', 'kind', 'loaded', 'b', 'p', 'loaderr', 'artist', 'checked', 'person', 'type', 'm_ok', 'm_err' ), self::return_base() );
 	}
 
 	public static function edit_url( $id ) {
@@ -93,6 +93,7 @@ class Songpress_Editor {
 		$title    = $song ? Songpress_Songs::display_title( $song ) : '';
 		$o        = '<div class="songpress sp-app sp-editor" id="spe">';
 		$del = '';
+		$after = $song ? Songpress_Steps::after_delete( $id, self::list_url() ) : ''; // after a delete, go to the next work in the editor
 		if ( $song && Songpress_Caps::can( 'delete' ) ) {
 			$many = count( Songpress_Songs::delete_ids( $id ) );
 			$ask  = 0 === (int) $song->version_no && $many > 1
@@ -100,7 +101,7 @@ class Songpress_Editor {
 				: __( 'Delete this song? This cannot be undone.', 'songpress' );
 			$lab  = 0 === (int) $song->version_no ? __( 'Delete this work', 'songpress' ) : __( 'Delete this version', 'songpress' );
 			$del  = '<form method="post" class="spe-topdel" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="' . esc_attr( "var b=this.querySelector('button');if(b.dataset.armed==='1')return true;b.dataset.armed='1';b.classList.add('armed');b.querySelector('.spe-delt').hidden=false;setTimeout(function(){b.dataset.armed='';b.classList.remove('armed');b.querySelector('.spe-delt').hidden=true},4000);return false" ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
-				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
+				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
 				. '<button type="submit" class="spe-ib danger" title="' . esc_attr( $lab ) . '" aria-label="' . esc_attr( $lab ) . '">' . self::ico( 'trash' ) . '<span class="spe-delt" hidden>' . esc_html( $many > 1 && 0 === (int) $song->version_no ? sprintf( /* translators: %d: number of versions */ __( 'Click again to delete this work and its %d versions', 'songpress' ), $many - 1 ) : __( 'Click again to delete', 'songpress' ) ) . '</span></button></form>';
 		}
 		$o       .= '<div class="spe-top"><a class="spe-back spe-ib" href="' . esc_url( self::list_url() ) . '" title="' . esc_attr__( 'Back to Works', 'songpress' ) . '">' . self::ico( 'back' ) . '<span>' . esc_html__( 'Works', 'songpress' ) . '</span></a>' . Songpress_Steps::nav( $id, self::list_url() ) . '<h2>' . ( $song ? '<span class="songpress-serial">' . esc_html( $song->serial ) . '</span> ' . ( Songpress_Caps::can( 'create' ) ? '<button type="submit" form="spe-nv-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'New version', 'songpress' ) . '" aria-label="' . esc_attr__( 'New version', 'songpress' ) . '">' . self::ico( 'plus' ) . '</button> <button type="submit" form="spe-dup-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '" aria-label="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '">' . self::ico( 'copy' ) . '</button> ' : '' ) . esc_html( $title ) : esc_html__( 'Add a song', 'songpress' ) ) . '</h2><span class="sp-total" aria-live="polite"></span>' . ( $song ? self::share_popup( $song ) : '' ) . $del
@@ -277,6 +278,10 @@ class Songpress_Editor {
 		$o = '';
 		if ( isset( $_GET['sp_saved'] ) ) {
 			$o .= '<p class="spe-note ok">' . esc_html__( 'Saved.', 'songpress' ) . '</p>';
+		}
+		if ( isset( $_GET['sp_deleted'] ) ) {
+			/* translators: %d: number of songs deleted */
+			$o .= '<p class="spe-note ok">' . esc_html( sprintf( _n( 'Deleted %d song.', 'Deleted %d songs.', max( 1, (int) $_GET['sp_deleted'] ), 'songpress' ), max( 1, (int) $_GET['sp_deleted'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
 		if ( isset( $_GET['sp_dropped'] ) ) {
 			$o .= '<p class="spe-note warn">' . esc_html__( 'The ISRC, DistroKid and UPC numbers were not saved because this is the original work. Add a version and enter them there.', 'songpress' ) . '</p>';
@@ -813,12 +818,13 @@ class Songpress_Editor {
 			$o .= self::post_form( 'songpress_archive', 'songpress_archive', $id, array( 'do' => $archived ? 'restore' : 'archive' ), $archived ? __( 'Restore this song', 'songpress' ) : __( 'Archive this song', 'songpress' ), $archived ? 'spe-btn' : 'spe-btn danger' );
 		}
 		if ( Songpress_Caps::can( 'delete' ) ) {
-			$many = count( Songpress_Songs::delete_ids( $id ) );
+			$many  = count( Songpress_Songs::delete_ids( $id ) );
+			$after = Songpress_Steps::after_delete( $id, self::list_url() );
 			$o   .= '<h4>' . esc_html__( 'Delete', 'songpress' ) . '</h4><p class="spe-help">' . esc_html( 0 === (int) $song->version_no && $many > 1
 				? sprintf( /* translators: %d: number of songs */ __( 'Deleting this original work also deletes its %d versions. This cannot be undone.', 'songpress' ), $many - 1 )
 				: __( 'This removes the song, its credits, codes, links, history and earnings. This cannot be undone.', 'songpress' ) ) . ' ' . esc_html__( 'Files in the Media Library stay, and the serial number is never given to another work.', 'songpress' ) . '</p>';
 			$o   .= '<form method="post" class="spe-inline" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
-				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
+				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
 				. '<button type="submit" class="spe-btn danger">' . esc_html( 0 === (int) $song->version_no ? __( 'Delete this work', 'songpress' ) : __( 'Delete this version', 'songpress' ) ) . '</button></form>';
 		}
 		$hist = Songpress_History::for_song( $id );

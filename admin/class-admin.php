@@ -587,7 +587,12 @@ class Songpress_Admin {
 		if ( ! Songpress_Caps::can( 'delete' ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
-		$n = Songpress_Songs::delete( absint( $_POST['song_id'] ?? 0 ) );
+		$n     = Songpress_Songs::delete( absint( $_POST['song_id'] ?? 0 ) );
+		$after = isset( $_POST['sp_after'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sp_after'] ) ), '' ) : '';
+		if ( $n && '' !== $after ) { // deleted from the works editor: carry on with the next work there, not back at the list
+			wp_safe_redirect( add_query_arg( 'sp_deleted', (int) $n, $after ) );
+			exit;
+		}
 		self::back( 'songpress', array( 'deleted' => $n ) );
 	}
 

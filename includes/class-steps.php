@@ -37,14 +37,8 @@ class Songpress_Steps {
 		return array( '', 'asc' );
 	}
 
-	/**
-	 * Previous / Next along the works list the person came from: the same search, status filter and sort the list had
-	 * (they ride along in the address). Opened with no list behind it, it walks every work in the default order.
-	 */
-	public static function nav( $id, $list_url ) {
-		if ( ! $id ) {
-			return '';
-		}
+	/** The works list the person came from (its search, status filter and sort ride along in the address): array( ids in order, address parameters to keep, search text, position of $id or false ). */
+	private static function scope( $id ) {
 		$g = function ( $k ) {
 			return isset( $_GET[ $k ] ) ? sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		};
@@ -55,12 +49,51 @@ class Songpress_Steps {
 		$res    = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'order' => $order, 'dir' => $dir, 'ids_only' => 1, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id() ) );
 		$ids    = $res['ids'];
 		$at     = array_search( (int) $id, $ids, true );
-		if ( false === $at ) {
-			return ''; // this song is not in that list (a new search, or it was edited out of the filter)
-		}
 		$keep = array_filter( array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => 'desc' === $dir ? 'desc' : '', 'sp_n' => $g( 'sp_n' ), 'sp_tab' => sanitize_key( $g( 'sp_tab' ) ) ), function ( $v ) {
 			return '' !== $v;
 		} );
+		return array( $ids, $keep, $q, $at );
+	}
+
+	/**
+	 * Where to go once this work has been deleted: the next work in the same list, in the editor, or the one before it when this was the last.
+	 * Versions that go with it are skipped. An empty string means nothing is left, so go back to the list.
+	 */
+	public static function after_delete( $id, $list_url ) {
+		if ( ! $id ) {
+			return '';
+		}
+		list( $ids, $keep, , $at ) = self::scope( $id );
+		if ( false === $at ) {
+			return '';
+		}
+		$gone = array_map( 'intval', Songpress_Songs::delete_ids( $id ) );
+		$to   = 0;
+		for ( $i = $at + 1; $i < count( $ids ) && ! $to; $i++ ) {
+			if ( ! in_array( (int) $ids[ $i ], $gone, true ) ) {
+				$to = (int) $ids[ $i ];
+			}
+		}
+		for ( $i = $at - 1; $i >= 0 && ! $to; $i-- ) {
+			if ( ! in_array( (int) $ids[ $i ], $gone, true ) ) {
+				$to = (int) $ids[ $i ];
+			}
+		}
+		return $to ? add_query_arg( array_merge( array( 'sp_song' => $to ), $keep ), $list_url ) : '';
+	}
+
+	/**
+	 * Previous / Next along the works list the person came from: the same search, status filter and sort the list had
+	 * (they ride along in the address). Opened with no list behind it, it walks every work in the default order.
+	 */
+	public static function nav( $id, $list_url ) {
+		if ( ! $id ) {
+			return '';
+		}
+		list( $ids, $keep, $q, $at ) = self::scope( $id );
+		if ( false === $at ) {
+			return ''; // this song is not in that list (a new search, or it was edited out of the filter)
+		}
 		$link = function ( $to, $cls, $icon, $word ) use ( $keep, $list_url ) {
 			if ( ! $to ) {
 				return '<span class="spe-ib off ' . $cls . '" title="' . esc_attr( $word ) . '">' . $icon . '</span>';
