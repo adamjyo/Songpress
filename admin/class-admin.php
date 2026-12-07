@@ -82,7 +82,14 @@ class Songpress_Admin {
 	private static function back( $page, $args = array() ) {
 		if ( self::$ajax ) {
 			if ( isset( $args['err'] ) ) {
-				wp_send_json_error( array( 'msg' => rawurldecode( (string) $args['err'] ) ) );
+				$d   = array( 'msg' => rawurldecode( (string) $args['err'] ) );
+				$sid = (int) ( $args['song'] ?? 0 );
+				$row = ( ! empty( $args['keep'] ) && $sid ) ? Songpress_Songs::get( $sid ) : null; // the rest of the form was saved: hand back the new revision and the real serial
+				if ( $row ) {
+					$d['revision'] = (int) $row->revision;
+					$d['serial']   = (string) $row->serial;
+				}
+				wp_send_json_error( $d );
 			}
 			$sid = (int) ( $args['song'] ?? 0 );
 			$row = $sid ? Songpress_Songs::get( $sid ) : null;
@@ -633,6 +640,14 @@ class Songpress_Admin {
 		}
 		if ( $id ) {
 			Songpress_Songs::update( $id, $data );
+			$want = isset( $_POST['serial_edit'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['serial_edit'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- checked above
+			$cur  = Songpress_Songs::get( $id );
+			if ( '' !== $want && $cur && $want !== (string) $cur->serial && Songpress_Caps::can( 'edit_any' ) ) { // renumbered in the editor
+				$set = Songpress_Songs::set_serial( $id, $want );
+				if ( is_wp_error( $set ) ) { // everything else was saved; say why the number was not changed
+					self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( sprintf( /* translators: %s: why the serial number was refused */ __( 'the serial number. %s Everything else was saved.', 'songpress' ), $set->get_error_message() ) ), 'keep' => 1 ) );
+				}
+			}
 		} else {
 			$id = Songpress_Songs::create( $data, get_current_user_id() );
 			if ( is_wp_error( $id ) ) {
