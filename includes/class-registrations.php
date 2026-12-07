@@ -49,7 +49,7 @@ class Songpress_Registrations {
 		foreach ( $wpdb->get_results( "SELECT id, family_id, version_no, serial, title, release_date, archived_at, ( chordpro IS NOT NULL AND TRIM(chordpro) <> '' ) AS has_cp FROM {$s} ORDER BY family_id, version_no" ) as $r ) { // phpcs:ignore WordPress.DB
 			$f = (int) $r->family_id;
 			if ( ! isset( $fam[ $f ] ) ) {
-				$fam[ $f ] = (object) array( 'family_id' => $f, 'id' => 0, 'serial' => '', 'title' => '', 'release' => '', 'codes' => array(), 'marks' => array(), 'ids' => array(), 'has_cp' => false );
+				$fam[ $f ] = (object) array( 'family_id' => $f, 'id' => 0, 'serial' => '', 'title' => '', 'release' => '', 'codes' => array(), 'marks' => array(), 'ids' => array(), 'has_cp' => false, 'has_links' => false );
 			}
 			$fam[ $f ]->ids[ (int) $r->id ] = true; // archived versions still count for codes
 			if ( empty( $r->archived_at ) ) {
@@ -79,6 +79,13 @@ class Songpress_Registrations {
 			$f = $owner[ (int) $r->song_id ] ?? 0;
 			if ( $f && '' !== trim( (string) $r->value ) && ! isset( $fam[ $f ]->codes[ $r->kind ] ) ) {
 				$fam[ $f ]->codes[ $r->kind ] = trim( $r->value );
+			}
+		}
+		$lk = Songpress_Install::table( 'links' );
+		foreach ( $wpdb->get_col( "SELECT DISTINCT song_id FROM {$lk} WHERE TRIM(url) <> ''" ) as $sid ) { // phpcs:ignore WordPress.DB -- any version with a filled-in link
+			$f = $owner[ (int) $sid ] ?? 0;
+			if ( $f ) {
+				$fam[ $f ]->has_links = true;
 			}
 		}
 		foreach ( $wpdb->get_results( 'SELECT * FROM ' . self::t() ) as $r ) { // phpcs:ignore WordPress.DB
@@ -160,6 +167,7 @@ class Songpress_Registrations {
 		}
 		if ( $registries ) {
 			$o .= '<span class="spr-chip ' . ( ! empty( $w->has_cp ) ? 'green' : 'red' ) . '">ChPro</span>';
+			$o .= '<span class="spr-chip ' . ( ! empty( $w->has_links ) ? 'green' : 'red' ) . '" title="' . esc_attr__( 'Streaming, store or video links filled in on any version', 'songpress' ) . '">' . esc_html__( 'Links', 'songpress' ) . '</span>';
 		}
 		return $o;
 	}
