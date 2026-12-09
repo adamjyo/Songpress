@@ -1715,3 +1715,10 @@ html.sp-np-open .sp-up,html.sp-np-open .sp-ban-pull,html.sp-np-open .sp-rd-pull{
 .sp-wp input[type=file]{max-width:460px;padding:6px 8px;color:var(--sp-soft);color-scheme:dark;background:var(--sp-field);border:1px solid #2a2d33;border-radius:10px;font-size:14px}
 .sp-wp input[type=file]::file-selector-button{margin-right:10px;padding:6px 12px;border:1px solid #33363d;border-radius:8px;background:var(--sp-chip);color:var(--sp-text);font:inherit;font-size:13px;cursor:pointer}
 .sp-app.spa-set input[type=password]{max-width:420px}
+
+/* Works: the search bar and the page row (‹ 1–100 of N ›) are locked together at the top while the list scrolls */
+.songpress-lockhead{position:sticky;top:0;z-index:30;background:var(--sp-bg);border-bottom:1px solid var(--sp-line);margin:0 0 12px}
+body.admin-bar .songpress-lockhead{top:32px}
+@media (max-width:782px){body.admin-bar .songpress-lockhead{top:46px}}
+.sp-main .songpress-lockhead .songpress-searchbar.spe-top{position:static;border-bottom:0;margin:0 0 4px}
+.songpress-lockhead .songpress-pager{margin:0;padding:0 0 10px}
