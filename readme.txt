@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.240
+Stable tag: 0.72.241
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.241 =
+* Works editor: hovering the audio player shows the full file name. It updates when you choose or drop a different file, and goes back to the drop hint when the audio is removed.
 
 = 0.72.240 =
 * Works: the page row (‹ 1–100 of N › and Export catalog) is now locked to the top with the search bar, so both stay in view while the list scrolls.
