@@ -676,22 +676,13 @@ class Songpress_Songs {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE share_token = %s", $token ) ) ?: null;
 	}
 
-	/** Songs a delete would remove: the song itself, or for an original work the whole family. Pure of WordPress apart from the lookup. */
+	/** Songs a delete would remove: only the one asked for. Deleting an original work never takes its versions with it. */
 	public static function delete_ids( $id ) {
-		global $wpdb;
-		$song = self::get( (int) $id );
-		if ( ! $song ) {
-			return array();
-		}
-		$t = Songpress_Install::table( 'songs' );
-		if ( 0 === (int) $song->version_no ) {
-			return array_map( 'intval', $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d ORDER BY id", $song->family_id ) ) );
-		}
-		return array( (int) $song->id );
+		return self::get( (int) $id ) ? array( (int) $id ) : array();
 	}
 
 	/**
-	 * Delete a work for good. An original work takes all of its versions with it; a version goes alone.
+	 * Delete one work for good. Its versions stay (an original's versions keep their serial numbers).
 	 * Its credits, codes, links, history, ratings and earnings go too. Money already paid out stays on the books, unlinked.
 	 * @return int how many songs were deleted
 	 */

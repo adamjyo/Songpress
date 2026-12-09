@@ -1030,10 +1030,14 @@ $dw = Songpress_Songs::create( array( 'title' => 'Doomed Work' ), 1 );
 Songpress_Songs::replace_credits( $dw, array( array( 'role' => 'writer', 'name' => 'Gone Writer', 'share' => '100' ) ) );
 $dv = Songpress_Songs::create_version( $dw, 1 );
 check( 'delete lists a version alone', Songpress_Songs::delete_ids( $dv ), array( (int) $dv ) );
-check( 'delete lists an original with its versions', count( Songpress_Songs::delete_ids( $dw ) ), 2 );
+check( 'delete lists an original alone, never its versions', Songpress_Songs::delete_ids( $dw ), array( (int) $dw ) );
 check( 'deleting a version removes one song', Songpress_Songs::delete( $dv ), 1 );
 check( 'the original is still there', (bool) Songpress_Songs::get( $dw ), true );
-check( 'deleting the original removes the rest and its credits', array( Songpress_Songs::delete( $dw ), Songpress_Songs::get( $dw ), count( Songpress_Songs::credits( $dw ) ) ), array( 1, null, 0 ) );
+check( 'deleting the original removes it and its credits', array( Songpress_Songs::delete( $dw ), Songpress_Songs::get( $dw ), count( Songpress_Songs::credits( $dw ) ) ), array( 1, null, 0 ) );
+$dv2 = Songpress_Songs::create_version( Songpress_Songs::create( array( 'title' => 'Keeps Versions' ), 1 ), 1 );
+$dr  = (int) Songpress_Songs::get( $dv2 )->family_id;
+$dro = (int) $GLOBALS['wpdb']->get_var( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE version_no = 0 AND family_id = ' . $dr );
+check( 'deleting an original keeps its versions', array( Songpress_Songs::delete( $dro ), (bool) Songpress_Songs::get( $dv2 ) ), array( 1, true ) );
 
 // a deleted work's serial number is never handed to a new work, even when it was the newest
 $last  = Songpress_Songs::create( array( 'title' => 'Newest Then Gone' ), 1 );

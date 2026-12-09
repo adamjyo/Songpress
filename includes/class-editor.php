@@ -95,14 +95,11 @@ class Songpress_Editor {
 		$del = '';
 		$after = $song ? Songpress_Steps::after_delete( $id, self::list_url() ) : ''; // after a delete, go to the next work in the editor
 		if ( $song && Songpress_Caps::can( 'delete' ) ) {
-			$many = count( Songpress_Songs::delete_ids( $id ) );
-			$ask  = 0 === (int) $song->version_no && $many > 1
-				? sprintf( /* translators: %d: number of songs */ __( 'Delete this work and its %d versions? This cannot be undone.', 'songpress' ), $many - 1 )
-				: __( 'Delete this song? This cannot be undone.', 'songpress' );
+			$ask  = __( 'Delete this song? This cannot be undone.', 'songpress' );
 			$lab  = 0 === (int) $song->version_no ? __( 'Delete this work', 'songpress' ) : __( 'Delete this version', 'songpress' );
 			$del  = '<form method="post" class="spe-topdel" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="' . esc_attr( "var b=this.querySelector('button');if(b.dataset.armed==='1')return true;b.dataset.armed='1';b.classList.add('armed');b.querySelector('.spe-delt').hidden=false;setTimeout(function(){b.dataset.armed='';b.classList.remove('armed');b.querySelector('.spe-delt').hidden=true},4000);return false" ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
 				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
-				. '<button type="submit" class="spe-ib danger" title="' . esc_attr( $lab ) . '" aria-label="' . esc_attr( $lab ) . '">' . self::ico( 'trash' ) . '<span class="spe-delt" hidden>' . esc_html( $many > 1 && 0 === (int) $song->version_no ? sprintf( /* translators: %d: number of versions */ __( 'Click again to delete this work and its %d versions', 'songpress' ), $many - 1 ) : __( 'Click again to delete', 'songpress' ) ) . '</span></button></form>';
+				. '<button type="submit" class="spe-ib danger" title="' . esc_attr( $lab ) . '" aria-label="' . esc_attr( $lab ) . '">' . self::ico( 'trash' ) . '<span class="spe-delt" hidden>' . esc_html( __( 'Click again to delete', 'songpress' ) ) . '</span></button></form>';
 		}
 		$o       .= '<div class="spe-top"><a class="spe-back spe-ib" href="' . esc_url( self::list_url() ) . '" title="' . esc_attr__( 'Back to Works', 'songpress' ) . '">' . self::ico( 'back' ) . '<span>' . esc_html__( 'Works', 'songpress' ) . '</span></a>' . Songpress_Steps::nav( $id, self::list_url() ) . '<h2>' . ( $song ? '<span class="songpress-serial">' . esc_html( $song->serial ) . '</span> ' . ( Songpress_Caps::can( 'create' ) ? '<button type="submit" form="spe-nv-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'New version', 'songpress' ) . '" aria-label="' . esc_attr__( 'New version', 'songpress' ) . '">' . self::ico( 'plus' ) . '</button> <button type="submit" form="spe-dup-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '" aria-label="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '">' . self::ico( 'copy' ) . '</button> ' : '' ) . esc_html( $title ) : esc_html__( 'Add a song', 'songpress' ) ) . '</h2><span class="sp-total" aria-live="polite"></span>' . ( $song ? self::share_popup( $song ) : '' ) . $del
 			. '<span id="spe-updated" class="spe-updated" role="status" aria-live="polite" hidden></span></div>';
@@ -827,11 +824,10 @@ class Songpress_Editor {
 			$o .= self::post_form( 'songpress_archive', 'songpress_archive', $id, array( 'do' => $archived ? 'restore' : 'archive' ), $archived ? __( 'Restore this song', 'songpress' ) : __( 'Archive this song', 'songpress' ), $archived ? 'spe-btn' : 'spe-btn danger' );
 		}
 		if ( Songpress_Caps::can( 'delete' ) ) {
-			$many  = count( Songpress_Songs::delete_ids( $id ) );
 			$after = Songpress_Steps::after_delete( $id, self::list_url() );
-			$o   .= '<h4>' . esc_html__( 'Delete', 'songpress' ) . '</h4><p class="spe-help">' . esc_html( 0 === (int) $song->version_no && $many > 1
-				? sprintf( /* translators: %d: number of songs */ __( 'Deleting this original work also deletes its %d versions. This cannot be undone.', 'songpress' ), $many - 1 )
-				: __( 'This removes the song, its credits, codes, links, history and earnings. This cannot be undone.', 'songpress' ) ) . ' ' . esc_html__( 'Files in the Media Library stay, and the serial number is never given to another work.', 'songpress' ) . '</p>';
+			$o   .= '<h4>' . esc_html__( 'Delete', 'songpress' ) . '</h4><p class="spe-help">' . esc_html( 0 === (int) $song->version_no
+				? __( 'This removes this original work, its credits, codes, links and earnings. Its versions stay. This cannot be undone.', 'songpress' )
+				: __( 'This removes the song, its credits, codes, links, history and earnings. This cannot be undone.', 'songpress' ) ) . ' ' . esc_html__( 'A backup is saved first. Files in the Media Library stay, and the serial number is never given to another work.', 'songpress' ) . '</p>';
 			$o   .= '<form method="post" class="spe-inline" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
 				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
 				. '<button type="submit" class="spe-btn danger">' . esc_html( 0 === (int) $song->version_no ? __( 'Delete this work', 'songpress' ) : __( 'Delete this version', 'songpress' ) ) . '</button></form>';

@@ -11,13 +11,14 @@ class Songpress_Backup {
 
 	const KEEP     = 15;
 	const SKIP     = array( 'audit', 'history' );
-	const RISKY    = array( 'songpress_statement', 'songpress_notes_import', 'songpress_person_tidy', 'songpress_person_rename', 'songpress_money_pay_csv', 'songpress_session_delete', 'songpress_agreement_delete', 'songpress_art_delete', 'songpress_import_run', 'songpress_profiles_load', 'songpress_make_accounts', 'songpress_link_writers', 'songpress_start_fresh' );
+	const RISKY    = array( 'songpress_statement', 'songpress_notes_import', 'songpress_person_tidy', 'songpress_person_rename', 'songpress_money_pay_csv', 'songpress_session_delete', 'songpress_delete', 'songpress_agreement_delete', 'songpress_art_delete', 'songpress_import_run', 'songpress_profiles_load', 'songpress_make_accounts', 'songpress_link_writers', 'songpress_start_fresh' );
 	const THROTTLE = 600;
 
 	public static function init() {
 		add_action( 'check_admin_referer', array( __CLASS__, 'before_risky' ), 5, 2 );
 		add_action( 'admin_post_songpress_backup_make', array( __CLASS__, 'handle_make' ) );
 		add_action( 'admin_post_songpress_backup_restore', array( __CLASS__, 'handle_restore' ) );
+		add_action( 'admin_post_songpress_backup_work', array( __CLASS__, 'handle_work' ) );
 		add_action( 'admin_post_songpress_backup_download', array( __CLASS__, 'handle_download' ) );
 	}
 
@@ -33,7 +34,7 @@ class Songpress_Backup {
 			return;
 		}
 		$last = (int) get_option( 'songpress_last_auto_backup', 0 );
-		if ( time() - $last < self::THROTTLE ) {
+		if ( 'songpress_delete' !== $act && time() - $last < self::THROTTLE ) { // deleting a work always gets a fresh backup first
 			return;
 		}
 		update_option( 'songpress_last_auto_backup', time() );
@@ -255,6 +256,126 @@ class Songpress_Backup {
 		return array( true, sprintf( /* translators: 1: rows, 2: backup taken first */ __( 'Restored %1$d rows. How things were just before is saved as %2$s.', 'songpress' ), $n, $safe ) );
 	}
 
+	/** Tables whose rows belong to one song (by song_id) and come back with it. */
+	const SONG_TABLES = array( 'credits', 'identifiers', 'links', 'ratings', 'favorites', 'playlist_songs', 'earnings', 'pitch_kits' );
+
+	/**
+	 * Bring back one work, with all of its versions that are missing now, from a backup, and touch nothing else.
+	 * The serial may be the original (0012) or any version (0012-03); the whole family is looked up. Songs that exist now are left alone.
+	 * Song history is not in backups, so it does not come back.
+	 * @return array [ bool ok, string message ]
+	 */
+	public static function restore_work( $file, $serial ) {
+		global $wpdb;
+		$dir = self::dir();
+		$p   = Songpress_Serial::parse( $serial );
+		if ( ! $p || $p['family'] < 1 ) {
+			return array( false, __( 'A serial number looks like 0012 or 0012-03.', 'songpress' ) );
+		}
+		if ( ! self::valid_name( $file ) || '' === $dir || ! is_file( $dir . '/' . $file ) || ! function_exists( 'gzopen' ) ) {
+			return array( false, __( 'That backup was not found.', 'songpress' ) );
+		}
+		$gz   = gzopen( $dir . '/' . $file, 'rb' );
+		$line = $gz ? self::read_line( $gz ) : false;
+		$head = false === $line ? null : json_decode( $line, true );
+		if ( ! is_array( $head ) || empty( $head['fmt'] ) ) {
+			return array( false, __( 'That backup could not be read.', 'songpress' ) );
+		}
+		if ( (string) ( $head['db'] ?? '' ) !== (string) SONGPRESS_DB_VERSION ) {
+			gzclose( $gz );
+			return array( false, __( 'That backup was made on a different database version, so one work cannot be put back from it safely.', 'songpress' ) );
+		}
+		$safe = self::snapshot( 'before bringing back ' . $p['family'] );
+		if ( '' === $safe ) {
+			gzclose( $gz );
+			return array( false, __( 'Could not save how things are now first, so nothing was changed.', 'songpress' ) );
+		}
+		$fam   = 0;
+		$ids   = array();
+		$songs = 0;
+		$cols  = array();
+		$cur   = '';
+		$other = 0;
+		$tn    = function ( $t ) {
+			return Songpress_Install::table( $t );
+		};
+		while ( false !== ( $line = self::read_line( $gz ) ) ) {
+			$o = json_decode( $line, true );
+			if ( ! is_array( $o ) || empty( $o['t'] ) ) {
+				continue;
+			}
+			if ( isset( $o['cols'] ) ) {
+				$cur  = (string) $o['t'];
+				$cols = (array) $o['cols'];
+				continue;
+			}
+			if ( ! isset( $o['rows'] ) || $o['t'] !== $cur || ! $cols ) {
+				continue;
+			}
+			$t    = $cur;
+			$pick = array();
+			if ( 'families' === $t ) {
+				$ci = array_search( 'family_no', $cols, true );
+				$ii = array_search( 'id', $cols, true );
+				foreach ( $o['rows'] as $r ) {
+					if ( false !== $ci && false !== $ii && (int) $r[ $ci ] === (int) $p['family'] ) {
+						$fam = (int) $r[ $ii ];
+						if ( ! (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $tn( 'families' ) . ' WHERE id = %d', $fam ) ) ) { // phpcs:ignore WordPress.DB
+							$pick[] = $r;
+						}
+					}
+				}
+			} elseif ( 'songs' === $t && $fam ) {
+				$fi = array_search( 'family_id', $cols, true );
+				$ii = array_search( 'id', $cols, true );
+				foreach ( $o['rows'] as $r ) {
+					if ( false !== $fi && false !== $ii && (int) $r[ $fi ] === $fam && ! self::song_exists( (int) $r[ $ii ] ) ) {
+						$pick[] = $r;
+						$ids[]  = (int) $r[ $ii ];
+					}
+				}
+			} elseif ( in_array( $t, self::SONG_TABLES, true ) && $ids ) {
+				$si = array_search( 'song_id', $cols, true );
+				foreach ( $o['rows'] as $r ) {
+					if ( false !== $si && in_array( (int) $r[ $si ], $ids, true ) ) {
+						$pick[] = $r;
+					}
+				}
+			} elseif ( 'registrations' === $t && $fam ) {
+				$fi = array_search( 'family_id', $cols, true );
+				$have = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $tn( 'registrations' ) . ' WHERE family_id = %d', $fam ) ); // phpcs:ignore WordPress.DB
+				foreach ( $o['rows'] as $r ) {
+					if ( ! $have && false !== $fi && (int) $r[ $fi ] === $fam ) {
+						$pick[] = $r;
+					}
+				}
+			}
+			if ( $pick ) {
+				$n = self::insert_rows( $tn( $t ), $cols, $pick );
+				if ( 'songs' === $t ) {
+					$songs += $n;
+				} else {
+					$other += $n;
+				}
+			}
+		}
+		gzclose( $gz );
+		if ( ! $fam ) {
+			return array( false, sprintf( /* translators: %s: serial number */ __( '%s was not in that backup, so nothing was changed.', 'songpress' ), Songpress_Serial::format( $p['family'], 0 ) ) );
+		}
+		if ( ! $songs ) {
+			return array( false, __( 'Nothing to bring back: every song of that work in the backup is already here.', 'songpress' ) );
+		}
+		Songpress_Songs::reset_lists();
+		Songpress_Audit::log( 'songs', 'Brought a work back from a backup', Songpress_Serial::format( $p['family'], 0 ) . ' ' . $file, array( 'songs' => $songs, 'rows' => $other, 'saved_first' => $safe ) );
+		return array( true, sprintf( /* translators: 1: songs, 2: serial number */ _n( 'Brought back %1$d song of %2$s.', 'Brought back %1$d songs of %2$s.', $songs, 'songpress' ), $songs, Songpress_Serial::format( $p['family'], 0 ) ) );
+	}
+
+	private static function song_exists( $id ) {
+		global $wpdb;
+		return (bool) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE id = %d', (int) $id ) ); // phpcs:ignore WordPress.DB
+	}
+
 	/** Put rows back exactly as saved, keeping NULL as NULL (a blank is not the same: share links are unique). */
 	private static function insert_rows( $table, array $cols, array $rows ) {
 		global $wpdb;
@@ -304,6 +425,12 @@ class Songpress_Backup {
 		self::back( array( $ok ? 'b_ok' : 'b_err' => rawurlencode( $msg ) ) );
 	}
 
+	public static function handle_work() {
+		self::guard( 'songpress_backup_work' );
+		list( $ok, $msg ) = self::restore_work( sanitize_text_field( wp_unslash( $_POST['file'] ?? '' ) ), sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		self::back( array( $ok ? 'b_ok' : 'b_err' => rawurlencode( $msg ) ) );
+	}
+
 	public static function handle_download() {
 		self::guard( 'songpress_backup_download' );
 		$f   = sanitize_text_field( wp_unslash( $_GET['file'] ?? '' ) );
@@ -334,6 +461,13 @@ class Songpress_Backup {
 		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %d: how many backups are kept */ __( 'A backup is taken for you before the risky things (loading the old catalog, statements, tidying logins, deleting), at most every ten minutes. The newest %d are kept. Restoring a backup first saves how things are now, so a restore can be undone. The activity log and song history are never rewound.', 'songpress' ), self::KEEP ) ) . '</p>';
 		$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_backup_make', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_backup_make"><button class="spe-save" type="submit">' . esc_html__( 'Back up now', 'songpress' ) . '</button></form>';
 		$all = self::all();
+		if ( $all ) {
+			$o .= '<form method="post" class="spe-inline" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><h3>' . esc_html__( 'Bring back one work', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Puts a deleted work and its missing versions back from a backup, and changes nothing else. Song history does not come back.', 'songpress' ) . '</p>' . wp_nonce_field( 'songpress_backup_work', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_backup_work"><label class="spe-field"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input type="text" name="serial" placeholder="0012" required></label><label class="spe-field"><span>' . esc_html__( 'From this backup', 'songpress' ) . '</span><select name="file">';
+			foreach ( $all as $b ) {
+				$o .= '<option value="' . esc_attr( $b['file'] ) . '">' . esc_html( ( $b['created'] ? get_date_from_gmt( $b['created'], 'Y-m-d H:i' ) : $b['file'] ) . ' · ' . ( '' !== $b['reason'] ? $b['reason'] : __( 'backup', 'songpress' ) ) . ' · ' . (int) ( $b['counts']['songs'] ?? 0 ) . ' songs' ) . '</option>';
+			}
+			$o .= '</select></label><button class="spe-save" type="submit">' . esc_html__( 'Bring it back', 'songpress' ) . '</button></form>';
+		}
 		if ( ! $all ) {
 			return $o . '<p class="spe-help">' . esc_html__( 'No backups yet.', 'songpress' ) . '</p></div>';
 		}
