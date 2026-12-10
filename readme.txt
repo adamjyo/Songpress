@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.246
+Stable tag: 0.72.247
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,13 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.247 =
+* Sessions are live. Start one with a name and it opens straight away. Everyone in it sees the lyrics, notes and chat change within about a second, and a "Here now" strip shows who has it open and whether they are writing lyrics or a message.
+* Two people can type in the lyrics at the same time: their changes are merged, and if both change the same words, both versions are kept.
+* Each person's words are colored in the lyrics, as in the old S&P sessions, and names are colored in the chat and the people list. A box turns the colors off. Old S&P sessions with colored lyrics keep their colors.
+* The chat shows lyric changes as small lines ("changed ... to ..."), which can be hidden.
+* The starter of a session and Managers set the people, IPI and share, and copy a join link. Anyone with a SongPress login who opens the link joins the session. A new link stops the old one.
 
 = 0.72.246 =
 * Media tab: "Used in SongPress" no longer locks a file. Files only named in an art project, note or pitch can be deleted. Still locked: the cover or audio of a work, profile photos, the sheet logo, the site logo and icon, and files named in a page or post.

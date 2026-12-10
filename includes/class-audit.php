@@ -29,6 +29,7 @@ class Songpress_Audit {
 		'songpress_registration_save' => array( 'registrations', 'Saved a registration' ),
 		'songpress_session_chat'      => array( 'sessions', 'Sent a session message' ),
 		'songpress_session_delete'    => array( 'sessions', 'Deleted a session' ),
+		'songpress_session_new'       => array( 'sessions', 'Started a session' ),
 		'songpress_session_save'      => array( 'sessions', 'Saved a session' ),
 		'songpress_statement'         => array( 'uploads', 'Uploaded a statement' ),
 	);

@@ -25,6 +25,7 @@ jobs:
           find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
           php tests/run.php
           php tests/versions.php
+          node tests/session-merge.js
       - name: Build zip
         run: |
           VER="${GITHUB_REF_NAME#v}"
