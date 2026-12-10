@@ -4,7 +4,7 @@
  * Anything SongPress or the site still uses is locked, so a bulk delete cannot break a work, a profile or a page.
  *
  * What counts as "in use":
- *  - the cover or audio of a work, a profile photo, the sheet logo, the site logo and icon, a featured image (by attachment id);
+ *  - the cover or audio of a work, a profile photo, the sheet logo, the site logo and icon (by attachment id);
  *  - a file name that appears anywhere in SongPress's own text (art projects, notes, pitches, agreements and so on) or in a page or post.
  * Deleting is permanent: WordPress removes the file and every size of it.
  */
@@ -110,7 +110,6 @@ class Songpress_Library {
 		$sheet = (array) get_option( 'songpress_sheet', array() );
 		$add( array( $sheet['logo_id'] ?? 0 ), __( 'Sheet logo', 'songpress' ) );
 		$add( array( get_option( 'site_icon' ), get_theme_mod( 'custom_logo' ) ), __( 'Site logo or icon', 'songpress' ) );
-		$add( $wpdb->get_col( "SELECT DISTINCT meta_value FROM {$wpdb->postmeta} WHERE meta_key = '_thumbnail_id'" ), __( 'Featured image', 'songpress' ) ); // phpcs:ignore WordPress.DB
 		return $map;
 	}
 
