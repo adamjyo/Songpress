@@ -204,10 +204,15 @@
       else if (!m.to) { p.appendChild(document.createTextNode(I.removed + ' ')); p.appendChild(el('q', '', m.from)); }
       else { p.appendChild(document.createTextNode(I.changed + ' ')); p.appendChild(el('q', '', m.from)); p.appendChild(document.createTextNode(' ' + I.to + ' ')); p.appendChild(el('q', '', m.to)); }
       line.appendChild(p);
+    } else if (m.kind === 'take') {
+      var tp = el('p');
+      tp.appendChild(document.createTextNode(I.recorded + ' '));
+      tp.appendChild(el('b', '', m.body));
+      line.appendChild(tp);
     } else {
       line.appendChild(el('p', '', m.body));
     }
-    if (m.audio) { var au = el('audio'); au.controls = true; au.preload = 'none'; au.src = m.audio; line.appendChild(au); }
+    if (m.audio) { var au = el('audio'); au.controls = true; au.preload = 'none'; au.setAttribute('playsinline', ''); au.src = m.audio; line.appendChild(au); }
     var atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     log.appendChild(line);
     if (atEnd || m.mine) log.scrollTop = log.scrollHeight;
@@ -243,7 +248,7 @@
       if (M.color(h.key)) dot.style.background = M.color(h.key);
       chip.appendChild(dot);
       chip.appendChild(document.createTextNode(h.name + (h.me ? ' (' + I.you + ')' : '')));
-      if (h.doing) chip.appendChild(el('small', '', h.doing === 'lyrics' ? I.typing : I.chatting));
+      if (h.doing) chip.appendChild(el('small', '', h.doing === 'lyrics' ? I.typing : (h.doing === 'recording' ? I.recording : I.chatting)));
       box.appendChild(chip);
     });
   }
@@ -346,7 +351,7 @@
     if (pulling) return;
     pulling = true;
     var now = Date.now();
-    var doing = now - typedAt < 3000 ? 'lyrics' : (now - chatAt < 3000 ? 'chat' : '');
+    var doing = window.SPRec && window.SPRec.busy() ? 'recording' : (now - typedAt < 3000 ? 'lyrics' : (now - chatAt < 3000 ? 'chat' : ''));
     post({ op: 'pull', since: since, rev: rev, doing: doing }).then(function (j) {
       pulling = false;
       if (!j.ok) return;
@@ -356,9 +361,12 @@
       (j.chat || []).forEach(function (m) { addChat(m); if (m.id > since) since = m.id; });
       if (!since && !log.children.length) log.appendChild(el('p', 'spl-empty spe-help', I.nochat));
       paintHere(j.here || []);
+      if (window.SPRec && j.takes) window.SPRec.takes(j.takes);
       if (!peopleEdit && JSON.stringify(j.people) !== JSON.stringify(people)) { people = j.people || []; paintPeople(); }
     }).catch(function () { pulling = false; });
   }
+
+  window.SPLive = { post: post, pullSoon: pullSoon, say: say };
 
   var timer = setInterval(function () { if (!document.hidden) pull(); }, C.every || 1200);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });

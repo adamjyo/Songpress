@@ -530,6 +530,15 @@ class Songpress_Frontend {
 		return '<div class="songpress-head"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" alt="SongPress"><h2>' . esc_html( $title ) . '</h2></div>';
 	}
 
+	/** The phone's top bar and bottom tabs around a screen drawn elsewhere (writing sessions). Empty on the desktop. */
+	public static function phone_top( $on ) {
+		return Songpress_Caps::is_phone() ? self::userbar( $on ) : '';
+	}
+
+	public static function phone_tabs( $on ) {
+		return Songpress_Caps::is_phone() ? self::tabs( $on ) : '';
+	}
+
 	/** Songs / Profile tabs along the bottom, linking to the two pages SongPress made. */
 	private static function tabs( $on, $pos = 'bottom' ) {
 		$c = self::main_id( 'catalog' );
@@ -545,6 +554,12 @@ class Songpress_Frontend {
 			'radio'   => array( add_query_arg( 'sp_radio', '1', get_permalink( $c ) ), __( 'Radio', 'songpress' ), $ic( '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.7 5.7 0 000 8M16 8a5.7 5.7 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>' ) ),
 			'profile' => array( get_permalink( $p ), __( 'Profile', 'songpress' ), $ic( '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>' ) ),
 		);
+		if ( Songpress_Caps::can( 'sessions' ) ) { // writing sessions: record, write and chat from the phone too
+			$items = array_slice( $items, 0, 1, true ) + array( 'sessions' => array( add_query_arg( 'sp_page', 'sessions', get_permalink( $c ) ), __( 'Sessions', 'songpress' ), $ic( '<path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/>' ) ) ) + array_slice( $items, 1, null, true );
+		}
+		if ( ! Songpress_Caps::can_view() ) { // Contributors who only write in sessions
+			unset( $items['catalog'], $items['radio'] );
+		}
 		if ( Songpress_Caps::is_phone() && Songpress_Caps::can( 'access' ) ) { // Administrators: the People tab, to send setup and password links from the phone
 			$items['people'] = array( Songpress_Access::mobile_url(), __( 'People', 'songpress' ), $ic( '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2.2.6 3.5 2.2 3.5 5.2"/>' ) );
 		}

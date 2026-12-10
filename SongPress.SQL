@@ -475,6 +475,24 @@ CREATE TABLE {prefix}songpress_session_here (
   UNIQUE KEY session_user (session_id,user_id)
 ) {charset};
 
+-- Takes recorded in a live session. The sound is an MP3 in the Media Library (attachment_id); lag_ms is the
+-- headphone and interface delay that was taken off the start so the take lines up with the click.
+CREATE TABLE {prefix}songpress_session_takes (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  session_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  author varchar(191) NOT NULL DEFAULT '',
+  name varchar(191) NOT NULL DEFAULT '',
+  attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  url varchar(500) NOT NULL DEFAULT '',
+  duration_ms int(10) unsigned NOT NULL DEFAULT 0,
+  lag_ms int(10) unsigned NOT NULL DEFAULT 0,
+  bpm smallint(5) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY session_id (session_id)
+) {charset};
+
 -- What was done on which song on which day (wrote, worked on, released). Feeds the Days view in Notes.
 CREATE TABLE {prefix}songpress_activity (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

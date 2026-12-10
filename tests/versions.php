@@ -63,6 +63,7 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, kind TEXT, song_id INT DEFAULT 0, serial TEXT, title TEXT, detail TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_here (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT, name TEXT DEFAULT \'\', doing TEXT DEFAULT \'\', seen INT DEFAULT 0, UNIQUE(session_id,user_id))' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_people (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT, person_key TEXT, user_id INT DEFAULT 0, ipi TEXT DEFAULT \'\', share TEXT DEFAULT \'\')' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, author TEXT, user_id INT DEFAULT 0, kind TEXT DEFAULT \'text\', body TEXT, audio_url TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_note_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INT, title TEXT DEFAULT \'\', notes TEXT, user_id INT DEFAULT 0, saved_at TEXT)' );
@@ -622,6 +623,18 @@ if ( ! function_exists( 'is_email' ) ) { function is_email( $e ) { return (bool)
 check( 'a new guest needs a name, an email and a long enough password', array_map( function ( $a ) { return '' === Songpress_Sessions::check_new_guest( $a[0], $a[1], $a[2] )[2]; }, array( array( 'Cy  Wu', 'cy@x.io', '12345678' ), array( '  ', 'cy@x.io', '12345678' ), array( 'Cy', 'nope', '12345678' ), array( 'Cy', 'cy@x.io', 'short' ) ) ), array( true, false, false, false ) );
 check( 'a new guest name is tidied', Songpress_Sessions::check_new_guest( ' Cy   Wu ', 'cy@x.io', '12345678' )[0], 'Cy Wu' );
 check( 'join links are 32 hex characters', array( Songpress_Sessions::by_token( 'nope' ), Songpress_Sessions::by_token( str_repeat( 'g', 32 ) ) ), array( null, null ) );
+check( 'a take with no file is refused', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take', array( 'name' => 'x' ) ), array( 'ok' => false, 'error' => 'The take did not arrive. Try again.' ) );
+$GLOBALS['sp_deleted'] = array();
+if ( ! function_exists( 'wp_delete_attachment' ) ) { function wp_delete_attachment( $id ) { $GLOBALS['sp_deleted'][] = $id; return true; } }
+$t1 = Songpress_Sessions::add_take( $lid, 41, 'http://x/a.mp3', '', 12345, 180, 92 );
+$t2 = Songpress_Sessions::add_take( $lid, 42, 'http://x/b.mp3', ' Chorus idea ', 99999999, 9999, 0 );
+check( 'takes are named, kept to sensible sizes, and told to the chat', array( Songpress_Sessions::take( $t1 )->name, Songpress_Sessions::take( $t2 )->name, (int) Songpress_Sessions::take( $t2 )->duration_ms, (int) Songpress_Sessions::take( $t2 )->lag_ms, (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_session_chat WHERE kind='take' AND audio_url='http://x/b.mp3'" ) ), array( 'Take 1', 'Chorus idea', 1200000, 2000, 1 ) );
+$pl = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'pull', array( 'rev' => 0, 'since' => 0, 'doing' => 'recording' ) );
+check( 'pull sends the takes, and who is recording', array( array_map( function ( $t ) { return array( $t['name'], $t['ms'], $t['lag'], $t['bpm'], $t['key'], $t['mine'] ); }, $pl['takes'] ), $pl['here'][0]['doing'] ), array( array( array( 'Take 1', 12345, 180, 92, 'adampage', true ), array( 'Chorus idea', 1200000, 2000, 0, 'adampage', true ) ), 'recording' ) );
+check( 'a take can be renamed, not to nothing', array( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_name', array( 'take' => $t1, 'name' => 'Verse' ) ), Songpress_Sessions::take( $t1 )->name, Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_name', array( 'take' => $t1, 'name' => ' ' ) )['ok'] ), array( array( 'ok' => true ), 'Verse', false ) );
+check( 'deleting a take removes its file too', array( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => $t2 ) ), Songpress_Sessions::take( $t2 ), $GLOBALS['sp_deleted'] ), array( array( 'ok' => true ), null, array( 42 ) ) );
+check( 'a take from another session is not touched', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => 999 ) )['ok'], false );
+check( 'a take reads as text in the chat', Songpress_Sessions::chat_text( 'take', 'Verse' ), 'Recorded a take: Verse' );
 check( 'an old colored session converts when opened', array( Songpress_Sessions::get( $lid )->lyrics, Songpress_Sessions::get( $lid )->lyrics_who ), array( 'hey', '[[3,"bob"]]' ) );
 
 // Notes: serial links, key/tempo/authors
