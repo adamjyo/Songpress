@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.246
+Stable tag: 0.72.248
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,22 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.248 =
+* Sessions: record from any input in the browser, on the desktop or on a phone. Pick the input, and the channel of a multi-input audio interface; watch the level; set a tempo, a click and a count-in; press Record (or R).
+* Headphone delay: AirPods and other Bluetooth headphones play late, so takes would land behind the beat. Press Measure once for each pair of headphones and input (8 clicks; hold an AirPod to the mic, or tap along), and every take is moved to line up with the click. Until then the browser's own estimate is used, and wireless headphones get a reminder.
+* Each take is saved as an MP3 in the Media Library, kept with the session, and posted in the chat with a player. Takes can be renamed or deleted by the person who recorded them, the session's starter, or a Manager. A take that could not be saved stays on the page to try again or download.
+* Sessions on the phone: a Sessions tab along the bottom, and a one-column layout with a large Record button.
+* New table: songpress_session_takes.
+
+= 0.72.247 =
+* Sessions are live. Start one with a name and it opens straight away. Everyone in it sees the lyrics, notes and chat change within about a second, and a "Here now" strip shows who has it open and whether they are writing lyrics or a message.
+* Two people can type in the lyrics at the same time: their changes are merged, and if both change the same words, both versions are kept.
+* Each person's words are colored in the lyrics, as in the old S&P sessions, and names are colored in the chat and the people list. A box turns the colors off. Old S&P sessions with colored lyrics keep their colors.
+* The chat shows lyric changes as small lines ("changed ... to ..."), which can be hidden.
+* The starter of a session and Managers set the people, IPI and share, and copy a join link. A new link stops the old one.
+* Someone who opens the join link is asked to log in or make an account. A new account gets a login, a person profile and the Contributor class, and joins the session. Name and email must not already belong to someone.
+* Contributors can now use the writing sessions they are invited to (they cannot start one). Sessions has its own place in the side menu, and sessions open on phones too.
 
 = 0.72.246 =
 * Media tab: "Used in SongPress" no longer locks a file. Files only named in an art project, note or pitch can be deleted. Still locked: the cover or audio of a work, profile photos, the sheet logo, the site logo and icon, and files named in a page or post.

@@ -9,7 +9,7 @@ defined( 'ABSPATH' ) || exit;
  *   administrator  a Manager plus notifications from users and sending setup / password links
  *   manager      everything else: edits and deletes any work, money, stats, settings, makes login links on the desktop
  *   writer       desktop works list, editor and album art; creates works and credits people; edits and shares works they are on
- *   contributor  a Viewer who can also edit, on the desktop, the works they are credited on
+ *   contributor  a Viewer who can also edit, on the desktop, the works they are credited on, and join writing sessions they are invited to
  *   viewer       the phone app only: sees every song, listens, shares, makes playlists
  */
 class Songpress_Caps {
@@ -19,7 +19,7 @@ class Songpress_Caps {
 		'administrator' => array( 'Administrator', 'Everything a Manager has, plus the notifications from users (password requests and the like) on their phone and desktop, and sending setup and password links from the People tab. WordPress administrators are always Administrators.' ),
 		'manager' => array( 'Manager', 'Everything: add, edit, archive, delete, share and export any song, money and stats, import, settings and members. WordPress administrators are always Managers.' ),
 		'writer'      => array( 'Writer', 'Everything a Contributor can do, plus creating new works and crediting other writers and contributors, sharing and uploading for their works, and the album art tool. Sees the works list and editor on the desktop, but not stats, money or people.' ),
-		'contributor' => array( 'Contributor', 'Everything a Viewer can do, plus editing, on the desktop, the works they are credited on.' ),
+		'contributor' => array( 'Contributor', 'Everything a Viewer can do, plus editing, on the desktop, the works they are credited on, and the writing sessions they are invited to (they cannot start one). Someone who makes an account from a session link is a Contributor.' ),
 		'viewer'      => array( 'Viewer', 'The phone app only, even in a full browser: sees every song, listens, shares and makes playlists. Changes nothing.' ),
 	);
 
@@ -27,7 +27,7 @@ class Songpress_Caps {
 		'administrator' => array( 'view_all', 'view_own', 'create', 'edit_any', 'edit_own', 'archive', 'delete', 'share_any', 'share_own', 'export', 'upload', 'link', 'import', 'settings', 'members', 'artists', 'money', 'journal', 'art', 'agreements', 'registrations', 'sessions', 'activity', 'pitch', 'logins', 'desktop', 'alerts', 'access' ),
 		'manager' => array( 'view_all', 'view_own', 'create', 'edit_any', 'edit_own', 'archive', 'delete', 'share_any', 'share_own', 'export', 'upload', 'link', 'import', 'settings', 'members', 'artists', 'money', 'journal', 'art', 'agreements', 'registrations', 'sessions', 'activity', 'pitch', 'logins', 'desktop' ),
 		'writer'      => array( 'view_all', 'view_own', 'create', 'edit_own', 'share_own', 'upload', 'sessions', 'art', 'desktop' ),
-		'contributor' => array( 'view_all', 'view_own', 'edit_own', 'desktop' ),
+		'contributor' => array( 'view_all', 'view_own', 'edit_own', 'desktop', 'sessions' ),
 		'viewer'      => array( 'view_all', 'view_own' ),
 	);
 

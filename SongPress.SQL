@@ -423,12 +423,16 @@ CREATE TABLE {prefix}songpress_sessions (
   audio_url text,
   owner_user_id bigint(20) unsigned NOT NULL DEFAULT 0,
   source_key varchar(32) NOT NULL DEFAULT '',
+  share_token varchar(40) NOT NULL DEFAULT '',
+  lyrics_rev int(10) unsigned NOT NULL DEFAULT 0,
+  lyrics_who longtext,
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY session_date (session_date),
   KEY song_id (song_id),
-  KEY source_key (source_key)
+  KEY source_key (source_key),
+  KEY share_token (share_token)
 ) {charset};
 
 CREATE TABLE {prefix}songpress_session_people (
@@ -453,6 +457,37 @@ CREATE TABLE {prefix}songpress_session_chat (
   body text,
   audio_url text,
   source_key varchar(32) NOT NULL DEFAULT '',
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY session_id (session_id)
+) {charset};
+
+-- Who has a live session open right now. One row per person per session, refreshed about every second while
+-- the page is open; seen is a Unix time. Nothing else depends on it, so it is left out of backups.
+CREATE TABLE {prefix}songpress_session_here (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  session_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NOT NULL,
+  name varchar(191) NOT NULL DEFAULT '',
+  doing varchar(16) NOT NULL DEFAULT '',
+  seen int(10) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  UNIQUE KEY session_user (session_id,user_id)
+) {charset};
+
+-- Takes recorded in a live session. The sound is an MP3 in the Media Library (attachment_id); lag_ms is the
+-- headphone and interface delay that was taken off the start so the take lines up with the click.
+CREATE TABLE {prefix}songpress_session_takes (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  session_id bigint(20) unsigned NOT NULL,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  author varchar(191) NOT NULL DEFAULT '',
+  name varchar(191) NOT NULL DEFAULT '',
+  attachment_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  url varchar(500) NOT NULL DEFAULT '',
+  duration_ms int(10) unsigned NOT NULL DEFAULT 0,
+  lag_ms int(10) unsigned NOT NULL DEFAULT 0,
+  bpm smallint(5) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY session_id (session_id)
