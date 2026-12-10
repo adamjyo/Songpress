@@ -617,6 +617,11 @@ check( 'fields save', array( Songpress_Sessions::live_op( Songpress_Sessions::ge
 check( 'people save with logins kept', array_map( function ( $p ) { return array( $p['name'], $p['uid'], $p['share'] ); }, Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'people', array( 'people' => '[{"name":"Adam Page","uid":7,"share":"50"},{"name":"Bob","share":"x"}]' ) )['people'] ), array( array( 'Adam Page', 7, '50' ), array( 'Bob', 0, '' ) ) );
 check( 'joining adds me once', array( Songpress_Sessions::add_me( $lid ), count( Songpress_Sessions::people( $lid ) ) ), array( false, 2 ) );
 $GLOBALS['wpdb']->update( 'wp_songpress_sessions', array( 'lyrics' => '<span data-who="Bob">hey</span>', 'lyrics_who' => '' ), array( 'id' => $lid ) );
+if ( ! function_exists( 'sanitize_email' ) ) { function sanitize_email( $e ) { return preg_replace( '/[^a-z0-9@._+\-]/i', '', (string) $e ); } }
+if ( ! function_exists( 'is_email' ) ) { function is_email( $e ) { return (bool) preg_match( '/^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i', (string) $e ); } }
+check( 'a new guest needs a name, an email and a long enough password', array_map( function ( $a ) { return '' === Songpress_Sessions::check_new_guest( $a[0], $a[1], $a[2] )[2]; }, array( array( 'Cy  Wu', 'cy@x.io', '12345678' ), array( '  ', 'cy@x.io', '12345678' ), array( 'Cy', 'nope', '12345678' ), array( 'Cy', 'cy@x.io', 'short' ) ) ), array( true, false, false, false ) );
+check( 'a new guest name is tidied', Songpress_Sessions::check_new_guest( ' Cy   Wu ', 'cy@x.io', '12345678' )[0], 'Cy Wu' );
+check( 'join links are 32 hex characters', array( Songpress_Sessions::by_token( 'nope' ), Songpress_Sessions::by_token( str_repeat( 'g', 32 ) ) ), array( null, null ) );
 check( 'an old colored session converts when opened', array( Songpress_Sessions::get( $lid )->lyrics, Songpress_Sessions::get( $lid )->lyrics_who ), array( 'hey', '[[3,"bob"]]' ) );
 
 // Notes: serial links, key/tempo/authors

@@ -22,6 +22,135 @@ class Songpress_Sessions {
 		add_action( 'admin_post_songpress_session_chat', array( __CLASS__, 'handle_chat' ) );
 		add_action( 'wp_ajax_songpress_session_live', array( __CLASS__, 'ajax_live' ) );
 		add_action( 'admin_post_songpress_session_live', array( __CLASS__, 'ajax_live' ) ); // admin-ajax.php is blocked on some hosts
+		add_action( 'template_redirect', array( __CLASS__, 'handle_join_new' ), 5 ); // before the app page draws
+	}
+
+	/** May the current user start sessions? Contributors only join the ones they are invited to. */
+	public static function can_start() {
+		return Songpress_Caps::can( 'sessions' ) && ( Songpress_Caps::can( 'create' ) || Songpress_Caps::can( 'edit_any' ) );
+	}
+
+	/** The session a join link opens, or null. */
+	public static function by_token( $token ) {
+		global $wpdb;
+		$token = (string) $token;
+		if ( ! preg_match( '/^[a-f0-9]{32}$/', $token ) ) {
+			return null;
+		}
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT id, title FROM ' . self::t() . ' WHERE share_token = %s', $token ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/** What a new guest typed, checked. Returns array( name, email, error ). Pure but for the email check. */
+	public static function check_new_guest( $name, $email, $pass ) {
+		$name  = trim( preg_replace( '/\s+/', ' ', sanitize_text_field( (string) $name ) ) );
+		$email = trim( sanitize_email( (string) $email ) );
+		if ( '' === Songpress_People::key_for( $name ) || mb_strlen( $name ) > 80 ) {
+			return array( $name, $email, __( 'Type your name as it should appear in the credits.', 'songpress' ) );
+		}
+		if ( ! is_email( $email ) ) {
+			return array( $name, $email, __( 'That email address does not look right.', 'songpress' ) );
+		}
+		if ( strlen( (string) $pass ) < 8 ) {
+			return array( $name, $email, __( 'Choose a password of at least 8 characters.', 'songpress' ) );
+		}
+		return array( $name, $email, '' );
+	}
+
+	/**
+	 * Someone with no login opened a join link and filled in "Make my account and join": make them a user and a person
+	 * profile, give them the Contributor class (which sees only the sessions they are in), sign them in and take them to the session. Name and email must not already belong to someone, so a link can
+	 * never be used to get into another person's account. At most 5 new accounts an hour from one address.
+	 */
+	public static function handle_join_new() {
+		if ( 'POST' !== ( $_SERVER['REQUEST_METHOD'] ?? '' ) || empty( $_POST['sp_join_new'] ) || is_user_logged_in() ) { // phpcs:ignore WordPress.Security.NonceVerification -- checked below.
+			return;
+		}
+		$token = sanitize_key( wp_unslash( $_POST['sp_join_new'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$back  = function ( $err, $name = '', $email = '' ) use ( $token ) {
+			set_transient( 'sp_join_err_' . md5( $token . self::ip() ), array( $err, $name, $email ), 300 );
+			wp_safe_redirect( add_query_arg( array( 'join' => $token, 'sp_join' => 'new' ), remove_query_arg( array( 'sp_join' ) ) ) );
+			exit;
+		};
+		if ( ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['_wpnonce'] ?? '' ) ), 'songpress_join_' . $token ) ) {
+			$back( __( 'This page was open too long. Try again.', 'songpress' ) );
+		}
+		$s = self::by_token( $token );
+		if ( ! $s ) {
+			$back( __( 'That session link no longer works. Ask for a new one.', 'songpress' ) );
+		}
+		if ( '' !== (string) ( $_POST['website'] ?? '' ) ) { // a field people never see: only robots fill it in
+			$back( '' );
+		}
+		list( $name, $email, $err ) = self::check_new_guest( wp_unslash( $_POST['name'] ?? '' ), wp_unslash( $_POST['email'] ?? '' ), (string) wp_unslash( $_POST['password'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- checked there; a password is not changed.
+		if ( '' !== $err ) {
+			$back( $err, $name, $email );
+		}
+		if ( email_exists( $email ) ) {
+			$back( __( 'That email already has an account here. Log in below instead.', 'songpress' ), $name, '' );
+		}
+		$taken = get_users( array( 'meta_key' => Songpress_People::KEY_META, 'meta_value' => Songpress_People::key_for( $name ), 'number' => 1, 'fields' => 'ID' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		$same = get_user_by( 'login', Songpress_People::username_for( $name ) ); // an older account under this name, not yet linked to a person
+		if ( ! $taken && $same && Songpress_People::key_for( $same->display_name ) === Songpress_People::key_for( $name ) ) {
+			$taken = array( (int) $same->ID );
+		}
+		if ( $taken ) {
+			$back( __( 'Someone with that name already has an account here. Log in below, or ask the person who sent the link for a password link.', 'songpress' ), $name, $email );
+		}
+		$rate = 'sp_join_rate_' . md5( self::ip() );
+		$made = (int) get_transient( $rate );
+		if ( $made >= 5 ) {
+			$back( __( 'Too many new accounts from here in the last hour. Try again later.', 'songpress' ), $name, $email );
+		}
+		$uid = Songpress_People::ensure_user( $name );
+		if ( ! $uid ) {
+			$back( __( 'The account could not be made. Ask the person who sent the link to add you.', 'songpress' ), $name, $email );
+		}
+		wp_update_user( array( 'ID' => $uid, 'user_email' => $email, 'user_pass' => (string) wp_unslash( $_POST['password'] ) ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- a password is stored as typed (hashed by WordPress).
+		Songpress_Caps::assign( $uid, 'contributor' );
+		Songpress_Profiles::upsert( 'person', $name, array( 'email' => $email ) );
+		set_transient( $rate, $made + 1, HOUR_IN_SECONDS );
+		wp_set_current_user( $uid );
+		wp_set_auth_cookie( $uid, true );
+		self::add_me( (int) $s->id );
+		Songpress_Audit::log( 'sessions', 'Made an account from a session link', (string) $s->title, array( 'name' => $name ), $uid );
+		wp_safe_redirect( add_query_arg( array( 'sp_page' => 'sessions', 'session' => (int) $s->id ), remove_query_arg( array( 'join', 'sp_join' ) ) ) );
+		exit;
+	}
+
+	private static function ip() {
+		return sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+	}
+
+	/** The page a join link shows to someone not signed in: log in, or make an account and join. '' when the link is not a session's. */
+	public static function join_screen( $token ) {
+		$s = self::by_token( $token );
+		if ( ! $s ) {
+			return '';
+		}
+		$e    = get_transient( 'sp_join_err_' . md5( $token . self::ip() ) );
+		$e    = is_array( $e ) ? $e : array( '', '', '' );
+		$here = remove_query_arg( array( 'sp_login', 'sp_join' ) );
+		$t    = '' !== trim( (string) $s->title ) ? $s->title : __( 'a writing session', 'songpress' );
+		$o    = '<div class="sp-login"><main><img class="sp-login-logo" src="' . esc_url( SONGPRESS_URL . 'assets/stacked-amber.svg' ) . '" alt="SongPress">';
+		$o   .= '<section class="sp-card"><h1>' . esc_html__( 'You are invited to write', 'songpress' ) . '</h1><p class="sp-sub">' . sprintf( /* translators: %s: session name */ esc_html__( 'Join %s: the lyrics, the chat and the people writing it.', 'songpress' ), '<b>' . esc_html( $t ) . '</b>' ) . '</p>';
+		if ( '' !== $e[0] ) {
+			$o .= '<p class="sp-err" role="alert">' . esc_html( $e[0] ) . '</p>';
+		}
+		if ( isset( $_GET['sp_login'] ) && 'failed' === $_GET['sp_login'] ) { // phpcs:ignore WordPress.Security.NonceVerification
+			$o .= '<p class="sp-err" role="alert">' . esc_html__( 'That username or password did not work. Check them and try again.', 'songpress' ) . '</p>';
+		}
+		$o .= '<h2 class="sp-join-h">' . esc_html__( 'New here? Make an account', 'songpress' ) . '</h2>';
+		$o .= '<form method="post" action="' . esc_url( $here ) . '">' . wp_nonce_field( 'songpress_join_' . $token, '_wpnonce', false, false ) . '<input type="hidden" name="sp_join_new" value="' . esc_attr( $token ) . '">';
+		$o .= '<label for="sp-jn">' . esc_html__( 'Your name, as it should appear in the credits', 'songpress' ) . '</label><input id="sp-jn" name="name" type="text" required autocomplete="name" value="' . esc_attr( $e[1] ) . '">';
+		$o .= '<label for="sp-je">' . esc_html__( 'Email', 'songpress' ) . '</label><input id="sp-je" name="email" type="email" required autocomplete="email" value="' . esc_attr( $e[2] ) . '">';
+		$o .= '<label for="sp-jp">' . esc_html__( 'Choose a password (8 characters or more)', 'songpress' ) . '</label><input id="sp-jp" name="password" type="password" minlength="8" required autocomplete="new-password">';
+		$o .= '<input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute;left:-9999px">';
+		$o .= '<button type="submit">' . esc_html__( 'Make my account and join', 'songpress' ) . '</button>';
+		$o .= '<p class="sp-sub">' . esc_html__( 'You join as a Contributor: you can see the catalog and the sessions you are invited to.', 'songpress' ) . '</p></form>';
+		$o .= '<h2 class="sp-join-h">' . esc_html__( 'Already have a login?', 'songpress' ) . '</h2>';
+		$o .= '<form method="post" action="' . esc_url( site_url( 'wp-login.php', 'login_post' ) ) . '"><label for="sp-u">' . esc_html__( 'Username or email', 'songpress' ) . '</label><input id="sp-u" name="log" type="text" required autocomplete="username"><label for="sp-p">' . esc_html__( 'Password', 'songpress' ) . '</label><input id="sp-p" name="pwd" type="password" required autocomplete="current-password">';
+		$o .= '<input type="hidden" name="rememberme" value="forever"><input type="hidden" name="sp_app" value="1"><input type="hidden" name="redirect_to" value="' . esc_url( $here ) . '"><button type="submit">' . esc_html__( 'Log in and join', 'songpress' ) . '</button></form>';
+		return $o . '</section></main></div>';
 	}
 
 	private static function t( $n = 'sessions' ) {
@@ -377,6 +506,9 @@ class Songpress_Sessions {
 	/** Start a session: today, the starter in it, then straight to its live page. */
 	public static function handle_new() {
 		self::guard( 'songpress_session_new' );
+		if ( ! self::can_start() ) {
+			wp_die( esc_html__( 'Your account can join sessions it is invited to, but not start them.', 'songpress' ), '', 403 );
+		}
 		global $wpdb;
 		$title = sanitize_text_field( wp_unslash( $_POST['title'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by guard().
 		$wpdb->insert( self::t(), array(
@@ -632,7 +764,8 @@ class Songpress_Sessions {
 		$join = isset( $_GET['join'] ) ? sanitize_key( wp_unslash( $_GET['join'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- the token is the permission.
 		if ( '' !== $join ) {
 			global $wpdb;
-			$jid = preg_match( '/^[a-f0-9]{32}$/', $join ) ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t() . ' WHERE share_token = %s', $join ) ) : 0; // phpcs:ignore WordPress.DB
+				$js  = self::by_token( $join );
+			$jid = $js ? (int) $js->id : 0;
 			if ( ! $jid ) {
 				return $o . '<div class="spe-top"><h2>' . esc_html__( 'Writing sessions', 'songpress' ) . '</h2></div><p class="spe-note bad">' . esc_html__( 'That session link no longer works. Ask for a new one.', 'songpress' ) . '</p>' . self::render_list() . '</div>';
 			}
@@ -661,7 +794,7 @@ class Songpress_Sessions {
 		}
 		$sql  = 'SELECT s.*, so.serial FROM ' . self::t() . ' s LEFT JOIN ' . Songpress_Install::table( 'songs' ) . " so ON so.id = s.song_id WHERE {$where} ORDER BY s.session_date DESC, s.id DESC LIMIT 300";
 		$rows = $wpdb->get_results( $args ? $wpdb->prepare( $sql, $args ) : $sql ); // phpcs:ignore WordPress.DB
-		$o    = Songpress_Money::form_open( 'songpress_session_new', 'spss-form' ) . '<input type="text" name="title" placeholder="' . esc_attr__( 'Name the session (you can change it later)', 'songpress' ) . '" aria-label="' . esc_attr__( 'Session name', 'songpress' ) . '"><button class="spe-save" type="submit">' . esc_html__( 'Start a session', 'songpress' ) . '</button></form>';
+		$o    = ! self::can_start() ? '' : Songpress_Money::form_open( 'songpress_session_new', 'spss-form' ) . '<input type="text" name="title" placeholder="' . esc_attr__( 'Name the session (you can change it later)', 'songpress' ) . '" aria-label="' . esc_attr__( 'Session name', 'songpress' ) . '"><button class="spe-save" type="submit">' . esc_html__( 'Start a session', 'songpress' ) . '</button></form>';
 		$o   .= '<form method="get" class="spe-search"><input type="hidden" name="sp_page" value="sessions"><input type="search" name="q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search sessions', 'songpress' ) . '"> <button class="spe-btn" type="submit">' . esc_html__( 'Search', 'songpress' ) . '</button></form>';
 		$here  = $wpdb->get_results( $wpdb->prepare( 'SELECT session_id, COUNT(*) AS n FROM ' . self::t( 'session_here' ) . ' WHERE seen >= %d GROUP BY session_id', time() - self::HERE_FOR ) ); // phpcs:ignore WordPress.DB
 		$live  = array();
@@ -683,7 +816,7 @@ class Songpress_Sessions {
 			$now  = $live[ (int) $r->id ] ?? 0;
 			$tb  .= '<tr><td>' . esc_html( $r->session_date ) . '</td><td><a href="' . esc_url( self::url( array( 'session' => (int) $r->id ) ) ) . '">' . esc_html( '' !== $r->title ? $r->title : __( '(untitled)', 'songpress' ) ) . '</a>' . ( $now ? ' <span class="spl-livetag">' . esc_html( sprintf( /* translators: %d: number of people */ _n( '%d here now', '%d here now', $now, 'songpress' ), $now ) ) . '</span>' : '' ) . '</td><td>' . esc_html( (string) $r->serial ) . '</td><td>' . esc_html( implode( ', ', $names ) ) . '</td><td>' . (int) $cn . '</td></tr>';
 		}
-		return $o . ( $shown ? $tb . '</tbody></table></div>' : '<p class="spe-help">' . esc_html__( 'No sessions yet. Start one above, then send its link to the people writing with you.', 'songpress' ) . '</p>' );
+		return $o . ( $shown ? $tb . '</tbody></table></div>' : '<p class="spe-help">' . ( self::can_start() ? esc_html__( 'No sessions yet. Start one above, then send its link to the people writing with you.', 'songpress' ) : esc_html__( 'No sessions yet. When someone sends you a session link, it will be listed here.', 'songpress' ) ) . '</p>' );
 	}
 
 	/** People who could be added to a session: everyone with a SongPress class that includes sessions. */
@@ -742,7 +875,7 @@ class Songpress_Sessions {
 			$o .= '<input id="spl-addname" placeholder="' . esc_attr__( 'or type a name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Name', 'songpress' ) . '"><button type="button" class="spe-btn" id="spl-add">' . esc_html__( 'Add', 'songpress' ) . '</button></div>';
 			$o .= '<p class="spe-help">' . esc_html__( 'Shares are percentages and carry over when the session becomes a work.', 'songpress' ) . '</p>';
 			$o .= '<div class="spl-link"><button type="button" class="spe-btn" id="spl-share">' . esc_html__( 'Copy the join link', 'songpress' ) . '</button> <button type="button" class="spe-btn spl-quietbtn" id="spl-reshare">' . esc_html__( 'Make a new link', 'songpress' ) . '</button>';
-			$o .= '<p class="spe-help">' . esc_html__( 'Anyone with a SongPress login who opens the link joins this session. A new link stops the old one working.', 'songpress' ) . '</p></div>';
+			$o .= '<p class="spe-help">' . esc_html__( 'Anyone you send the link to can join. People with a login log in; people without one make an account and join as a Contributor. A new link stops the old one working.', 'songpress' ) . '</p></div>';
 		}
 		$o .= '</details></aside></div>';
 

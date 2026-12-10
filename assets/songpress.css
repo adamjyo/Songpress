@@ -74,7 +74,7 @@
 .sp-card form{display:flex;flex-direction:column;gap:6px}
 .sp-card label{color:#a4a8b0;font-size:13px;margin-top:8px}
 .sp-card label:first-of-type{margin-top:0}
-.sp-card input[type=text],.sp-card input[type=password]{height:44px;padding:0 12px;border-radius:10px;border:1px solid #2a2d33;background:#17181c;color:#e9eaec;font:inherit;font-size:16px}
+.sp-card input[type=text],.sp-card input[type=password],.sp-card input[type=email]{height:44px;padding:0 12px;border-radius:10px;border:1px solid #2a2d33;background:#17181c;color:#e9eaec;font:inherit;font-size:16px}
 .sp-card input:focus{outline:2px solid #f5a524;outline-offset:1px}
 .sp-card button{margin-top:14px;height:46px;border-radius:10px;border:0;background:#f5a524;color:#14110a;font:inherit;font-weight:600;font-size:15px;cursor:pointer}
 .sp-card button:hover{background:#ffb83d}
@@ -1799,3 +1799,4 @@ body.admin-bar .songpress-lockhead{top:32px}
 .spl-warn{color:var(--sp-accent)}
 .spl-livetag{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;background:#183526;color:var(--sp-good);font-size:12px}
 @media (max-width:900px){.spl{grid-template-columns:1fr}.spl-side{position:static}.spl-log{height:300px}}
+.sp-login .sp-join-h{font-size:15px;margin:22px 0 6px;color:var(--sp-soft)}

@@ -33,7 +33,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Two people can type in the lyrics at the same time: their changes are merged, and if both change the same words, both versions are kept.
 * Each person's words are colored in the lyrics, as in the old S&P sessions, and names are colored in the chat and the people list. A box turns the colors off. Old S&P sessions with colored lyrics keep their colors.
 * The chat shows lyric changes as small lines ("changed ... to ..."), which can be hidden.
-* The starter of a session and Managers set the people, IPI and share, and copy a join link. Anyone with a SongPress login who opens the link joins the session. A new link stops the old one.
+* The starter of a session and Managers set the people, IPI and share, and copy a join link. A new link stops the old one.
+* Someone who opens the join link is asked to log in or make an account. A new account gets a login, a person profile and the Contributor class, and joins the session. Name and email must not already belong to someone.
+* Contributors can now use the writing sessions they are invited to (they cannot start one). Sessions has its own place in the side menu, and sessions open on phones too.
 
 = 0.72.246 =
 * Media tab: "Used in SongPress" no longer locks a file. Files only named in an art project, note or pitch can be deleted. Still locked: the cover or audio of a work, profile photos, the sheet logo, the site logo and icon, and files named in a page or post.
