@@ -183,7 +183,7 @@ class Songpress_Frontend {
 			$nav .= self::nav_item( add_query_arg( 'sp_radio', '1', $cat_url ), __( 'Radio', 'songpress' ), $svg( '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.7 5.7 0 000 8M16 8a5.7 5.7 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>' ), 'catalog' === $which && isset( $_GET['sp_radio'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		}
 		$mk = function ( $slug, $label, $icon, $cap, $badge = 0 ) use ( $cat_url, $page ) {
-			$on = $page === $slug || ( 'settings' === $slug && in_array( $page, array( 'backups', 'health', 'earnings', 'activity', 'uploads', 'import' ), true ) ) || ( 'registrations' === $slug && 'agreements' === $page ) || ( 'agreements' === $slug && 'registrations' === $page );
+			$on = $page === $slug || ( 'settings' === $slug && in_array( $page, array( 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'import' ), true ) ) || ( 'registrations' === $slug && 'agreements' === $page ) || ( 'agreements' === $slug && 'registrations' === $page );
 			return Songpress_Caps::can( $cap ) ? self::nav_item( add_query_arg( 'sp_page', $slug, $cat_url ), $label, $icon, $on, $badge ) : '';
 		};
 		if ( Songpress_Caps::can( 'journal' ) && ! Songpress_Caps::is_phone() ) {
@@ -203,7 +203,7 @@ class Songpress_Frontend {
 		$nav .= self::nav_item( add_query_arg( 'sp_page', 'notifications', $cat_url ), __( 'Notifications', 'songpress' ), $svg( '<path d="M6 8a6 6 0 0112 0c0 7 3 8 3 8H3s3-1 3-8M10 20a2 2 0 004 0"/>' ), 'notifications' === $page, Songpress_Push::unread( get_current_user_id() ), __( 'Not dealt with yet', 'songpress' ) );
 		$nav .= self::nav_memory();
 		// People now lives in Settings: the rail item is there for anyone who can open either, and carries the password-request badge
-		$set_on = in_array( $page, array( 'settings', 'backups', 'health', 'earnings', 'activity', 'uploads', 'import', 'people', 'link', 'artists' ), true );
+		$set_on = in_array( $page, array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'import', 'people', 'link', 'artists' ), true );
 		$bot    = ( Songpress_Caps::can( 'settings' ) || Songpress_Caps::can( 'members' ) )
 			? self::nav_item( add_query_arg( 'sp_page', Songpress_Caps::can( 'settings' ) ? 'settings' : 'people', $cat_url ), __( 'Settings', 'songpress' ), $manage, $set_on, Songpress_Caps::can( 'logins' ) ? count( Songpress_Access::asks() ) : 0, __( 'Asked for a new password', 'songpress' ) )
 			: '';

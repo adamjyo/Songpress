@@ -51,7 +51,7 @@ class Songpress_Screens {
 		return self::url( $slug, $args );
 	}
 
-	const SETTINGS_TABS = array( 'settings', 'backups', 'health', 'earnings', 'activity', 'uploads', 'import' );
+	const SETTINGS_TABS = array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'import' );
 
 	/** The tab strip shared by Settings, Backups, Health, Activity log and Upload / Download (plus the CSV export). */
 	public static function settings_tabs( $active ) {
@@ -60,6 +60,7 @@ class Songpress_Screens {
 			'settings' => array( __( 'Settings', 'songpress' ), 'settings' ),
 			'people'   => array( __( 'People', 'songpress' ), 'members' ),
 			'backups'  => array( __( 'Backups', 'songpress' ), 'settings' ),
+			'media'    => array( __( 'Media', 'songpress' ), 'settings' ),
 			'health'   => array( __( 'Health', 'songpress' ), 'settings' ),
 			'earnings' => array( __( 'Earnings', 'songpress' ), 'settings' ),
 			'activity' => array( __( 'Activity log', 'songpress' ), 'activity' ),
@@ -155,6 +156,9 @@ class Songpress_Screens {
 		}
 		if ( 'backups' === $slug ) {
 			return Songpress_Backup::render();
+		}
+		if ( 'media' === $slug ) {
+			return Songpress_Library::render();
 		}
 		if ( 'health' === $slug ) {
 			return Songpress_Health::render();
