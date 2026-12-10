@@ -12,8 +12,9 @@ defined( 'ABSPATH' ) || exit;
 
 class Songpress_Library {
 
-	const PER = 48;
-	const MAX = 400; // files deleted in one go
+	const PER = 100;
+	const MAX = 1000; // files deleted in one go
+	const PER_CHOICES = array( 100, 200, 300, 500, 1000 );
 
 	public static function init() {
 		add_action( 'admin_post_songpress_media_delete', array( __CLASS__, 'handle_delete' ) );
@@ -137,6 +138,7 @@ class Songpress_Library {
 		$use  = isset( $_GET['muse'] ) ? sanitize_key( wp_unslash( $_GET['muse'] ) ) : 'all';
 		$ord  = isset( $_GET['mord'] ) ? sanitize_key( wp_unslash( $_GET['mord'] ) ) : 'new';
 		$q    = isset( $_GET['mq'] ) ? sanitize_text_field( wp_unslash( $_GET['mq'] ) ) : '';
+		$per  = isset( $_GET['mper'] ) ? absint( $_GET['mper'] ) : self::PER;
 		$pg   = isset( $_GET['mpg'] ) ? max( 1, absint( $_GET['mpg'] ) ) : 1;
 		// phpcs:enable
 		return array(
@@ -144,6 +146,7 @@ class Songpress_Library {
 			'use'  => in_array( $use, array( 'all', 'unused', 'used' ), true ) ? $use : 'all',
 			'ord'  => in_array( $ord, array( 'new', 'old', 'name' ), true ) ? $ord : 'new',
 			'q'    => $q,
+			'per'  => in_array( $per, self::PER_CHOICES, true ) ? $per : self::PER,
 			'pg'   => $pg,
 		);
 	}
@@ -198,9 +201,9 @@ class Songpress_Library {
 			$rows[] = array( $p, $file, $why );
 		}
 		$total = count( $rows );
-		$pages = max( 1, (int) ceil( $total / self::PER ) );
+		$pages = max( 1, (int) ceil( $total / $a['per'] ) );
 		$pg    = min( $a['pg'], $pages );
-		$slice = array_slice( $rows, ( $pg - 1 ) * self::PER, self::PER );
+		$slice = array_slice( $rows, ( $pg - 1 ) * $a['per'], $a['per'] );
 
 		$o = '<div class="songpress sp-app sp-editor spl" id="spl">';
 		if ( ! empty( $_GET['m_ok'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
@@ -212,9 +215,19 @@ class Songpress_Library {
 		$o .= '<p class="spe-help">' . esc_html__( 'Browse the WordPress media folder and delete many files at once. Files that a work, a profile, a page or the site logo still uses are locked. Deleting is permanent, and removes every size of the file.', 'songpress' ) . '</p>';
 
 		$o .= '<form method="get" class="spl-filters" action="' . esc_url( Songpress_Editor::list_url() ) . '"><input type="hidden" name="sp_page" value="media">';
+		foreach ( array( 'page_id', 'p' ) as $keep ) { // plain permalinks keep the page in the query string
+			if ( isset( $_GET[ $keep ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$o .= '<input type="hidden" name="' . esc_attr( $keep ) . '" value="' . esc_attr( absint( $_GET[ $keep ] ) ) . '">'; // phpcs:ignore WordPress.Security.NonceVerification
+			}
+		}
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Type', 'songpress' ) . '</span><select name="mtype">' . self::opts( array( 'all' => __( 'All files', 'songpress' ), 'image' => __( 'Images', 'songpress' ), 'audio' => __( 'Audio', 'songpress' ), 'other' => __( 'Other', 'songpress' ) ), $a['type'] ) . '</select></label>';
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Use', 'songpress' ) . '</span><select name="muse">' . self::opts( array( 'all' => __( 'All', 'songpress' ), 'unused' => __( 'Not used anywhere', 'songpress' ), 'used' => __( 'In use (locked)', 'songpress' ) ), $a['use'] ) . '</select></label>';
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Order', 'songpress' ) . '</span><select name="mord">' . self::opts( array( 'new' => __( 'Newest first', 'songpress' ), 'old' => __( 'Oldest first', 'songpress' ), 'name' => __( 'Name', 'songpress' ) ), $a['ord'] ) . '</select></label>';
+		$per = array();
+		foreach ( self::PER_CHOICES as $n ) {
+			$per[ $n ] = sprintf( /* translators: %d: files per page */ __( '%d per page', 'songpress' ), $n );
+		}
+		$o .= '<label class="spe-field"><span>' . esc_html__( 'Show', 'songpress' ) . '</span><select name="mper">' . self::opts( $per, $a['per'] ) . '</select></label>';
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'File name contains', 'songpress' ) . '</span><input type="text" name="mq" value="' . esc_attr( $a['q'] ) . '"></label>';
 		$o .= '<button class="spe-btn" type="submit">' . esc_html__( 'Show', 'songpress' ) . '</button></form>';
 
@@ -224,7 +237,7 @@ class Songpress_Library {
 		}
 
 		$o .= '<form method="post" id="spl-form" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_media_delete', '_wpnonce', true, false )
-			. '<input type="hidden" name="action" value="songpress_media_delete"><input type="hidden" name="back" value="' . esc_attr( self::url( array( 'mtype' => $a['type'], 'muse' => $a['use'], 'mord' => $a['ord'], 'mq' => $a['q'], 'mpg' => $pg ) ) ) . '">';
+			. '<input type="hidden" name="action" value="songpress_media_delete"><input type="hidden" name="back" value="' . esc_attr( self::url( array( 'mtype' => $a['type'], 'muse' => $a['use'], 'mord' => $a['ord'], 'mq' => $a['q'], 'mper' => $a['per'], 'mpg' => $pg ) ) ) . '">';
 		$o .= '<div class="spl-bar"><label><input type="checkbox" id="spl-all"> ' . esc_html__( 'Select all on this page', 'songpress' ) . '</label>'
 			. '<span class="spl-sel" id="spl-sel" aria-live="polite"></span>'
 			. '<button type="submit" class="spe-btn danger" id="spl-del" disabled>' . esc_html__( 'Delete selected', 'songpress' ) . '</button></div>';
@@ -252,7 +265,7 @@ class Songpress_Library {
 
 		if ( $pages > 1 ) {
 			$o .= '<nav class="spl-pages" aria-label="' . esc_attr__( 'Pages', 'songpress' ) . '">';
-			$base = array( 'mtype' => $a['type'], 'muse' => $a['use'], 'mord' => $a['ord'], 'mq' => $a['q'] );
+			$base = array( 'mtype' => $a['type'], 'muse' => $a['use'], 'mord' => $a['ord'], 'mq' => $a['q'], 'mper' => $a['per'] );
 			if ( $pg > 1 ) {
 				$o .= '<a class="spe-btn" href="' . esc_url( self::url( $base + array( 'mpg' => $pg - 1 ) ) ) . '">' . esc_html__( 'Previous', 'songpress' ) . '</a>';
 			}
