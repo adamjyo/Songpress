@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.245
+Stable tag: 0.72.246
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.246 =
+* Media tab: "Used in SongPress" no longer locks a file. Files only named in an art project, note or pitch can be deleted. Still locked: the cover or audio of a work, profile photos, the sheet logo, the site logo and icon, and files named in a page or post.
 
 = 0.72.245 =
 * Media tab: featured images are no longer locked, so they can be deleted there. Still locked: the cover or audio of a work, profile photos, the sheet logo, the site logo and icon, and files named in SongPress text or in a page or post.

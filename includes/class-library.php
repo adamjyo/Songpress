@@ -5,7 +5,8 @@
  *
  * What counts as "in use":
  *  - the cover or audio of a work, a profile photo, the sheet logo, the site logo and icon (by attachment id);
- *  - a file name that appears anywhere in SongPress's own text (art projects, notes, pitches, agreements and so on) or in a page or post.
+ *  - a file name that appears in the content of a page or post.
+ * A file only mentioned in SongPress's own text (an art project's layers, a note) is not locked.
  * Deleting is permanent: WordPress removes the file and every size of it.
  */
 defined( 'ABSPATH' ) || exit;
@@ -35,37 +36,6 @@ class Songpress_Library {
 			}
 		}
 		return $into;
-	}
-
-	/** Names found in SongPress's own tables, as a set. Skips the big record tables, which hold numbers, not files. */
-	private static function songpress_names() {
-		global $wpdb;
-		static $set = null;
-		if ( null !== $set ) {
-			return $set;
-		}
-		$set = array();
-		$skip = array( 'history', 'audit', 'activity', 'stats', 'streams', 'legacy_rows', 'usage', 'earnings', 'person_earnings', 'payments', 'expenses' );
-		foreach ( Songpress_Install::table_names() as $name ) {
-			if ( in_array( $name, $skip, true ) ) {
-				continue;
-			}
-			$tbl  = Songpress_Install::table( $name );
-			$cols = $wpdb->get_col( $wpdb->prepare( 'SELECT COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = %s AND DATA_TYPE IN ( \'varchar\', \'text\', \'mediumtext\', \'longtext\' )', $tbl ) );
-			if ( ! $cols ) {
-				continue;
-			}
-			$list = '`' . implode( '`, `', array_map( function ( $c ) { return str_replace( '`', '', $c ); }, $cols ) ) . '`';
-			$last = 0;
-			do {
-				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT {$list} FROM {$tbl} LIMIT %d, 500", $last ), ARRAY_N ); // phpcs:ignore WordPress.DB
-				foreach ( (array) $rows as $r ) {
-					$set = self::names_in( implode( ' ', array_filter( $r, 'is_string' ) ), $set );
-				}
-				$last += 500;
-			} while ( $rows && 500 === count( $rows ) );
-		}
-		return $set;
 	}
 
 	/** Names found in the content of pages, posts and the like, as a set. */
@@ -120,9 +90,6 @@ class Songpress_Library {
 			return $ids[ (int) $id ];
 		}
 		$n = self::norm( wp_basename( (string) $file ) );
-		if ( '' !== $n && isset( self::songpress_names()[ $n ] ) ) {
-			return __( 'Used in SongPress', 'songpress' );
-		}
 		if ( '' !== $n && isset( self::site_names()[ $n ] ) ) {
 			return __( 'Used in a page or post', 'songpress' );
 		}
