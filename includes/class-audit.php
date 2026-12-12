@@ -224,7 +224,7 @@ class Songpress_Audit {
 		$base = Songpress_Editor::list_url();
 		$o    = '<div class="songpress sp-app sp-editor sp-audit"><div class="spe-top"><h2>' . esc_html__( 'Activity log', 'songpress' ) . '</h2></div>';
 		$o   .= '<p class="spe-help">' . esc_html__( 'Who did what, and when, across the whole app. Only Managers can see this. Entries are never changed or removed.', 'songpress' ) . '</p>';
-		$o   .= '<form method="get" class="spj-find"><input type="hidden" name="sp_page" value="activity"><select name="aarea" onchange="this.form.submit()"><option value="">' . esc_html__( 'Everything', 'songpress' ) . '</option>';
+		$o   .= '<form method="get" action="#activity" class="spj-find"><input type="hidden" name="sp_page" value="health"><select name="aarea" onchange="this.form.submit()"><option value="">' . esc_html__( 'Everything', 'songpress' ) . '</option>';
 		foreach ( self::areas() as $k => $l ) {
 			$o .= '<option value="' . esc_attr( $k ) . '"' . selected( $area, $k, false ) . '>' . esc_html( $l ) . '</option>';
 		}
@@ -248,14 +248,14 @@ class Songpress_Audit {
 		$o    .= '</ul>';
 		$pages = (int) ceil( $res['total'] / self::PER_PAGE );
 		if ( $pages > 1 ) {
-			$arg = array( 'sp_page' => 'activity', 'aarea' => $area, 'auser' => $uid, 'aq' => $q );
+			$arg = array( 'sp_page' => 'health', 'aarea' => $area, 'auser' => $uid, 'aq' => $q );
 			$o  .= '<p class="spj-pages">';
 			if ( $page > 1 ) {
-				$o .= '<a class="spe-btn" href="' . esc_url( add_query_arg( array_merge( $arg, array( 'ap' => $page - 1 ) ), $base ) ) . '">' . esc_html__( 'Newer', 'songpress' ) . '</a> ';
+				$o .= '<a class="spe-btn" href="' . esc_url( add_query_arg( array_merge( $arg, array( 'ap' => $page - 1 ) ), $base ) . '#activity' ) . '">' . esc_html__( 'Newer', 'songpress' ) . '</a> ';
 			}
 			$o .= esc_html( $page . ' / ' . $pages );
 			if ( $page < $pages ) {
-				$o .= ' <a class="spe-btn" href="' . esc_url( add_query_arg( array_merge( $arg, array( 'ap' => $page + 1 ) ), $base ) ) . '">' . esc_html__( 'Older', 'songpress' ) . '</a>';
+				$o .= ' <a class="spe-btn" href="' . esc_url( add_query_arg( array_merge( $arg, array( 'ap' => $page + 1 ) ), $base ) . '#activity' ) . '">' . esc_html__( 'Older', 'songpress' ) . '</a>';
 			}
 			$o .= '</p>';
 		}

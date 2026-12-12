@@ -53,27 +53,42 @@ class Songpress_Screens {
 
 	const SETTINGS_TABS = array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'import' );
 
-	/** The tab strip shared by Settings, Backups, Health, Activity log and Upload / Download (plus the CSV export). */
+	/**
+	 * Icons for the Settings tab strip, drawn like the rail's (18px, 24 grid, 2px stroke). Settings and People
+	 * use the same drawings as the rail's Settings and People items.
+	 */
+	const TAB_ICONS = array(
+		'settings' => '<path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/>',
+		'people'   => '<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M17 11a3 3 0 100-6M21 20c0-2-1.5-3.6-4-4.4"/>',
+		'media'    => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-11 9"/>',
+		'health'   => '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+		'uploads'  => '<path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4"/>',
+	);
+
+	private static function tab_icon( $key ) {
+		return isset( self::TAB_ICONS[ $key ] ) ? '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . self::TAB_ICONS[ $key ] . '</svg>' : '';
+	}
+
+	/** Health holds the checks, Backups and the Activity log: the tab shows for anyone who can open one of them. */
+	private static function health_cap() {
+		return Songpress_Caps::can( 'settings' ) ? 'settings' : 'activity';
+	}
+
+	/** The tab strip shared by Settings, People, Media, Health and Upload / Download (Earnings is a section of Settings, the CSV export lives in Upload / Download). */
 	public static function settings_tabs( $active ) {
-		$active = 'import' === $active ? 'uploads' : $active;
+		$active = 'import' === $active ? 'uploads' : ( in_array( $active, array( 'backups', 'activity' ), true ) ? 'health' : ( 'earnings' === $active ? 'settings' : $active ) );
 		$items  = array(
 			'settings' => array( __( 'Settings', 'songpress' ), 'settings' ),
 			'people'   => array( __( 'People', 'songpress' ), 'members' ),
-			'backups'  => array( __( 'Backups', 'songpress' ), 'settings' ),
 			'media'    => array( __( 'Media', 'songpress' ), 'settings' ),
-			'health'   => array( __( 'Health', 'songpress' ), 'settings' ),
-			'earnings' => array( __( 'Earnings', 'songpress' ), 'settings' ),
-			'activity' => array( __( 'Activity log', 'songpress' ), 'activity' ),
+			'health'   => array( __( 'Health', 'songpress' ), self::health_cap() ),
 			'uploads'  => array( __( 'Upload / Download', 'songpress' ), 'import' ),
 		);
-		$o = '<nav class="sp-tabs" aria-label="' . esc_attr__( 'Settings sections', 'songpress' ) . '">';
+		$o = '<nav class="sp-tabs sp-tabs-ico" aria-label="' . esc_attr__( 'Settings sections', 'songpress' ) . '">';
 		foreach ( $items as $k => $v ) {
 			if ( Songpress_Caps::can( $v[1] ) ) {
-				$o .= '<a href="' . esc_url( self::url( $k ) ) . '"' . ( $k === $active ? ' class="on" aria-current="page"' : '' ) . '>' . esc_html( $v[0] ) . '</a>';
+				$o .= '<a href="' . esc_url( self::url( $k ) ) . '"' . ( $k === $active ? ' class="on" aria-current="page"' : '' ) . '>' . self::tab_icon( $k ) . esc_html( $v[0] ) . '</a>';
 			}
-		}
-		if ( Songpress_Caps::can( 'export' ) ) {
-			$o .= '<a href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=songpress_export' ), 'songpress_export' ) ) . '">' . esc_html__( 'Export CSV', 'songpress' ) . '</a>';
 		}
 		return $o . '</nav>';
 	}
@@ -126,10 +141,29 @@ class Songpress_Screens {
 		if ( in_array( $slug, array( 'registrations', 'agreements' ), true ) && Songpress_Caps::can( $slug ) ) {
 			return self::under_heading( self::rights_tabs( $slug ), self::render_one( $slug ) );
 		}
+		if ( in_array( $slug, array( 'health', 'backups', 'activity' ), true ) ) { // Backups and the Activity log are sections of Health; their old addresses open it
+			return self::under_heading( self::settings_tabs( 'health' ), self::health_page() );
+		}
+		if ( in_array( $slug, array( 'settings', 'earnings' ), true ) ) { // Earnings is a section of Settings; its old address opens it
+			return self::under_heading( self::settings_tabs( 'settings' ), self::render_one( 'settings' ) ) . ( Songpress_Caps::can( 'settings' ) ? Songpress_Push::test_box() . Songpress_Art::settings_box() . '<section id="earnings">' . Songpress_Earnings::render() . '</section>' : '' );
+		}
 		if ( in_array( $slug, self::SETTINGS_TABS, true ) ) {
-			return self::under_heading( self::settings_tabs( $slug ), self::render_one( $slug ) ) . ( 'settings' === $slug && Songpress_Caps::can( 'settings' ) ? Songpress_Push::test_box() . Songpress_Art::settings_box() : '' );
+			return self::under_heading( self::settings_tabs( $slug ), self::render_one( $slug ) );
 		}
 		return self::render_one( $slug );
+	}
+
+	/** Health, then Backups, then the Activity log, each with its own heading, on one page. */
+	private static function health_page() {
+		$parts = array();
+		if ( Songpress_Caps::can( 'settings' ) ) {
+			$parts[] = Songpress_Health::render();
+			$parts[] = '<section id="backups">' . Songpress_Backup::render() . '</section>';
+		}
+		if ( Songpress_Caps::can( 'activity' ) ) {
+			$parts[] = '<section id="activity">' . Songpress_Audit::render() . '</section>';
+		}
+		return $parts ? implode( '', $parts ) : '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can open this screen.', 'songpress' ) . '</p></div>';
 	}
 
 	private static function render_one( $slug ) {

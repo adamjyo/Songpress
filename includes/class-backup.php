@@ -405,7 +405,7 @@ class Songpress_Backup {
 	}
 
 	private static function back( $args ) {
-		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => 'backups' ), $args ), Songpress_Editor::list_url() ) );
+		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => 'health' ), $args ), Songpress_Editor::list_url() ) . '#backups' );
 		exit;
 	}
 
