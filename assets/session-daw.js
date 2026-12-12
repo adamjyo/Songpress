@@ -604,6 +604,7 @@
   function paintPad() {
     if (dBtn) { dBtn.classList.toggle('on', !!drums.on); dBtn.setAttribute('aria-expanded', pad && !pad.hidden ? 'true' : 'false'); }
     if (!pad || pad.hidden) return;
+    pad.classList.toggle('off', !drums.on);
     pad.textContent = '';
     dNow = -1;
     var top = el('div', 'spd-dtop');
@@ -676,8 +677,8 @@
     if (drag) return;
     var keepX = scroll.scrollLeft, keepY = scroll.scrollTop;
     scroll.textContent = '';
-    HW = document.querySelector('.spss-phone') || root.innerWidth < 700 ? 118 : 260;
-    rowH = HW < 200 ? 88 : 76;
+    HW = document.querySelector('.spss-phone') || root.innerWidth < 700 ? 118 : 236;
+    rowH = HW < 200 ? 88 : 84;
     var W = tlen() * pps();
     inner = el('div', 'spd-inner');
     inner.style.width = (HW + W) + 'px';
@@ -814,14 +815,14 @@
     d.appendChild(lb);
     var cv = el('canvas');
     d.appendChild(cv);
-    var drawIt = function () { wave(cv, g, Math.max(4, len * pps()), rowH - 22); };
+    var drawIt = function () { wave(cv, g, Math.max(4, len * pps()), rowH - 26, t.color); };
     drawIt();
     if (!g._b) fetchBuf(g).then(function (x) { g._b = x; drawIt(); }, function () {});
     bindRegion(d, g);
     return d;
   }
 
-  function wave(cv, g, w, h) {
+  function wave(cv, g, w, h, color) {
     var dpr = root.devicePixelRatio || 1;
     w = Math.min(Math.round(w), 16000);
     cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px';
@@ -829,7 +830,7 @@
     if (!x2 || !g._b) return;
     x2.scale(dpr, dpr);
     var pk = g._b.peaks, from = (padSec(g.rate) + (g.tin || 0) / 1000) / 0.01, per = 1 / pps() / 0.01, gain = (g.gain == null ? 100 : g.gain) / 100;
-    x2.fillStyle = 'rgba(255,255,255,.82)';
+    x2.fillStyle = color || '#cfd2d6';
     for (var x = 0; x < w; x++) {
       var a = Math.floor(from + x * per), b = Math.max(a + 1, Math.floor(from + (x + 1) * per)), m = 0;
       for (var i = a; i < b && i < pk.length; i++) if (pk[i] > m) m = pk[i];
@@ -1341,7 +1342,14 @@
   if (countSel) countSel.addEventListener('change', function () { view.count = countSel.value; keep(); });
   if (zoomIn) zoomIn.addEventListener('input', function () { view.ppb = parseInt(zoomIn.value, 10); keep(); paintAll(); });
   if (snapSel) snapSel.addEventListener('change', function () { view.snap = snapSel.value; keep(); });
-  if (mixBtn) mixBtn.addEventListener('click', function () { view.mixer = !view.mixer; keep(); paintMixer(); });
+  var sideBtn = $('spd-sidebtn');
+  function paintSide() {
+    var off = view.side === false;
+    box.classList.toggle('noside', off);
+    if (sideBtn) { sideBtn.setAttribute('aria-pressed', off ? 'false' : 'true'); sideBtn.classList.toggle('on', !off); }
+  }
+  if (sideBtn) sideBtn.addEventListener('click', function () { view.side = view.side === false; keep(); paintSide(); paintAll(); });
+  paintSide();
   if (bounceBtn) bounceBtn.addEventListener('click', bounce);
   if (addBtn) addBtn.addEventListener('click', addTrack);
   [tempoIn, meterSel].forEach(function (f) { if (f) f.addEventListener('change', function () { paintAll(); paintPad(); }); });
