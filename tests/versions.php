@@ -12,6 +12,7 @@ if ( ! function_exists( 'sanitize_key' ) ) { function sanitize_key( $k ) { retur
 function esc_url_raw( $s ) { return (string) $s; }
 function wp_generate_password( $n ) { return substr( str_repeat( md5( uniqid( '', true ) ), 2 ), 0, $n ); }
 function wp_get_attachment_url( $id ) { return 'https://site.test/uploads/audio-' . (int) $id . '.mp3'; }
+function wp_get_attachment_metadata( $id ) { return 77 === (int) $id ? array( 'length' => 61.5 ) : array(); }
 function wp_attachment_is_image( $id ) { return isset( $GLOBALS['sp_images'][ (int) $id ] ); }
 if ( ! function_exists( 'get_post_meta' ) ) { function get_post_meta( $id, $k = '', $one = false ) { return $GLOBALS['sp_meta'][ (int) $id ][ $k ] ?? ''; } }
 if ( ! function_exists( 'get_posts' ) ) { function get_posts( $a ) { $o = array(); foreach ( (array) ( $GLOBALS['sp_meta'] ?? array() ) as $id => $m ) { if ( isset( $m[ $a['meta_key'] ] ) ) { $o[] = $id; } } rsort( $o ); return $o; } }
@@ -68,7 +69,7 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', tempo INT DEFAULT 120, meter TEXT DEFAULT \'4/4\', musical_key TEXT DEFAULT \'\', drums TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_here (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT, name TEXT DEFAULT \'\', doing TEXT DEFAULT \'\', seen INT DEFAULT 0, UNIQUE(session_id,user_id))' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, rate INT DEFAULT 0, offset_ms INT DEFAULT 0, trim_in_ms INT DEFAULT 0, trim_out_ms INT DEFAULT 0, gain INT DEFAULT 100, muted INT DEFAULT 0, is_mix INT DEFAULT 0, track_id INT DEFAULT 0, created_at TEXT)' );
-		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT DEFAULT \'\', color TEXT DEFAULT \'\', icon TEXT DEFAULT \'\', gain INT DEFAULT 100, pan INT DEFAULT 0, muted INT DEFAULT 0, position INT DEFAULT 0, user_id INT DEFAULT 0, created_at TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT DEFAULT \'\', color TEXT DEFAULT \'\', icon TEXT DEFAULT \'\', song_id INT DEFAULT 0, gain INT DEFAULT 100, pan INT DEFAULT 0, muted INT DEFAULT 0, position INT DEFAULT 0, user_id INT DEFAULT 0, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_people (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT, person_key TEXT, user_id INT DEFAULT 0, ipi TEXT DEFAULT \'\', share TEXT DEFAULT \'\')' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, author TEXT, user_id INT DEFAULT 0, kind TEXT DEFAULT \'text\', body TEXT, audio_url TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_note_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INT, title TEXT DEFAULT \'\', notes TEXT, user_id INT DEFAULT 0, saved_at TEXT)' );
@@ -692,6 +693,38 @@ check( 'an icon whose image was deleted falls back to none', Songpress_Sessions:
 $ch = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'icons', array() );
 check( 'the picker offers uploaded track icons and people and band photos, not publishers', array( array_column( $ch['uploaded'], 'icon' ), array_slice( array_column( $ch['songpress'], 'icon' ), 0, 2 ), array_slice( array_column( $ch['songpress'], 'kind' ), 0, 2 ), in_array( 'Icon Pub', array_column( $ch['songpress'], 'name' ), true ) ), array( array( 'a:703' ), array( 'p:' . $ip, 'p:' . $ib ), array( 'person', 'band' ), false ) );
 check( 'an icon upload with no file is refused', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_icon', array( 'track' => $na['id'] ) ), array( 'ok' => false, 'error' => 'The picture did not arrive. Try again.' ) );
+// the starter
+$mk = function ( $title, $stage, $status, $aid, $url, $arch = null ) use ( $wpdb ) { static $n = 900; $n++; $wpdb->insert( 'wp_songpress_songs', array( 'family_id' => $n, 'version_no' => 0, 'serial' => 'ST' . $n, 'title' => $title, 'stage' => $stage, 'status' => $status, 'audio_id' => $aid, 'audio_url' => $url, 'tempo' => '96', 'time_signature' => '3/4', 'musical_key' => 'G', 'archived_at' => $arch, 'created_at' => '2026-12-01', 'updated_at' => '2026-12-01' ) ); return (int) $wpdb->insert_id; };
+$s1 = $mk( 'River demo', 'Starter', 'idea', 77, '' );
+$s2 = $mk( 'Old status', '', 'starter', 0, 'https://cdn.test/old.mp3' );
+$s3 = $mk( 'Video only', 'starter', 'idea', 0, 'https://youtube.com/watch?v=1' );
+$mk( 'Gone', 'Starter', 'idea', 78, '', '2026-01-01' );
+$mk( 'Done', 'Finished', 'starter', 79, '' );
+$sl = array_column( Songpress_Sessions::starters(), 'url', 'title' );
+ksort( $sl );
+check( 'starters: works at the Starter stage (or the old starter status), not archived, with their audio', $sl, array( 'Old status' => 'https://cdn.test/old.mp3', 'River demo' => 'https://site.test/uploads/audio-77.mp3', 'River song' => 'http://x/mix.mp3', 'Video only' => '' ) ); // River song: the work made from a session above, at the Starter stage
+$tempo0 = Songpress_Sessions::get( $lid )->tempo;
+$r1 = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starter', array( 'song' => $s1 ) );
+$stt = array_values( array_filter( $r1['tracks'], function ( $t ) { return $t['song']; } ) );
+$stk = array_values( array_filter( $r1['takes'], function ( $t ) use ( $r1 ) { return $t['track'] === $r1['track']; } ) );
+check( 'a starter comes in on its own track at the top, with the work\'s audio and length', array( count( $stt ), $stt[0]['name'], $r1['tracks'][0]['id'] === $r1['track'], count( $stk ), $stk[0]['url'], $stk[0]['ms'] ), array( 1, 'Starter: River demo', true, 1, 'https://site.test/uploads/audio-77.mp3', 61500 ) );
+check( 'a session with takes keeps its own tempo', Songpress_Sessions::get( $lid )->tempo, $tempo0 );
+$GLOBALS['sp_deleted'] = array();
+$r2 = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starter', array( 'song' => $s2 ) );
+$stt2 = array_values( array_filter( $r2['tracks'], function ( $t ) { return $t['song']; } ) );
+$stk2 = array_values( array_filter( $r2['takes'], function ( $t ) use ( $r2 ) { return $t['track'] === $r2['track']; } ) );
+check( 'one starter per session: a second replaces the first, on the same track, and the work\'s file is never deleted', array( count( $stt2 ), $r2['track'] === $r1['track'], $stt2[0]['name'], count( $stk2 ), $stk2[0]['url'], $stk2[0]['ms'], $GLOBALS['sp_deleted'] ), array( 1, true, 'Starter: Old status', 1, 'https://cdn.test/old.mp3', 0, array() ) );
+$up = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_set', array( 'take' => $stk2[0]['id'], 'ms' => '42000' ) )['take']['ms'];
+check( 'the page can fill in a starter\'s unknown length, once', array( $up, Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_set', array( 'take' => $stk2[0]['id'], 'ms' => '5' ) )['take']['ms'] ), array( 42000, 42000 ) );
+check( 'a starter with no audio, or a work that is not a starter, is refused', array( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starter', array( 'song' => $s3 ) )['ok'], Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starter', array( 'song' => $s1 + 4 ) )['ok'] ), array( false, false ) );
+check( 'the list marks the session\'s starter', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starters', array() )['current'], $s2 );
+$wpdb->insert( 'wp_songpress_sessions', array( 'title' => 'Fresh', 'tempo' => 120, 'meter' => '4/4', 'owner_user_id' => 1, 'session_date' => '2026-12-12', 'created_at' => '2026-12-12', 'updated_at' => '2026-12-12' ) );
+$fresh = (int) $wpdb->insert_id;
+Songpress_Sessions::live_op( Songpress_Sessions::get( $fresh ), 'starter', array( 'song' => $s1 ) );
+$fs = Songpress_Sessions::get( $fresh );
+check( 'a new session takes the starter\'s tempo, time signature and key', array( (int) $fs->tempo, $fs->meter, $fs->musical_key ), array( 96, '3/4', 'G' ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_del', array( 'track' => $r2['track'] ) );
+check( 'deleting the starter track leaves the work\'s audio alone', array( $GLOBALS['sp_deleted'], Songpress_Sessions::starter_track( $lid ) ), array( array(), null ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_del', array( 'track' => $na['id'] ) );
 check( 'a shared file stays until its last region goes, with the track', array( $d1, $GLOBALS['sp_deleted'], Songpress_Sessions::track( $na['id'] ) ), array( array(), array( 43 ), null ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'tempo', 'value' => '500' ) );
