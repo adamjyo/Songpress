@@ -730,6 +730,134 @@
     paintHead();
   }
 
+  /* ---------- track icons: built in, uploaded, or a SongPress profile photo ---------- */
+  var ICONS = {
+    vox: '<rect x="9" y="2.5" width="6" height="11.5" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+    choir: '<circle cx="8" cy="8" r="3"/><circle cx="16.5" cy="8.5" r="2.5"/><path d="M2.5 20a5.5 5.5 0 0 1 11 0M13.5 15a5 5 0 0 1 8 4.5"/>',
+    guitar: '<path d="M13.5 10.5l6-6M17.5 2.5l4 4"/><path d="M11.5 9.5c-1.6-1-3.8-.7-5 .9-.6.8-.6 1.7-1.6 2.3-1.5.9-2.7 2.5-2.2 4.4.5 2 2.5 3.6 4.6 3.9 2 .3 3.4-.9 4.2-2.4.5-1 1.4-1 2.2-1.6 1.6-1.2 1.9-3.4.9-5z"/><circle cx="8.5" cy="15.5" r="1.5"/>',
+    acoustic: '<path d="M13 11l7-7M18 2l4 4"/><circle cx="9" cy="15" r="6.5"/><circle cx="9" cy="15" r="2"/>',
+    bass: '<path d="M11.5 12.5l9.5-9.5M19 1.5l3.5 3.5"/><path d="M10 11.5c-1.4-.8-3.3-.4-4.3 1-.5.7-.6 1.5-1.4 2-1.4.8-2.4 2.3-1.9 4 .5 1.8 2.2 3.1 4.1 3.3 1.8.2 3-.8 3.6-2.1.4-.9 1.2-1 1.9-1.4 1.4-1 1.7-3 .8-4.5z"/><path d="M5.5 18.5l2.5-2.5"/>',
+    keys: '<rect x="2" y="5" width="20" height="14" rx="1.5"/><path d="M7 12v7M12 12v7M17 12v7"/><path d="M5.5 5v7h3V5M10.5 5v7h3V5M15.5 5v7h3V5" fill="currentColor"/>',
+    synth: '<rect x="2" y="12" width="20" height="9" rx="1.5"/><path d="M7 12v9M12 12v9M17 12v9"/><path d="M2 7.5c1.5-3.5 3.5-3.5 5 0s3.5 3.5 5 0 3.5-3.5 5 0 3.5 3.5 5 0"/>',
+    drums: '<ellipse cx="12" cy="10" rx="8.5" ry="3"/><path d="M3.5 10v6.5c0 1.7 3.8 3 8.5 3s8.5-1.3 8.5-3V10M8 13v6.3M16 13v6.3"/><path d="M3 2.5l6.5 6M21 2.5l-6.5 6"/>',
+    perc: '<circle cx="9" cy="9" r="5.5"/><path d="M13 13l7.5 7.5"/><path d="M17.5 2v2M21 6h-2M20.5 3l-1.5 1.5"/>',
+    strings: '<path d="M8.5 7.5c-2 0-3.5 1.3-3.5 3 0 1 .8 1.5.8 2.2 0 .8-1.8 1.4-1.8 3.8 0 2.8 2.3 5 5 5 2.4 0 3-1.8 3.8-1.8.7 0 1.2.8 2.2.8 1.7 0 3-1.5 3-3.5"/><path d="M8 16l13-13M6 9.5l8.5 8.5"/>',
+    brass: '<path d="M2 12h12M14 9l7-4v14l-7-4z"/><path d="M6 12V8M9 12V8M12 12V8"/><path d="M4 12c0 2.5 1.5 4 4.5 4H14"/>',
+    sax: '<path d="M8 2.5h5M10.5 2.5V15a4 4 0 0 0 8 0v-2.5l3-2"/><path d="M9 7h3M9 10h3"/>',
+    wave: '<path d="M2.5 12h1M6 9v6M9.5 5v14M13 8v8M16.5 10v4M20 7.5v9"/>',
+    loop: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+    fx: '<path d="M12 2.5l2 6.5 6.5 2-6.5 2-2 6.5-2-6.5-6.5-2L10 9z"/><path d="M19 3v3M17.5 4.5h3"/>',
+    head: '<path d="M3.5 18v-5.5a8.5 8.5 0 0 1 17 0V18"/><rect x="2.5" y="14" width="5" height="7" rx="1.5"/><rect x="16.5" y="14" width="5" height="7" rx="1.5"/>'
+  };
+  var GUESS = [[/back|bgv|bvs?\b|choir|harmon|chorus/, 'choir'], [/vox|vocal|voice|sing|\bmic\b|lead v/, 'vox'], [/bass/, 'bass'], [/acoustic|nylon|uke|ukulele|mandolin|banjo/, 'acoustic'],
+    [/gtr|guitar|lead|rhythm/, 'guitar'], [/key|piano|rhodes|organ|wurl|clav/, 'keys'], [/synth|pad|arp|moog/, 'synth'], [/drum|kit|kick|snare|overhead|\boh\b|toms?\b/, 'drums'],
+    [/perc|shaker|tamb|conga|bongo|clap|cajon/, 'perc'], [/string|violin|viola|cello|fiddle/, 'strings'], [/brass|trumpet|horn|trombone|tuba/, 'brass'], [/sax|clarinet|flute|wind|oboe/, 'sax'],
+    [/loop|sample/, 'loop'], [/fx|effect|noise/, 'fx'], [/click|monitor|cue|talk/, 'head']];
+  function guessIcon(name) { var n = String(name || '').toLowerCase(); for (var i = 0; i < GUESS.length; i++) if (GUESS[i][0].test(n)) return GUESS[i][1]; return 'wave'; }
+  function svgIcon(name) { var s = el('span', 'spd-gi'); s.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (ICONS[name] || ICONS.wave) + '</svg>'; return s; }
+  function picIcon(url, crop) { var im = el('img'); im.src = url; im.alt = ''; im.loading = 'lazy'; if (crop) im.className = 'crop'; return im; }
+  function iconFor(t) {
+    if (t.iurl) return picIcon(t.iurl, t.icrop);
+    var g = /^g:([a-z]+)$/.exec(t.icon || '');
+    var s = svgIcon(g ? g[1] : guessIcon(t.name));
+    if (!g) s.classList.add('auto');
+    return s;
+  }
+  var picker = null, iconLib = null;
+  function closePicker() { if (!picker) return; picker.remove(); picker = null; document.removeEventListener('pointerdown', pickerOut, true); document.removeEventListener('keydown', pickerKey, true); }
+  function pickerOut(e) { if (picker && !picker.contains(e.target) && !(e.target.closest && e.target.closest('.spd-ib'))) closePicker(); }
+  function pickerKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } }
+  function setIcon(t, icon) {
+    return act({ op: 'track_set', track: t.id, icon: icon }).then(function (j) {
+      if (!j.ok) { say(j.error || '', true); return; }
+      Object.assign(t, j.track); jsonT = ''; paintAll();
+    }).catch(function () { say(I.upfail, true); });
+  }
+  function uploadIcon(t, file) {
+    if (file.size > 4 * 1048576) { say(I.icontoobig, true); return; }
+    var fd = new FormData();
+    fd.append('action', 'songpress_session_live'); fd.append('n', C.n); fd.append('id', String(C.id));
+    fd.append('op', 'track_icon'); fd.append('track', String(t.id)); fd.append('file', file, file.name || 'icon.png');
+    say(I.iconup);
+    return form(C.ajax, fd).then(function (x) {
+      if (!x.j && C.alt && (x.r.status === 400 || x.r.status === 403 || x.r.status === 404)) return form(C.alt, fd);
+      return x;
+    }).then(function (x) {
+      if (!x.j || !x.j.ok) { say((x.j && x.j.error) || I.upfail, true); return; }
+      say(I.iconsaved); iconLib = null;
+      Object.assign(t, x.j.track); jsonT = ''; paintAll();
+    }).catch(function () { say(I.upfail, true); });
+  }
+  function openPicker(t, anchor) {
+    closePicker();
+    picker = el('div', 'spd-ipick');
+    picker.setAttribute('role', 'dialog');
+    picker.setAttribute('aria-label', I.iconfor.replace('%s', t.name));
+    var hd = el('div', 'spd-ip-hd');
+    hd.appendChild(el('b', '', I.iconfor.replace('%s', t.name)));
+    var x = btn('spd-ip-x', '×', I.close); x.addEventListener('click', closePicker); hd.appendChild(x);
+    picker.appendChild(hd);
+    var tabs = el('div', 'spd-ip-tabs'), body = el('div', 'spd-ip-body');
+    tabs.setAttribute('role', 'tablist');
+    var cur = /^g:|^$/.test(t.icon || '') ? 'g' : (/^p:/.test(t.icon) ? 'db' : 'up');
+    var lists = { g: I.icbuiltin, up: I.icuploaded, db: I.icsongpress };
+    function tile(icon, face, label) {
+      var b = btn('spd-ip-t' + ((t.icon || '') === icon ? ' on' : ''), null, label);
+      b.appendChild(face);
+      if (label) b.appendChild(el('span', '', label));
+      b.addEventListener('click', function () { closePicker(); setIcon(t, icon); });
+      return b;
+    }
+    function fill() {
+      body.textContent = '';
+      Array.prototype.forEach.call(tabs.children, function (b) { b.setAttribute('aria-selected', b.getAttribute('data-k') === cur ? 'true' : 'false'); });
+      var grid = el('div', 'spd-ip-grid' + (cur === 'g' ? '' : ' pics'));
+      if (cur === 'g') {
+        var auto = tile('', svgIcon(guessIcon(t.name)), I.icauto); auto.classList.add('auto'); grid.appendChild(auto);
+        Object.keys(ICONS).forEach(function (k) { grid.appendChild(tile('g:' + k, svgIcon(k), I['ic_' + k] || k)); });
+        body.appendChild(grid);
+        return;
+      }
+      if (cur === 'up') {
+        var lab = el('label', 'spd-ip-up');
+        var fi = el('input'); fi.type = 'file'; fi.accept = 'image/png,image/jpeg,image/gif,image/webp';
+        fi.addEventListener('change', function () { if (fi.files && fi.files[0]) { closePicker(); uploadIcon(t, fi.files[0]); } });
+        lab.appendChild(fi); lab.appendChild(el('span', '', I.icupload));
+        body.appendChild(lab);
+      }
+      var list = iconLib ? iconLib[cur === 'up' ? 'uploaded' : 'songpress'] : null;
+      if (!list) {
+        body.appendChild(el('p', 'spd-ip-note', I.icloading));
+        act({ op: 'icons' }).then(function (j) { if (!j.ok) throw new Error(); iconLib = j; if (picker) fill(); }).catch(function () { if (picker) { body.lastChild.textContent = I.upfail; } });
+        return;
+      }
+      if (!list.length) { body.appendChild(el('p', 'spd-ip-note', cur === 'up' ? I.icnoup : I.icnodb)); return; }
+      if (cur === 'up') { list.forEach(function (c) { grid.appendChild(tile(c.icon, picIcon(c.url, c.crop), c.name)); }); body.appendChild(grid); return; }
+      [['person', I.icpeople], ['band', I.icbands]].forEach(function (k) {
+        var some = list.filter(function (c) { return (c.kind === 'band') === (k[0] === 'band'); });
+        if (!some.length) return;
+        var g = el('div', 'spd-ip-grid pics');
+        some.forEach(function (c) { g.appendChild(tile(c.icon, picIcon(c.url, c.crop), c.name)); });
+        body.appendChild(el('h4', 'spd-ip-h', k[1])); body.appendChild(g);
+      });
+    }
+    Object.keys(lists).forEach(function (k) {
+      var b = btn('spd-ip-tab', lists[k]); b.setAttribute('role', 'tab'); b.setAttribute('data-k', k);
+      b.addEventListener('click', function () { cur = k; fill(); });
+      tabs.appendChild(b);
+    });
+    picker.appendChild(tabs); picker.appendChild(body);
+    (document.querySelector('.spd') || document.body).appendChild(picker);
+    var a = anchor.getBoundingClientRect(), w = Math.min(340, root.innerWidth - 16);
+    picker.style.width = w + 'px';
+    picker.style.left = Math.max(8, Math.min(a.left, root.innerWidth - w - 8)) + 'px';
+    picker.style.top = Math.max(8, Math.min(a.bottom + 6, root.innerHeight - 380)) + 'px';
+    fill();
+    document.addEventListener('pointerdown', pickerOut, true);
+    document.addEventListener('keydown', pickerKey, true);
+    var first = tabs.querySelector('[aria-selected="true"]'); if (first) first.focus();
+  }
+
   function row(t, W) {
     var r = el('div', 'spd-row' + (arm[t.id] ? ' armed' : '') + (audible(t) ? '' : ' quiet'));
     r.style.height = rowH + 'px';
@@ -741,6 +869,10 @@
     nm.setAttribute('aria-label', I.trackname);
     nm.addEventListener('change', function () { var v = nm.value.trim(); if (!v) { nm.value = t.name; return; } t.name = v; setTrack(t, { name: v }); });
     var top = el('div', 'spd-hrow');
+    var ib = btn('spd-ib', null, I.iconfor.replace('%s', t.name));
+    ib.appendChild(iconFor(t));
+    ib.addEventListener('click', function () { if (picker) closePicker(); else openPicker(t, ib); });
+    top.appendChild(ib);
     top.appendChild(nm);
     var rb = btn('spd-ms r' + (arm[t.id] ? ' on' : ''), 'R', I.arm);
     rb.addEventListener('click', function () {

@@ -12,6 +12,10 @@ if ( ! function_exists( 'sanitize_key' ) ) { function sanitize_key( $k ) { retur
 function esc_url_raw( $s ) { return (string) $s; }
 function wp_generate_password( $n ) { return substr( str_repeat( md5( uniqid( '', true ) ), 2 ), 0, $n ); }
 function wp_get_attachment_url( $id ) { return 'https://site.test/uploads/audio-' . (int) $id . '.mp3'; }
+function wp_attachment_is_image( $id ) { return isset( $GLOBALS['sp_images'][ (int) $id ] ); }
+if ( ! function_exists( 'get_post_meta' ) ) { function get_post_meta( $id, $k = '', $one = false ) { return $GLOBALS['sp_meta'][ (int) $id ][ $k ] ?? ''; } }
+if ( ! function_exists( 'get_posts' ) ) { function get_posts( $a ) { $o = array(); foreach ( (array) ( $GLOBALS['sp_meta'] ?? array() ) as $id => $m ) { if ( isset( $m[ $a['meta_key'] ] ) ) { $o[] = $id; } } rsort( $o ); return $o; } }
+if ( ! function_exists( 'get_the_title' ) ) { function get_the_title( $id ) { return 'Pic ' . (int) $id; } }
 function wp_get_attachment_image_url( $id, $size = 'medium' ) { return 'https://site.test/uploads/art-' . (int) $id . '-' . $size . '.jpg'; }
 function attachment_url_to_postid( $u ) { return preg_match( '#/uploads/(?:art|audio)-(\d+)\.#', $u, $m ) ? (int) $m[1] : 0; }
 function esc_attr( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES ); }
@@ -64,7 +68,7 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', tempo INT DEFAULT 120, meter TEXT DEFAULT \'4/4\', musical_key TEXT DEFAULT \'\', drums TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_here (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT, name TEXT DEFAULT \'\', doing TEXT DEFAULT \'\', seen INT DEFAULT 0, UNIQUE(session_id,user_id))' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, rate INT DEFAULT 0, offset_ms INT DEFAULT 0, trim_in_ms INT DEFAULT 0, trim_out_ms INT DEFAULT 0, gain INT DEFAULT 100, muted INT DEFAULT 0, is_mix INT DEFAULT 0, track_id INT DEFAULT 0, created_at TEXT)' );
-		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT DEFAULT \'\', color TEXT DEFAULT \'\', gain INT DEFAULT 100, pan INT DEFAULT 0, muted INT DEFAULT 0, position INT DEFAULT 0, user_id INT DEFAULT 0, created_at TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT DEFAULT \'\', color TEXT DEFAULT \'\', icon TEXT DEFAULT \'\', gain INT DEFAULT 100, pan INT DEFAULT 0, muted INT DEFAULT 0, position INT DEFAULT 0, user_id INT DEFAULT 0, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_people (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT, person_key TEXT, user_id INT DEFAULT 0, ipi TEXT DEFAULT \'\', share TEXT DEFAULT \'\')' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, author TEXT, user_id INT DEFAULT 0, kind TEXT DEFAULT \'text\', body TEXT, audio_url TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_note_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INT, title TEXT DEFAULT \'\', notes TEXT, user_id INT DEFAULT 0, saved_at TEXT)' );
@@ -669,6 +673,25 @@ check( 'a split outside the region is refused', Songpress_Sessions::live_op( Son
 $GLOBALS['sp_deleted'] = array();
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => $sp['takes'][1]['id'] ) );
 $d1 = $GLOBALS['sp_deleted'];
+// track icons
+$GLOBALS['sp_images'] = array( 701 => 1, 702 => 1, 703 => 1 );
+$GLOBALS['sp_meta']   = array( 702 => array( '_sp_icon' => 1 ), 703 => array( Songpress_Sessions::ICON_META => $lid ) );
+$wpdb->insert( 'wp_songpress_profiles', array( 'kind' => 'person', 'name' => 'Icon Person', 'name_key' => 'icon person', 'photo_id' => 702 ) );
+$ip = (int) $wpdb->insert_id;
+$wpdb->insert( 'wp_songpress_profiles', array( 'kind' => 'band', 'name' => 'Icon Band', 'name_key' => 'icon band', 'photo_url' => 'https://pics.test/band.png' ) );
+$ib = (int) $wpdb->insert_id;
+$wpdb->insert( 'wp_songpress_profiles', array( 'kind' => 'publisher', 'name' => 'Icon Pub', 'name_key' => 'icon pub', 'photo_id' => 701 ) );
+check( 'track icons: built in, a Media Library image, a profile photo; anything else refused', array( Songpress_Sessions::clean_icon( 'g:bass' ), Songpress_Sessions::clean_icon( 'g:banjo' ), Songpress_Sessions::clean_icon( 'a:701' ), Songpress_Sessions::clean_icon( 'a:43' ), Songpress_Sessions::clean_icon( 'p:' . $ip ), Songpress_Sessions::clean_icon( 'p:99999' ), Songpress_Sessions::clean_icon( 'https://x/y.png' ), Songpress_Sessions::clean_icon( ' ' ) ), array( 'g:bass', null, 'a:701', null, 'p:' . $ip, null, null, '' ) );
+$ic = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_set', array( 'track' => $na['id'], 'icon' => 'p:' . $ip ) )['track'];
+check( 'a profile photo icon saves, with its picture and the picture-maker crop', array( $ic['icon'], $ic['iurl'], $ic['icrop'] ), array( 'p:' . $ip, 'https://site.test/uploads/art-702-thumbnail.jpg', true ) );
+check( 'a bad icon is refused and the old one kept', array( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_set', array( 'track' => $na['id'], 'icon' => 'a:43' ) )['ok'], Songpress_Sessions::track_out( Songpress_Sessions::track( $na['id'] ) )['icon'] ), array( false, 'p:' . $ip ) );
+$ic = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_set', array( 'track' => $na['id'], 'icon' => 'g:keys', 'name' => 'Keys' ) )['track'];
+check( 'a built-in icon saves with no picture; other settings stay', array( $ic['icon'], $ic['iurl'], $ic['name'], $ic['gain'] ), array( 'g:keys', '', 'Keys', 200 ) );
+$wpdb->update( 'wp_songpress_session_tracks', array( 'icon' => 'a:999' ), array( 'id' => $na['id'] ) );
+check( 'an icon whose image was deleted falls back to none', Songpress_Sessions::track_out( Songpress_Sessions::track( $na['id'] ) )['icon'], '' );
+$ch = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'icons', array() );
+check( 'the picker offers uploaded track icons and people and band photos, not publishers', array( array_column( $ch['uploaded'], 'icon' ), array_slice( array_column( $ch['songpress'], 'icon' ), 0, 2 ), array_slice( array_column( $ch['songpress'], 'kind' ), 0, 2 ), in_array( 'Icon Pub', array_column( $ch['songpress'], 'name' ), true ) ), array( array( 'a:703' ), array( 'p:' . $ip, 'p:' . $ib ), array( 'person', 'band' ), false ) );
+check( 'an icon upload with no file is refused', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_icon', array( 'track' => $na['id'] ) ), array( 'ok' => false, 'error' => 'The picture did not arrive. Try again.' ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_del', array( 'track' => $na['id'] ) );
 check( 'a shared file stays until its last region goes, with the track', array( $d1, $GLOBALS['sp_deleted'], Songpress_Sessions::track( $na['id'] ) ), array( array(), array( 43 ), null ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'tempo', 'value' => '500' ) );

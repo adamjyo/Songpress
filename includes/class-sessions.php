@@ -602,8 +602,114 @@ class Songpress_Sessions {
 	}
 
 	public static function track_out( $t ) {
-		$t = (object) $t;
-		return array( 'id' => (int) $t->id, 'name' => (string) $t->name, 'color' => (string) $t->color, 'gain' => (int) $t->gain, 'pan' => (int) $t->pan, 'mute' => ! empty( $t->muted ), 'pos' => (int) $t->position );
+		$t    = (object) $t;
+		$icon = (string) ( $t->icon ?? '' );
+		$pic  = self::icon_pic( $icon );
+		return array( 'id' => (int) $t->id, 'name' => (string) $t->name, 'color' => (string) $t->color, 'gain' => (int) $t->gain, 'pan' => (int) $t->pan, 'mute' => ! empty( $t->muted ), 'pos' => (int) $t->position, 'icon' => $pic ? $icon : ( 0 === strpos( $icon, 'g:' ) ? $icon : '' ), 'iurl' => $pic ? $pic[0] : '', 'icrop' => $pic ? $pic[1] : false );
+	}
+
+	/* ---------- track icons ---------- */
+
+	/** The built-in track icons. The pictures are drawn by the page (session-daw.js); these are their names. */
+	const ICONS = array( 'vox', 'choir', 'guitar', 'acoustic', 'bass', 'keys', 'synth', 'drums', 'perc', 'strings', 'brass', 'sax', 'wave', 'loop', 'fx', 'head' );
+
+	/** Images uploaded as track icons carry this, so the picker can offer them again. */
+	const ICON_META = '_sp_track_icon';
+
+	/**
+	 * A track icon, checked: '' (none), 'g:name' (built in), 'a:ID' (an image in the Media Library) or 'p:ID'
+	 * (a SongPress profile's photo). Null when it is none of those.
+	 */
+	public static function clean_icon( $v ) {
+		$v = trim( (string) $v );
+		if ( '' === $v ) {
+			return '';
+		}
+		if ( preg_match( '/^g:([a-z]+)$/', $v, $m ) ) {
+			return in_array( $m[1], self::ICONS, true ) ? $v : null;
+		}
+		if ( preg_match( '/^([ap]):(\d{1,18})$/', $v, $m ) ) {
+			return self::icon_pic( $m[1] . ':' . (int) $m[2] ) ? $m[1] . ':' . (int) $m[2] : null;
+		}
+		return null;
+	}
+
+	/** The picture for an 'a:' or 'p:' icon: its URL, and whether it is a picture-maker image to crop to its circle. */
+	public static function icon_pic( $v ) {
+		if ( ! preg_match( '/^([ap]):(\d+)$/', (string) $v, $m ) ) {
+			return null;
+		}
+		$id = (int) $m[2];
+		if ( 'p' === $m[1] ) {
+			global $wpdb;
+			$p = $wpdb->get_row( $wpdb->prepare( 'SELECT id, photo_id, photo_url FROM ' . Songpress_Install::table( 'profiles' ) . ' WHERE id = %d', $id ) ); // phpcs:ignore WordPress.DB
+			if ( ! $p ) {
+				return null;
+			}
+			if ( ! (int) $p->photo_id ) {
+				$u = esc_url_raw( (string) $p->photo_url );
+				return '' !== $u ? array( $u, false ) : null;
+			}
+			$id = (int) $p->photo_id;
+		}
+		if ( ! function_exists( 'wp_attachment_is_image' ) || ! wp_attachment_is_image( $id ) ) {
+			return null;
+		}
+		$u = wp_get_attachment_image_url( $id, 'thumbnail' );
+		return $u ? array( (string) $u, (bool) get_post_meta( $id, '_sp_icon', true ) ) : null;
+	}
+
+	/** What the icon picker offers beyond the built-in set: icons people uploaded for tracks, and profile photos. */
+	public static function icon_choices() {
+		global $wpdb;
+		$up = array();
+		$ids = get_posts( array( 'post_type' => 'attachment', 'post_status' => 'inherit', 'posts_per_page' => 60, 'fields' => 'ids', 'meta_key' => self::ICON_META, 'orderby' => 'ID', 'order' => 'DESC' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
+		foreach ( (array) $ids as $aid ) {
+			$pic = self::icon_pic( 'a:' . (int) $aid );
+			if ( $pic ) {
+				$up[] = array( 'icon' => 'a:' . (int) $aid, 'url' => $pic[0], 'crop' => $pic[1], 'name' => (string) get_the_title( $aid ) );
+			}
+		}
+		$db = array();
+		$rows = $wpdb->get_results( 'SELECT id, kind, name, photo_id, photo_url FROM ' . Songpress_Install::table( 'profiles' ) . " WHERE kind IN ('person','band') AND ( photo_id > 0 OR ( photo_url IS NOT NULL AND photo_url <> '' ) ) ORDER BY kind DESC, name LIMIT 400" ); // phpcs:ignore WordPress.DB
+		foreach ( (array) $rows as $p ) {
+			$pic = self::icon_pic( 'p:' . (int) $p->id );
+			if ( $pic ) {
+				$db[] = array( 'icon' => 'p:' . (int) $p->id, 'url' => $pic[0], 'crop' => $pic[1], 'name' => (string) $p->name, 'kind' => (string) $p->kind );
+			}
+		}
+		return array( 'uploaded' => $up, 'songpress' => $db );
+	}
+
+	/** An image from the page, saved to the Media Library as a track icon. Returns its attachment id, or an error to show. */
+	private static function upload_icon( $sid ) {
+		if ( empty( $_FILES['file']['tmp_name'] ) || ! is_uploaded_file( $_FILES['file']['tmp_name'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			return __( 'The picture did not arrive. Try again.', 'songpress' );
+		}
+		if ( (int) $_FILES['file']['size'] > 4 * MB_IN_BYTES ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+			return __( 'That picture is too big. Use one under 4 MB.', 'songpress' );
+		}
+		$info  = @getimagesize( $_FILES['file']['tmp_name'] ); // phpcs:ignore
+		$types = array( IMAGETYPE_PNG => array( 'png', 'image/png' ), IMAGETYPE_JPEG => array( 'jpg', 'image/jpeg' ), IMAGETYPE_GIF => array( 'gif', 'image/gif' ) );
+		if ( defined( 'IMAGETYPE_WEBP' ) ) {
+			$types[ IMAGETYPE_WEBP ] = array( 'webp', 'image/webp' );
+		}
+		if ( ! $info || ! isset( $types[ $info[2] ] ) || $info[0] > 4000 || $info[1] > 4000 ) {
+			return __( 'That is not a picture SongPress can use. Use a PNG, JPG, GIF or WebP.', 'songpress' );
+		}
+		$t = $types[ $info[2] ];
+		require_once ABSPATH . 'wp-admin/includes/file.php';
+		require_once ABSPATH . 'wp-admin/includes/image.php';
+		require_once ABSPATH . 'wp-admin/includes/media.php';
+		$name = isset( $_FILES['file']['name'] ) ? pathinfo( sanitize_file_name( wp_unslash( $_FILES['file']['name'] ) ), PATHINFO_FILENAME ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$_FILES['file']['name'] = sanitize_file_name( 'track-icon-' . ( '' !== $name ? $name : $sid ) . '.' . $t[0] );
+		$_FILES['file']['type'] = $t[1];
+		$att = media_handle_upload( 'file', 0, array( 'post_title' => '' !== $name ? $name : __( 'Track icon', 'songpress' ) ), array( 'test_form' => false, 'mimes' => array( $t[0] => $t[1] ) ) );
+		if ( is_wp_error( $att ) ) {
+			return $att->get_error_message();
+		}
+		update_post_meta( $att, self::ICON_META, (int) $sid );
+		return (int) $att;
 	}
 
 	/** Track settings from the page, kept in range: where it starts, what is cut from each end, volume, mute. */
@@ -1024,6 +1130,21 @@ class Songpress_Sessions {
 				$tid = self::add_track( $id, (string) ( $in['name'] ?? '' ) );
 				return array( 'ok' => true, 'track' => self::track_out( self::track( $tid ) ) );
 
+			case 'icons':
+				return array( 'ok' => true ) + self::icon_choices();
+
+			case 'track_icon':
+				$tr = self::track( absint( $in['track'] ?? 0 ) );
+				if ( ! $tr || (int) $tr->session_id !== $id ) {
+					return array( 'ok' => false, 'error' => __( 'That track is gone.', 'songpress' ) );
+				}
+				$att = self::upload_icon( $id );
+				if ( ! is_int( $att ) ) {
+					return array( 'ok' => false, 'error' => $att );
+				}
+				$wpdb->update( self::t( 'session_tracks' ), array( 'icon' => 'a:' . $att ), array( 'id' => (int) $tr->id ) );
+				return array( 'ok' => true, 'track' => self::track_out( self::track( (int) $tr->id ) ) );
+
 			case 'track_set':
 			case 'track_del':
 				$tr = self::track( absint( $in['track'] ?? 0 ) );
@@ -1059,6 +1180,13 @@ class Songpress_Sessions {
 				}
 				if ( isset( $in['pos'] ) && '' !== $in['pos'] ) {
 					$row['position'] = (int) $in['pos'];
+				}
+				if ( isset( $in['icon'] ) ) {
+					$icon = self::clean_icon( $in['icon'] );
+					if ( null === $icon ) {
+						return array( 'ok' => false, 'error' => __( 'That icon is not there any more. Pick another.', 'songpress' ) );
+					}
+					$row['icon'] = $icon;
 				}
 				if ( $row ) {
 					$wpdb->update( self::t( 'session_tracks' ), $row, array( 'id' => (int) $tr->id ) );
@@ -1337,6 +1465,17 @@ class Songpress_Sessions {
 				'volume' => __( 'Volume', 'songpress' ), 'pan' => __( 'Pan', 'songpress' ), 'master' => __( 'Master', 'songpress' ),
 				'track' => __( 'Track', 'songpress' ), 'addtrack' => __( 'Add a track', 'songpress' ), 'onetrack' => __( 'track', 'songpress' ), 'tracks' => __( 'tracks', 'songpress' ),
 				'notracks' => __( 'No tracks yet. Add one, arm it (R) and press record. Or just press record: a track is made for you.', 'songpress' ),
+				/* translators: %s: track name */
+				'iconfor' => __( 'Icon for %s', 'songpress' ), 'close' => __( 'Close', 'songpress' ),
+				'icbuiltin' => __( 'Built in', 'songpress' ), 'icuploaded' => __( 'Uploaded', 'songpress' ), 'icsongpress' => __( 'From SongPress', 'songpress' ),
+				'icauto' => __( 'Automatic', 'songpress' ), 'icpeople' => __( 'People', 'songpress' ), 'icbands' => __( 'Bands', 'songpress' ), 'icupload' => __( 'Upload a picture', 'songpress' ), 'icloading' => __( 'Loading…', 'songpress' ),
+				'icnoup' => __( 'No icons uploaded yet. Upload a picture above: it is kept in the Media Library for every session.', 'songpress' ),
+				'icnodb' => __( 'No profile photos yet. Add photos to people and bands, and they show up here.', 'songpress' ),
+				'iconup' => __( 'Uploading the icon…', 'songpress' ), 'iconsaved' => __( 'Icon saved.', 'songpress' ), 'icontoobig' => __( 'That picture is too big. Use one under 4 MB.', 'songpress' ),
+				'ic_vox' => __( 'Vocals', 'songpress' ), 'ic_choir' => __( 'Backing', 'songpress' ), 'ic_guitar' => __( 'Electric', 'songpress' ), 'ic_acoustic' => __( 'Acoustic', 'songpress' ),
+				'ic_bass' => __( 'Bass', 'songpress' ), 'ic_keys' => __( 'Keys', 'songpress' ), 'ic_synth' => __( 'Synth', 'songpress' ), 'ic_drums' => __( 'Drums', 'songpress' ),
+				'ic_perc' => __( 'Percussion', 'songpress' ), 'ic_strings' => __( 'Strings', 'songpress' ), 'ic_brass' => __( 'Brass', 'songpress' ), 'ic_sax' => __( 'Winds', 'songpress' ),
+				'ic_wave' => __( 'Audio', 'songpress' ), 'ic_loop' => __( 'Loop', 'songpress' ), 'ic_fx' => __( 'Effects', 'songpress' ), 'ic_head' => __( 'Monitor', 'songpress' ),
 				'trackname' => __( 'Track name', 'songpress' ), 'deltrack' => __( 'Delete the track', 'songpress' ),
 				/* translators: %s: track name */
 				'deltrackask' => __( 'Delete the track "%s" and its regions?', 'songpress' ),

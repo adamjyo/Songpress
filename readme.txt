@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.253
+Stable tag: 0.72.254
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.254 =
+* Session tracks have icons. Click the icon left of a track's name to pick one: 16 built-in icons (vocals, backing, electric, acoustic, bass, keys, synth, drums, percussion, strings, brass, winds, audio, loop, effects, monitor), a picture you upload, or a photo from a person or band profile. With no icon picked, one is chosen from the track's name.
+* Uploaded icons go into the Media Library and are offered again for every track in every session. Everyone in the session sees the same icons.
+* Database version 32 (adds the track icon).
 
 = 0.72.253 =
 * Sessions has a cleaner studio design. The transport puts play, stop, record and loop together with a large bar and time counter in the middle, your interface and delay on the left, and tempo, Tap, time signature, key, click, drums and count-in on the right. Track headers are simpler: name, R/M/S, input, volume and pan. Each region and its waveform take the track's color. The playhead turns red while recording.

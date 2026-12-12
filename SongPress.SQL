@@ -515,6 +515,7 @@ CREATE TABLE {prefix}songpress_session_tracks (
   session_id bigint(20) unsigned NOT NULL,
   name varchar(191) NOT NULL DEFAULT '',
   color varchar(9) NOT NULL DEFAULT '',
+  icon varchar(40) NOT NULL DEFAULT '',
   gain smallint(5) unsigned NOT NULL DEFAULT 100,
   pan smallint(6) NOT NULL DEFAULT 0,
   muted tinyint(1) unsigned NOT NULL DEFAULT 0,
