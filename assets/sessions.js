@@ -366,7 +366,7 @@
       (j.chat || []).forEach(function (m) { addChat(m); if (m.id > since) since = m.id; });
       if (!since && !log.children.length) log.appendChild(el('p', 'spl-empty spe-help', I.nochat));
       paintHere(j.here || []);
-      if (window.SPRec && j.takes) window.SPRec.takes(j.takes);
+      if (window.SPRec && window.SPRec.sync) window.SPRec.sync(j);
       if (!peopleEdit && JSON.stringify(j.people) !== JSON.stringify(people)) { people = j.people || []; paintPeople(); }
     }).catch(function () { pulling = false; });
   }
@@ -394,6 +394,28 @@
       }).catch(function () { wb.disabled = false; say(I.offline, true); });
     }, ta.value !== base ? 900 : 0);
   });
+
+  /* ---------- the side panel's tabs: lyrics, chat, the session; new messages counted on Chat while it is hidden ---------- */
+
+  var tabs = document.querySelectorAll('.spd-tab'), unread = $('spd-unread'), nUnread = 0, seen = false;
+  function showTab(k) {
+    Array.prototype.forEach.call(tabs, function (b) { var on = b.getAttribute('data-tab') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on ? 'true' : 'false'); });
+    Array.prototype.forEach.call(document.querySelectorAll('.spd-pane'), function (p) { var on = p.getAttribute('data-pane') === k; p.hidden = !on; p.classList.toggle('on', on); });
+    if (k === 'chat') { nUnread = 0; if (unread) unread.hidden = true; log.scrollTop = log.scrollHeight; }
+    if (k === 'lyrics') paint();
+    try { localStorage.setItem('sp_daw_tab', k); } catch (e) {}
+  }
+  Array.prototype.forEach.call(tabs, function (b) { b.addEventListener('click', function () { showTab(b.getAttribute('data-tab')); }); });
+  if (tabs.length && window.MutationObserver) {
+    new MutationObserver(function (ms) {
+      var chatPane = log.closest('.spd-pane');
+      if (!seen || !chatPane || !chatPane.hidden) return;
+      ms.forEach(function (m) { Array.prototype.forEach.call(m.addedNodes, function (n) { if (n.nodeType === 1 && !n.classList.contains('spl-empty')) nUnread++; }); });
+      if (unread && nUnread) { unread.textContent = String(nUnread); unread.hidden = false; }
+    }).observe(log, { childList: true });
+    setTimeout(function () { seen = true; }, 2500); // the history that loads first is not new
+    try { var t0 = localStorage.getItem('sp_daw_tab'); if (t0 && t0 !== 'lyrics' && document.querySelector('[data-tab="' + t0 + '"]')) showTab(t0); } catch (e) {}
+  }
 
   window.SPLive = { post: post, pullSoon: pullSoon, say: say };
 

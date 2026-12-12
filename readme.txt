@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.251
+Stable tag: 0.72.252
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,15 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.252 =
+* Sessions is now a recording studio (DAW) screen. A transport bar has play, stop, record, loop, click, count-in, a bar.beat and time counter, and the session's tempo, time signature and key (shared with everyone). Tracks are stacked as lanes on a bars-and-beats ruler, with a header for each one: name, arm (R), mute (M), solo (S), volume and pan, and a level meter. There is also a mixer with a strip for each track and a master fader.
+* Regions (takes) show their waveforms. Drag one to move it, including onto another track, and drag its edges to trim it. Moves snap to the beat or the bar; hold Alt to place freely. S splits a region at the playhead. Zoom with the slider or with + and -. Drag along the ruler to set a loop.
+* Each track picks its own input on your audio interface: In 1, In 2 and so on, or a stereo pair such as In 1+2. Arm several tracks and they all record at once, each from its own input (a stereo pair records a stereo take). Each person's choice is remembered on their own device. Recording uses one interface at a time.
+* Lyrics, chat (with a count of new messages) and the session's details and people are tabs on the side. On a phone, they sit under the tracks.
+* Tap tempo: press Tap (or T) and the whole screen becomes a tap pad. Tap in time with a mouse, trackpad or finger, and the tempo follows. Press any key when you're done.
+* Drum loop: press Drums (or D) for a one-bar beat grid with real recorded drums (kick, snare, side stick, hi-hat, open hat, ride, crash, tom, floor tom: GMRockKit from the Hydrogen drum machine, GPL), with harder hits on the beats and the open hat cut by the closed hat. Pick a pattern (Rock, Rock on the ride, Four on the floor, Half-time, Hip-hop, Ballad, Waltz, 6/8) or make your own. It plays with the tracks and while you record, everyone in the session hears the same loop, and it goes into a bounce.
+* Low latency: the browser's echo cancellation, noise suppression and auto gain stay off. The delay measurement now covers interfaces too (with a cable from an output to an input), and the screen suggests your interface's direct monitoring, so you hear yourself with no delay.
 
 = 0.72.251 =
 * Sessions: Make it a work. One button turns a session into a new work in the Works list: its title, lyrics (and a chord chart when the lyrics carry [chords]), the session's audio (a bounce, for example), the writing date, the notes, and the people in it as writers with their IPI and shares. The session stays, linked to the work. Once linked, the button updates that work instead: lyrics and audio are replaced, writers are replaced with the people in the session, and publishers and labels are kept. The chat says when it happened.

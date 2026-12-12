@@ -521,7 +521,7 @@ class Songpress_Sessions {
 			'id' => (int) $t->id, 'name' => (string) $t->name, 'who' => (string) $t->author, 'key' => Songpress_People::key_for( (string) $t->author ), 'url' => (string) $t->url,
 			'ms' => (int) $t->duration_ms, 'lag' => (int) $t->lag_ms, 'bpm' => (int) $t->bpm, 'at' => (string) $t->created_at, 'mine' => (int) $t->user_id && (int) $t->user_id === get_current_user_id(),
 			'rate' => (int) ( $t->rate ?? 0 ), 'off' => (int) ( $t->offset_ms ?? 0 ), 'tin' => (int) ( $t->trim_in_ms ?? 0 ), 'tout' => (int) ( $t->trim_out_ms ?? 0 ),
-			'gain' => isset( $t->gain ) ? (int) $t->gain : 100, 'mute' => ! empty( $t->muted ), 'mix' => ! empty( $t->is_mix ),
+			'gain' => isset( $t->gain ) ? (int) $t->gain : 100, 'mute' => ! empty( $t->muted ), 'mix' => ! empty( $t->is_mix ), 'track' => (int) ( $t->track_id ?? 0 ),
 		);
 	}
 
@@ -547,6 +547,65 @@ class Songpress_Sessions {
 		return $tid;
 	}
 
+	/* ---------- tracks ---------- */
+
+	const COLORS = array( '#7dffb3', '#7eb6ff', '#ff9900', '#c79bff', '#ff7eb6', '#ffe27e', '#7ef0ff', '#ff9f7e' );
+
+	/** The session's tracks, top to bottom. Takes from before there were tracks each get one, once. */
+	public static function tracks( $sid ) {
+		global $wpdb;
+		$loose = $wpdb->get_results( $wpdb->prepare( 'SELECT id, name, author, is_mix FROM ' . self::t( 'session_takes' ) . ' WHERE session_id = %d AND track_id = 0 ORDER BY id', $sid ) ); // phpcs:ignore WordPress.DB
+		foreach ( $loose as $tk ) {
+			$tr = self::add_track( $sid, $tk->is_mix ? __( 'Bounces', 'songpress' ) : ( '' !== (string) $tk->name ? $tk->name : $tk->author ), '', $tk->is_mix ? 1 : 0 );
+			$wpdb->update( self::t( 'session_takes' ), array( 'track_id' => $tr ), array( 'id' => (int) $tk->id ) );
+		}
+		return $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_tracks' ) . ' WHERE session_id = %d ORDER BY position, id', $sid ) ); // phpcs:ignore WordPress.DB
+	}
+
+	public static function track( $id ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_tracks' ) . ' WHERE id = %d', $id ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/** A new track at the bottom, in the next color. */
+	public static function add_track( $sid, $name, $color = '', $muted = 0 ) {
+		global $wpdb;
+		$n    = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'session_tracks' ) . ' WHERE session_id = %d', $sid ) ); // phpcs:ignore WordPress.DB
+		$pos  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MAX(position) FROM ' . self::t( 'session_tracks' ) . ' WHERE session_id = %d', $sid ) ); // phpcs:ignore WordPress.DB
+		$name = trim( sanitize_text_field( (string) $name ) );
+		$wpdb->insert(
+			self::t( 'session_tracks' ),
+			array(
+				'session_id' => (int) $sid, 'name' => mb_substr( '' !== $name ? $name : sprintf( /* translators: %d: a number */ __( 'Track %d', 'songpress' ), $n + 1 ), 0, 190 ),
+				'color' => preg_match( '/^#[0-9a-f]{6}$/i', (string) $color ) ? $color : self::COLORS[ $n % count( self::COLORS ) ],
+				'gain' => 100, 'pan' => 0, 'muted' => $muted ? 1 : 0, 'position' => $n ? $pos + 1 : 0, 'user_id' => get_current_user_id(), 'created_at' => current_time( 'mysql' ),
+			)
+		);
+		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * The session's drum loop, kept tidy: on or off, its volume, and a row of steps (1 = hit) for each drum (kick,
+	 * snare, side stick, hi-hat, open hat, ride, crash, tom, floor tom), up to 32 steps of sixteenth notes.
+	 * Anything else is dropped.
+	 */
+	public static function clean_drums( $json ) {
+		$d = json_decode( (string) $json, true );
+		if ( ! is_array( $d ) ) {
+			return '';
+		}
+		$out = array( 'on' => empty( $d['on'] ) ? 0 : 1, 'vol' => max( 0, min( 150, (int) ( $d['vol'] ?? 80 ) ) ) );
+		foreach ( array( 'k', 's', 'x', 'h', 'o', 'r', 'c', 't', 'f' ) as $v ) {
+			$out[ $v ] = substr( preg_replace( '/[^01]/', '', (string) ( $d[ $v ] ?? '' ) ), 0, 32 );
+		}
+		return wp_json_encode( $out );
+	}
+
+	public static function track_out( $t ) {
+		$t = (object) $t;
+		return array( 'id' => (int) $t->id, 'name' => (string) $t->name, 'color' => (string) $t->color, 'gain' => (int) $t->gain, 'pan' => (int) $t->pan, 'mute' => ! empty( $t->muted ), 'pos' => (int) $t->position );
+	}
+
 	/** Track settings from the page, kept in range: where it starts, what is cut from each end, volume, mute. */
 	public static function track_fields( array $in ) {
 		$row = array();
@@ -562,6 +621,9 @@ class Songpress_Sessions {
 		if ( isset( $in['mute'] ) && '' !== $in['mute'] ) {
 			$row['muted'] = $in['mute'] && 'false' !== $in['mute'] ? 1 : 0;
 		}
+		if ( isset( $in['track'] ) && absint( $in['track'] ) ) {
+			$row['track_id'] = absint( $in['track'] );
+		}
 		if ( isset( $in['rate'] ) && in_array( (int) $in['rate'], array( 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000 ), true ) ) {
 			$row['rate'] = (int) $in['rate'];
 		}
@@ -571,7 +633,8 @@ class Songpress_Sessions {
 	/** A take goes with its file in the Media Library. */
 	private static function drop_take( $t ) {
 		global $wpdb;
-		if ( (int) $t->attachment_id && function_exists( 'wp_delete_attachment' ) ) {
+		$shared = (int) $t->attachment_id ? (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'session_takes' ) . ' WHERE attachment_id = %d AND id <> %d', $t->attachment_id, $t->id ) ) : 0; // phpcs:ignore WordPress.DB
+		if ( (int) $t->attachment_id && ! $shared && function_exists( 'wp_delete_attachment' ) ) { // a split region shares its file: the file goes with the last piece
 			wp_delete_attachment( (int) $t->attachment_id, true );
 		}
 		$wpdb->delete( self::t( 'session_takes' ), array( 'id' => (int) $t->id ) );
@@ -760,6 +823,7 @@ class Songpress_Sessions {
 			foreach ( self::takes( $id ) as $tk ) {
 				self::drop_take( $tk );
 			}
+			$wpdb->delete( self::t( 'session_tracks' ), array( 'session_id' => $id ) );
 		}
 		self::go( array( 's_ok' => __( 'Session deleted.', 'songpress' ) ) );
 	}
@@ -821,6 +885,14 @@ class Songpress_Sessions {
 				$row  = array();
 				if ( 'notes' === $name ) {
 					$row['notes'] = self::clean_text( $val );
+				} elseif ( 'tempo' === $name ) {
+					$row['tempo'] = max( 30, min( 300, (int) $val ) );
+				} elseif ( 'meter' === $name && preg_match( '/^(\d{1,2})\/(2|4|8|16)$/', trim( $val ), $mm ) && (int) $mm[1] >= 1 ) {
+					$row['meter'] = trim( $val );
+				} elseif ( 'musical_key' === $name ) {
+					$row['musical_key'] = mb_substr( sanitize_text_field( $val ), 0, 12 );
+				} elseif ( 'drums' === $name ) {
+					$row['drums'] = self::clean_drums( $val );
 				} elseif ( $full && in_array( $name, array( 'title', 'location' ), true ) ) {
 					$row[ $name ] = sanitize_text_field( $val );
 				} elseif ( $full && 'session_date' === $name && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $val ) ) {
@@ -888,7 +960,19 @@ class Songpress_Sessions {
 					return array( 'ok' => false, 'error' => $up );
 				}
 				$mix  = ! empty( $in['mix'] );
-				$more = array_intersect_key( $in, array( 'off' => 1, 'rate' => 1 ) ) + ( $mix ? array( 'mute' => 1 ) : array() );
+				$tr   = self::track( absint( $in['track'] ?? 0 ) );
+				if ( $mix ) {
+					$bounce = __( 'Bounces', 'songpress' );
+					foreach ( self::tracks( $id ) as $x ) {
+						if ( $bounce === $x->name ) {
+							$tr = $x;
+						}
+					}
+					$tr = $tr && $bounce === $tr->name ? $tr : self::track( self::add_track( $id, $bounce, '#e9eaec', 1 ) );
+				} elseif ( ! $tr || (int) $tr->session_id !== $id ) {
+					$tr = self::track( self::add_track( $id, '' !== $name ? $name : self::me_name() ) );
+				}
+				$more = array( 'track' => (int) $tr->id ) + array_intersect_key( $in, array( 'off' => 1, 'rate' => 1 ) );
 				$tid  = self::add_take( $id, $up[0], $up[1], $name, $in['ms'] ?? 0, $in['lag'] ?? 0, $in['bpm'] ?? 0, $more );
 				$out  = array( 'ok' => true, 'take' => self::take_out( self::take( $tid ) ) );
 				if ( $mix ) {
@@ -908,10 +992,78 @@ class Songpress_Sessions {
 				}
 				$row = self::track_fields( $in );
 				unset( $row['rate'] );
+				if ( isset( $row['track_id'] ) && ( ! ( $to = self::track( $row['track_id'] ) ) || (int) $to->session_id !== $id ) ) {
+					unset( $row['track_id'] );
+				}
 				if ( $row ) {
 					$wpdb->update( self::t( 'session_takes' ), $row, array( 'id' => (int) $tk->id ) );
 				}
 				return array( 'ok' => true, 'take' => self::take_out( self::take( (int) $tk->id ) ) );
+
+			case 'take_split': // one region becomes two at a point on the timeline, both playing the same file
+				$tk = self::take( absint( $in['take'] ?? 0 ) );
+				if ( ! $tk || (int) $tk->session_id !== $id ) {
+					return array( 'ok' => false, 'error' => __( 'That take is gone.', 'songpress' ) );
+				}
+				$at  = (int) ( $in['at'] ?? 0 ) - (int) $tk->offset_ms; // ms into the region
+				$len = (int) $tk->duration_ms - (int) $tk->trim_in_ms - (int) $tk->trim_out_ms;
+				if ( $at < 50 || $at > $len - 50 ) {
+					return array( 'ok' => false, 'error' => __( 'Put the playhead inside the region to split it.', 'songpress' ) );
+				}
+				$copy = (array) $tk;
+				unset( $copy['id'] );
+				$copy['trim_in_ms'] = (int) $tk->trim_in_ms + $at;
+				$copy['offset_ms']  = (int) $tk->offset_ms + $at;
+				$copy['created_at'] = $now;
+				$wpdb->insert( self::t( 'session_takes' ), $copy );
+				$nid = (int) $wpdb->insert_id;
+				$wpdb->update( self::t( 'session_takes' ), array( 'trim_out_ms' => (int) $tk->trim_out_ms + ( $len - $at ) ), array( 'id' => (int) $tk->id ) );
+				return array( 'ok' => true, 'takes' => array( self::take_out( self::take( (int) $tk->id ) ), self::take_out( self::take( $nid ) ) ) );
+
+			case 'track_add':
+				$tid = self::add_track( $id, (string) ( $in['name'] ?? '' ) );
+				return array( 'ok' => true, 'track' => self::track_out( self::track( $tid ) ) );
+
+			case 'track_set':
+			case 'track_del':
+				$tr = self::track( absint( $in['track'] ?? 0 ) );
+				if ( ! $tr || (int) $tr->session_id !== $id ) {
+					return array( 'ok' => false, 'error' => __( 'That track is gone.', 'songpress' ) );
+				}
+				if ( 'track_del' === $op ) {
+					$mine = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'session_takes' ) . ' WHERE track_id = %d AND user_id <> %d', $tr->id, get_current_user_id() ) ); // phpcs:ignore WordPress.DB
+					if ( ! $full && $mine ) {
+						return array( 'ok' => false, 'error' => __( 'This track has someone else\'s takes on it. Only the person who started the session, or a Manager, can delete it.', 'songpress' ) );
+					}
+					foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_takes' ) . ' WHERE track_id = %d', $tr->id ) ) as $tk ) { // phpcs:ignore WordPress.DB
+						self::drop_take( $tk );
+					}
+					$wpdb->delete( self::t( 'session_tracks' ), array( 'id' => (int) $tr->id ) );
+					return array( 'ok' => true );
+				}
+				$row = array();
+				if ( isset( $in['name'] ) && '' !== trim( sanitize_text_field( (string) $in['name'] ) ) ) {
+					$row['name'] = mb_substr( trim( sanitize_text_field( (string) $in['name'] ) ), 0, 190 );
+				}
+				if ( isset( $in['color'] ) && preg_match( '/^#[0-9a-f]{6}$/i', (string) $in['color'] ) ) {
+					$row['color'] = (string) $in['color'];
+				}
+				if ( isset( $in['gain'] ) && '' !== $in['gain'] ) {
+					$row['gain'] = max( 0, min( 200, (int) $in['gain'] ) );
+				}
+				if ( isset( $in['pan'] ) && '' !== $in['pan'] ) {
+					$row['pan'] = max( -100, min( 100, (int) $in['pan'] ) );
+				}
+				if ( isset( $in['mute'] ) && '' !== $in['mute'] ) {
+					$row['muted'] = $in['mute'] && 'false' !== $in['mute'] ? 1 : 0;
+				}
+				if ( isset( $in['pos'] ) && '' !== $in['pos'] ) {
+					$row['position'] = (int) $in['pos'];
+				}
+				if ( $row ) {
+					$wpdb->update( self::t( 'session_tracks' ), $row, array( 'id' => (int) $tr->id ) );
+				}
+				return array( 'ok' => true, 'track' => self::track_out( self::track( (int) $tr->id ) ) );
 
 			case 'take_name':
 			case 'take_del':
@@ -973,10 +1125,13 @@ class Songpress_Sessions {
 			'fields' => array(
 				'title' => (string) $s->title, 'notes' => (string) $s->notes, 'location' => (string) $s->location, 'session_date' => (string) $s->session_date,
 				'session_time' => (string) $s->session_time, 'audio_url' => (string) $s->audio_url, 'serial' => self::serial_of( $s ),
+				'tempo' => (string) (int) ( $s->tempo ?? 120 ), 'meter' => (string) ( $s->meter ?? '4/4' ), 'musical_key' => (string) ( $s->musical_key ?? '' ),
+				'drums' => (string) ( $s->drums ?? '' ),
 			),
 			'chat'   => array_map( array( __CLASS__, 'chat_out' ), $chat ),
 			'here'   => self::here_from( $here, $t, $uid ),
 			'people' => self::people_out( $id ),
+			'tracks' => array_map( array( __CLASS__, 'track_out' ), self::tracks( $id ) ),
 			'takes'  => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ),
 		);
 		if ( absint( $in['rev'] ?? 0 ) !== (int) $s->lyrics_rev ) {
@@ -1087,56 +1242,70 @@ class Songpress_Sessions {
 		return $out;
 	}
 
-	/** The recorder: input and channel, level, click, count-in, the headphone delay, record, and the takes. */
-	private static function recorder() {
-		$o  = '<section class="spr" id="spr" aria-labelledby="spr-h">';
-		$o .= '<div class="spr-head"><h3 id="spr-h">' . esc_html__( 'Record', 'songpress' ) . '</h3><span class="spr-time" id="spr-time" aria-live="off">0:00</span></div>';
-		$o .= '<div class="spr-row">';
-		$o .= '<label class="spr-f grow"><span>' . esc_html__( 'Input', 'songpress' ) . '</span><select id="spr-in"><option value="">' . esc_html__( 'Default microphone', 'songpress' ) . '</option></select></label>';
-		$o .= '<label class="spr-f" id="spr-chwrap" hidden><span>' . esc_html__( 'Channel', 'songpress' ) . '</span><select id="spr-ch"><option value="0">1</option></select></label>';
-		$o .= '<button type="button" class="spe-btn spr-on" id="spr-on">' . esc_html__( 'Turn on input', 'songpress' ) . '</button>';
+	/** One icon button for the transport. */
+	private static function tb( $id, $glyph, $label, $cls = '' ) {
+		return '<button type="button" class="spd-tb ' . esc_attr( $cls ) . '" id="' . esc_attr( $id ) . '" title="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '">' . $glyph . '</button>';
+	}
+
+	/** The transport bar: play, stop, record, loop, the counter, tempo, time signature, key, click, count-in, the interface, and the delay. */
+	private static function transport( $s ) {
+		$o  = '<div class="spd-trans">';
+		$o .= '<div class="spd-tgroup">' . self::tb( 'spd-home', '&#9198;', __( 'Back to the start (Home)', 'songpress' ) ) . self::tb( 'spd-stop', '&#9632;', __( 'Stop', 'songpress' ) ) . self::tb( 'spd-play', '&#9654;', __( 'Play (Space)', 'songpress' ), 'play' ) . self::tb( 'spd-rec', '&#9679;', __( 'Record on the armed tracks (R)', 'songpress' ), 'rec' ) . self::tb( 'spd-loop', '&#10227;', __( 'Loop (L). Drag along the ruler to set it.', 'songpress' ) ) . '</div>';
+		$o .= '<div class="spd-lcd" aria-live="off"><b id="spd-bb">1.1.1</b><small>' . esc_html__( 'Bar', 'songpress' ) . '</small><b id="spd-t">0:00.0</b><small>' . esc_html__( 'Time', 'songpress' ) . '</small></div>';
+		$o .= '<div class="spd-tgroup">';
+		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Tempo (everyone)', 'songpress' ) . '">&#9833; <input type="number" id="spd-tempo" data-f="tempo" min="30" max="300" inputmode="numeric" value="' . (int) ( $s->tempo ? $s->tempo : 120 ) . '" aria-label="' . esc_attr__( 'Tempo', 'songpress' ) . '"></label>';
+		$o .= '<button type="button" class="spd-pill spd-tap" id="spd-tap" title="' . esc_attr__( 'Tap tempo (T): the whole screen becomes a tap pad. Tap in time; press any key when done.', 'songpress' ) . '">' . esc_html__( 'Tap', 'songpress' ) . '</button>';
+		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Time signature (everyone)', 'songpress' ) . '"><select id="spd-meter" data-f="meter" aria-label="' . esc_attr__( 'Time signature', 'songpress' ) . '">';
+		$m  = (string) ( $s->meter ? $s->meter : '4/4' );
+		foreach ( array_unique( array( '4/4', '3/4', '2/4', '6/8', '5/4', '7/8', '12/8', $m ) ) as $v ) {
+			$o .= '<option' . selected( $m, $v, false ) . '>' . esc_html( $v ) . '</option>';
+		}
+		$o .= '</select></label>';
+		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Key (everyone)', 'songpress' ) . '"><input id="spd-key" data-f="musical_key" maxlength="12" size="5" placeholder="' . esc_attr__( 'Key', 'songpress' ) . '" value="' . esc_attr( (string) $s->musical_key ) . '" aria-label="' . esc_attr__( 'Key', 'songpress' ) . '"></label>';
+		$o .= self::tb( 'spd-click', '&#119135;', __( 'Click (C)', 'songpress' ) );
+		$o .= '<button type="button" class="spd-pill spd-drumbtn" id="spd-drums" aria-expanded="false" aria-controls="spd-drumpad" title="' . esc_attr__( 'Drum loop (D): a beat to play along to, shared with everyone', 'songpress' ) . '">' . esc_html__( 'Drums', 'songpress' ) . '</button>';
+		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Count-in before recording', 'songpress' ) . '"><select id="spd-count" aria-label="' . esc_attr__( 'Count-in', 'songpress' ) . '"><option value="0">' . esc_html__( 'No count-in', 'songpress' ) . '</option><option value="1" selected>' . esc_html__( 'Count 1 bar', 'songpress' ) . '</option><option value="2">' . esc_html__( 'Count 2 bars', 'songpress' ) . '</option></select></label>';
+		$o .= '</div><span class="spd-grow"></span>';
+		$o .= '<div class="spd-tgroup spd-io">';
+		$o .= '<label class="spd-pill spd-dev" title="' . esc_attr__( 'Your audio interface or mic. Each track picks its input on it.', 'songpress' ) . '"><span>' . esc_html__( 'Interface', 'songpress' ) . '</span><select id="spr-in"><option value="">' . esc_html__( 'Default microphone', 'songpress' ) . '</option></select></label>';
+		$o .= '<button type="button" class="spd-pill spd-on" id="spr-on">' . esc_html__( 'Turn on input', 'songpress' ) . '</button>';
+		$o .= '<span class="spd-inmeter" aria-hidden="true"><i id="spr-lvl"></i><b id="spr-clip" hidden>' . esc_html__( 'CLIP', 'songpress' ) . '</b></span>';
+		$o .= '<button type="button" class="spd-pill spd-lat" id="spr-measure" aria-expanded="false" aria-controls="spr-cal" title="' . esc_attr__( 'Delay: how late your headphones and input are. Takes are moved by this much.', 'songpress' ) . '">&#127911; <b id="spr-lag">0 ms</b></button>';
 		$o .= '</div>';
-		$o .= '<div class="spr-meter" aria-hidden="true"><i id="spr-lvl"></i><b id="spr-clip" hidden>' . esc_html__( 'CLIP', 'songpress' ) . '</b></div>';
-		$o .= '<div class="spr-row">';
-		$o .= '<label class="spr-f"><span>' . esc_html__( 'Tempo', 'songpress' ) . '</span><input type="number" id="spr-bpm" min="30" max="300" value="90" inputmode="numeric"></label>';
-		$o .= '<label class="spr-f"><span>' . esc_html__( 'Count-in', 'songpress' ) . '</span><select id="spr-count"><option value="0">' . esc_html__( 'None', 'songpress' ) . '</option><option value="1" selected>' . esc_html__( '1 bar', 'songpress' ) . '</option><option value="2">' . esc_html__( '2 bars', 'songpress' ) . '</option></select></label>';
-		$o .= '<label class="spl-quiet spr-clickl"><input type="checkbox" id="spr-click"> ' . esc_html__( 'Click while recording', 'songpress' ) . '</label>';
-		$o .= '<span class="spr-lagl">' . esc_html__( 'Headphone delay', 'songpress' ) . ' <b id="spr-lag">0 ms</b> <button type="button" class="spe-btn spl-quietbtn" id="spr-measure" aria-expanded="false" aria-controls="spr-cal">' . esc_html__( 'Measure', 'songpress' ) . '</button></span>';
-		$o .= '</div>';
-		$o .= '<div class="spr-cal" id="spr-cal" hidden><p>' . esc_html__( 'AirPods and other Bluetooth headphones play a little late, so a take would land behind the beat. Measure it once for each pair of headphones and input; every take is then moved to line up with the click.', 'songpress' ) . '</p>';
-		$o .= '<p>' . esc_html__( 'Put the headphones on, or hold one AirPod right next to the mic, then press Start. You will hear 8 clicks. If the mic cannot hear them, tap the mic or say "ta" in time with each click.', 'songpress' ) . '</p>';
+		$o .= '<div class="spd-cal" id="spr-cal" hidden>';
+		$o .= '<p><b>' . esc_html__( 'Line up your takes', 'songpress' ) . '</b></p>';
+		$o .= '<p>' . esc_html__( 'Your interface, your headphones (AirPods and other Bluetooth headphones most of all) and the browser each add a little delay, so a take would land behind the beat. Measure it once for each interface and pair of headphones; every take is then moved to line up with the click.', 'songpress' ) . '</p>';
+		$o .= '<p>' . esc_html__( 'With an interface: run a cable from an output to the input of the first armed track (or hold the headphones to the mic), then press Start. You will hear 8 clicks. With AirPods, hold one right next to the mic. If the mic cannot hear them, tap the mic or say "ta" with each click.', 'songpress' ) . '</p>';
 		$o .= '<p><button type="button" class="spe-save" id="spr-calgo">' . esc_html__( 'Start', 'songpress' ) . '</button> <span id="spr-calread" role="status"></span></p>';
-		$o .= '<label class="spr-f"><span>' . esc_html__( 'Or type it (ms)', 'songpress' ) . '</span><input type="number" id="spr-lagms" min="0" max="2000" inputmode="numeric" placeholder="' . esc_attr__( 'auto', 'songpress' ) . '"></label></div>';
-		$o .= '<div class="spr-row spr-gorow"><button type="button" class="spr-go" id="spr-go">' . esc_html__( 'Record', 'songpress' ) . '</button><input id="spr-name" class="grow" placeholder="' . esc_attr__( 'Name the next take (optional)', 'songpress' ) . '" aria-label="' . esc_attr__( 'Take name', 'songpress' ) . '" maxlength="190"></div>';
-		$o .= '<p class="spr-say" id="spr-say" role="status" aria-live="polite"></p>';
-		$o .= '<h4 class="spr-th">' . esc_html__( 'Tracks', 'songpress' ) . '</h4>';
-		$o .= '<div class="spr-trans"><button type="button" class="spe-btn spr-home" id="spr-home" title="' . esc_attr__( 'Back to the start', 'songpress' ) . '" aria-label="' . esc_attr__( 'Back to the start', 'songpress' ) . '">&#9198;</button><button type="button" class="spe-btn spr-play" id="spr-play">' . esc_html__( 'Play', 'songpress' ) . '</button><span class="spr-head" id="spr-head">0:00</span>';
-		$o .= '<label class="spl-quiet spr-dubl"><input type="checkbox" id="spr-dub" checked> ' . esc_html__( 'Play the tracks while recording', 'songpress' ) . '</label>';
-		$o .= '<button type="button" class="spe-btn spr-bounce" id="spr-bounce">' . esc_html__( 'Bounce to one MP3', 'songpress' ) . '</button></div>';
-		$o .= '<div class="spr-tl" id="spr-tl" hidden><div class="spr-ruler" id="spr-ruler" aria-hidden="true"></div><div class="spr-lanes" id="spr-lanes"><i class="spr-ph" id="spr-ph"></i></div></div>';
-		$o .= '<p class="spe-help spr-tlhelp">' . esc_html__( 'Recording starts where the playhead is. Tap the timeline to move it. Drag a track to slide it, or drag its ends to trim. M mutes a track for everyone; S plays only the soloed tracks, just for you.', 'songpress' ) . '</p>';
-		$o .= '<div class="spr-takes" id="spr-takes"></div>';
-		return $o . '</section>';
+		$o .= '<label class="spr-f"><span>' . esc_html__( 'Or type it (ms)', 'songpress' ) . '</span><input type="number" id="spr-lagms" min="0" max="2000" inputmode="numeric" placeholder="' . esc_attr__( 'auto', 'songpress' ) . '"></label>';
+		$o .= '<p class="spe-help">' . esc_html__( 'To hear yourself with no delay while recording, turn on your interface\'s direct (zero-latency) monitoring. The browser never plays your input back, so there is no second, late copy in your headphones.', 'songpress' ) . '</p>';
+		$o .= '</div>';
+		return $o . '</div>';
 	}
 
 	/** What the recorder needs to know. */
 	private static function recorder_cfg( $id ) {
-		$max = function_exists( 'wp_max_upload_size' ) ? (int) wp_max_upload_size() : 0;
+		$max    = function_exists( 'wp_max_upload_size' ) ? (int) wp_max_upload_size() : 0;
+		$tracks = array_map( array( __CLASS__, 'track_out' ), self::tracks( $id ) ); // first: it gives loose takes a track
 		return array(
 			'max'     => $max,
 			'maxtext' => $max ? size_format( $max ) : '',
 			'maxmin'  => self::MAX_TAKE_MIN,
 			'kbps'    => 192,
+			'kit'     => SONGPRESS_URL . 'assets/drums/',
+			'tracks'  => $tracks,
 			'takes'   => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ),
 			'i'       => array(
-				'record' => __( 'Record', 'songpress' ), 'stop' => __( 'Stop', 'songpress' ), 'working' => __( 'Saving…', 'songpress' ), 'input' => __( 'Input', 'songpress' ), 'channel' => __( 'Input', 'songpress' ),
-				'defmic' => __( 'Default microphone', 'songpress' ), 'inputon' => __( 'Input on', 'songpress' ),
+				'input' => __( 'Input', 'songpress' ), 'defmic' => __( 'Default microphone', 'songpress' ), 'inputon' => __( 'Input on', 'songpress' ),
+				'inshort' => __( 'In', 'songpress' ), 'stereo' => __( '(stereo)', 'songpress' ), 'trackin' => __( 'Input for this track', 'songpress' ),
 				'nomic' => __( 'This browser cannot record. Use Chrome, Edge, Firefox or Safari on a computer or phone.', 'songpress' ),
 				'denied' => __( 'The microphone is blocked. Allow it for this site in the browser (the icon by the address), then try again.', 'songpress' ),
-				'ready' => __( 'Input on. Watch the level while you play: keep it out of the red.', 'songpress' ),
-				'btwarn' => __( 'These look like wireless headphones (AirPods or Bluetooth). Press Measure once so your takes land on the beat.', 'songpress' ),
-				'guessed' => __( 'A guess from the browser. Press Measure for the real delay.', 'songpress' ), 'measured' => __( 'Measured on this device', 'songpress' ),
-				'listening' => __( 'Listening…', 'songpress' ), 'calok' => __( '%s ms. Takes from now on are moved by that much.', 'songpress' ),
+				'ready' => __( 'Input on. Keep the levels out of the red. To hear yourself with no delay, use your interface\'s direct monitoring.', 'songpress' ),
+				'btwarn' => __( 'These look like wireless headphones (AirPods or Bluetooth). Press the delay button once so your takes land on the beat.', 'songpress' ),
+				'guessed' => __( 'A guess from the browser. Press to measure the real delay.', 'songpress' ), 'measured' => __( 'Measured on this device', 'songpress' ),
+				'listening' => __( 'Listening…', 'songpress' ),
+				/* translators: %s: milliseconds */
+				'calok' => __( '%s ms. Takes from now on are moved by that much.', 'songpress' ),
 				'calfail' => __( 'The mic did not hear the clicks clearly. Hold the headphone closer to the mic, or tap along, and try again.', 'songpress' ),
 				'counting' => __( 'Count-in…', 'songpress' ), 'recording' => __( 'Recording. Press Stop (or R) when done.', 'songpress' ), 'tooshort' => __( 'That take was too short to keep.', 'songpress' ),
 				'encoding' => __( 'Making the MP3…', 'songpress' ), 'encfail' => __( 'Could not make the MP3. Reload the page and try again.', 'songpress' ), 'uploading' => __( 'Saving the take…', 'songpress' ),
@@ -1144,23 +1313,34 @@ class Songpress_Sessions {
 				/* translators: %s: a size like 8 MB */
 				'toobig' => __( 'This take is bigger than the site allows (%s). Download it, or record a shorter take.', 'songpress' ),
 				/* translators: %s: take name */
-				'saved' => __( 'Saved "%s" to the session.', 'songpress' ), 'retry' => __( 'Try saving again', 'songpress' ), 'download' => __( 'Download the take', 'songpress' ),
-				'notakes' => __( 'No takes yet.', 'songpress' ), 'takename' => __( 'Take name', 'songpress' ), 'del' => __( 'Delete', 'songpress' ),
-				/* translators: %s: take name */
-				'delask' => __( 'Delete "%s"? It is removed from the Media Library too.', 'songpress' ),
+				'saved' => __( 'Saved "%s" to the session.', 'songpress' ), 'retry' => __( 'Try saving again', 'songpress' ), 'download' => __( 'Download', 'songpress' ),
+				'takename' => __( 'Region name', 'songpress' ), 'take' => __( 'Take', 'songpress' ), 'recshort' => __( 'Recording…', 'songpress' ),
+				/* translators: %s: region name */
+				'delask' => __( 'Delete "%s"? When no other region uses its recording, the file is removed from the Media Library too.', 'songpress' ),
 				/* translators: %s: milliseconds */
 				'lagged' => __( 'moved %s ms', 'songpress' ),
-				'play' => __( 'Play', 'songpress' ), 'pause' => __( 'Stop', 'songpress' ), 'mute' => __( 'Mute for everyone', 'songpress' ), 'solo' => __( 'Solo (just for you)', 'songpress' ), 'volume' => __( 'Volume', 'songpress' ),
+				'mute' => __( 'Mute for everyone', 'songpress' ), 'solo' => __( 'Solo (just for you)', 'songpress' ), 'arm' => __( 'Arm for recording (just for you)', 'songpress' ),
+				'volume' => __( 'Volume', 'songpress' ), 'pan' => __( 'Pan', 'songpress' ), 'master' => __( 'Master', 'songpress' ),
+				'track' => __( 'Track', 'songpress' ), 'addtrack' => __( 'Add a track', 'songpress' ), 'onetrack' => __( 'track', 'songpress' ), 'tracks' => __( 'tracks', 'songpress' ),
+				'notracks' => __( 'No tracks yet. Add one, arm it (R) and press record. Or just press record: a track is made for you.', 'songpress' ),
+				'trackname' => __( 'Track name', 'songpress' ), 'deltrack' => __( 'Delete the track', 'songpress' ),
+				/* translators: %s: track name */
+				'deltrackask' => __( 'Delete the track "%s" and its regions?', 'songpress' ),
+				'nosplit' => __( 'Put the playhead over a region to split it (S).', 'songpress' ),
 				'nothing' => __( 'No tracks to play. Unmute one, or record a take.', 'songpress' ), 'loadfail' => __( 'A track could not be loaded. Reload the page and try again.', 'songpress' ),
-				'mixing' => __( 'Mixing the tracks…', 'songpress' ), 'mix' => __( 'Mix', 'songpress' ),
+				'mixing' => __( 'Mixing the tracks…', 'songpress' ),
+				'drums' => __( 'Drums', 'songpress' ), 'drumson' => __( 'Play the drum loop', 'songpress' ), 'pattern' => __( 'Pattern', 'songpress' ), 'custom' => __( 'Your own', 'songpress' ),
+				'kick' => __( 'Kick', 'songpress' ), 'snare' => __( 'Snare', 'songpress' ), 'hat' => __( 'Hi-hat', 'songpress' ), 'open' => __( 'Open hat', 'songpress' ), 'stick' => __( 'Side stick', 'songpress' ), 'ride' => __( 'Ride', 'songpress' ), 'crash' => __( 'Crash', 'songpress' ), 'tom' => __( 'Tom', 'songpress' ), 'floor' => __( 'Floor tom', 'songpress' ), 'clear' => __( 'Clear', 'songpress' ),
+				'drumhelp' => __( 'Tap the squares to make your own beat. It plays with the tracks and while you record, everyone in the session hears the same loop, and it goes into a bounce.', 'songpress' ),
+				'p_rock' => __( 'Rock', 'songpress' ), 'p_four' => __( 'Four on the floor', 'songpress' ), 'p_half' => __( 'Half-time', 'songpress' ), 'p_hip' => __( 'Hip-hop', 'songpress' ), 'p_ballad' => __( 'Ballad', 'songpress' ), 'p_ride' => __( 'Rock on the ride', 'songpress' ), 'p_waltz' => __( 'Waltz (3/4)', 'songpress' ), 'p_six' => __( '6/8', 'songpress' ),
+				/* translators: %d: beats per minute */
+				'tapnow' => __( 'Tap anywhere, in time', 'songpress' ), 'tapend' => __( 'Press any key when done', 'songpress' ),
 				/* translators: %d: a number */
 				'mixname' => __( 'Mix %d', 'songpress' ),
 				/* translators: %s: mix name */
 				'bounced' => __( 'Bounced "%s". It is now the session\'s audio, and goes with it into the work.', 'songpress' ),
 				/* translators: %s: mix name */
-				'bouncedme' => __( 'Bounced "%s". It is in the tracks, muted. The person who started the session can make it the session\'s audio.', 'songpress' ),
-				/* translators: %s: a time like 1:05 */
-				'starts' => __( 'starts at %s', 'songpress' ),
+				'bouncedme' => __( 'Bounced "%s". It is on the Bounces track, muted. The person who started the session can make it the session\'s audio.', 'songpress' ),
 			),
 		);
 	}
@@ -1172,44 +1352,60 @@ class Songpress_Sessions {
 		}
 		$full = self::full_access( $s );
 		$ro   = $full ? '' : ' readonly';
-		$o    = '<div class="spe-top spl-top">' . Songpress_Screens::back( self::url(), __( 'Sessions', 'songpress' ) );
-		$o   .= '<input id="spl-title" class="spl-title" value="' . esc_attr( $s->title ) . '" placeholder="' . esc_attr__( 'Untitled session', 'songpress' ) . '" aria-label="' . esc_attr__( 'Session name', 'songpress' ) . '"' . $ro . '>';
-		$o   .= '<span id="spl-state" class="spl-state" role="status" aria-live="polite"></span>';
-		if ( self::can_make_work( $s ) ) {
-			$ser = self::serial_of( $s );
-			$o  .= '<button type="button" class="spe-save spl-work" id="spl-work" data-serial="' . esc_attr( $ser ) . '">' . esc_html( '' !== $ser ? sprintf( /* translators: %s: serial number */ __( 'Update work %s', 'songpress' ), $ser ) : __( 'Make it a work', 'songpress' ) ) . '</button>';
-		}
-		if ( Songpress_Caps::can( 'edit_any' ) ) {
-			$o .= Songpress_Money::form_open( 'songpress_session_delete', 'spl-del' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spe-btn" type="submit" onclick="return confirm(\'' . esc_js( __( 'Delete this session and its chat? This cannot be undone.', 'songpress' ) ) . '\')">' . esc_html__( 'Delete', 'songpress' ) . '</button></form>';
-		}
-		$o .= '</div>';
-
-		$f   = function ( $label, $html, $cls = '' ) {
+		$f    = function ( $label, $html, $cls = '' ) {
 			return '<label class="spe-field ' . esc_attr( $cls ) . '"><span>' . esc_html( $label ) . '</span>' . $html . '</label>';
 		};
-		$o  .= '<div class="spl" id="spl">';
-		$o  .= '<section class="spl-main">';
-		$o  .= '<div class="spl-meta">';
-		$o  .= $f( __( 'Date', 'songpress' ), '<input type="date" data-f="session_date" value="' . esc_attr( $s->session_date ) . '"' . $ro . '>' );
-		$o  .= $f( __( 'Time', 'songpress' ), '<input type="time" data-f="session_time" value="' . esc_attr( $s->session_time ) . '"' . $ro . '>' );
-		$o  .= $f( __( 'Where', 'songpress' ), '<input data-f="location" value="' . esc_attr( $s->location ) . '"' . $ro . '>', 'grow' );
-		$o  .= $f( __( 'Work serial', 'songpress' ), '<input data-f="serial" size="8" placeholder="0378" value="' . esc_attr( self::serial_of( $s ) ) . '"' . $ro . '>' );
-		$o  .= '</div>';
-		$o  .= self::recorder();
-		$o  .= '<label class="spe-field spl-lyrics-lab"><span>' . esc_html__( 'Lyrics', 'songpress' ) . ' <small class="spl-hint">' . esc_html__( 'Everyone here can type at once. Chords in [brackets] work.', 'songpress' ) . '</small></span><span class="spl-ink" id="spl-ink"><span class="spl-back" id="spl-back" aria-hidden="true"></span><textarea id="spl-lyrics" class="spl-lyrics" spellcheck="true" rows="18" placeholder="' . esc_attr__( 'Start writing…', 'songpress' ) . '">' . esc_textarea( (string) $s->lyrics ) . '</textarea></span></label>';
-		$o  .= '<label class="spl-quiet spl-colorsw"><input type="checkbox" id="spl-colors" checked> ' . esc_html__( 'Color each person\'s words', 'songpress' ) . '</label>';
-		$o  .= $f( __( 'Notes', 'songpress' ), '<textarea data-f="notes" rows="4">' . esc_textarea( (string) $s->notes ) . '</textarea>' );
-		$o  .= '<details class="spl-audio"' . ( '' !== (string) $s->audio_url ? ' open' : '' ) . '><summary>' . esc_html__( 'Audio', 'songpress' ) . '</summary>';
-		$o  .= $f( __( 'Audio link (Media Library or any link)', 'songpress' ), '<input type="url" data-f="audio_url" value="' . esc_attr( $s->audio_url ) . '"' . $ro . '>' );
-		$o  .= '<audio id="spl-player" controls preload="none"' . ( '' !== (string) $s->audio_url ? ' src="' . esc_url( $s->audio_url ) . '"' : ' hidden' ) . '></audio></details>';
-		$o  .= '</section>';
 
-		$o .= '<aside class="spl-side">';
-		$o .= '<div class="spl-here" id="spl-here" aria-label="' . esc_attr__( 'Here now', 'songpress' ) . '"></div>';
-		$o .= '<section class="spl-chat"><h3>' . esc_html__( 'Chat', 'songpress' ) . '</h3><div class="spl-log" id="spl-log" aria-live="polite"></div>';
-		$o .= '<form class="spl-say" id="spl-say">' . '<textarea id="spl-msg" rows="2" placeholder="' . esc_attr__( 'Message (Enter sends)', 'songpress' ) . '" aria-label="' . esc_attr__( 'Message', 'songpress' ) . '"></textarea><button class="spe-save" type="submit">' . esc_html__( 'Send', 'songpress' ) . '</button></form>';
+		$o  = '<div class="spd" id="spl"><div class="spd-box" id="spr">';
+		// the top bar: back, name, save state, bounce, make it a work, delete
+		$o .= '<div class="spd-bar">' . Songpress_Screens::back( self::url(), __( 'Sessions', 'songpress' ) );
+		$o .= '<input id="spl-title" class="spd-title" value="' . esc_attr( $s->title ) . '" placeholder="' . esc_attr__( 'Untitled session', 'songpress' ) . '" aria-label="' . esc_attr__( 'Session name', 'songpress' ) . '"' . $ro . '>';
+		$o .= '<span id="spl-state" class="spl-state" role="status" aria-live="polite"></span><span class="spd-grow"></span>';
+		$o .= '<button type="button" class="spd-btn" id="spd-bounce" title="' . esc_attr__( 'Mix what you hear to one MP3', 'songpress' ) . '">' . esc_html__( 'Bounce', 'songpress' ) . '</button>';
+		if ( self::can_make_work( $s ) ) {
+			$ser = self::serial_of( $s );
+			$o  .= '<button type="button" class="spd-btn acc" id="spl-work" data-serial="' . esc_attr( $ser ) . '">' . esc_html( '' !== $ser ? sprintf( /* translators: %s: serial number */ __( 'Update work %s', 'songpress' ), $ser ) : __( 'Make it a work', 'songpress' ) ) . '</button>';
+		}
+		if ( Songpress_Caps::can( 'edit_any' ) ) {
+			$o .= Songpress_Money::form_open( 'songpress_session_delete', 'spl-del' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spd-btn quiet" type="submit" onclick="return confirm(\'' . esc_js( __( 'Delete this session, its tracks and its chat? This cannot be undone.', 'songpress' ) ) . '\')">' . esc_html__( 'Delete', 'songpress' ) . '</button></form>';
+		}
+		$o .= '</div>';
+		$o .= self::transport( $s );
+
+		$o .= '<div class="spd-main"><div class="spd-arr">';
+		$o .= '<div class="spd-drumpad" id="spd-drumpad" hidden></div><input type="hidden" id="spd-drumsval" data-f="drums" value="' . esc_attr( (string) ( $s->drums ?? '' ) ) . '">';
+		$o .= '<div class="spd-scroll" id="spd-scroll" tabindex="-1"></div>';
+		$o .= '<div class="spd-mixer" id="spd-mixer" hidden></div>';
+		$o .= '<div class="spd-foot"><label class="spd-zl"><span>' . esc_html__( 'Zoom', 'songpress' ) . '</span><input type="range" id="spd-zoom" min="4" max="160" step="1" aria-label="' . esc_attr__( 'Zoom', 'songpress' ) . '"></label>';
+		$o .= '<label class="spd-zl"><span>' . esc_html__( 'Snap', 'songpress' ) . '</span><select id="spd-snap"><option value="beat">' . esc_html__( 'Beat', 'songpress' ) . '</option><option value="bar">' . esc_html__( 'Bar', 'songpress' ) . '</option><option value="off">' . esc_html__( 'Off', 'songpress' ) . '</option></select></label>';
+		$o .= '<button type="button" class="spd-btn" id="spd-mixbtn">' . esc_html__( 'Mixer', 'songpress' ) . '</button>';
+		$o .= '<p class="spr-say" id="spr-say" role="status" aria-live="polite"></p>';
+		$o .= '<span class="spd-keys">' . esc_html__( 'Drag a region to move it, its edges to trim. S splits at the playhead. R records on the armed tracks.', 'songpress' ) . '</span></div>';
+		$o .= '</div>';
+
+		// the side: lyrics, chat, and the session's details and people
+		$o .= '<aside class="spd-side" id="spd-side"><div class="spd-tabs" role="tablist">';
+		foreach ( array( 'lyrics' => __( 'Lyrics', 'songpress' ), 'chat' => __( 'Chat', 'songpress' ), 'info' => __( 'Session', 'songpress' ) ) as $k => $label ) {
+			$o .= '<button type="button" role="tab" class="spd-tab' . ( 'lyrics' === $k ? ' on' : '' ) . '" data-tab="' . $k . '" aria-selected="' . ( 'lyrics' === $k ? 'true' : 'false' ) . '">' . esc_html( $label ) . ( 'chat' === $k ? ' <b class="spd-badge" id="spd-unread" hidden></b>' : '' ) . '</button>';
+		}
+		$o .= '</div>';
+		$o .= '<section class="spd-pane on" data-pane="lyrics"><span class="spl-hint">' . esc_html__( 'Everyone here can type at once. Chords in [brackets] work.', 'songpress' ) . '</span>';
+		$o .= '<span class="spl-ink" id="spl-ink"><span class="spl-back" id="spl-back" aria-hidden="true"></span><textarea id="spl-lyrics" class="spl-lyrics" spellcheck="true" rows="18" aria-label="' . esc_attr__( 'Lyrics', 'songpress' ) . '" placeholder="' . esc_attr__( 'Start writing…', 'songpress' ) . '">' . esc_textarea( (string) $s->lyrics ) . '</textarea></span>';
+		$o .= '<label class="spl-quiet spl-colorsw"><input type="checkbox" id="spl-colors" checked> ' . esc_html__( 'Color each person\'s words', 'songpress' ) . '</label></section>';
+		$o .= '<section class="spd-pane spl-chat" data-pane="chat" hidden><div class="spl-log" id="spl-log" aria-live="polite"></div>';
+		$o .= '<form class="spl-say" id="spl-say"><textarea id="spl-msg" rows="2" placeholder="' . esc_attr__( 'Message (Enter sends)', 'songpress' ) . '" aria-label="' . esc_attr__( 'Message', 'songpress' ) . '"></textarea><button class="spe-save" type="submit">' . esc_html__( 'Send', 'songpress' ) . '</button></form>';
 		$o .= '<label class="spl-quiet"><input type="checkbox" id="spl-quiet"> ' . esc_html__( 'Hide lyric changes', 'songpress' ) . '</label></section>';
-		$o .= '<details class="spl-people" open><summary>' . esc_html__( 'People in this session', 'songpress' ) . '</summary><div id="spl-people"></div>';
+		$o .= '<section class="spd-pane" data-pane="info" hidden>';
+		$o .= '<div class="spl-meta">';
+		$o .= $f( __( 'Date', 'songpress' ), '<input type="date" data-f="session_date" value="' . esc_attr( $s->session_date ) . '"' . $ro . '>' );
+		$o .= $f( __( 'Time', 'songpress' ), '<input type="time" data-f="session_time" value="' . esc_attr( $s->session_time ) . '"' . $ro . '>' );
+		$o .= $f( __( 'Where', 'songpress' ), '<input data-f="location" value="' . esc_attr( $s->location ) . '"' . $ro . '>', 'grow' );
+		$o .= $f( __( 'Work serial', 'songpress' ), '<input data-f="serial" size="8" placeholder="0378" value="' . esc_attr( self::serial_of( $s ) ) . '"' . $ro . '>' );
+		$o .= '</div>';
+		$o .= $f( __( 'Notes', 'songpress' ), '<textarea data-f="notes" rows="4">' . esc_textarea( (string) $s->notes ) . '</textarea>' );
+		$o .= $f( __( 'Session audio (a bounce, or any link)', 'songpress' ), '<input type="url" data-f="audio_url" value="' . esc_attr( $s->audio_url ) . '"' . $ro . '>' );
+		$o .= '<audio id="spl-player" controls preload="none"' . ( '' !== (string) $s->audio_url ? ' src="' . esc_url( $s->audio_url ) . '"' : ' hidden' ) . '></audio>';
+		$o .= '<h4>' . esc_html__( 'People in this session', 'songpress' ) . '</h4><div id="spl-people"></div>';
 		if ( $full ) {
 			$o .= '<div class="spl-add"><select id="spl-pick" aria-label="' . esc_attr__( 'Add a person', 'songpress' ) . '"><option value="">' . esc_html__( 'Add someone with a login…', 'songpress' ) . '</option></select>';
 			$o .= '<input id="spl-addname" placeholder="' . esc_attr__( 'or type a name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Name', 'songpress' ) . '"><button type="button" class="spe-btn" id="spl-add">' . esc_html__( 'Add', 'songpress' ) . '</button></div>';
@@ -1217,7 +1413,10 @@ class Songpress_Sessions {
 			$o .= '<div class="spl-link"><button type="button" class="spe-btn" id="spl-share">' . esc_html__( 'Copy the join link', 'songpress' ) . '</button> <button type="button" class="spe-btn spl-quietbtn" id="spl-reshare">' . esc_html__( 'Make a new link', 'songpress' ) . '</button>';
 			$o .= '<p class="spe-help">' . esc_html__( 'Anyone you send the link to can join. People with a login log in; people without one make an account and join as a Contributor. A new link stops the old one working.', 'songpress' ) . '</p></div>';
 		}
-		$o .= '</details></aside></div>';
+		$o .= '</section>';
+		$o .= '<div class="spl-here" id="spl-here" aria-label="' . esc_attr__( 'Here now', 'songpress' ) . '"></div>';
+		$o .= '</aside></div>';
+		$o .= '</div></div>';
 
 		$o .= '<noscript>' . Songpress_Money::form_open( 'songpress_session_chat', 'spss-say' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><textarea name="body" rows="2" required></textarea><button class="spe-btn" type="submit">' . esc_html__( 'Send', 'songpress' ) . '</button></form></noscript>';
 
@@ -1256,6 +1455,7 @@ class Songpress_Sessions {
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/sessions.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/lame.min.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-recorder.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
+		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-daw.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		return $o;
 	}
 }

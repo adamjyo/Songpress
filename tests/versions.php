@@ -61,9 +61,10 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_agreements (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, serial TEXT, kind TEXT, title TEXT, body TEXT, print_token TEXT UNIQUE, source_key TEXT UNIQUE, user_id INT, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_signers (id INTEGER PRIMARY KEY AUTOINCREMENT, agreement_id INT, name TEXT, role TEXT, share TEXT, token TEXT UNIQUE, signed_as TEXT, signed_at TEXT, ip TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, kind TEXT, song_id INT DEFAULT 0, serial TEXT, title TEXT, detail TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
-		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', tempo INT DEFAULT 120, meter TEXT DEFAULT \'4/4\', musical_key TEXT DEFAULT \'\', drums TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_here (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT, name TEXT DEFAULT \'\', doing TEXT DEFAULT \'\', seen INT DEFAULT 0, UNIQUE(session_id,user_id))' );
-		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, rate INT DEFAULT 0, offset_ms INT DEFAULT 0, trim_in_ms INT DEFAULT 0, trim_out_ms INT DEFAULT 0, gain INT DEFAULT 100, muted INT DEFAULT 0, is_mix INT DEFAULT 0, created_at TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, rate INT DEFAULT 0, offset_ms INT DEFAULT 0, trim_in_ms INT DEFAULT 0, trim_out_ms INT DEFAULT 0, gain INT DEFAULT 100, muted INT DEFAULT 0, is_mix INT DEFAULT 0, track_id INT DEFAULT 0, created_at TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT DEFAULT \'\', color TEXT DEFAULT \'\', gain INT DEFAULT 100, pan INT DEFAULT 0, muted INT DEFAULT 0, position INT DEFAULT 0, user_id INT DEFAULT 0, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_people (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT, person_key TEXT, user_id INT DEFAULT 0, ipi TEXT DEFAULT \'\', share TEXT DEFAULT \'\')' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, author TEXT, user_id INT DEFAULT 0, kind TEXT DEFAULT \'text\', body TEXT, audio_url TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_note_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INT, title TEXT DEFAULT \'\', notes TEXT, user_id INT DEFAULT 0, saved_at TEXT)' );
@@ -653,6 +654,33 @@ $GLOBALS['wpdb']->update( 'wp_songpress_sessions', array( 'lyrics' => 'New words
 $mw2 = Songpress_Sessions::live_op( Songpress_Sessions::get( $wid ), 'work', array() );
 check( 'again, it updates the same work: new lyrics and writers, the publisher kept', array( $mw2['new'], $mw2['serial'] === $mw['serial'], Songpress_Songs::get( $ws->id )->lyrics, array_map( function ( $c ) { return $c->role . ':' . $c->name; }, Songpress_Songs::credits( $ws->id ) ) ), array( false, true, 'New words', array( 'publisher:Page Music', 'writer:Adam Page', 'writer:Bob Lee' ) ) );
 check( 'the chat says it became a work', Songpress_Sessions::chat_text( 'work', '{"serial":"0001","title":"River song","new":true}' ), 'Made it a work: 0001 River song' );
+// tracks and regions
+$trs = Songpress_Sessions::tracks( $lid );
+check( 'takes from before tracks each get a track, once', array( count( $trs ), count( Songpress_Sessions::tracks( $lid ) ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_session_takes WHERE session_id=$lid AND track_id=0" ) ), array( 3, 3, 0 ) );
+$na = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_add', array( 'name' => 'Bass DI' ) )['track'];
+check( 'a new track goes at the bottom in the next color', array( $na['name'], $na['color'], $na['pos'] > $trs[1]->position ), array( 'Bass DI', Songpress_Sessions::COLORS[3], true ) );
+$ns = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_set', array( 'track' => $na['id'], 'gain' => '250', 'pan' => '-130', 'mute' => '1', 'color' => 'red', 'name' => 'Bass' ) )['track'];
+check( 'track settings save, kept in range', array( $ns['name'], $ns['gain'], $ns['pan'], $ns['mute'], $ns['color'] ), array( 'Bass', 200, -100, true, Songpress_Sessions::COLORS[3] ) );
+$mv = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_set', array( 'take' => $t3, 'track' => $na['id'] ) )['take'];
+check( 'a region moves to another track of the session, not to one elsewhere', array( $mv['track'], Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_set', array( 'take' => $t3, 'track' => 99999 ) )['take']['track'] ), array( $na['id'], $na['id'] ) );
+$sp = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_split', array( 'take' => $t3, 'at' => 3500 ) );
+check( 'splitting at 3.5 s makes two regions that play on from each other', array_map( function ( $t ) { return array( $t['off'], $t['tin'], $t['tout'], $t['ms'], $t['url'] ); }, $sp['takes'] ), array( array( 0, 300, 1200, 5000, 'http://x/c.mp3' ), array( 3500, 3800, 120, 5000, 'http://x/c.mp3' ) ) );
+check( 'a split outside the region is refused', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_split', array( 'take' => $t3, 'at' => 9000 ) )['ok'], false );
+$GLOBALS['sp_deleted'] = array();
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => $sp['takes'][1]['id'] ) );
+$d1 = $GLOBALS['sp_deleted'];
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_del', array( 'track' => $na['id'] ) );
+check( 'a shared file stays until its last region goes, with the track', array( $d1, $GLOBALS['sp_deleted'], Songpress_Sessions::track( $na['id'] ) ), array( array(), array( 43 ), null ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'tempo', 'value' => '500' ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'meter', 'value' => '6/8' ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'musical_key', 'value' => 'G maj' ) );
+$bad = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'meter', 'value' => '7/5' ) )['ok'];
+$pf  = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'pull', array( 'rev' => 0, 'since' => 0 ) );
+check( 'tempo, time signature and key save for everyone, and come back', array( $pf['fields']['tempo'], $pf['fields']['meter'], $pf['fields']['musical_key'], $bad, count( $pf['tracks'] ) ), array( '300', '6/8', 'G maj', false, 3 ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'drums', 'value' => '{"on":true,"vol":900,"k":"1000100010001000x","s":"00001000<b>","h":"1010","z":"1"}' ) );
+$dr = json_decode( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'pull', array( 'rev' => 0, 'since' => 0 ) )['fields']['drums'], true );
+check( 'the drum loop saves for everyone, tidied', $dr, array( 'on' => 1, 'vol' => 150, 'k' => '1000100010001000', 's' => '00001000', 'x' => '', 'h' => '1010', 'o' => '', 'r' => '', 'c' => '', 't' => '', 'f' => '' ) );
+check( 'a drum loop that is not JSON is dropped', Songpress_Sessions::clean_drums( 'nope' ), '' );
 check( 'a take reads as text in the chat', Songpress_Sessions::chat_text( 'take', 'Verse' ), 'Recorded a take: Verse' );
 check( 'an old colored session converts when opened', array( Songpress_Sessions::get( $lid )->lyrics, Songpress_Sessions::get( $lid )->lyrics_who ), array( 'hey', '[[3,"bob"]]' ) );
 
