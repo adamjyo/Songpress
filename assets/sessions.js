@@ -204,6 +204,11 @@
       else if (!m.to) { p.appendChild(document.createTextNode(I.removed + ' ')); p.appendChild(el('q', '', m.from)); }
       else { p.appendChild(document.createTextNode(I.changed + ' ')); p.appendChild(el('q', '', m.from)); p.appendChild(document.createTextNode(' ' + I.to + ' ')); p.appendChild(el('q', '', m.to)); }
       line.appendChild(p);
+    } else if (m.kind === 'work') {
+      var wp = el('p');
+      wp.appendChild(document.createTextNode((m['new'] ? I.madework : I.updwork) + ' '));
+      wp.appendChild(el('b', '', m.body));
+      line.appendChild(wp);
     } else if (m.kind === 'take') {
       var tp = el('p');
       tp.appendChild(document.createTextNode(I.recorded + ' '));
@@ -365,6 +370,30 @@
       if (!peopleEdit && JSON.stringify(j.people) !== JSON.stringify(people)) { people = j.people || []; paintPeople(); }
     }).catch(function () { pulling = false; });
   }
+
+  /* ---------- make it a work ---------- */
+
+  var wb = $('spl-work');
+  if (wb) wb.addEventListener('click', function () {
+    var ser = wb.getAttribute('data-serial');
+    if (!window.confirm(ser ? I.askupd.replace('%s', ser) : I.askwork)) return;
+    if (ta.value !== base) push();
+    wb.disabled = true;
+    say(I.saving);
+    setTimeout(function () { // after the lyrics have gone
+      post({ op: 'work' }).then(function (j) {
+        wb.disabled = false;
+        if (!j.ok) { say(j.error || '', true); return; }
+        say((j['new'] ? I.workmade : I.workupd).replace('%s', j.serial));
+        var a = el('a', 'spl-worklink', I.openwork);
+        a.href = j.url;
+        if (state) state.appendChild(document.createTextNode(' ')), state.appendChild(a);
+        wb.setAttribute('data-serial', j.serial);
+        wb.textContent = I.updbtn.replace('%s', j.serial);
+        pullSoon();
+      }).catch(function () { wb.disabled = false; say(I.offline, true); });
+    }, ta.value !== base ? 900 : 0);
+  });
 
   window.SPLive = { post: post, pullSoon: pullSoon, say: say };
 

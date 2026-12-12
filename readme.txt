@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.249
+Stable tag: 0.72.251
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -28,21 +28,24 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
-= 0.72.249 =
+= 0.72.251 =
+* Sessions: Make it a work. One button turns a session into a new work in the Works list: its title, lyrics (and a chord chart when the lyrics carry [chords]), the session's audio (a bounce, for example), the writing date, the notes, and the people in it as writers with their IPI and shares. The session stays, linked to the work. Once linked, the button updates that work instead: lyrics and audio are replaced, writers are replaced with the people in the session, and publishers and labels are kept. The chat says when it happened.
+
+= 0.72.250 =
 * Sessions are now multitrack. Every take is a track on a shared timeline with its waveform: drag it to slide it, drag its ends to trim, M mutes it for everyone, S solos it just for you, and a volume slider. Changes show for everyone in the session.
 * Play all the tracks together, lined up to the millisecond (allowing for the MP3 format's own 23 ms start delay and each take's headphone delay).
 * Overdub and punch-in: recording starts at the playhead while the other tracks play, and the click stays on the song's beats.
 * Bounce to one MP3: mixes the tracks you hear (kept from clipping). A mix by the session's starter or a Manager becomes the session's audio, which goes with it into the work.
 * Database: track columns on songpress_session_takes (offset, trims, volume, mute, rate, mix).
 
-= 0.72.248 =
+= 0.72.249 =
 * Sessions: record from any input in the browser, on the desktop or on a phone. Pick the input, and the channel of a multi-input audio interface; watch the level; set a tempo, a click and a count-in; press Record (or R).
 * Headphone delay: AirPods and other Bluetooth headphones play late, so takes would land behind the beat. Press Measure once for each pair of headphones and input (8 clicks; hold an AirPod to the mic, or tap along), and every take is moved to line up with the click. Until then the browser's own estimate is used, and wireless headphones get a reminder.
 * Each take is saved as an MP3 in the Media Library, kept with the session, and posted in the chat with a player. Takes can be renamed or deleted by the person who recorded them, the session's starter, or a Manager. A take that could not be saved stays on the page to try again or download.
 * Sessions on the phone: a Sessions tab along the bottom, and a one-column layout with a large Record button.
 * New table: songpress_session_takes.
 
-= 0.72.247 =
+= 0.72.248 =
 * Sessions are live. Start one with a name and it opens straight away. Everyone in it sees the lyrics, notes and chat change within about a second, and a "Here now" strip shows who has it open and whether they are writing lyrics or a message.
 * Two people can type in the lyrics at the same time: their changes are merged, and if both change the same words, both versions are kept.
 * Each person's words are colored in the lyrics, as in the old S&P sessions, and names are colored in the chat and the people list. A box turns the colors off. Old S&P sessions with colored lyrics keep their colors.

@@ -515,7 +515,7 @@ if ( ! function_exists( 'get_user_meta' ) ) {
 	function update_user_meta( $u, $k, $v ) { $GLOBALS['__um'][ $k ] = $v; }
 	function delete_user_meta( $u, $k ) { unset( $GLOBALS['__um'][ $k ] ); }
 }
-if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public static function can( $c ) { return true; } } }
+if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public static function can( $c ) { return true; } public static function can_edit_song( $id ) { return true; } } }
 if ( ! function_exists( 'get_current_user_id' ) ) { function get_current_user_id() { return 1; } }
 if ( ! function_exists( 'add_query_arg' ) ) { function add_query_arg( $a, $url = '' ) { return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $a ); } }
 require_once __DIR__ . '/../includes/class-steps.php';
@@ -640,6 +640,19 @@ $ts = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_set', 
 check( 'track settings save, kept in range', array( $ts['off'], $ts['tin'], $ts['tout'], $ts['gain'], $ts['mute'], $ts['rate'] ), array( 0, 300, 120, 80, true, 44100 ) );
 check( 'settings left out are left alone', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_set', array( 'take' => $t3, 'mute' => '0' ) )['take']['tin'], 300 );
 check( 'track fields ignore odd rates and read false as off', Songpress_Sessions::track_fields( array( 'rate' => '12345', 'mute' => 'false' ) ), array( 'muted' => 0 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_sessions', array( 'session_date' => '2026-12-10', 'title' => 'River song', 'lyrics' => "[G]Walked along the [C]river\nCold water", 'notes' => 'try a capo', 'audio_url' => 'http://x/mix.mp3', 'owner_user_id' => 7, 'created_at' => 'x', 'updated_at' => 'x' ) );
+$wid = (int) $GLOBALS['wpdb']->insert_id;
+Songpress_Sessions::set_people( $wid, array( array( 'name' => 'Adam Page', 'ipi' => '111', 'share' => '60', 'user_id' => 7 ), array( 'name' => 'Bob Lee', 'ipi' => '222', 'share' => '40' ) ) );
+$mw = Songpress_Sessions::live_op( Songpress_Sessions::get( $wid ), 'work', array() );
+$ws = Songpress_Songs::get( (int) Songpress_Sessions::get( $wid )->song_id );
+check( 'a session becomes a new work with its lyrics, chart, audio and date', array( $mw['ok'], $mw['new'], $ws->title, $ws->lyrics, $ws->chordpro, $ws->audio_url, $ws->writing_date, $ws->serial === $mw['serial'] ), array( true, true, 'River song', "Walked along the river\nCold water", "[G]Walked along the [C]river\nCold water", 'http://x/mix.mp3', '2026-12-10', true ) );
+check( 'its writers come with IPI and shares', array_map( function ( $c ) { return array( $c->role, $c->name, $c->ipi, (float) $c->share ); }, Songpress_Songs::credits( $ws->id ) ), array( array( 'writer', 'Adam Page', '111', 60.0 ), array( 'writer', 'Bob Lee', '222', 40.0 ) ) );
+check( 'the session notes go into the work notes', false !== strpos( (string) $ws->notes, 'try a capo' ), true );
+Songpress_Songs::replace_credits( $ws->id, array( array( 'role' => 'writer', 'name' => 'Adam Page', 'share' => '100' ), array( 'role' => 'publisher', 'name' => 'Page Music', 'share' => '100' ) ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_sessions', array( 'lyrics' => 'New words' ), array( 'id' => $wid ) );
+$mw2 = Songpress_Sessions::live_op( Songpress_Sessions::get( $wid ), 'work', array() );
+check( 'again, it updates the same work: new lyrics and writers, the publisher kept', array( $mw2['new'], $mw2['serial'] === $mw['serial'], Songpress_Songs::get( $ws->id )->lyrics, array_map( function ( $c ) { return $c->role . ':' . $c->name; }, Songpress_Songs::credits( $ws->id ) ) ), array( false, true, 'New words', array( 'publisher:Page Music', 'writer:Adam Page', 'writer:Bob Lee' ) ) );
+check( 'the chat says it became a work', Songpress_Sessions::chat_text( 'work', '{"serial":"0001","title":"River song","new":true}' ), 'Made it a work: 0001 River song' );
 check( 'a take reads as text in the chat', Songpress_Sessions::chat_text( 'take', 'Verse' ), 'Recorded a take: Verse' );
 check( 'an old colored session converts when opened', array( Songpress_Sessions::get( $lid )->lyrics, Songpress_Sessions::get( $lid )->lyrics_who ), array( 'hey', '[[3,"bob"]]' ) );
 

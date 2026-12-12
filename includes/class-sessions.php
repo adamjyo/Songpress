@@ -193,6 +193,10 @@ class Songpress_Sessions {
 				return '' === $from ? 'Lyric: ' . $to : 'Lyric changed: "' . $from . '" to "' . $to . '"';
 			}
 		}
+		if ( 'work' === $kind ) {
+			$j = json_decode( (string) $body, true );
+			return is_array( $j ) ? ( empty( $j['new'] ) ? 'Updated work ' : 'Made it a work: ' ) . ( $j['serial'] ?? '' ) . ' ' . ( $j['title'] ?? '' ) : (string) $body;
+		}
 		if ( 'take' === $kind ) {
 			return 'Recorded a take: ' . (string) $body;
 		}
@@ -484,6 +488,11 @@ class Songpress_Sessions {
 	public static function chat_out( $c ) {
 		$c   = (object) $c;
 		$out = array( 'id' => (int) $c->id, 'who' => (string) $c->author, 'kind' => (string) $c->kind, 'body' => (string) $c->body, 'audio' => (string) $c->audio_url, 'at' => (string) $c->created_at, 'mine' => (int) $c->user_id && (int) $c->user_id === get_current_user_id(), 'key' => Songpress_People::key_for( (string) $c->author ) );
+		if ( 'work' === $c->kind ) {
+			$j           = json_decode( (string) $c->body, true );
+			$out['body'] = is_array( $j ) ? trim( ( $j['serial'] ?? '' ) . ' ' . ( $j['title'] ?? '' ) ) : '';
+			$out['new']  = is_array( $j ) && ! empty( $j['new'] );
+		}
 		if ( 'lyric' === $c->kind ) {
 			$j           = json_decode( (string) $c->body, true );
 			$out['from'] = is_array( $j ) ? (string) ( $j['from'] ?? '' ) : '';
@@ -589,6 +598,78 @@ class Songpress_Sessions {
 		}
 		update_post_meta( $att, '_songpress_session', (int) $sid );
 		return array( (int) $att, (string) wp_get_attachment_url( $att ) );
+	}
+
+	/* ---------- make it a work ---------- */
+
+	/** May the current user turn this session into a work, or update the work it is linked to? */
+	public static function can_make_work( $s ) {
+		if ( ! self::full_access( $s ) ) {
+			return false;
+		}
+		return (int) $s->song_id ? Songpress_Caps::can_edit_song( (int) $s->song_id ) : ( Songpress_Caps::can( 'create' ) || Songpress_Caps::can( 'edit_any' ) );
+	}
+
+	/**
+	 * The session becomes a work: its title, lyrics (a chart too, when they carry [chords]), its audio and its writers with
+	 * IPI and shares. A session already linked to a work updates that work instead: lyrics and audio are replaced when the
+	 * session has them, the writers are replaced, and publishers, labels and the rest are kept. The session stays, linked.
+	 * Returns array( song id, serial, true when it was new ) or an error string.
+	 */
+	public static function make_work( $s ) {
+		global $wpdb;
+		$lyrics = trim( (string) $s->lyrics );
+		$data   = array();
+		if ( '' !== $lyrics ) {
+			$plain          = trim( preg_replace( '/[ \t]{2,}/', ' ', preg_replace( '/\[[^\]\n]{1,12}\]/', '', $lyrics ) ) );
+			$data['lyrics'] = sanitize_textarea_field( $plain );
+			if ( $plain !== $lyrics ) {
+				$data['chordpro'] = sanitize_textarea_field( $lyrics );
+			}
+		}
+		if ( '' !== (string) $s->audio_url ) {
+			$data['audio_url'] = esc_url_raw( $s->audio_url );
+		}
+		$writers = array();
+		foreach ( self::people( (int) $s->id ) as $p ) {
+			$writers[] = array( 'role' => 'writer', 'name' => (string) $p->name, 'ipi' => (string) $p->ipi, 'share' => (string) $p->share, 'user_id' => (int) $p->user_id );
+		}
+		$sid = (int) $s->song_id;
+		$new = ! $sid || ! Songpress_Songs::get( $sid );
+		if ( $new ) {
+			$title = trim( (string) $s->title );
+			$data += array(
+				'title'        => '' !== $title ? $title : __( 'Untitled', 'songpress' ),
+				'writing_date' => (string) $s->session_date,
+				'stage'        => 'Starter',
+				'notes'        => sprintf( /* translators: 1: session name, 2: date */ __( 'From the writing session "%1$s" on %2$s.', 'songpress' ), $title, $s->session_date ) . ( '' !== trim( (string) $s->notes ) ? "\n\n" . trim( (string) $s->notes ) : '' ),
+			);
+			$sid = Songpress_Songs::create( $data, (int) $s->owner_user_id ? (int) $s->owner_user_id : get_current_user_id() );
+			if ( is_wp_error( $sid ) ) {
+				return $sid->get_error_message();
+			}
+			Songpress_Songs::replace_credits( $sid, $writers );
+		} else {
+			if ( $data ) {
+				Songpress_Songs::update( $sid, $data );
+			}
+			$keep = array();
+			foreach ( Songpress_Songs::credits( $sid ) as $c ) {
+				if ( 'writer' !== $c->role ) {
+					$keep[] = array( 'role' => $c->role, 'name' => $c->name, 'ipi' => $c->ipi, 'share' => null === $c->share ? '' : (string) $c->share, 'user_id' => (int) $c->user_id );
+				}
+			}
+			if ( $writers ) {
+				Songpress_Songs::replace_credits( $sid, array_merge( $writers, $keep ) );
+			}
+			Songpress_Songs::sync_shared( $sid ); // the other versions of the work get the lyrics and writers too
+		}
+		$song = Songpress_Songs::get( $sid );
+		$now  = current_time( 'mysql' );
+		$wpdb->update( self::t(), array( 'song_id' => (int) $sid, 'updated_at' => $now ), array( 'id' => (int) $s->id ) );
+		$wpdb->insert( self::t( 'session_chat' ), array( 'session_id' => (int) $s->id, 'author' => self::me_name(), 'user_id' => get_current_user_id(), 'kind' => 'work', 'body' => wp_json_encode( array( 'serial' => (string) $song->serial, 'title' => (string) $song->title, 'new' => $new ) ), 'audio_url' => '', 'created_at' => $now ) );
+		Songpress_Audit::log( 'sessions', $new ? 'Made a work from a session' : 'Updated a work from a session', (string) $song->serial . ' ' . $song->title );
+		return array( (int) $sid, (string) $song->serial, $new );
 	}
 
 	/* ---------- handlers ---------- */
@@ -852,6 +933,16 @@ class Songpress_Sessions {
 				$wpdb->update( self::t( 'session_takes' ), array( 'name' => mb_substr( $name, 0, 190 ) ), array( 'id' => (int) $tk->id ) );
 				return array( 'ok' => true );
 
+			case 'work':
+				if ( ! self::can_make_work( $s ) ) {
+					return array( 'ok' => false, 'error' => __( 'Only the person who started this session, or a Manager, can make it a work.', 'songpress' ) );
+				}
+				$w = self::make_work( $s );
+				if ( ! is_array( $w ) ) {
+					return array( 'ok' => false, 'error' => $w );
+				}
+				return array( 'ok' => true, 'serial' => $w[1], 'new' => $w[2], 'url' => self::work_url( $w[0] ) );
+
 			case 'link':
 				if ( ! $full ) {
 					return array( 'ok' => false, 'error' => __( 'Only the person who started this session, or a Manager, can share it.', 'songpress' ) );
@@ -904,6 +995,11 @@ class Songpress_Sessions {
 		return array_map( function ( $p ) {
 			return array( 'name' => (string) $p->name, 'ipi' => (string) $p->ipi, 'share' => (string) $p->share, 'uid' => (int) $p->user_id, 'key' => (string) $p->person_key );
 		}, self::people( $id ) );
+	}
+
+	/** Where the work opens: the editor for people who can change it, its page otherwise. */
+	private static function work_url( $song_id ) {
+		return Songpress_Caps::can_edit_song( $song_id ) ? Songpress_Editor::edit_url( $song_id ) : add_query_arg( 'sp_song', (int) $song_id, Songpress_Editor::list_url() );
 	}
 
 	private static function serial_of( $s ) {
@@ -1079,6 +1175,10 @@ class Songpress_Sessions {
 		$o    = '<div class="spe-top spl-top">' . Songpress_Screens::back( self::url(), __( 'Sessions', 'songpress' ) );
 		$o   .= '<input id="spl-title" class="spl-title" value="' . esc_attr( $s->title ) . '" placeholder="' . esc_attr__( 'Untitled session', 'songpress' ) . '" aria-label="' . esc_attr__( 'Session name', 'songpress' ) . '"' . $ro . '>';
 		$o   .= '<span id="spl-state" class="spl-state" role="status" aria-live="polite"></span>';
+		if ( self::can_make_work( $s ) ) {
+			$ser = self::serial_of( $s );
+			$o  .= '<button type="button" class="spe-save spl-work" id="spl-work" data-serial="' . esc_attr( $ser ) . '">' . esc_html( '' !== $ser ? sprintf( /* translators: %s: serial number */ __( 'Update work %s', 'songpress' ), $ser ) : __( 'Make it a work', 'songpress' ) ) . '</button>';
+		}
 		if ( Songpress_Caps::can( 'edit_any' ) ) {
 			$o .= Songpress_Money::form_open( 'songpress_session_delete', 'spl-del' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spe-btn" type="submit" onclick="return confirm(\'' . esc_js( __( 'Delete this session and its chat? This cannot be undone.', 'songpress' ) ) . '\')">' . esc_html__( 'Delete', 'songpress' ) . '</button></form>';
 		}
@@ -1141,6 +1241,14 @@ class Songpress_Sessions {
 				'name' => __( 'Name', 'songpress' ), 'ipi' => __( 'IPI', 'songpress' ), 'share' => __( 'Share %', 'songpress' ), 'remove' => __( 'Remove', 'songpress' ), 'login' => __( 'has a login', 'songpress' ), 'nologin' => __( 'no login', 'songpress' ),
 				'copied' => __( 'Link copied. Send it to the people writing with you.', 'songpress' ), 'copy' => __( 'Copy this link:', 'songpress' ), 'renew' => __( 'Make a new link? The old link will stop working.', 'songpress' ), 'total' => __( 'Shares add up to %s%%', 'songpress' ), 'nobody' => __( 'Nobody yet.', 'songpress' ),
 				'recording' => __( 'recording', 'songpress' ), 'recorded' => __( 'recorded', 'songpress' ),
+				'madework' => __( 'made it a work:', 'songpress' ), 'updwork' => __( 'updated work', 'songpress' ), 'openwork' => __( 'Open it', 'songpress' ),
+				'askwork' => __( 'Make this session a work in the Works list? Its title, lyrics, audio and the people here with their IPI and shares go into it. The session stays.', 'songpress' ),
+				/* translators: %s: serial number */
+				'askupd' => __( 'Update work %s from this session? Its lyrics and audio are replaced with the session\'s (when the session has them), and its writers with the people here. Publishers and labels stay.', 'songpress' ),
+				/* translators: %s: serial number */
+				'workmade' => __( 'Work %s is in the Works list.', 'songpress' ), 'workupd' => __( 'Work %s is updated.', 'songpress' ),
+				/* translators: %s: serial number */
+				'updbtn' => __( 'Update work %s', 'songpress' ),
 			),
 		);
 		$o .= '<script>window.SP_SS=' . wp_json_encode( $cfg ) . ';</script>';

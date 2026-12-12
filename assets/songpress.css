@@ -1870,3 +1870,7 @@ body.admin-bar .songpress-lockhead{top:32px}
 @media (max-width:600px){.sp-editor .spl-top .spl-title{min-width:0}.spl-top{flex-wrap:nowrap}}
 @media (max-width:600px){.spr-take{grid-template-columns:10px minmax(0,1fr)}.spr-tbtns{grid-column:1/3;justify-content:flex-start}.spr-tbtns .spr-del{margin-left:auto}.spr-tmeta{grid-column:1/3}.spr-bounce{margin-left:0}.spr-trans .spr-dubl{flex:1 1 100%;order:5}}
 .spss-phone .spr-take{grid-template-columns:10px minmax(0,1fr)}.spss-phone .spr-tbtns{grid-column:1/3}.spss-phone .spr-tbtns .spr-del{margin-left:auto}.spss-phone .spr-tmeta{grid-column:1/3}
+.sp-app .spl-work{height:38px;padding:0 16px;white-space:nowrap}
+.spl-worklink{color:var(--sp-accent);margin-left:6px}
+.spss-phone .spl-top{flex-wrap:wrap}.spss-phone .spl-top .spl-work{order:5;flex:1 1 100%}
+@media (max-width:600px){.spl-top{flex-wrap:wrap}.spl-top .spl-title{flex:1 1 60%}.sp-app .spl-top .spl-work{order:5;flex:1 1 100%}}
