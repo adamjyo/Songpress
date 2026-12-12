@@ -584,6 +584,22 @@ class Songpress_Sessions {
 		return (int) $wpdb->insert_id;
 	}
 
+	/**
+	 * The session's drum loop, kept tidy: on or off, its volume, and a row of steps (1 = hit) for the kick, snare,
+	 * hi-hat and open hat, up to 32 steps of sixteenth notes. Anything else is dropped.
+	 */
+	public static function clean_drums( $json ) {
+		$d = json_decode( (string) $json, true );
+		if ( ! is_array( $d ) ) {
+			return '';
+		}
+		$out = array( 'on' => empty( $d['on'] ) ? 0 : 1, 'vol' => max( 0, min( 150, (int) ( $d['vol'] ?? 80 ) ) ) );
+		foreach ( array( 'k', 's', 'h', 'o' ) as $v ) {
+			$out[ $v ] = substr( preg_replace( '/[^01]/', '', (string) ( $d[ $v ] ?? '' ) ), 0, 32 );
+		}
+		return wp_json_encode( $out );
+	}
+
 	public static function track_out( $t ) {
 		$t = (object) $t;
 		return array( 'id' => (int) $t->id, 'name' => (string) $t->name, 'color' => (string) $t->color, 'gain' => (int) $t->gain, 'pan' => (int) $t->pan, 'mute' => ! empty( $t->muted ), 'pos' => (int) $t->position );
@@ -874,6 +890,8 @@ class Songpress_Sessions {
 					$row['meter'] = trim( $val );
 				} elseif ( 'musical_key' === $name ) {
 					$row['musical_key'] = mb_substr( sanitize_text_field( $val ), 0, 12 );
+				} elseif ( 'drums' === $name ) {
+					$row['drums'] = self::clean_drums( $val );
 				} elseif ( $full && in_array( $name, array( 'title', 'location' ), true ) ) {
 					$row[ $name ] = sanitize_text_field( $val );
 				} elseif ( $full && 'session_date' === $name && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $val ) ) {
@@ -1107,6 +1125,7 @@ class Songpress_Sessions {
 				'title' => (string) $s->title, 'notes' => (string) $s->notes, 'location' => (string) $s->location, 'session_date' => (string) $s->session_date,
 				'session_time' => (string) $s->session_time, 'audio_url' => (string) $s->audio_url, 'serial' => self::serial_of( $s ),
 				'tempo' => (string) (int) ( $s->tempo ?? 120 ), 'meter' => (string) ( $s->meter ?? '4/4' ), 'musical_key' => (string) ( $s->musical_key ?? '' ),
+				'drums' => (string) ( $s->drums ?? '' ),
 			),
 			'chat'   => array_map( array( __CLASS__, 'chat_out' ), $chat ),
 			'here'   => self::here_from( $here, $t, $uid ),
@@ -1234,6 +1253,7 @@ class Songpress_Sessions {
 		$o .= '<div class="spd-lcd" aria-live="off"><b id="spd-bb">1.1.1</b><small>' . esc_html__( 'Bar', 'songpress' ) . '</small><b id="spd-t">0:00.0</b><small>' . esc_html__( 'Time', 'songpress' ) . '</small></div>';
 		$o .= '<div class="spd-tgroup">';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Tempo (everyone)', 'songpress' ) . '">&#9833; <input type="number" id="spd-tempo" data-f="tempo" min="30" max="300" inputmode="numeric" value="' . (int) ( $s->tempo ? $s->tempo : 120 ) . '" aria-label="' . esc_attr__( 'Tempo', 'songpress' ) . '"></label>';
+		$o .= '<button type="button" class="spd-pill spd-tap" id="spd-tap" title="' . esc_attr__( 'Tap tempo (T): the whole screen becomes a tap pad. Tap in time; press any key when done.', 'songpress' ) . '">' . esc_html__( 'Tap', 'songpress' ) . '</button>';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Time signature (everyone)', 'songpress' ) . '"><select id="spd-meter" data-f="meter" aria-label="' . esc_attr__( 'Time signature', 'songpress' ) . '">';
 		$m  = (string) ( $s->meter ? $s->meter : '4/4' );
 		foreach ( array_unique( array( '4/4', '3/4', '2/4', '6/8', '5/4', '7/8', '12/8', $m ) ) as $v ) {
@@ -1242,6 +1262,7 @@ class Songpress_Sessions {
 		$o .= '</select></label>';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Key (everyone)', 'songpress' ) . '"><input id="spd-key" data-f="musical_key" maxlength="12" size="5" placeholder="' . esc_attr__( 'Key', 'songpress' ) . '" value="' . esc_attr( (string) $s->musical_key ) . '" aria-label="' . esc_attr__( 'Key', 'songpress' ) . '"></label>';
 		$o .= self::tb( 'spd-click', '&#119135;', __( 'Click (C)', 'songpress' ) );
+		$o .= '<button type="button" class="spd-pill spd-drumbtn" id="spd-drums" aria-expanded="false" aria-controls="spd-drumpad" title="' . esc_attr__( 'Drum loop (D): a beat to play along to, shared with everyone', 'songpress' ) . '">' . esc_html__( 'Drums', 'songpress' ) . '</button>';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Count-in before recording', 'songpress' ) . '"><select id="spd-count" aria-label="' . esc_attr__( 'Count-in', 'songpress' ) . '"><option value="0">' . esc_html__( 'No count-in', 'songpress' ) . '</option><option value="1" selected>' . esc_html__( 'Count 1 bar', 'songpress' ) . '</option><option value="2">' . esc_html__( 'Count 2 bars', 'songpress' ) . '</option></select></label>';
 		$o .= '</div><span class="spd-grow"></span>';
 		$o .= '<div class="spd-tgroup spd-io">';
@@ -1306,6 +1327,12 @@ class Songpress_Sessions {
 				'nosplit' => __( 'Put the playhead over a region to split it (S).', 'songpress' ),
 				'nothing' => __( 'No tracks to play. Unmute one, or record a take.', 'songpress' ), 'loadfail' => __( 'A track could not be loaded. Reload the page and try again.', 'songpress' ),
 				'mixing' => __( 'Mixing the tracks…', 'songpress' ),
+				'drums' => __( 'Drums', 'songpress' ), 'drumson' => __( 'Play the drum loop', 'songpress' ), 'pattern' => __( 'Pattern', 'songpress' ), 'custom' => __( 'Your own', 'songpress' ),
+				'kick' => __( 'Kick', 'songpress' ), 'snare' => __( 'Snare', 'songpress' ), 'hat' => __( 'Hi-hat', 'songpress' ), 'open' => __( 'Open hat', 'songpress' ), 'clear' => __( 'Clear', 'songpress' ),
+				'drumhelp' => __( 'Tap the squares to make your own beat. It plays with the tracks and while you record, everyone in the session hears the same loop, and it goes into a bounce.', 'songpress' ),
+				'p_rock' => __( 'Rock', 'songpress' ), 'p_four' => __( 'Four on the floor', 'songpress' ), 'p_half' => __( 'Half-time', 'songpress' ), 'p_hip' => __( 'Hip-hop', 'songpress' ), 'p_ballad' => __( 'Ballad', 'songpress' ), 'p_waltz' => __( 'Waltz (3/4)', 'songpress' ), 'p_six' => __( '6/8', 'songpress' ),
+				/* translators: %d: beats per minute */
+				'tapnow' => __( 'Tap anywhere, in time', 'songpress' ), 'tapend' => __( 'Press any key when done', 'songpress' ),
 				/* translators: %d: a number */
 				'mixname' => __( 'Mix %d', 'songpress' ),
 				/* translators: %s: mix name */
@@ -1344,6 +1371,7 @@ class Songpress_Sessions {
 		$o .= self::transport( $s );
 
 		$o .= '<div class="spd-main"><div class="spd-arr">';
+		$o .= '<div class="spd-drumpad" id="spd-drumpad" hidden></div><input type="hidden" id="spd-drumsval" data-f="drums" value="' . esc_attr( (string) ( $s->drums ?? '' ) ) . '">';
 		$o .= '<div class="spd-scroll" id="spd-scroll" tabindex="-1"></div>';
 		$o .= '<div class="spd-mixer" id="spd-mixer" hidden></div>';
 		$o .= '<div class="spd-foot"><label class="spd-zl"><span>' . esc_html__( 'Zoom', 'songpress' ) . '</span><input type="range" id="spd-zoom" min="4" max="160" step="1" aria-label="' . esc_attr__( 'Zoom', 'songpress' ) . '"></label>';

@@ -429,6 +429,7 @@ CREATE TABLE {prefix}songpress_sessions (
   tempo smallint(5) unsigned NOT NULL DEFAULT 120,
   meter varchar(5) NOT NULL DEFAULT '4/4',
   musical_key varchar(12) NOT NULL DEFAULT '',
+  drums varchar(400) NOT NULL DEFAULT '',
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),

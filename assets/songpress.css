@@ -1977,3 +1977,30 @@ body.admin-bar .songpress-lockhead{top:32px}
 .spss-phone .spd-hd{gap:4px}
 .sp-editor.spss-phone .spd-scroll select.spd-in{max-width:76px}
 .spss-phone .spd-corner small{display:none}
+/* tap tempo: the whole screen is the tap pad */
+.spd-taplayer{position:fixed;inset:0;z-index:100000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(10,11,12,.92);color:#e9eaec;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none}
+.spd-taplayer b{font:700 120px ui-monospace,SFMono-Regular,Menlo,monospace;color:#9fe3b6;line-height:1}
+.spd-taplayer small{font-size:16px;color:#f5a524;letter-spacing:.06em;text-transform:uppercase}
+.spd-taplayer span{font-size:14px;color:#8a8f98}
+.spd-taplayer.hit b{animation:spd-tap .12s ease-out}
+@keyframes spd-tap{from{transform:scale(1.08);color:#fff}to{transform:scale(1)}}
+.spd-tap.on,.spd-drumbtn.on{border-color:var(--d-acc);color:var(--d-acc)}
+/* the drum loop */
+.spd-drumpad{flex:none;padding:10px 12px;background:var(--d-panel);border-bottom:1px solid var(--d-line)}
+.spd-drumpad[hidden]{display:none}
+.spd-dtop{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px;font-size:12px;color:var(--d-mute)}
+.spd-don{display:flex;align-items:center;gap:6px;color:var(--d-text)}
+.sp-editor .spd-drumpad input[type=checkbox]{width:16px;height:16px;min-height:0;padding:0;margin:0;accent-color:var(--d-acc)}
+.sp-editor .spd-drumpad select{width:auto;min-height:0;height:28px;padding:0 8px;font-size:13px;border-radius:6px;background:#0a0b0c;border-color:var(--d-line)}
+.sp-editor .spd-drumpad input[type=range]{width:100px;min-height:0;padding:0;border:0;background:transparent}
+.spd-drumpad .spd-btn{height:28px;font-size:12px}
+.spd-dgrid{display:grid;grid-template-columns:72px repeat(var(--n),minmax(14px,1fr));gap:3px;align-items:center;max-width:860px}
+.spd-dgrid b{font-size:11px;font-weight:600;color:var(--d-mute)}
+.spd-dc{height:22px;min-width:0;padding:0;border-radius:3px;border:1px solid #2f3238;background:#1b1d21;cursor:pointer;touch-action:manipulation}
+.spd-dc.beat{background:#23262c}
+.spd-dc.on{background:var(--d-acc);border-color:var(--d-acc)}
+.spd-dc.now{box-shadow:0 0 0 2px #9fe3b6 inset}
+.spd-drumpad .spe-help{margin:8px 0 0;font-size:11px}
+.spss-phone .spd-dgrid{grid-template-columns:52px repeat(var(--n),minmax(0,1fr));gap:2px}
+.spss-phone .spd-dc{height:26px}
+.spd-empty{z-index:3}

@@ -371,11 +371,12 @@
     levels();
     return ac.resume().then(function () { return fetchAll(regions); }).then(function () {
       var p = from == null ? head : from, loop = view.loop && view.b > view.a + 0.05;
-      if (!loop && p >= songEnd() - 0.02) p = 0;
+      if (!loop && !drums.on && p >= songEnd() - 0.02) p = 0;
       if (loop && (p < view.a || p >= view.b)) p = view.a;
       passes = []; playNodes = [];
       pass(p, ac.currentTime + 0.06, loop ? view.b : Infinity);
       playing = true;
+      drumGo();
       paintTransport();
       (function frame() {
         if (!playing) return;
@@ -384,7 +385,7 @@
           pass(view.a, last.at + (last.to - last.from), view.b);
           if (passes.length > 4) passes.shift();
         }
-        if (!view.loop && pos() > songEnd() + 0.1) { stopPlay(); head = 0; paintHead(); return; }
+        if (!view.loop && !drums.on && pos() > songEnd() + 0.1) { stopPlay(); head = 0; paintHead(); return; }
         paintHead();
         playRaf = requestAnimationFrame(frame);
       })();
@@ -393,6 +394,7 @@
   function stopPlay() {
     if (playing) head = pos();
     playNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
+    drumHalt();
     playNodes = []; passes = [];
     playing = false;
     cancelAnimationFrame(playRaf);
@@ -427,6 +429,208 @@
     clickTimer = setInterval(plan, 50);
   }
   function stopClicks() { if (clickTimer) clearInterval(clickTimer); clickTimer = 0; }
+
+  /* ---------- tap tempo ---------- */
+
+  /* Tap mode: the whole screen becomes the tap button. Every click or touch anywhere is a beat, and the tempo
+     follows the last few taps. Any key ends it (the key does nothing else). */
+  var tapBtn = $('spd-tap'), tapTimes = [], tapLayer = null, tapBig = null;
+  function tap() {
+    var t = (root.performance && performance.now) ? performance.now() : Date.now();
+    if (tapTimes.length && t - tapTimes[tapTimes.length - 1] > 2000) tapTimes = [];
+    tapTimes.push(t);
+    if (tapTimes.length > 8) tapTimes.shift();
+    if (tapLayer) { tapLayer.classList.remove('hit'); void tapLayer.offsetWidth; tapLayer.classList.add('hit'); }
+    if (tapTimes.length < 2) { if (tapBig) tapBig.textContent = '…'; return; }
+    var b = Math.max(30, Math.min(300, Math.round(60000 / ((tapTimes[tapTimes.length - 1] - tapTimes[0]) / (tapTimes.length - 1)))));
+    if (tapBig) tapBig.textContent = String(b);
+    if (String(b) !== tempoIn.value) { tempoIn.value = b; tempoIn.dispatchEvent(new Event('change', { bubbles: true })); }
+  }
+  function tapKey(e) { e.preventDefault(); e.stopPropagation(); tapEnd(); }
+  function tapEnd() {
+    if (!tapLayer) return;
+    tapLayer.remove(); tapLayer = null; tapBig = null;
+    document.removeEventListener('keydown', tapKey, true);
+    if (tapBtn) { tapBtn.classList.remove('on'); tapBtn.focus(); }
+  }
+  function tapStart() {
+    if (tapLayer) { tapEnd(); return; }
+    tapTimes = [];
+    tapLayer = el('div', 'spd-taplayer');
+    tapLayer.setAttribute('role', 'button');
+    tapLayer.setAttribute('aria-label', I.tapnow);
+    tapBig = el('b', '', tempoIn.value);
+    tapLayer.appendChild(el('small', '', I.tapnow));
+    tapLayer.appendChild(tapBig);
+    tapLayer.appendChild(el('span', '', I.tapend));
+    tapLayer.addEventListener('pointerdown', function (e) { e.preventDefault(); tap(); });
+    tapLayer.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+    document.body.appendChild(tapLayer);
+    document.addEventListener('keydown', tapKey, true);
+    if (tapBtn) tapBtn.classList.add('on');
+  }
+  if (tapBtn) tapBtn.addEventListener('click', tapStart);
+
+  /* ---------- the drum loop: kick, snare and hats in sixteenths, one bar long, shared by everyone ---------- */
+
+  var pad = $('spd-drumpad'), dval = $('spd-drumsval'), dBtn = $('spd-drums'), dOut = null, dTimer = 0, dNow = -1;
+  var PRE = {
+    rock: { k: '1000000010100000', s: '0000100000001000', h: '1010101010101010', o: '' },
+    four: { k: '1000100010001000', s: '0000100000001000', h: '0010001000100010', o: '' },
+    half: { k: '1000000000100000', s: '0000000010000000', h: '1010101010101010', o: '' },
+    hip: { k: '1000001000100000', s: '0000100000001000', h: '1010101010101010', o: '0000000000000010' },
+    ballad: { k: '1000000000000000', s: '0000000010000000', h: '1000100010001000', o: '' },
+    waltz: { k: '100000000000', s: '000010001000', h: '101010101010', o: '' },
+    six: { k: '100000000000', s: '000000100000', h: '101010101010', o: '' }
+  };
+  var VOICES = [['k', I.kick], ['s', I.snare], ['h', I.hat], ['o', I.open]];
+  function readDrums() {
+    var d = null;
+    try { d = JSON.parse((dval && dval.value) || 'null'); } catch (e) {}
+    if (!d || typeof d.k !== 'string') d = { on: 0, vol: 80, k: PRE.rock.k, s: PRE.rock.s, h: PRE.rock.h, o: '' };
+    return d;
+  }
+  var drums = readDrums(), lastDrums = dval ? dval.value : '';
+  function stepLen() { return 60 / bpm() / 4; }
+  function stepsPerBar() { return Math.max(1, Math.min(32, Math.round(bar() / stepLen()))); }
+  function bit(v, i) { return (drums[v] || '').charAt(i) === '1'; }
+  function saveDrums() {
+    if (!dval) return;
+    dval.value = JSON.stringify(drums);
+    lastDrums = dval.value;
+    dval.dispatchEvent(new Event('change', { bubbles: true }));
+    if (dOut) dOut.gain.value = drums.vol / 100;
+    paintPad();
+  }
+  function noise(ctx) {
+    if (!ctx.__nz) {
+      var b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.5), ctx.sampleRate), d = b.getChannelData(0);
+      for (var i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      ctx.__nz = b;
+    }
+    return ctx.__nz;
+  }
+  /* One drum sound at `at`, made in the browser (no samples to load). Returns what was started, to stop it early. */
+  function drum(ctx, out, v, at) {
+    var g = ctx.createGain(), started = [];
+    g.connect(out);
+    if (v === 'k') {
+      var o = ctx.createOscillator();
+      o.frequency.setValueAtTime(150, at);
+      o.frequency.exponentialRampToValueAtTime(45, at + 0.12);
+      g.gain.setValueAtTime(1, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + 0.35);
+      o.connect(g); o.start(at); o.stop(at + 0.36);
+      return [o];
+    }
+    var n = ctx.createBufferSource(), f = ctx.createBiquadFilter();
+    n.buffer = noise(ctx);
+    f.type = 'highpass';
+    f.frequency.value = v === 's' ? 1200 : 7000;
+    n.connect(f); f.connect(g);
+    var len = v === 's' ? 0.18 : (v === 'o' ? 0.3 : 0.05), lvl = v === 's' ? 0.7 : (v === 'o' ? 0.25 : 0.3);
+    g.gain.setValueAtTime(lvl, at);
+    g.gain.exponentialRampToValueAtTime(0.001, at + len);
+    n.start(at); n.stop(at + len + 0.01);
+    started.push(n);
+    if (v === 's') {
+      var t = ctx.createOscillator(), tg = ctx.createGain();
+      t.type = 'triangle'; t.frequency.value = 185;
+      tg.gain.setValueAtTime(0.5, at);
+      tg.gain.exponentialRampToValueAtTime(0.001, at + 0.1);
+      t.connect(tg); tg.connect(out); t.start(at); t.stop(at + 0.11);
+      started.push(t);
+    }
+    return started;
+  }
+  function stepHits(ctx, out, i, at) {
+    var all = [];
+    VOICES.forEach(function (v) { if (bit(v[0], i)) all = all.concat(drum(ctx, out, v[0], at)); });
+    return all;
+  }
+  /* While playing or recording: the steps of each pass of the timeline, a little ahead of the audio clock. */
+  function drumPlan() {
+    if (!ac || !drums.on || !passes.length) return;
+    if (!dOut) { ensureAc(); dOut = ac.createGain(); dOut.connect(master); }
+    dOut.gain.value = drums.vol / 100;
+    var st = stepLen(), n = stepsPerBar(), hz = ac.currentTime + 0.25;
+    passes.forEach(function (p) {
+      if (p.dn == null) p.dn = Math.ceil(p.from / st - 1e-6);
+      for (var guard = 0; guard < 64; guard++) {
+        var tl = p.dn * st, at = p.at + tl - p.from;
+        if (tl >= p.to - 1e-6 || at > hz) break;
+        if (at >= ac.currentTime - 0.005) playNodes = playNodes.concat(stepHits(ac, dOut, p.dn % n, at));
+        p.dn++;
+      }
+    });
+  }
+  function drumGo() { drumHalt(); drumPlan(); dTimer = setInterval(drumPlan, 40); }
+  function drumHalt() { if (dTimer) clearInterval(dTimer); dTimer = 0; }
+
+  function paintPad() {
+    if (dBtn) { dBtn.classList.toggle('on', !!drums.on); dBtn.setAttribute('aria-expanded', pad && !pad.hidden ? 'true' : 'false'); }
+    if (!pad || pad.hidden) return;
+    pad.textContent = '';
+    dNow = -1;
+    var top = el('div', 'spd-dtop');
+    var on = el('label', 'spd-don'), cb = el('input');
+    cb.type = 'checkbox'; cb.checked = !!drums.on;
+    cb.addEventListener('change', function () { drums.on = cb.checked ? 1 : 0; saveDrums(); if (cb.checked && playing) drumGo(); });
+    on.appendChild(cb); on.appendChild(document.createTextNode(' ' + I.drumson));
+    top.appendChild(on);
+    var ps = el('select', 'spd-dpre');
+    ps.setAttribute('aria-label', I.pattern);
+    var cur = 'custom';
+    Object.keys(PRE).forEach(function (k) { if (['k', 's', 'h', 'o'].every(function (v) { return (PRE[k][v] || '') === (drums[v] || '').replace(/0+$/, '') || (PRE[k][v] || '').replace(/0+$/, '') === (drums[v] || '').replace(/0+$/, ''); })) cur = k; });
+    var oc = el('option', '', I.custom); oc.value = 'custom'; ps.appendChild(oc);
+    Object.keys(PRE).forEach(function (k) { var o = el('option', '', I['p_' + k] || k); o.value = k; ps.appendChild(o); });
+    ps.value = cur;
+    ps.addEventListener('change', function () { var p = PRE[ps.value]; if (!p) return; ['k', 's', 'h', 'o'].forEach(function (v) { drums[v] = p[v]; }); if (!drums.on) drums.on = 1; saveDrums(); if (playing) drumGo(); });
+    top.appendChild(ps);
+    var vw = el('label', 'spd-zl'); vw.appendChild(el('span', '', I.volume));
+    var vr = el('input'); vr.type = 'range'; vr.min = 0; vr.max = 150; vr.value = drums.vol; vr.setAttribute('aria-label', I.drums + ': ' + I.volume);
+    vr.addEventListener('input', function () { drums.vol = parseInt(vr.value, 10); if (dOut) dOut.gain.value = drums.vol / 100; });
+    vr.addEventListener('change', saveDrums);
+    vw.appendChild(vr); top.appendChild(vw);
+    var clr = btn('spd-btn', I.clear);
+    clr.addEventListener('click', function () { ['k', 's', 'h', 'o'].forEach(function (v) { drums[v] = ''; }); saveDrums(); });
+    top.appendChild(clr);
+    pad.appendChild(top);
+    var n = stepsPerBar(), per = Math.max(1, Math.round(n / sig()[0]));
+    var grid = el('div', 'spd-dgrid');
+    grid.style.setProperty('--n', n);
+    VOICES.forEach(function (v) {
+      grid.appendChild(el('b', '', v[1]));
+      for (var i = 0; i < n; i++) {
+        var c = btn('spd-dc' + (bit(v[0], i) ? ' on' : '') + (i % per === 0 ? ' beat' : ''), '', v[1] + ' ' + (Math.floor(i / per) + 1) + '.' + (i % per + 1));
+        c.setAttribute('data-i', i);
+        c.setAttribute('aria-pressed', bit(v[0], i) ? 'true' : 'false');
+        (function (vk, ix) {
+          c.addEventListener('click', function () {
+            var row = (drums[vk] || '');
+            while (row.length < n) row += '0';
+            drums[vk] = (row.slice(0, ix) + (row.charAt(ix) === '1' ? '0' : '1') + row.slice(ix + 1)).replace(/0+$/, '');
+            if (!drums.on) drums.on = 1;
+            saveDrums();
+            if (playing) drumGo();
+          });
+        })(v[0], i);
+        grid.appendChild(c);
+      }
+    });
+    pad.appendChild(grid);
+    pad.appendChild(el('p', 'spe-help', I.drumhelp));
+  }
+  /* The step that is playing, lit in the grid. */
+  function padNow() {
+    if (!pad || pad.hidden) return;
+    var i = (playing || recording) && drums.on ? Math.floor(pos() / stepLen() + 1e-6) % stepsPerBar() : -1;
+    if (i === dNow) return;
+    dNow = i;
+    Array.prototype.forEach.call(pad.querySelectorAll('.spd-dc.now'), function (c) { c.classList.remove('now'); });
+    if (i >= 0) Array.prototype.forEach.call(pad.querySelectorAll('.spd-dc[data-i="' + i + '"]'), function (c) { c.classList.add('now'); });
+  }
+  if (dBtn) dBtn.addEventListener('click', function () { pad.hidden = !pad.hidden; paintPad(); });
 
   /* ---------- drawing ---------- */
 
@@ -675,6 +879,7 @@
     var p = pos();
     if (phLine) phLine.style.left = (HW + p * pps()) + 'px';
     if (bbOut) bbOut.textContent = bbt(p);
+    padNow();
     if (tOut) tOut.textContent = clock(p * 1000) + '.' + Math.floor((p * 10) % 10);
     if ((playing || recording) && scroll) { // keep the playhead in view
       var x = HW + p * pps();
@@ -901,6 +1106,7 @@
         passes = []; playNodes = [];
         pass(head, downbeat, Infinity);
         recording = true;
+        drumGo();
         busy = false;
         holdAwake(true);
         lives = recTracks.map(function (rt) {
@@ -932,6 +1138,7 @@
     recording = false;
     wantCap = false;
     stopClicks();
+    drumHalt();
     playNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
     playNodes = []; passes = [];
     clearInterval(tickT);
@@ -981,6 +1188,11 @@
         }
         return outs[t.id];
       }, 0, 0, Infinity);
+      if (drums.on) {
+        var dg = oc.createGain(), st = stepLen(), nn = stepsPerBar();
+        dg.gain.value = drums.vol / 100; dg.connect(mg);
+        for (var k = 0; k * st < end; k++) stepHits(oc, dg, k % nn, k * st);
+      }
       return oc.startRendering();
     }).then(function (b) {
       var L = b.getChannelData(0), Rr = b.getChannelData(1), pk = 0, i;
@@ -1098,7 +1310,7 @@
   if (mixBtn) mixBtn.addEventListener('click', function () { view.mixer = !view.mixer; keep(); paintMixer(); });
   if (bounceBtn) bounceBtn.addEventListener('click', bounce);
   if (addBtn) addBtn.addEventListener('click', addTrack);
-  [tempoIn, meterSel].forEach(function (f) { if (f) f.addEventListener('change', function () { paintAll(); }); });
+  [tempoIn, meterSel].forEach(function (f) { if (f) f.addEventListener('change', function () { paintAll(); paintPad(); }); });
   document.addEventListener('keydown', function (e) {
     var tg = e.target || {};
     if (e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && !(tg.type === 'range' || tg.type === 'checkbox') || tg.isContentEditable) return;
@@ -1108,6 +1320,8 @@
     else if (k === 's' || k === 'S') { e.preventDefault(); splitHere(); }
     else if (k === 'l' || k === 'L') { e.preventDefault(); loopBtn.click(); }
     else if (k === 'c' || k === 'C') { e.preventDefault(); clickBtn.click(); }
+    else if ((k === 't' || k === 'T') && tapBtn) { e.preventDefault(); tapStart(); }
+    else if ((k === 'd' || k === 'D') && dBtn) { e.preventDefault(); dBtn.click(); }
     else if (k === 'Home' || k === 'Enter') { e.preventDefault(); homeBtn.click(); }
     else if ((k === 'Delete' || k === 'Backspace') && sel) { e.preventDefault(); deleteSel(); }
     else if (k === '+' || k === '=') { view.ppb = Math.min(160, view.ppb * 1.25); keep(); paintAll(); paintTransport(); }
@@ -1132,7 +1346,8 @@
         regions = (j.takes || []).map(function (r) { if (had[r.url]) r._b = had[r.url]; return r; });
         ch = true;
       }
-      if (tm !== lastTempo) { lastTempo = tm; ch = true; }
+      if (tm !== lastTempo) { lastTempo = tm; ch = true; paintPad(); }
+      if (dval && dval.value !== lastDrums && document.activeElement && !(document.activeElement.closest && document.activeElement.closest('.spd-drumpad'))) { lastDrums = dval.value; drums = readDrums(); if (dOut) dOut.gain.value = drums.vol / 100; paintPad(); }
       if (ch) { levels(); paintAll(); }
     }
   };
@@ -1143,5 +1358,6 @@
   paintAll();
   paintTransport();
   paintLag();
+  paintPad();
   root.addEventListener('beforeunload', function (e) { if (recording || queue.length) { e.preventDefault(); e.returnValue = ''; } });
 })(window);
