@@ -476,7 +476,9 @@ CREATE TABLE {prefix}songpress_session_here (
 ) {charset};
 
 -- Takes recorded in a live session. The sound is an MP3 in the Media Library (attachment_id); lag_ms is the
--- headphone and interface delay that was taken off the start so the take lines up with the click.
+-- headphone and interface delay that was taken off the start so the take lines up with the click. Each take is a
+-- track: it starts offset_ms into the session's timeline, trim_in_ms/trim_out_ms are cut from its two ends, gain is
+-- a percentage, rate is the MP3's sample rate. is_mix marks a bounce of the other tracks.
 CREATE TABLE {prefix}songpress_session_takes (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   session_id bigint(20) unsigned NOT NULL,
@@ -488,6 +490,13 @@ CREATE TABLE {prefix}songpress_session_takes (
   duration_ms int(10) unsigned NOT NULL DEFAULT 0,
   lag_ms int(10) unsigned NOT NULL DEFAULT 0,
   bpm smallint(5) unsigned NOT NULL DEFAULT 0,
+  rate int(10) unsigned NOT NULL DEFAULT 0,
+  offset_ms int(10) unsigned NOT NULL DEFAULT 0,
+  trim_in_ms int(10) unsigned NOT NULL DEFAULT 0,
+  trim_out_ms int(10) unsigned NOT NULL DEFAULT 0,
+  gain smallint(5) unsigned NOT NULL DEFAULT 100,
+  muted tinyint(1) unsigned NOT NULL DEFAULT 0,
+  is_mix tinyint(1) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY session_id (session_id)

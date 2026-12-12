@@ -511,11 +511,13 @@ class Songpress_Sessions {
 		return array(
 			'id' => (int) $t->id, 'name' => (string) $t->name, 'who' => (string) $t->author, 'key' => Songpress_People::key_for( (string) $t->author ), 'url' => (string) $t->url,
 			'ms' => (int) $t->duration_ms, 'lag' => (int) $t->lag_ms, 'bpm' => (int) $t->bpm, 'at' => (string) $t->created_at, 'mine' => (int) $t->user_id && (int) $t->user_id === get_current_user_id(),
+			'rate' => (int) ( $t->rate ?? 0 ), 'off' => (int) ( $t->offset_ms ?? 0 ), 'tin' => (int) ( $t->trim_in_ms ?? 0 ), 'tout' => (int) ( $t->trim_out_ms ?? 0 ),
+			'gain' => isset( $t->gain ) ? (int) $t->gain : 100, 'mute' => ! empty( $t->muted ), 'mix' => ! empty( $t->is_mix ),
 		);
 	}
 
 	/** Keep a take that is already in the Media Library, and say so in the chat. Public for the tests. */
-	public static function add_take( $sid, $att, $url, $name, $ms, $lag, $bpm ) {
+	public static function add_take( $sid, $att, $url, $name, $ms, $lag, $bpm, $more = array() ) {
 		global $wpdb;
 		$now  = current_time( 'mysql' );
 		$who  = self::me_name();
@@ -528,12 +530,33 @@ class Songpress_Sessions {
 			array(
 				'session_id' => (int) $sid, 'user_id' => get_current_user_id(), 'author' => $who, 'name' => mb_substr( $name, 0, 190 ), 'attachment_id' => (int) $att, 'url' => esc_url_raw( $url ),
 				'duration_ms' => max( 0, min( self::MAX_TAKE_MIN * 60000, (int) $ms ) ), 'lag_ms' => max( 0, min( 2000, (int) $lag ) ), 'bpm' => max( 0, min( 400, (int) $bpm ) ), 'created_at' => $now,
-			)
+			) + self::track_fields( $more )
 		);
 		$tid = (int) $wpdb->insert_id;
 		$wpdb->insert( self::t( 'session_chat' ), array( 'session_id' => (int) $sid, 'author' => $who, 'user_id' => get_current_user_id(), 'kind' => 'take', 'body' => $name, 'audio_url' => esc_url_raw( $url ), 'created_at' => $now ) );
 		$wpdb->update( self::t(), array( 'updated_at' => $now ), array( 'id' => (int) $sid ) );
 		return $tid;
+	}
+
+	/** Track settings from the page, kept in range: where it starts, what is cut from each end, volume, mute. */
+	public static function track_fields( array $in ) {
+		$row = array();
+		$cap = self::MAX_TAKE_MIN * 60000 * 3;
+		foreach ( array( 'off' => 'offset_ms', 'tin' => 'trim_in_ms', 'tout' => 'trim_out_ms' ) as $k => $col ) {
+			if ( isset( $in[ $k ] ) && '' !== $in[ $k ] ) {
+				$row[ $col ] = max( 0, min( $cap, (int) $in[ $k ] ) );
+			}
+		}
+		if ( isset( $in['gain'] ) && '' !== $in['gain'] ) {
+			$row['gain'] = max( 0, min( 200, (int) $in['gain'] ) );
+		}
+		if ( isset( $in['mute'] ) && '' !== $in['mute'] ) {
+			$row['muted'] = $in['mute'] && 'false' !== $in['mute'] ? 1 : 0;
+		}
+		if ( isset( $in['rate'] ) && in_array( (int) $in['rate'], array( 8000, 11025, 12000, 16000, 22050, 24000, 32000, 44100, 48000 ), true ) ) {
+			$row['rate'] = (int) $in['rate'];
+		}
+		return $row;
 	}
 
 	/** A take goes with its file in the Media Library. */
@@ -783,8 +806,31 @@ class Songpress_Sessions {
 				if ( ! is_array( $up ) ) {
 					return array( 'ok' => false, 'error' => $up );
 				}
-				$tid = self::add_take( $id, $up[0], $up[1], $name, $in['ms'] ?? 0, $in['lag'] ?? 0, $in['bpm'] ?? 0 );
-				return array( 'ok' => true, 'take' => self::take_out( self::take( $tid ) ) );
+				$mix  = ! empty( $in['mix'] );
+				$more = array_intersect_key( $in, array( 'off' => 1, 'rate' => 1 ) ) + ( $mix ? array( 'mute' => 1 ) : array() );
+				$tid  = self::add_take( $id, $up[0], $up[1], $name, $in['ms'] ?? 0, $in['lag'] ?? 0, $in['bpm'] ?? 0, $more );
+				$out  = array( 'ok' => true, 'take' => self::take_out( self::take( $tid ) ) );
+				if ( $mix ) {
+					$wpdb->update( self::t( 'session_takes' ), array( 'is_mix' => 1 ), array( 'id' => $tid ) );
+					$out['take']['mix'] = true;
+					if ( $full ) { // the starter's bounce becomes the session's audio, which goes with it into the work
+						$wpdb->update( self::t(), array( 'audio_url' => esc_url_raw( $up[1] ), 'updated_at' => $now ), array( 'id' => $id ) );
+						$out['audio'] = $up[1];
+					}
+				}
+				return $out;
+
+			case 'take_set': // the mix is everyone's: anyone in the session can move, trim, mute or turn a track up or down
+				$tk = self::take( absint( $in['take'] ?? 0 ) );
+				if ( ! $tk || (int) $tk->session_id !== $id ) {
+					return array( 'ok' => false, 'error' => __( 'That take is gone.', 'songpress' ) );
+				}
+				$row = self::track_fields( $in );
+				unset( $row['rate'] );
+				if ( $row ) {
+					$wpdb->update( self::t( 'session_takes' ), $row, array( 'id' => (int) $tk->id ) );
+				}
+				return array( 'ok' => true, 'take' => self::take_out( self::take( (int) $tk->id ) ) );
 
 			case 'take_name':
 			case 'take_del':
@@ -967,7 +1013,13 @@ class Songpress_Sessions {
 		$o .= '<label class="spr-f"><span>' . esc_html__( 'Or type it (ms)', 'songpress' ) . '</span><input type="number" id="spr-lagms" min="0" max="2000" inputmode="numeric" placeholder="' . esc_attr__( 'auto', 'songpress' ) . '"></label></div>';
 		$o .= '<div class="spr-row spr-gorow"><button type="button" class="spr-go" id="spr-go">' . esc_html__( 'Record', 'songpress' ) . '</button><input id="spr-name" class="grow" placeholder="' . esc_attr__( 'Name the next take (optional)', 'songpress' ) . '" aria-label="' . esc_attr__( 'Take name', 'songpress' ) . '" maxlength="190"></div>';
 		$o .= '<p class="spr-say" id="spr-say" role="status" aria-live="polite"></p>';
-		$o .= '<h4 class="spr-th">' . esc_html__( 'Takes', 'songpress' ) . '</h4><div class="spr-takes" id="spr-takes"></div>';
+		$o .= '<h4 class="spr-th">' . esc_html__( 'Tracks', 'songpress' ) . '</h4>';
+		$o .= '<div class="spr-trans"><button type="button" class="spe-btn spr-home" id="spr-home" title="' . esc_attr__( 'Back to the start', 'songpress' ) . '" aria-label="' . esc_attr__( 'Back to the start', 'songpress' ) . '">&#9198;</button><button type="button" class="spe-btn spr-play" id="spr-play">' . esc_html__( 'Play', 'songpress' ) . '</button><span class="spr-head" id="spr-head">0:00</span>';
+		$o .= '<label class="spl-quiet spr-dubl"><input type="checkbox" id="spr-dub" checked> ' . esc_html__( 'Play the tracks while recording', 'songpress' ) . '</label>';
+		$o .= '<button type="button" class="spe-btn spr-bounce" id="spr-bounce">' . esc_html__( 'Bounce to one MP3', 'songpress' ) . '</button></div>';
+		$o .= '<div class="spr-tl" id="spr-tl" hidden><div class="spr-ruler" id="spr-ruler" aria-hidden="true"></div><div class="spr-lanes" id="spr-lanes"><i class="spr-ph" id="spr-ph"></i></div></div>';
+		$o .= '<p class="spe-help spr-tlhelp">' . esc_html__( 'Recording starts where the playhead is. Tap the timeline to move it. Drag a track to slide it, or drag its ends to trim. M mutes a track for everyone; S plays only the soloed tracks, just for you.', 'songpress' ) . '</p>';
+		$o .= '<div class="spr-takes" id="spr-takes"></div>';
 		return $o . '</section>';
 	}
 
@@ -1002,6 +1054,17 @@ class Songpress_Sessions {
 				'delask' => __( 'Delete "%s"? It is removed from the Media Library too.', 'songpress' ),
 				/* translators: %s: milliseconds */
 				'lagged' => __( 'moved %s ms', 'songpress' ),
+				'play' => __( 'Play', 'songpress' ), 'pause' => __( 'Stop', 'songpress' ), 'mute' => __( 'Mute for everyone', 'songpress' ), 'solo' => __( 'Solo (just for you)', 'songpress' ), 'volume' => __( 'Volume', 'songpress' ),
+				'nothing' => __( 'No tracks to play. Unmute one, or record a take.', 'songpress' ), 'loadfail' => __( 'A track could not be loaded. Reload the page and try again.', 'songpress' ),
+				'mixing' => __( 'Mixing the tracks…', 'songpress' ), 'mix' => __( 'Mix', 'songpress' ),
+				/* translators: %d: a number */
+				'mixname' => __( 'Mix %d', 'songpress' ),
+				/* translators: %s: mix name */
+				'bounced' => __( 'Bounced "%s". It is now the session\'s audio, and goes with it into the work.', 'songpress' ),
+				/* translators: %s: mix name */
+				'bouncedme' => __( 'Bounced "%s". It is in the tracks, muted. The person who started the session can make it the session\'s audio.', 'songpress' ),
+				/* translators: %s: a time like 1:05 */
+				'starts' => __( 'starts at %s', 'songpress' ),
 			),
 		);
 	}

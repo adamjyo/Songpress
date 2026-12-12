@@ -55,5 +55,20 @@ check('16-bit, clipped', Array.from(R.toInt16(new Float32Array([0, 1, -1, 2, -2,
 check('clock', [R.clock(0), R.clock(61500), R.clock(600000)], ['0:00', '1:01', '10:00']);
 check('wireless by name or by delay', [R.looksWireless('AirPods Pro', 0), R.looksWireless('MacBook Pro Speakers', 0.01), R.looksWireless('', 0.2), R.looksWireless('Scarlett 2i2 USB', 0.005)], [true, false, true, false]);
 
+// tracks on the timeline
+var tk = { id: 1, ms: 4000, off: 1000, tin: 500, tout: 1000, rate: 44100 };
+check('a trimmed track is shorter', R.trackLen(tk), 2.5);
+check('it ends where its start plus its length says', R.mixEnd([tk, { ms: 1000, off: 0 }]), 3.5);
+var pl = R.place(tk, 0);
+check('played from the start: wait for it, then skip the MP3 delay and the trim', [pl.wait, +pl.from.toFixed(4), pl.dur], [1, +(1105 / 44100 + 0.5).toFixed(4), 2.5]);
+pl = R.place(tk, 2);
+check('played from the middle of it', [pl.wait, +pl.from.toFixed(4), pl.dur], [0, +(1105 / 44100 + 1.5).toFixed(4), 1.5]);
+check('played from after it: nothing', R.place(tk, 3.5), null);
+check('an old take with no rate counts as 48 kHz', +R.padSec(0).toFixed(5), +(1105 / 48000).toFixed(5));
+var ts = [{ id: 1 }, { id: 2, mute: true }, { id: 3 }];
+check('muted tracks are not heard', R.heard(ts, {}).map(function (t) { return t.id; }), [1, 3]);
+check('solo plays only the soloed ones, even a muted one', R.heard(ts, { 2: 1 }).map(function (t) { return t.id; }), [2]);
+check('peaks per slice', Array.from(R.peaks(new Float32Array([0.25, -0.5, 0.125, 0.75]), 2, 1)), [0.5, 0.75]);
+
 console.log(bad ? bad + ' of ' + n + ' checks failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

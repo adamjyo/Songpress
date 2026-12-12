@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.248
+Stable tag: 0.72.249
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,13 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.249 =
+* Sessions are now multitrack. Every take is a track on a shared timeline with its waveform: drag it to slide it, drag its ends to trim, M mutes it for everyone, S solos it just for you, and a volume slider. Changes show for everyone in the session.
+* Play all the tracks together, lined up to the millisecond (allowing for the MP3 format's own 23 ms start delay and each take's headphone delay).
+* Overdub and punch-in: recording starts at the playhead while the other tracks play, and the click stays on the song's beats.
+* Bounce to one MP3: mixes the tracks you hear (kept from clipping). A mix by the session's starter or a Manager becomes the session's audio, which goes with it into the work.
+* Database: track columns on songpress_session_takes (offset, trims, volume, mute, rate, mix).
 
 = 0.72.248 =
 * Sessions: record from any input in the browser, on the desktop or on a phone. Pick the input, and the channel of a multi-input audio interface; watch the level; set a tempo, a click and a count-in; press Record (or R).

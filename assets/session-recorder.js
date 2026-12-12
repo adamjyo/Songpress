@@ -101,7 +101,39 @@
     return /airpod|bluetooth|beats|buds|wireless|\bbt\b|headset|jabra|bose|sony wh|wf-/i.test(label || '') || (outLat || 0) > 0.09;
   }
 
-  var api = { mp3Pad: mp3Pad, median: median, measureLag: measureLag, startIndex: startIndex, join: join, fitRate: fitRate, toInt16: toInt16, clock: clock, looksWireless: looksWireless };
+  /* ---------- tracks on the timeline (times in seconds, take fields in ms) ---------- */
+
+  function padSec(rate) { return MP3_PAD / (rate || 48000); }
+  function trackLen(t) { return Math.max(0, (t.ms || 0) - (t.tin || 0) - (t.tout || 0)) / 1000; }
+  function trackEnd(t) { return (t.off || 0) / 1000 + trackLen(t); }
+  function mixEnd(ts) { return ts.reduce(function (m, t) { return Math.max(m, trackEnd(t)); }, 0); }
+
+  /* Which tracks sound: not muted, and when any are soloed only those. */
+  function heard(ts, solo) {
+    var any = ts.some(function (t) { return solo[t.id]; });
+    return ts.filter(function (t) { return any ? !!solo[t.id] : !t.mute; });
+  }
+
+  /* Playing from timeline position p: how long to wait, where in the file to start (past the MP3's own delay and
+     the trimmed start), and for how long. null when the track is over by then. */
+  function place(t, p) {
+    var start = (t.off || 0) / 1000, len = trackLen(t), skip = Math.max(0, p - start);
+    if (len <= 0 || start + len <= p) return null;
+    return { wait: Math.max(0, start - p), from: padSec(t.rate) + (t.tin || 0) / 1000 + skip, dur: len - skip };
+  }
+
+  /* Loudest sample in each `per` seconds of a channel, for drawing. */
+  function peaks(data, rate, per) {
+    var step = Math.max(1, Math.round(rate * per)), out = new Float32Array(Math.ceil(data.length / step));
+    for (var i = 0; i < out.length; i++) {
+      var m = 0, e = Math.min(data.length, (i + 1) * step);
+      for (var j = i * step; j < e; j++) { var v = data[j] < 0 ? -data[j] : data[j]; if (v > m) m = v; }
+      out[i] = m;
+    }
+    return out;
+  }
+
+  var api = { padSec: padSec, trackLen: trackLen, mixEnd: mixEnd, heard: heard, place: place, peaks: peaks, mp3Pad: mp3Pad, median: median, measureLag: measureLag, startIndex: startIndex, join: join, fitRate: fitRate, toInt16: toInt16, clock: clock, looksWireless: looksWireless };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   root.SPRecMath = api;
 
@@ -120,9 +152,12 @@
 
   var ac = null, stream = null, src = null, split = null, pick = null, an = null, cap = null, capMode = '';
   var blocks = [], capStart = 0, capRate = 48000, wantCap = false, onBlock = null;
-  var recording = false, busy = false, downbeat = 0, clickTimer = 0, nextClick = 0, beatLen = 0.5, tickT = 0, recLag = 0;
+  var recAt = 0, recording = false, busy = false, downbeat = 0, clickTimer = 0, nextClick = 0, beatLen = 0.5, tickT = 0, recLag = 0;
   var meterOn = false, peakHold = 0, clipAt = 0, wake = null, pending = null, takes = [], takesJson = '';
   var outLabel = '';
+  var head = 0, playing = false, playNodes = [], playOrigin = 0, playRaf = 0, solo = {}, bufs = {}, drag = null, pxs = 40;
+  var tl = $('spr-tl'), lanes = $('spr-lanes'), ruler = $('spr-ruler'), phLine = $('spr-ph'), playBtn = $('spr-play'), homeBtn = $('spr-home'), headOut = $('spr-head');
+  var dubBox = $('spr-dub'), bounceBtn = $('spr-bounce');
 
   function say(t, bad) { if (!sayEl) return; sayEl.textContent = t || ''; sayEl.classList.toggle('bad', !!bad); }
   function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, String(v)); } catch (e) {} }
@@ -264,11 +299,16 @@
     }).catch(old).then(function () { pick.connect(cap); });
   }
 
-  function openInput() {
+  function ensureAc() {
     if (!ac) {
       ac = new AC({ latencyHint: 'interactive' });
       capRate = ac.sampleRate;
     }
+    return ac;
+  }
+
+  function openInput() {
+    ensureAc();
     var dev = inSel.value || saved.dev;
     var audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 32 } };
     if (dev) audio.deviceId = { exact: dev };
@@ -346,16 +386,14 @@
     o.start(at);
     o.stop(at + 0.06);
   }
-  function startClicks(from, beats, keepGoing) {
-    nextClick = from;
-    var n = 0;
+  /* The count-in (beats before the downbeat), then, if wanted, a click on every beat of the session's timeline,
+     which started at `origin` on the audio clock, so a punch-in mid-song still clicks on the song's beats. */
+  function startClicks(down, count, origin, keepGoing) {
+    for (var j = count; j >= 1; j--) tick(down - j * beatLen, j === count);
+    if (!keepGoing) return;
+    var k = Math.ceil((down - origin) / beatLen - 1e-6);
     var plan = function () {
-      while (nextClick < ac.currentTime + 0.2) {
-        if (!keepGoing && n >= beats) return;
-        tick(nextClick, n % 4 === 0);
-        nextClick += beatLen;
-        n++;
-      }
+      for (var at = origin + k * beatLen; at < ac.currentTime + 0.2; at = origin + (++k) * beatLen) tick(at, k % 4 === 0);
     };
     plan();
     clickTimer = setInterval(plan, 50);
@@ -410,10 +448,15 @@
       recLag = lagSec();
       blocks = [];
       wantCap = true;
+      stopPlay();
+      var dub = dubBox && dubBox.checked ? heard(takes, solo) : [];
+      return fetchBufs(dub).then(function () {
       var t0 = ac.currentTime + 0.15;
       downbeat = t0 + count * beatLen;
-      if (clickBox.checked) startClicks(t0, 0, true);
-      else if (count) startClicks(t0, count, false);
+      recAt = head;
+      startClicks(downbeat, count, downbeat - head, clickBox.checked);
+      if (dub.length) playFrom(head, downbeat, dub);
+      playOrigin = downbeat - head;
       recording = true;
       busy = false;
       holdAwake(true);
@@ -424,8 +467,10 @@
         var s = ac.currentTime - downbeat;
         time.textContent = s < 0 ? '-' + Math.ceil(-s / beatLen) : clock(s * 1000);
         if (s >= 0 && sayEl.textContent === I.counting) say(I.recording);
+        if (s >= 0) paintHead();
         if (s > limit) stop();
       }, 100);
+      });
     }).catch(function () { busy = false; paintGo(); });
   }
 
@@ -434,6 +479,7 @@
     recording = false;
     wantCap = false;
     stopClicks();
+    stopPlay();
     clearInterval(tickT);
     holdAwake(false);
     var from = startIndex(capStart, downbeat, recLag, capRate);
@@ -445,7 +491,7 @@
     paintGo();
     say(I.encoding);
     encode(data, capRate).then(function (mp3) {
-      pending = { blob: mp3, ms: ms, lag: Math.round(recLag * 1000), bpm: clickBox.checked ? parseInt(bpmIn.value, 10) || 0 : 0, name: nameIn ? nameIn.value.trim() : '' };
+      pending = { blob: mp3, ms: ms, lag: Math.round(recLag * 1000), bpm: clickBox.checked ? parseInt(bpmIn.value, 10) || 0 : 0, name: nameIn ? nameIn.value.trim() : '', off: Math.round(recAt * 1000), rate: fitRate(new Float32Array(0), capRate).rate };
       return send();
     }).catch(function (e) { say((e && e.message) || I.encfail, true); busy = false; paintGo(); });
   }
@@ -503,6 +549,9 @@
     fd.append('ms', String(pending.ms));
     fd.append('lag', String(pending.lag));
     fd.append('bpm', String(pending.bpm));
+    fd.append('off', String(pending.off || 0));
+    fd.append('rate', String(pending.rate || ''));
+    if (pending.mix) fd.append('mix', '1');
     fd.append('file', pending.blob, 'take.mp3');
     say(I.uploading);
     return form(C.ajax, fd).then(function (x) {
@@ -514,7 +563,7 @@
       pending = null;
       var k = $('spr-keep'); if (k) k.remove();
       if (nameIn) nameIn.value = '';
-      say(I.saved.replace('%s', x.j.take.name));
+      say(x.j.take.mix ? (x.j.audio ? I.bounced : I.bouncedme).replace('%s', x.j.take.name) : I.saved.replace('%s', x.j.take.name));
       takes.push(x.j.take);
       paintTakes();
       if (root.SPLive) root.SPLive.pullSoon();
@@ -538,21 +587,211 @@
     box.insertBefore(k, list);
   }
 
-  /* ---------- takes ---------- */
+  /* ---------- tracks ---------- */
 
   function act(data) {
     return root.SPLive ? root.SPLive.post(data) : Promise.reject(new Error('offline'));
   }
+
+  /* Each take's sound, decoded once, with its peaks for drawing. */
+  function fetchBuf(t) {
+    if (bufs[t.url]) return bufs[t.url];
+    ensureAc();
+    bufs[t.url] = fetch(t.url, { credentials: 'same-origin' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); }).then(function (a) {
+      return new Promise(function (ok, no) { ac.decodeAudioData(a, ok, no); });
+    }).then(function (b) {
+      return { buf: b, peaks: peaks(b.getChannelData(0), b.sampleRate, 0.01) };
+    });
+    bufs[t.url].catch(function () { delete bufs[t.url]; });
+    return bufs[t.url];
+  }
+  function fetchBufs(ts) {
+    return Promise.all(ts.map(function (t) { return fetchBuf(t).then(function (x) { t._b = x; }, function () { t._b = null; }); }));
+  }
+
+  /* Start the tracks at audio-clock time `when`, from timeline position p, into `dest`. */
+  function schedule(ctx, dest, ts, p, when) {
+    var nodes = [];
+    ts.forEach(function (t) {
+      var pl = place(t, p);
+      if (!pl || !t._b) return;
+      var src = ctx.createBufferSource(), g = ctx.createGain();
+      src.buffer = t._b.buf;
+      g.gain.value = (t.gain == null ? 100 : t.gain) / 100;
+      src.connect(g);
+      g.connect(dest);
+      src.start(when + pl.wait, Math.min(pl.from, t._b.buf.duration), pl.dur);
+      nodes.push(src);
+    });
+    return nodes;
+  }
+
+  function playFrom(p, when, ts) {
+    playNodes = schedule(ac, ac.destination, ts, p, when);
+    playOrigin = when - p;
+  }
+  function stopPlay() {
+    playNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
+    playNodes = [];
+    if (playing) { playing = false; head = Math.max(0, ac.currentTime - playOrigin); }
+    cancelAnimationFrame(playRaf);
+    paintPlay();
+  }
+  function paintPlay() {
+    if (playBtn) { playBtn.textContent = playing ? I.pause : I.play; playBtn.classList.toggle('on', playing); }
+    paintHead();
+  }
+  function paintHead() {
+    var p = playing || recording ? Math.max(0, ac.currentTime - playOrigin) : head;
+    if (headOut) headOut.textContent = clock(p * 1000);
+    if (phLine) phLine.style.left = (p * pxs) + 'px';
+  }
+  function play() {
+    if (recording || busy) return;
+    if (playing) { stopPlay(); return; }
+    ensureAc();
+    var ts = heard(takes, solo);
+    if (!ts.length) { say(I.nothing, true); return; }
+    ac.resume().then(function () { return fetchBufs(ts); }).then(function () {
+      var end = mixEnd(ts);
+      if (head >= end - 0.05) head = 0;
+      playFrom(head, ac.currentTime + 0.08, ts);
+      playing = true;
+      paintPlay();
+      (function frame() {
+        if (!playing) return;
+        paintHead();
+        if (ac.currentTime - playOrigin >= end) { stopPlay(); head = 0; paintHead(); return; }
+        playRaf = requestAnimationFrame(frame);
+      })();
+    }).catch(function () { say(I.loadfail, true); });
+  }
+  if (playBtn) playBtn.addEventListener('click', play);
+  if (homeBtn) homeBtn.addEventListener('click', function () { var was = playing; stopPlay(); head = 0; paintHead(); if (was) play(); });
+
+  /* Mix the tracks you hear to one MP3. The starter's (or a Manager's) mix becomes the session's audio. */
+  if (bounceBtn) bounceBtn.addEventListener('click', function () {
+    if (recording || busy) return;
+    var ts = heard(takes, solo).filter(function (t) { return !t.mix; });
+    if (!ts.length) { say(I.nothing, true); return; }
+    stopPlay();
+    busy = true; paintGo(); bounceBtn.disabled = true;
+    say(I.mixing);
+    var rate = 44100, OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
+    fetchBufs(ts).then(function () {
+      var end = mixEnd(ts), oc = new OAC(1, Math.max(1, Math.ceil(end * rate)), rate);
+      schedule(oc, oc.destination, ts, 0, 0);
+      return oc.startRendering ? oc.startRendering() : Promise.reject(new Error(I.encfail));
+    }).then(function (b) {
+      var d = b.getChannelData(0), pk = 0;
+      for (var i = 0; i < d.length; i++) { var v = d[i] < 0 ? -d[i] : d[i]; if (v > pk) pk = v; }
+      if (pk > 0.98) for (i = 0; i < d.length; i++) d[i] *= 0.98 / pk; // keep the mix from clipping
+      return encode(d, rate).then(function (mp3) {
+        var n = takes.filter(function (t) { return t.mix; }).length + 1;
+        pending = { blob: mp3, ms: Math.round(d.length / rate * 1000), lag: 0, bpm: 0, name: I.mixname.replace('%d', n), off: 0, rate: rate, mix: true };
+        return send();
+      });
+    }).catch(function (e) { busy = false; paintGo(); say((e && e.message) || I.encfail, true); }).then(function () { bounceBtn.disabled = false; });
+  });
+
+  function scale() {
+    var w = lanes ? lanes.clientWidth : 600;
+    var span = Math.max(8, mixEnd(takes) + 2, head + 1);
+    pxs = Math.max(4, w / span);
+    return span;
+  }
+
+  function paintRuler(span) {
+    if (!ruler) return;
+    ruler.textContent = '';
+    var every = [1, 2, 5, 10, 15, 30, 60].filter(function (e) { return e * pxs >= 48; })[0] || 120;
+    for (var t = 0; t <= span; t += every) {
+      var m = el('span', '', clock(t * 1000));
+      m.style.left = (t * pxs) + 'px';
+      ruler.appendChild(m);
+    }
+  }
+
+  function draw(cv, t) {
+    var w = Math.max(1, Math.round(trackLen(t) * pxs)), h = 44, dpr = root.devicePixelRatio || 1;
+    cv.width = w * dpr; cv.height = h * dpr;
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    var g = cv.getContext('2d');
+    if (!g) return;
+    g.scale(dpr, dpr);
+    g.clearRect(0, 0, w, h);
+    if (!t._b) return;
+    var pk = t._b.peaks, from = (padSec(t.rate) + (t.tin || 0) / 1000) / 0.01, per = 1 / pxs / 0.01;
+    g.fillStyle = cv.parentNode.style.getPropertyValue('--c') || '#7eb6ff';
+    for (var x = 0; x < w; x++) {
+      var a = Math.floor(from + x * per), b = Math.max(a + 1, Math.floor(from + (x + 1) * per)), m = 0;
+      for (var i = a; i < b && i < pk.length; i++) if (pk[i] > m) m = pk[i];
+      var y = Math.max(1, m * (h - 4) * ((t.gain == null ? 100 : t.gain) / 100));
+      g.fillRect(x, (h - y) / 2, 1, y);
+    }
+  }
+
+  function setTrack(t, data) {
+    data.op = 'take_set';
+    data.take = t.id;
+    return act(data).then(function (j) { if (!j.ok) say(j.error || '', true); else { Object.assign(t, j.take); takesJson = JSON.stringify(takes.map(strip)); } }).catch(function () { say(I.upfail, true); });
+  }
+  function strip(t) { var o = {}; Object.keys(t).forEach(function (k) { if (k.charAt(0) !== '_') o[k] = t[k]; }); return o; }
+
+  /* Slide a clip along the timeline, or drag its edges to trim it. */
+  function bindClip(clip, cv, t) {
+    clip.addEventListener('pointerdown', function (e) {
+      if (recording || e.button > 0) return;
+      var r = clip.getBoundingClientRect(), x = e.clientX - r.left, edge = Math.min(12, r.width / 4);
+      drag = { t: t, mode: x < edge ? 'in' : (x > r.width - edge ? 'out' : 'move'), x0: e.clientX, off: t.off || 0, tin: t.tin || 0, tout: t.tout || 0, moved: false };
+      clip.setPointerCapture(e.pointerId);
+      e.preventDefault();
+    });
+    clip.addEventListener('pointermove', function (e) {
+      if (!drag || drag.t !== t) {
+        var r = clip.getBoundingClientRect(), x = e.clientX - r.left, edge = Math.min(12, r.width / 4);
+        clip.style.cursor = x < edge || x > r.width - edge ? 'ew-resize' : 'grab';
+        return;
+      }
+      var dms = Math.round((e.clientX - drag.x0) / pxs * 1000 / 10) * 10;
+      if (Math.abs(e.clientX - drag.x0) > 3) drag.moved = true;
+      if (drag.mode === 'move') t.off = Math.max(0, drag.off + dms);
+      else if (drag.mode === 'in') {
+        var d = Math.max(-drag.tin, Math.min(dms, t.ms - drag.tin - drag.tout - 100));
+        d = Math.max(d, -drag.off); // can't start before zero
+        t.tin = drag.tin + d; t.off = drag.off + d;
+      } else t.tout = Math.max(0, Math.min(drag.tout - dms, t.ms - drag.tin - 100));
+      clip.style.left = (t.off / 1000 * pxs) + 'px';
+      draw(cv, t);
+    });
+    var end = function () {
+      if (!drag || drag.t !== t) return;
+      var d = drag;
+      drag = null;
+      if (!d.moved) { head = Math.max(0, (t.off || 0) / 1000 + (d.x0 - clip.getBoundingClientRect().left) / pxs); paintHead(); return; }
+      setTrack(t, { off: t.off, tin: t.tin, tout: t.tout });
+      paintTakes();
+    };
+    clip.addEventListener('pointerup', end);
+    clip.addEventListener('pointercancel', end);
+  }
+
   function paintTakes() {
     list.textContent = '';
+    if (tl) tl.hidden = !takes.length;
+    var span = scale();
+    paintRuler(span);
+    if (lanes) lanes.textContent = '';
     if (!takes.length) { list.appendChild(el('p', 'spe-help', I.notakes)); return; }
-    takes.slice().reverse().forEach(function (t) {
-      var row = el('div', 'spr-take');
-      var col = root.SPMerge && root.SPMerge.color ? root.SPMerge.color(t.key) : '';
-      var dot = el('i', 'spr-dot');
-      if (col) dot.style.background = col;
-      row.appendChild(dot);
+    var w = span * pxs;
+    takes.forEach(function (t) {
+      var col = (root.SPMerge && root.SPMerge.color ? root.SPMerge.color(t.key) : '') || '#7eb6ff';
       var mine = t.mine || C.full;
+      // the controls
+      var row = el('div', 'spr-take' + (t.mute ? ' muted' : '') + (solo[t.id] ? ' solo' : '') + (t.mix ? ' mix' : ''));
+      var dot = el('i', 'spr-dot');
+      dot.style.background = col;
+      row.appendChild(dot);
       var nm;
       if (mine) {
         nm = el('input', 'spr-tname');
@@ -565,14 +804,18 @@
         });
       } else nm = el('b', 'spr-tname', t.name);
       row.appendChild(nm);
-      var meta = el('small', 'spr-tmeta', t.who + ' · ' + clock(t.ms) + (t.bpm ? ' · ' + t.bpm + ' bpm' : '') + (t.lag ? ' · ' + I.lagged.replace('%s', t.lag) : ''));
-      row.appendChild(meta);
-      var au = el('audio');
-      au.controls = true;
-      au.preload = 'none';
-      au.setAttribute('playsinline', '');
-      au.src = t.url;
-      row.appendChild(au);
+      var btns = el('span', 'spr-tbtns');
+      var mb = el('button', 'spr-ms' + (t.mute ? ' on' : ''), 'M');
+      mb.type = 'button'; mb.title = I.mute; mb.setAttribute('aria-pressed', t.mute ? 'true' : 'false');
+      mb.addEventListener('click', function () { t.mute = !t.mute; setTrack(t, { mute: t.mute ? 1 : 0 }); paintTakes(); });
+      var sb = el('button', 'spr-ms' + (solo[t.id] ? ' on' : ''), 'S');
+      sb.type = 'button'; sb.title = I.solo; sb.setAttribute('aria-pressed', solo[t.id] ? 'true' : 'false');
+      sb.addEventListener('click', function () { if (solo[t.id]) delete solo[t.id]; else solo[t.id] = 1; paintTakes(); });
+      var vol = el('input', 'spr-vol');
+      vol.type = 'range'; vol.min = 0; vol.max = 200; vol.step = 5; vol.value = t.gain == null ? 100 : t.gain;
+      vol.title = I.volume; vol.setAttribute('aria-label', I.volume + ': ' + t.name);
+      vol.addEventListener('change', function () { t.gain = parseInt(vol.value, 10); setTrack(t, { gain: t.gain }); paintTakes(); });
+      btns.appendChild(mb); btns.appendChild(sb); btns.appendChild(vol);
       if (mine) {
         var del = el('button', 'spe-btn spr-del', I.del);
         del.type = 'button';
@@ -585,21 +828,52 @@
             paintTakes();
           }).catch(function () { say(I.upfail, true); });
         });
-        row.appendChild(del);
+        btns.appendChild(del);
       }
+      row.appendChild(btns);
+      row.appendChild(el('small', 'spr-tmeta', (t.mix ? I.mix + ' · ' : '') + t.who + ' · ' + clock(trackLen(t) * 1000) + ((t.off || 0) ? ' · ' + I.starts.replace('%s', clock(t.off)) : '') + (t.bpm ? ' · ' + t.bpm + ' bpm' : '') + (t.lag ? ' · ' + I.lagged.replace('%s', t.lag) : '')));
       list.appendChild(row);
+      // its lane on the timeline
+      if (!lanes) return;
+      var lane = el('div', 'spr-lane' + (t.mute ? ' muted' : ''));
+      lane.style.width = w + 'px';
+      var clip = el('div', 'spr-clip');
+      clip.style.setProperty('--c', col);
+      clip.style.left = ((t.off || 0) / 1000 * pxs) + 'px';
+      clip.title = t.name;
+      var cv = el('canvas');
+      clip.appendChild(cv);
+      clip.appendChild(el('span', 'spr-cname', t.name));
+      lane.appendChild(clip);
+      lanes.appendChild(lane);
+      draw(cv, t);
+      if (!t._b) fetchBuf(t).then(function (x) { t._b = x; draw(cv, t); }, function () {});
+      bindClip(clip, cv, t);
     });
+    if (phLine) lanes.appendChild(phLine);
+    paintHead();
   }
+  // tap the ruler or an empty part of a lane to move the playhead
+  if (tl) tl.addEventListener('pointerdown', function (e) {
+    if (recording || e.target.closest('.spr-clip')) return;
+    var r = lanes.getBoundingClientRect();
+    var was = playing;
+    stopPlay();
+    head = Math.max(0, (e.clientX - r.left + lanes.scrollLeft) / pxs);
+    paintHead();
+    if (was) play();
+  });
+  window.addEventListener('resize', function () { if (!drag) paintTakes(); });
 
   root.SPRec = {
     busy: function () { return recording; },
     takes: function (l) {
       var j = JSON.stringify(l || []);
-      if (j === takesJson || document.activeElement && document.activeElement.classList.contains('spr-tname')) return;
-      var playing = Array.prototype.some.call(list.querySelectorAll('audio'), function (a) { return !a.paused; });
-      if (playing && takesJson) return; // a take is playing: redraw later
+      if (j === takesJson || drag || document.activeElement && (document.activeElement.classList.contains('spr-tname') || document.activeElement.classList.contains('spr-vol'))) return;
       takesJson = j;
-      takes = l || [];
+      var had = {};
+      takes.forEach(function (t) { had[t.id] = t._b; });
+      takes = (l || []).map(function (t) { if (had[t.id]) t._b = had[t.id]; return t; });
       paintTakes();
     }
   };
@@ -608,5 +882,6 @@
   paintTakes();
   paintGo();
   paintLag();
+  paintPlay();
   window.addEventListener('beforeunload', function (e) { if (recording || pending) { e.preventDefault(); e.returnValue = ''; } });
 })(typeof window !== 'undefined' ? window : this);
