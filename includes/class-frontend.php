@@ -103,7 +103,9 @@ class Songpress_Frontend {
 		$css  = esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . SONGPRESS_VERSION );
 		$here = $post ? get_permalink( $post ) : $legacy;
 		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( 'SongPress' ) . '</title><link rel="icon" href="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" type="image/svg+xml"><link rel="stylesheet" href="' . $css . '">' . Songpress_Push::head() . '</head><body class="sp-body">'; // phpcs:ignore WordPress.Security.EscapeOutput
-		if ( ! is_user_logged_in() ) {
+		if ( ! is_user_logged_in() && isset( $_GET['join'] ) && '' !== ( $join = Songpress_Sessions::join_screen( sanitize_key( wp_unslash( $_GET['join'] ) ) ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- the token is checked inside.
+			echo $join; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
+		} elseif ( ! is_user_logged_in() ) {
 			echo self::login_screen( $here ); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
 		} else {
 			echo self::shell( $which, $here ); // phpcs:ignore WordPress.Security.EscapeOutput
@@ -178,7 +180,10 @@ class Songpress_Frontend {
 		$cu      = wp_get_current_user();
 		$who     = '' !== trim( (string) $cu->display_name ) ? $cu->display_name : __( 'Profile', 'songpress' );
 		$face    = $avatar ? '<img class="sp-me" src="' . esc_url( $avatar ) . '" width="22" height="22" alt="">' : $me;
-		$nav     = '<div class="sp-who">' . self::nav_item( $pro_url, $who, $face, 'profile' === $which ) . Songpress_Push::item() . '</div>' . self::nav_item( $cat_url, __( 'Works', 'songpress' ), $songs, 'catalog' === $which && $in_app );
+		$nav     = '<div class="sp-who">' . self::nav_item( $pro_url, $who, $face, 'profile' === $which ) . Songpress_Push::item() . '</div>' . ( Songpress_Caps::can_view() ? self::nav_item( $cat_url, __( 'Works', 'songpress' ), $songs, 'catalog' === $which && $in_app ) : '' );
+		if ( Songpress_Caps::can( 'sessions' ) ) {
+			$nav .= self::nav_item( add_query_arg( 'sp_page', 'sessions', $cat_url ), __( 'Sessions', 'songpress' ), $svg( '<path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/>' ), 'sessions' === $page || ( ! Songpress_Caps::can_view() && 'catalog' === $which ) );
+		}
 		if ( Songpress_Caps::is_phone() ) {
 			$nav .= self::nav_item( add_query_arg( 'sp_radio', '1', $cat_url ), __( 'Radio', 'songpress' ), $svg( '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.7 5.7 0 000 8M16 8a5.7 5.7 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>' ), 'catalog' === $which && isset( $_GET['sp_radio'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		}
@@ -234,6 +239,11 @@ class Songpress_Frontend {
 	}
 
 	public static function catalog( $atts = array() ) {
+		// Writing sessions open on the desktop and on phones (a phone has no other screens). Someone who can only use sessions lands on them.
+		if ( is_user_logged_in() && Songpress_Caps::can( 'sessions' ) && ( ( isset( $_GET['sp_page'] ) && 'sessions' === $_GET['sp_page'] ) || ! Songpress_Caps::can_view() ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- only picks a screen.
+			wp_enqueue_style( 'songpress' );
+			return Songpress_Sessions::render();
+		}
 		if ( $msg = self::gate() ) {
 			return $msg;
 		}
@@ -520,6 +530,15 @@ class Songpress_Frontend {
 		return '<div class="songpress-head"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" alt="SongPress"><h2>' . esc_html( $title ) . '</h2></div>';
 	}
 
+	/** The phone's top bar and bottom tabs around a screen drawn elsewhere (writing sessions). Empty on the desktop. */
+	public static function phone_top( $on ) {
+		return Songpress_Caps::is_phone() ? self::userbar( $on ) : '';
+	}
+
+	public static function phone_tabs( $on ) {
+		return Songpress_Caps::is_phone() ? self::tabs( $on ) : '';
+	}
+
 	/** Songs / Profile tabs along the bottom, linking to the two pages SongPress made. */
 	private static function tabs( $on, $pos = 'bottom' ) {
 		$c = self::main_id( 'catalog' );
@@ -535,6 +554,12 @@ class Songpress_Frontend {
 			'radio'   => array( add_query_arg( 'sp_radio', '1', get_permalink( $c ) ), __( 'Radio', 'songpress' ), $ic( '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.7 5.7 0 000 8M16 8a5.7 5.7 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>' ) ),
 			'profile' => array( get_permalink( $p ), __( 'Profile', 'songpress' ), $ic( '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>' ) ),
 		);
+		if ( Songpress_Caps::can( 'sessions' ) ) { // writing sessions: record, write and chat from the phone too
+			$items = array_slice( $items, 0, 1, true ) + array( 'sessions' => array( add_query_arg( 'sp_page', 'sessions', get_permalink( $c ) ), __( 'Sessions', 'songpress' ), $ic( '<path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/>' ) ) ) + array_slice( $items, 1, null, true );
+		}
+		if ( ! Songpress_Caps::can_view() ) { // Contributors who only write in sessions
+			unset( $items['catalog'], $items['radio'] );
+		}
 		if ( Songpress_Caps::is_phone() && Songpress_Caps::can( 'access' ) ) { // Administrators: the People tab, to send setup and password links from the phone
 			$items['people'] = array( Songpress_Access::mobile_url(), __( 'People', 'songpress' ), $ic( '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 3-5.5 6.5-5.5s6.5 1.9 6.5 5.5M16 4.8a3.5 3.5 0 010 6.4M18 14.8c2.2.6 3.5 2.2 3.5 5.2"/>' ) );
 		}

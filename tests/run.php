@@ -91,7 +91,7 @@ check( 'numbers helper', Songpress_Import_Analyzer::numbers( array( 'writer2_nam
 define( 'ABSPATH', '/x/' );
 require __DIR__ . '/../includes/class-install.php';
 $st = Songpress_Install::statements( file_get_contents( __DIR__ . '/../SongPress.SQL' ), 'wp_', 'DEFAULT CHARSET=utf8mb4' );
-check( 'sql statements', count( $st ), 33 );
+check( 'sql statements', count( $st ), 35 );
 check( 'sql prefix', strpos( $st[2], 'CREATE TABLE wp_songpress_credits' ) === 0, true );
 check( 'sql no placeholder', strpos( implode( '', $st ), '{' ), false );
 
@@ -118,6 +118,7 @@ check( 'video refused', Songpress_Media::field_for_mime( 'video/mp4' ), '' );
 require_once __DIR__ . '/../includes/class-caps.php';
 $P = function ( $c, $p ) { return in_array( $p, Songpress_Caps::perms_for( $c ), true ); };
 check( 'exactly five classes', array_keys( Songpress_Caps::CLASSES ), array( 'administrator', 'manager', 'writer', 'contributor', 'viewer' ) );
+check( 'writers and contributors use sessions, viewers do not; only writers and up can start one', array( $P( 'writer', 'sessions' ), $P( 'contributor', 'sessions' ), $P( 'viewer', 'sessions' ), $P( 'contributor', 'create' ) ), array( true, true, false, false ) );
 check( 'every class has permissions defined', array_diff( array_keys( Songpress_Caps::CLASSES ), array_keys( Songpress_Caps::PERMS ) ), array() );
 check( 'manager has every permission anyone has', array_diff( array_merge( Songpress_Caps::perms_for( 'writer' ), Songpress_Caps::perms_for( 'viewer' ) ), Songpress_Caps::perms_for( 'manager' ) ), array() );
 check( 'only manager runs members, import, settings, export, archive', array_filter( array( 'writer', 'contributor', 'viewer' ), fn( $c ) => $P( $c, 'members' ) || $P( $c, 'import' ) || $P( $c, 'settings' ) || $P( $c, 'export' ) || $P( $c, 'archive' ) ), array() );
