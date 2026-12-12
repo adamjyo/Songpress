@@ -23,7 +23,7 @@ class Songpress_Earnings {
 	private static function go( $args = array() ) {
 		$ret  = isset( $_POST['sp_return'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sp_return'] ) ), '' ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- checked by guard().
 		$base = '' !== $ret ? $ret : Songpress_Editor::list_url();
-		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => 'earnings' ), $args ), $base ) );
+		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => 'settings' ), $args ), $base ) . '#earnings' );
 		exit;
 	}
 

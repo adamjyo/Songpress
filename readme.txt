@@ -29,8 +29,8 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 = 0.72.247 =
-* Settings: the tabs along the top have icons, drawn like the rail's (Settings, People and Earnings use the rail's own).
-* Settings: Backups and the Activity log are now sections of the Health tab, and Export CSV is a button on Upload / Download. Their old addresses still open the right page.
+* Settings: the tabs along the top have icons, drawn like the rail's (Settings and People use the rail's own).
+* Settings: Backups and the Activity log are now sections of the Health tab, Earnings is a section of the Settings tab, and Export CSV is a button on Upload / Download. Their old addresses still open the right page.
 
 = 0.72.246 =
 * Media tab: "Used in SongPress" no longer locks a file. Files only named in an art project, note or pitch can be deleted. Still locked: the cover or audio of a work, profile photos, the sheet logo, the site logo and icon, and files named in a page or post.
