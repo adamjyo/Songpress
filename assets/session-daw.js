@@ -677,7 +677,7 @@
     if (drag) return;
     var keepX = scroll.scrollLeft, keepY = scroll.scrollTop;
     scroll.textContent = '';
-    HW = document.querySelector('.spss-phone') || root.innerWidth < 700 ? 118 : 236;
+    HW = document.querySelector('.spss-phone') || root.innerWidth < 700 ? 118 : 340;
     rowH = HW < 200 ? 88 : 84;
     var W = tlen() * pps();
     inner = el('div', 'spd-inner');
@@ -863,7 +863,7 @@
     r.style.height = rowH + 'px';
     r.style.setProperty('--c', t.color || '#7eb6ff');
     r.setAttribute('data-track', t.id);
-    var h = el('div', 'spd-hd');
+    var big = HW > 200, h = el('div', 'spd-hd' + (big ? ' big' : ''));
     var nm = el('input', 'spd-name');
     nm.value = t.name;
     nm.setAttribute('aria-label', I.trackname);
@@ -872,7 +872,7 @@
     var ib = btn('spd-ib', null, I.iconfor.replace('%s', t.name));
     ib.appendChild(iconFor(t));
     ib.addEventListener('click', function () { if (picker) closePicker(); else openPicker(t, ib); });
-    top.appendChild(ib);
+    (big ? h : top).appendChild(ib);
     top.appendChild(nm);
     var rb = btn('spd-ms r' + (arm[t.id] ? ' on' : ''), 'R', I.arm);
     rb.addEventListener('click', function () {
@@ -890,7 +890,7 @@
     var ctl = el('div', 'spd-hrow spd-ctl');
     ctl.appendChild(inPicker(t));
     ctl.appendChild(fader(t, 'gain', 0, 200, I.volume));
-    ctl.appendChild(fader(t, 'pan', -100, 100, I.pan));
+    ctl.appendChild(knob(t));
     var x = btn('spd-x', '×', I.deltrack);
     x.addEventListener('click', function () {
       if (!root.confirm(I.deltrackask.replace('%s', t.name))) return;
@@ -923,6 +923,49 @@
     return r;
   }
 
+  /* Pan: a knob. Drag up or down (or use the wheel or arrow keys); double-click for center. */
+  function knob(t) {
+    var k = el('div', 'spd-kn'), ring = el('i');
+    k.tabIndex = 0;
+    k.setAttribute('role', 'slider');
+    k.setAttribute('aria-label', I.pan + ': ' + t.name);
+    k.setAttribute('aria-valuemin', '-100'); k.setAttribute('aria-valuemax', '100');
+    k.appendChild(ring);
+    var txt = function (v) { return v ? (v < 0 ? 'L' : 'R') + Math.abs(v) : 'C'; };
+    function show() {
+      var v = t.pan, a = v * 1.35;
+      k.style.setProperty('--a', a + 'deg');
+      ring.style.background = v ? 'conic-gradient(from ' + Math.min(0, a) + 'deg, var(--c) 0 ' + Math.abs(a) + 'deg, #2a2d33 0 270deg, transparent 0)' : '';
+      k.setAttribute('aria-valuenow', String(v)); k.setAttribute('aria-valuetext', txt(v));
+      k.title = 'Pan ' + txt(v);
+    }
+    var saveT = 0;
+    function set(v, save) {
+      v = Math.max(-100, Math.min(100, Math.round(v)));
+      if (Math.abs(v) < 3) v = 0;
+      if (v !== t.pan) { t.pan = v; levels(); show(); }
+      clearTimeout(saveT);
+      if (save) saveT = setTimeout(function () { setTrack(t, { pan: t.pan }); }, 250);
+    }
+    k.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); k.focus(); k.setPointerCapture(e.pointerId);
+      var y0 = e.clientY, v0 = t.pan;
+      k.classList.add('on');
+      var mv = function (ev) { set(v0 + (y0 - ev.clientY) * (ev.shiftKey ? 0.25 : 1)); };
+      var up = function () { k.removeEventListener('pointermove', mv); k.removeEventListener('pointerup', up); k.removeEventListener('pointercancel', up); k.classList.remove('on'); set(t.pan, true); };
+      k.addEventListener('pointermove', mv); k.addEventListener('pointerup', up); k.addEventListener('pointercancel', up);
+    });
+    k.addEventListener('wheel', function (e) { e.preventDefault(); set(t.pan + (e.deltaY < 0 ? 5 : -5), true); }, { passive: false });
+    k.addEventListener('keydown', function (e) {
+      var d = { ArrowUp: 5, ArrowRight: 5, ArrowDown: -5, ArrowLeft: -5 }[e.key];
+      if (e.key === 'Home' || e.key === '0') { e.preventDefault(); set(0, true); return; }
+      if (d) { e.preventDefault(); e.stopPropagation(); set(t.pan + d, true); }
+    });
+    k.addEventListener('dblclick', function () { set(0, true); });
+    show();
+    return k;
+  }
+
   function fader(t, k, lo, hi, label) {
     var w = el('label', 'spd-f spd-f-' + k);
     w.appendChild(el('span', '', k === 'pan' ? 'Pan' : 'Vol'));
@@ -930,7 +973,9 @@
     f.type = 'range'; f.min = lo; f.max = hi; f.step = k === 'pan' ? 5 : 1; f.value = t[k];
     f.setAttribute('aria-label', label + ': ' + t.name);
     f.title = k === 'pan' ? (t.pan ? (t.pan < 0 ? 'L ' : 'R ') + Math.abs(t.pan) : 'C') : Math.round(t.gain) + '%';
-    f.addEventListener('input', function () { t[k] = parseInt(f.value, 10); levels(); });
+    var fillv = function () { f.style.setProperty('--v', ((f.value - lo) / (hi - lo) * 100) + '%'); f.title = k === 'pan' ? f.title : Math.round(f.value) + '%'; };
+    fillv();
+    f.addEventListener('input', function () { t[k] = parseInt(f.value, 10); fillv(); levels(); });
     f.addEventListener('dblclick', function () { f.value = k === 'pan' ? 0 : 100; f.dispatchEvent(new Event('input')); f.dispatchEvent(new Event('change')); });
     f.addEventListener('change', function () { t[k] = parseInt(f.value, 10); var d = {}; d[k] = t[k]; setTrack(t, d); paintMixer(); });
     w.appendChild(f);
