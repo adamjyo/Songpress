@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.256
+Stable tag: 0.72.257
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.257 =
+* Sessions: the Interface menu names the system default plainly ("System default (AirPods)") so it is not mistaken for a separate device. If the browser cannot open the device you picked (unplugged, or in use by another app), Sessions now says so and names the device it is using instead, rather than quietly switching to the default mic. When the browser is listening to a different device than the menu shows, its name appears next to the menu.
 
 = 0.72.256 =
 * Sessions have a Starter button next to + Track. It lists the works whose status is Starter; pick one and its audio comes in on a starter track at the top, to write and record over. A session has one starter: picking another replaces it. A session with nothing recorded yet also takes the starter's tempo, time signature and key.

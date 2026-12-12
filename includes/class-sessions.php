@@ -1545,6 +1545,12 @@ class Songpress_Sessions {
 			'takes'   => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ),
 			'i'       => array(
 				'input' => __( 'Input', 'songpress' ), 'defmic' => __( 'Default microphone', 'songpress' ), 'inputon' => __( 'Input on', 'songpress' ),
+				/* translators: %s: device name */
+				'sysdef' => __( 'System default (%s)', 'songpress' ),
+				/* translators: %s: device name */
+				'listento' => __( 'Listening to: %s', 'songpress' ),
+				/* translators: 1: the device picked, 2: the one used instead */
+				'ingone' => __( '"%1$s" could not be opened (unplugged, or in use by another app), so the browser is using "%2$s". Pick it again once it is connected.', 'songpress' ),
 				'inshort' => __( 'In', 'songpress' ), 'stereo' => __( '(stereo)', 'songpress' ), 'trackin' => __( 'Input for this track', 'songpress' ),
 				'nomic' => __( 'This browser cannot record. Use Chrome, Edge, Firefox or Safari on a computer or phone.', 'songpress' ),
 				'denied' => __( 'The microphone is blocked. Allow it for this site in the browser (the icon by the address), then try again.', 'songpress' ),
