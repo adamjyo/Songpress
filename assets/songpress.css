@@ -1936,6 +1936,15 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .spd-ip-up{display:flex;align-items:center;justify-content:center;gap:6px;height:36px;margin-bottom:10px;border:1px dashed var(--d-line2);border-radius:9px;color:var(--d-text);font-weight:600;cursor:pointer;position:relative}
 .spd-ip-up:hover{border-color:var(--d-acc)}.spd-ip-up input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
 .spd-ip-h{margin:2px 2px 6px;font:600 10.5px Inter,system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--d-mute)}.spd-ip-grid+.spd-ip-h{margin-top:12px}
+.spd-startb.has{color:var(--d-acc)!important;border-color:rgba(245,165,36,.45)!important}
+.spd-ip-note.spd-st-tip{margin:0 14px 8px}
+.spd-starters .spd-ip-body{display:flex;flex-direction:column;gap:6px}
+.spd-st{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:8px 10px!important;border-radius:9px;border:1px solid var(--d-line)!important;background:var(--d-panel)!important;color:var(--d-text)!important;cursor:pointer;font:13px Inter,system-ui,sans-serif!important;min-height:0!important}
+.spd-st .spd-gi{flex:none;width:30px;height:30px;border-radius:7px;background:var(--d-bg);color:var(--d-acc)}.spd-st .spd-gi svg{width:18px;height:18px}
+.spd-st-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.spd-st-t b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.spd-st-t small{color:var(--d-mute);font-size:11px}
+.spd-st em{flex:none;font-style:normal;font-size:11px;color:var(--d-mute)}
+.spd-st:hover:not(:disabled){border-color:var(--d-line2)!important}.spd-st.on{border-color:var(--d-acc)!important}.spd-st.on em{color:var(--d-acc)}
+.spd-st:disabled{opacity:.5;cursor:default}
 .spd-ip-note{margin:8px 2px;color:var(--d-mute);font-size:12px;line-height:1.45}
 .spd-ms{width:22px;height:22px;flex:none;border-radius:5px;border:1px solid var(--d-line2);background:transparent;font:700 10px Inter,system-ui,sans-serif!important;color:var(--d-mute);display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation}
 .spd-ms:hover{color:var(--d-text);border-color:#3d4048}

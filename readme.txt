@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.255
+Stable tag: 0.72.256
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.256 =
+* Sessions have a Starter button next to + Track. It lists the works whose status is Starter; pick one and its audio comes in on a starter track at the top, to write and record over. A session has one starter: picking another replaces it. A session with nothing recorded yet also takes the starter's tempo, time signature and key.
+* The starter plays the work's own file. Deleting the starter track never removes that file from the Media Library.
+* Database version 33 (marks the starter track).
 
 = 0.72.255 =
 * Session track icons are bigger: a large tile at the left of each track header.

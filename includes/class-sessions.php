@@ -605,7 +605,99 @@ class Songpress_Sessions {
 		$t    = (object) $t;
 		$icon = (string) ( $t->icon ?? '' );
 		$pic  = self::icon_pic( $icon );
-		return array( 'id' => (int) $t->id, 'name' => (string) $t->name, 'color' => (string) $t->color, 'gain' => (int) $t->gain, 'pan' => (int) $t->pan, 'mute' => ! empty( $t->muted ), 'pos' => (int) $t->position, 'icon' => $pic ? $icon : ( 0 === strpos( $icon, 'g:' ) ? $icon : '' ), 'iurl' => $pic ? $pic[0] : '', 'icrop' => $pic ? $pic[1] : false );
+		return array( 'id' => (int) $t->id, 'name' => (string) $t->name, 'color' => (string) $t->color, 'gain' => (int) $t->gain, 'pan' => (int) $t->pan, 'mute' => ! empty( $t->muted ), 'pos' => (int) $t->position, 'icon' => $pic ? $icon : ( 0 === strpos( $icon, 'g:' ) ? $icon : '' ), 'iurl' => $pic ? $pic[0] : '', 'icrop' => $pic ? $pic[1] : false, 'song' => (int) ( $t->song_id ?? 0 ) );
+	}
+
+	/* ---------- the starter: a work's audio to write over ---------- */
+
+	/** The audio a work can lend a session: its Media Library file, or a link to a sound file. '' when it has none. */
+	public static function starter_audio( $w ) {
+		if ( (int) ( $w->audio_id ?? 0 ) && function_exists( 'wp_get_attachment_url' ) ) {
+			$u = (string) wp_get_attachment_url( (int) $w->audio_id );
+			if ( '' !== $u ) {
+				return $u;
+			}
+		}
+		$u = trim( (string) ( $w->audio_url ?? '' ) );
+		return preg_match( '~^https?://[^\s]+\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm)(\?[^\s]*)?$~i', $u ) ? esc_url_raw( $u ) : '';
+	}
+
+	/** Works whose writing stage (or older status) is Starter, newest first, with their audio. */
+	public static function starters() {
+		global $wpdb;
+		$t    = Songpress_Install::table( 'songs' );
+		$rows = $wpdb->get_results( "SELECT id, serial, title, stage, status, tempo, time_signature, musical_key, audio_id, audio_url, updated_at FROM {$t} WHERE archived_at IS NULL AND ( LOWER(stage) = 'starter' OR ( stage = '' AND status = 'starter' ) ) ORDER BY updated_at DESC, id DESC LIMIT 300" ); // phpcs:ignore WordPress.DB
+		$out  = array();
+		foreach ( (array) $rows as $w ) {
+			$out[] = array( 'id' => (int) $w->id, 'serial' => (string) $w->serial, 'title' => '' !== trim( (string) $w->title ) ? (string) $w->title : __( 'Untitled', 'songpress' ), 'url' => self::starter_audio( $w ), 'tempo' => (int) $w->tempo, 'key' => (string) $w->musical_key );
+		}
+		return $out;
+	}
+
+	/** The session's starter track, if it has one. */
+	public static function starter_track( $sid ) {
+		global $wpdb;
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_tracks' ) . ' WHERE session_id = %d AND song_id > 0 ORDER BY id LIMIT 1', $sid ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * Put a starter work's audio on the session's starter track, at the top, replacing the starter it had: a
+	 * session has one starter. The region points at the work's own file, which deleting the region never removes.
+	 * A session with nothing recorded yet takes the work's tempo, time signature and key.
+	 */
+	public static function set_starter( $s, $song_id ) {
+		global $wpdb;
+		$id = (int) $s->id;
+		$w  = null;
+		foreach ( self::starters() as $x ) {
+			if ( $x['id'] === (int) $song_id ) {
+				$w = $x;
+			}
+		}
+		if ( ! $w ) {
+			return __( 'That work is not a starter any more.', 'songpress' );
+		}
+		if ( '' === $w['url'] ) {
+			return __( 'That starter has no audio. Add an MP3 to the work first.', 'songpress' );
+		}
+		$name  = sprintf( /* translators: %s: work title */ __( 'Starter: %s', 'songpress' ), $w['title'] );
+		$other = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'session_takes' ) . ' WHERE session_id = %d', $id ) ); // phpcs:ignore WordPress.DB
+		$tr    = self::starter_track( $id );
+		if ( $tr ) {
+			foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_takes' ) . ' WHERE track_id = %d', $tr->id ) ) as $tk ) { // phpcs:ignore WordPress.DB
+				self::drop_take( $tk );
+				--$other;
+			}
+			$wpdb->update( self::t( 'session_tracks' ), array( 'song_id' => (int) $w['id'], 'name' => mb_substr( $name, 0, 190 ) ), array( 'id' => (int) $tr->id ) );
+			$tid = (int) $tr->id;
+		} else {
+			$tid = self::add_track( $id, $name, '#e9eaec' );
+			$top = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT MIN(position) FROM ' . self::t( 'session_tracks' ) . ' WHERE session_id = %d', $id ) ); // phpcs:ignore WordPress.DB
+			$wpdb->update( self::t( 'session_tracks' ), array( 'song_id' => (int) $w['id'], 'position' => $top - 1, 'icon' => 'g:loop' ), array( 'id' => $tid ) );
+		}
+		$ms = 0;
+		$wr = Songpress_Songs::get( (int) $w['id'] );
+		if ( $wr && (int) $wr->audio_id && function_exists( 'wp_get_attachment_metadata' ) ) {
+			$meta = wp_get_attachment_metadata( (int) $wr->audio_id );
+			$ms   = isset( $meta['length'] ) ? (int) round( (float) $meta['length'] * 1000 ) : 0;
+		}
+		self::add_take( $id, 0, $w['url'], $name, $ms, 0, $w['tempo'], array( 'track' => $tid ) );
+		if ( $other <= 0 && $wr ) {
+			$row = array();
+			if ( $w['tempo'] >= 30 && $w['tempo'] <= 300 ) {
+				$row['tempo'] = $w['tempo'];
+			}
+			if ( preg_match( '/^(\d{1,2})\/(2|4|8|16)$/', trim( (string) $wr->time_signature ) ) ) {
+				$row['meter'] = trim( (string) $wr->time_signature );
+			}
+			if ( '' !== trim( (string) $wr->musical_key ) ) {
+				$row['musical_key'] = mb_substr( trim( (string) $wr->musical_key ), 0, 12 );
+			}
+			if ( $row ) {
+				$wpdb->update( self::t(), $row, array( 'id' => $id ) );
+			}
+		}
+		return $tid;
 	}
 
 	/* ---------- track icons ---------- */
@@ -1098,6 +1190,9 @@ class Songpress_Sessions {
 				}
 				$row = self::track_fields( $in );
 				unset( $row['rate'] );
+				if ( ! (int) $tk->duration_ms && isset( $in['ms'] ) && (int) $in['ms'] > 0 ) { // a starter's length, learned by the page from the file
+					$row['duration_ms'] = min( self::MAX_TAKE_MIN * 60000 * 3, (int) $in['ms'] );
+				}
 				if ( isset( $row['track_id'] ) && ( ! ( $to = self::track( $row['track_id'] ) ) || (int) $to->session_id !== $id ) ) {
 					unset( $row['track_id'] );
 				}
@@ -1132,6 +1227,17 @@ class Songpress_Sessions {
 
 			case 'icons':
 				return array( 'ok' => true ) + self::icon_choices();
+
+			case 'starters':
+				$cur = self::starter_track( $id );
+				return array( 'ok' => true, 'starters' => self::starters(), 'current' => $cur ? (int) $cur->song_id : 0 );
+
+			case 'starter':
+				$tid = self::set_starter( $s, absint( $in['song'] ?? 0 ) );
+				if ( ! is_int( $tid ) ) {
+					return array( 'ok' => false, 'error' => $tid );
+				}
+				return array( 'ok' => true, 'track' => $tid, 'tracks' => array_map( array( __CLASS__, 'track_out' ), self::tracks( $id ) ), 'takes' => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ) );
 
 			case 'track_icon':
 				$tr = self::track( absint( $in['track'] ?? 0 ) );
@@ -1476,6 +1582,13 @@ class Songpress_Sessions {
 				'ic_bass' => __( 'Bass', 'songpress' ), 'ic_keys' => __( 'Keys', 'songpress' ), 'ic_synth' => __( 'Synth', 'songpress' ), 'ic_drums' => __( 'Drums', 'songpress' ),
 				'ic_perc' => __( 'Percussion', 'songpress' ), 'ic_strings' => __( 'Strings', 'songpress' ), 'ic_brass' => __( 'Brass', 'songpress' ), 'ic_sax' => __( 'Winds', 'songpress' ),
 				'ic_wave' => __( 'Audio', 'songpress' ), 'ic_loop' => __( 'Loop', 'songpress' ), 'ic_fx' => __( 'Effects', 'songpress' ), 'ic_head' => __( 'Monitor', 'songpress' ),
+				'starter' => __( 'Starter', 'songpress' ), 'startertip' => __( 'Bring in the audio of a work marked Starter to write over. One per session.', 'songpress' ),
+				'starterhead' => __( 'Starters', 'songpress' ), 'nostarters' => __( 'No starters yet. In the Works list, set a work\'s status to Starter and give it audio, and it shows up here.', 'songpress' ),
+				'noaudio' => __( 'no audio', 'songpress' ), 'current' => __( 'in this session', 'songpress' ), 'starterin' => __( 'Bringing in the starter…', 'songpress' ),
+				/* translators: 1: the starter in the session now, 2: the new one */
+				'starterswap' => __( 'Replace the starter "%1$s" with "%2$s"? A session has one starter.', 'songpress' ),
+				/* translators: %s: work title */
+				'starterok' => __( 'Starter "%s" is on the top track.', 'songpress' ),
 				'trackname' => __( 'Track name', 'songpress' ), 'deltrack' => __( 'Delete the track', 'songpress' ),
 				/* translators: %s: track name */
 				'deltrackask' => __( 'Delete the track "%s" and its regions?', 'songpress' ),
