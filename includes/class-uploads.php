@@ -1063,6 +1063,9 @@ class Songpress_Uploads {
 		}
 
 		$o .= '<h3>' . esc_html__( 'Download', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose a table and save it as a CSV for a spreadsheet.', 'songpress' ) . '</p>';
+		if ( Songpress_Caps::can( 'export' ) ) { // the old Export CSV tab: the whole catalog in one click
+			$o .= '<p><a class="spe-btn" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=songpress_export' ), 'songpress_export' ) ) . '">' . esc_html__( 'Export the whole catalog as CSV', 'songpress' ) . '</a></p>';
+		}
 		$o .= '<form method="get" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="spu-dl"><input type="hidden" name="songpress_post" value="1"><input type="hidden" name="action" value="songpress_download">' . wp_nonce_field( 'songpress_download', '_wpnonce', true, false ) . '<select name="table" class="spu-sel" required><option value="">' . esc_html__( 'Choose a table…', 'songpress' ) . '</option>';
 		foreach ( self::DOWNLOADS as $k => $d ) {
 			if ( Songpress_Caps::can( $d[1] ) ) {
