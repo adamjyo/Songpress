@@ -1242,6 +1242,20 @@ class Songpress_Sessions {
 		return $out;
 	}
 
+	/** A small line icon for the transport. */
+	private static function icon( $n ) {
+		$p = array(
+			'home'  => '<path d="M3.5 3v10" stroke-width="1.8"/><path d="M13 3.5v9L6.5 8z" fill="currentColor" stroke="none"/>',
+			'stop'  => '<rect x="4" y="4" width="8" height="8" rx="1" fill="currentColor" stroke="none"/>',
+			'play'  => '<path d="M5 3.2v9.6L13 8z" fill="currentColor" stroke="none"/>',
+			'rec'   => '<circle cx="8" cy="8" r="4.6" fill="currentColor" stroke="none"/>',
+			'loop'  => '<path d="M3 7.5V7a3 3 0 0 1 3-3h6.5M11 2l2 2-2 2M13 8.5V9a3 3 0 0 1-3 3H3.5M5 14l-2-2 2-2"/>',
+			'click' => '<path d="M6.3 2.5h3.4L12.8 13.5H3.2z"/><path d="M8 10.5l3.2-6"/>',
+			'side'  => '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M10 3v10"/>',
+		);
+		return '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p[ $n ] . '</svg>';
+	}
+
 	/** One icon button for the transport. */
 	private static function tb( $id, $glyph, $label, $cls = '' ) {
 		return '<button type="button" class="spd-tb ' . esc_attr( $cls ) . '" id="' . esc_attr( $id ) . '" title="' . esc_attr( $label ) . '" aria-label="' . esc_attr( $label ) . '">' . $glyph . '</button>';
@@ -1250,10 +1264,10 @@ class Songpress_Sessions {
 	/** The transport bar: play, stop, record, loop, the counter, tempo, time signature, key, click, count-in, the interface, and the delay. */
 	private static function transport( $s ) {
 		$o  = '<div class="spd-trans">';
-		$o .= '<div class="spd-tgroup">' . self::tb( 'spd-home', '&#9198;', __( 'Back to the start (Home)', 'songpress' ) ) . self::tb( 'spd-stop', '&#9632;', __( 'Stop', 'songpress' ) ) . self::tb( 'spd-play', '&#9654;', __( 'Play (Space)', 'songpress' ), 'play' ) . self::tb( 'spd-rec', '&#9679;', __( 'Record on the armed tracks (R)', 'songpress' ), 'rec' ) . self::tb( 'spd-loop', '&#10227;', __( 'Loop (L). Drag along the ruler to set it.', 'songpress' ) ) . '</div>';
-		$o .= '<div class="spd-lcd" aria-live="off"><b id="spd-bb">1.1.1</b><small>' . esc_html__( 'Bar', 'songpress' ) . '</small><b id="spd-t">0:00.0</b><small>' . esc_html__( 'Time', 'songpress' ) . '</small></div>';
-		$o .= '<div class="spd-tgroup">';
-		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Tempo (everyone)', 'songpress' ) . '">&#9833; <input type="number" id="spd-tempo" data-f="tempo" min="30" max="300" inputmode="numeric" value="' . (int) ( $s->tempo ? $s->tempo : 120 ) . '" aria-label="' . esc_attr__( 'Tempo', 'songpress' ) . '"></label>';
+		$o .= '<div class="spd-deck"><div class="spd-tgroup spd-btns">' . self::tb( 'spd-home', self::icon( 'home' ), __( 'Back to the start (Home)', 'songpress' ) ) . self::tb( 'spd-stop', self::icon( 'stop' ), __( 'Stop', 'songpress' ) ) . self::tb( 'spd-play', self::icon( 'play' ), __( 'Play (Space)', 'songpress' ), 'play' ) . self::tb( 'spd-rec', self::icon( 'rec' ), __( 'Record on the armed tracks (R)', 'songpress' ), 'rec' ) . self::tb( 'spd-loop', self::icon( 'loop' ), __( 'Loop (L). Drag along the ruler to set it.', 'songpress' ) ) . '</div>';
+		$o .= '<div class="spd-lcd" aria-live="off"><b id="spd-bb">1.1.1</b><small>' . esc_html__( 'Bar', 'songpress' ) . '</small><b id="spd-t">0:00.0</b><small>' . esc_html__( 'Time', 'songpress' ) . '</small></div></div>';
+		$o .= '<div class="spd-tgroup spd-timeg">';
+		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Tempo (everyone)', 'songpress' ) . '"><input type="number" id="spd-tempo" data-f="tempo" min="30" max="300" inputmode="numeric" value="' . (int) ( $s->tempo ? $s->tempo : 120 ) . '" aria-label="' . esc_attr__( 'Tempo', 'songpress' ) . '"><span>' . esc_html__( 'BPM', 'songpress' ) . '</span></label>';
 		$o .= '<button type="button" class="spd-pill spd-tap" id="spd-tap" title="' . esc_attr__( 'Tap tempo (T): the whole screen becomes a tap pad. Tap in time; press any key when done.', 'songpress' ) . '">' . esc_html__( 'Tap', 'songpress' ) . '</button>';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Time signature (everyone)', 'songpress' ) . '"><select id="spd-meter" data-f="meter" aria-label="' . esc_attr__( 'Time signature', 'songpress' ) . '">';
 		$m  = (string) ( $s->meter ? $s->meter : '4/4' );
@@ -1262,10 +1276,10 @@ class Songpress_Sessions {
 		}
 		$o .= '</select></label>';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Key (everyone)', 'songpress' ) . '"><input id="spd-key" data-f="musical_key" maxlength="12" size="5" placeholder="' . esc_attr__( 'Key', 'songpress' ) . '" value="' . esc_attr( (string) $s->musical_key ) . '" aria-label="' . esc_attr__( 'Key', 'songpress' ) . '"></label>';
-		$o .= self::tb( 'spd-click', '&#119135;', __( 'Click (C)', 'songpress' ) );
+		$o .= self::tb( 'spd-click', self::icon( 'click' ), __( 'Click (C)', 'songpress' ) );
 		$o .= '<button type="button" class="spd-pill spd-drumbtn" id="spd-drums" aria-expanded="false" aria-controls="spd-drumpad" title="' . esc_attr__( 'Drum loop (D): a beat to play along to, shared with everyone', 'songpress' ) . '">' . esc_html__( 'Drums', 'songpress' ) . '</button>';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Count-in before recording', 'songpress' ) . '"><select id="spd-count" aria-label="' . esc_attr__( 'Count-in', 'songpress' ) . '"><option value="0">' . esc_html__( 'No count-in', 'songpress' ) . '</option><option value="1" selected>' . esc_html__( 'Count 1 bar', 'songpress' ) . '</option><option value="2">' . esc_html__( 'Count 2 bars', 'songpress' ) . '</option></select></label>';
-		$o .= '</div><span class="spd-grow"></span>';
+		$o .= '</div>';
 		$o .= '<div class="spd-tgroup spd-io">';
 		$o .= '<label class="spd-pill spd-dev" title="' . esc_attr__( 'Your audio interface or mic. Each track picks its input on it.', 'songpress' ) . '"><span>' . esc_html__( 'Interface', 'songpress' ) . '</span><select id="spr-in"><option value="">' . esc_html__( 'Default microphone', 'songpress' ) . '</option></select></label>';
 		$o .= '<button type="button" class="spd-pill spd-on" id="spr-on">' . esc_html__( 'Turn on input', 'songpress' ) . '</button>';
@@ -1361,6 +1375,7 @@ class Songpress_Sessions {
 		$o .= '<div class="spd-bar">' . Songpress_Screens::back( self::url(), __( 'Sessions', 'songpress' ) );
 		$o .= '<input id="spl-title" class="spd-title" value="' . esc_attr( $s->title ) . '" placeholder="' . esc_attr__( 'Untitled session', 'songpress' ) . '" aria-label="' . esc_attr__( 'Session name', 'songpress' ) . '"' . $ro . '>';
 		$o .= '<span id="spl-state" class="spl-state" role="status" aria-live="polite"></span><span class="spd-grow"></span>';
+		$o .= '<button type="button" class="spd-btn spd-ico" id="spd-sidebtn" aria-controls="spd-side" aria-pressed="true" title="' . esc_attr__( 'Show or hide lyrics and chat', 'songpress' ) . '">' . self::icon( 'side' ) . '<span>' . esc_html__( 'Lyrics and chat', 'songpress' ) . '</span></button>';
 		$o .= '<button type="button" class="spd-btn" id="spd-bounce" title="' . esc_attr__( 'Mix what you hear to one MP3', 'songpress' ) . '">' . esc_html__( 'Bounce', 'songpress' ) . '</button>';
 		if ( self::can_make_work( $s ) ) {
 			$ser = self::serial_of( $s );
@@ -1375,12 +1390,10 @@ class Songpress_Sessions {
 		$o .= '<div class="spd-main"><div class="spd-arr">';
 		$o .= '<div class="spd-drumpad" id="spd-drumpad" hidden></div><input type="hidden" id="spd-drumsval" data-f="drums" value="' . esc_attr( (string) ( $s->drums ?? '' ) ) . '">';
 		$o .= '<div class="spd-scroll" id="spd-scroll" tabindex="-1"></div>';
-		$o .= '<div class="spd-mixer" id="spd-mixer" hidden></div>';
 		$o .= '<div class="spd-foot"><label class="spd-zl"><span>' . esc_html__( 'Zoom', 'songpress' ) . '</span><input type="range" id="spd-zoom" min="4" max="160" step="1" aria-label="' . esc_attr__( 'Zoom', 'songpress' ) . '"></label>';
 		$o .= '<label class="spd-zl"><span>' . esc_html__( 'Snap', 'songpress' ) . '</span><select id="spd-snap"><option value="beat">' . esc_html__( 'Beat', 'songpress' ) . '</option><option value="bar">' . esc_html__( 'Bar', 'songpress' ) . '</option><option value="off">' . esc_html__( 'Off', 'songpress' ) . '</option></select></label>';
-		$o .= '<button type="button" class="spd-btn" id="spd-mixbtn">' . esc_html__( 'Mixer', 'songpress' ) . '</button>';
 		$o .= '<p class="spr-say" id="spr-say" role="status" aria-live="polite"></p>';
-		$o .= '<span class="spd-keys">' . esc_html__( 'Drag a region to move it, its edges to trim. S splits at the playhead. R records on the armed tracks.', 'songpress' ) . '</span></div>';
+		$o .= '</div>';
 		$o .= '</div>';
 
 		// the side: lyrics, chat, and the session's details and people

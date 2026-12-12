@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.252
+Stable tag: 0.72.253
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -27,6 +27,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 1. Upload the plugin and activate it.
 2. Open SongPress > Import to bring in an existing catalog, or SongPress > Add song.
 3. Put `[songpress_catalog]` on a page for the phone catalog.
+
+= 0.72.253 =
+* Sessions has a cleaner studio design. The transport puts play, stop, record and loop together with a large bar and time counter in the middle, your interface and delay on the left, and tempo, Tap, time signature, key, click, drums and count-in on the right. Track headers are simpler: name, R/M/S, input, volume and pan. Each region and its waveform take the track's color. The playhead turns red while recording.
+* The mixer is gone: each track's volume and pan are in its header.
+* A "Lyrics and chat" button shows or hides the side panel, to give the tracks the full width.
 
 = 0.72.252 =
 * Sessions is now a recording studio (DAW) screen. A transport bar has play, stop, record, loop, click, count-in, a bar.beat and time counter, and the session's tempo, time signature and key (shared with everyone). Tracks are stacked as lanes on a bars-and-beats ruler, with a header for each one: name, arm (R), mute (M), solo (S), volume and pan, and a level meter. There is also a mixer with a strip for each track and a master fader.
