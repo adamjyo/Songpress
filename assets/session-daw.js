@@ -475,15 +475,31 @@
 
   var pad = $('spd-drumpad'), dval = $('spd-drumsval'), dBtn = $('spd-drums'), dOut = null, dTimer = 0, dNow = -1;
   var PRE = {
-    rock: { k: '1000000010100000', s: '0000100000001000', h: '1010101010101010', o: '' },
-    four: { k: '1000100010001000', s: '0000100000001000', h: '0010001000100010', o: '' },
-    half: { k: '1000000000100000', s: '0000000010000000', h: '1010101010101010', o: '' },
+    rock: { k: '1000000010100000', s: '0000100000001000', h: '1010101010101010' },
+    four: { k: '1000100010001000', s: '0000100000001000', h: '0010001000100010', o: '0010001000100010' },
+    half: { k: '1000000000100000', s: '0000000010000000', h: '1010101010101010' },
     hip: { k: '1000001000100000', s: '0000100000001000', h: '1010101010101010', o: '0000000000000010' },
-    ballad: { k: '1000000000000000', s: '0000000010000000', h: '1000100010001000', o: '' },
-    waltz: { k: '100000000000', s: '000010001000', h: '101010101010', o: '' },
-    six: { k: '100000000000', s: '000000100000', h: '101010101010', o: '' }
+    ballad: { k: '1000000000100000', x: '0000100000001000', h: '1010101010101010' },
+    ride: { k: '1000000010100000', s: '0000100000001000', r: '1010101010101010', c: '1' },
+    waltz: { k: '100000000000', s: '000010001000', h: '101010101010' },
+    six: { k: '100000000000', s: '000000100000', h: '101010101010' }
   };
-  var VOICES = [['k', I.kick], ['s', I.snare], ['h', I.hat], ['o', I.open]];
+  /* Each row of the grid: its key, its name, and its recordings (normal, and a harder hit for the beats). */
+  var VOICES = [['k', I.kick, 'kick', 'kick-hard'], ['s', I.snare, 'snare', 'snare-hard'], ['x', I.stick, 'sidestick'], ['h', I.hat, 'hat', 'hat-hard'], ['o', I.open, 'hat-open'], ['r', I.ride, 'ride'], ['c', I.crash, 'crash'], ['t', I.tom, 'tom'], ['f', I.floor, 'tom-floor']];
+  var VKEYS = VOICES.map(function (v) { return v[0]; }), kit = {}, kitLoading = null;
+  /* The kit: real drums (recorded, from the Hydrogen drum machine's GMRockKit), fetched once when the loop is first used. */
+  function loadKit() {
+    if (kitLoading || !R.kit) return kitLoading;
+    ensureAc();
+    var names = [];
+    VOICES.forEach(function (v) { names = names.concat(v.slice(2)); });
+    kitLoading = Promise.all(names.map(function (n) {
+      return fetch(R.kit + n + '.wav').then(function (x) { if (!x.ok) throw new Error(x.status); return x.arrayBuffer(); })
+        .then(function (a) { return new Promise(function (ok, no) { ac.decodeAudioData(a, ok, no); }); })
+        .then(function (b) { kit[n] = b; }, function () {});
+    }));
+    return kitLoading;
+  }
   function readDrums() {
     var d = null;
     try { d = JSON.parse((dval && dval.value) || 'null'); } catch (e) {}
@@ -510,8 +526,26 @@
     }
     return ctx.__nz;
   }
-  /* One drum sound at `at`, made in the browser (no samples to load). Returns what was started, to stop it early. */
-  function drum(ctx, out, v, at) {
+  /* One drum hit at `at`: the recording when it has loaded, a sound made in the browser until then. An open hat
+     is cut short by the next closed hat, as on a real kit. Returns what was started, to stop it early. */
+  function drum(ctx, out, v, at, strong) {
+    var vo = null;
+    VOICES.forEach(function (x) { if (x[0] === v) vo = x; });
+    var buf = vo && ((strong && vo[3] && kit[vo[3]]) || kit[vo[2]]);
+    if (buf) {
+      var src = ctx.createBufferSource(), g = ctx.createGain();
+      src.buffer = buf;
+      g.gain.value = strong ? 1 : 0.85;
+      src.connect(g); g.connect(out);
+      src.start(at);
+      if (v === 'o') ctx.__open = { g: g, at: at };
+      if (v === 'h' && ctx.__open && ctx.__open.at < at) { ctx.__open.g.gain.setValueAtTime(ctx.__open.g.gain.value, at); ctx.__open.g.gain.linearRampToValueAtTime(0, at + 0.03); ctx.__open = null; }
+      return [src];
+    }
+    return synth(ctx, out, v, at);
+  }
+  function synth(ctx, out, v, at) {
+    if ('ksho'.indexOf(v) < 0) return [];
     var g = ctx.createGain(), started = [];
     g.connect(out);
     if (v === 'k') {
@@ -544,8 +578,8 @@
     return started;
   }
   function stepHits(ctx, out, i, at) {
-    var all = [];
-    VOICES.forEach(function (v) { if (bit(v[0], i)) all = all.concat(drum(ctx, out, v[0], at)); });
+    var all = [], per = Math.max(1, Math.round(stepsPerBar() / sig()[0]));
+    VOICES.forEach(function (v) { if (bit(v[0], i)) all = all.concat(drum(ctx, out, v[0], at, i % per === 0)); });
     return all;
   }
   /* While playing or recording: the steps of each pass of the timeline, a little ahead of the audio clock. */
@@ -564,7 +598,7 @@
       }
     });
   }
-  function drumGo() { drumHalt(); drumPlan(); dTimer = setInterval(drumPlan, 40); }
+  function drumGo() { drumHalt(); if (!drums.on) return; loadKit(); drumPlan(); dTimer = setInterval(drumPlan, 40); }
   function drumHalt() { if (dTimer) clearInterval(dTimer); dTimer = 0; }
 
   function paintPad() {
@@ -581,11 +615,11 @@
     var ps = el('select', 'spd-dpre');
     ps.setAttribute('aria-label', I.pattern);
     var cur = 'custom';
-    Object.keys(PRE).forEach(function (k) { if (['k', 's', 'h', 'o'].every(function (v) { return (PRE[k][v] || '') === (drums[v] || '').replace(/0+$/, '') || (PRE[k][v] || '').replace(/0+$/, '') === (drums[v] || '').replace(/0+$/, ''); })) cur = k; });
+    Object.keys(PRE).forEach(function (k) { if (VKEYS.every(function (v) { return (PRE[k][v] || '') === (drums[v] || '').replace(/0+$/, '') || (PRE[k][v] || '').replace(/0+$/, '') === (drums[v] || '').replace(/0+$/, ''); })) cur = k; });
     var oc = el('option', '', I.custom); oc.value = 'custom'; ps.appendChild(oc);
     Object.keys(PRE).forEach(function (k) { var o = el('option', '', I['p_' + k] || k); o.value = k; ps.appendChild(o); });
     ps.value = cur;
-    ps.addEventListener('change', function () { var p = PRE[ps.value]; if (!p) return; ['k', 's', 'h', 'o'].forEach(function (v) { drums[v] = p[v]; }); if (!drums.on) drums.on = 1; saveDrums(); if (playing) drumGo(); });
+    ps.addEventListener('change', function () { var p = PRE[ps.value]; if (!p) return; VKEYS.forEach(function (v) { drums[v] = p[v] || ''; }); if (!drums.on) drums.on = 1; saveDrums(); if (playing) drumGo(); });
     top.appendChild(ps);
     var vw = el('label', 'spd-zl'); vw.appendChild(el('span', '', I.volume));
     var vr = el('input'); vr.type = 'range'; vr.min = 0; vr.max = 150; vr.value = drums.vol; vr.setAttribute('aria-label', I.drums + ': ' + I.volume);
@@ -593,7 +627,7 @@
     vr.addEventListener('change', saveDrums);
     vw.appendChild(vr); top.appendChild(vw);
     var clr = btn('spd-btn', I.clear);
-    clr.addEventListener('click', function () { ['k', 's', 'h', 'o'].forEach(function (v) { drums[v] = ''; }); saveDrums(); });
+    clr.addEventListener('click', function () { VKEYS.forEach(function (v) { drums[v] = ''; }); saveDrums(); });
     top.appendChild(clr);
     pad.appendChild(top);
     var n = stepsPerBar(), per = Math.max(1, Math.round(n / sig()[0]));
@@ -630,7 +664,7 @@
     Array.prototype.forEach.call(pad.querySelectorAll('.spd-dc.now'), function (c) { c.classList.remove('now'); });
     if (i >= 0) Array.prototype.forEach.call(pad.querySelectorAll('.spd-dc[data-i="' + i + '"]'), function (c) { c.classList.add('now'); });
   }
-  if (dBtn) dBtn.addEventListener('click', function () { pad.hidden = !pad.hidden; paintPad(); });
+  if (dBtn) dBtn.addEventListener('click', function () { pad.hidden = !pad.hidden; paintPad(); if (!pad.hidden) loadKit(); });
 
   /* ---------- drawing ---------- */
 
@@ -1175,7 +1209,7 @@
     busy = true; paintTransport(); bounceBtn.disabled = true;
     say(I.mixing);
     var rate = 44100, OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
-    fetchAll(regions).then(function () {
+    Promise.all([fetchAll(regions), drums.on ? loadKit() : null]).then(function () {
       var end = heard.reduce(function (m, r) { return Math.max(m, (r.off || 0) / 1000 + trackLen(r)); }, 0);
       var oc = new OAC(2, Math.max(1, Math.ceil((end + 0.1) * rate)), rate), outs = {};
       var mg = oc.createGain(); mg.gain.value = view.master == null ? 1 : view.master; mg.connect(oc.destination);
@@ -1188,7 +1222,7 @@
         }
         return outs[t.id];
       }, 0, 0, Infinity);
-      if (drums.on) {
+      if (drums.on && kitLoading) {
         var dg = oc.createGain(), st = stepLen(), nn = stepsPerBar();
         dg.gain.value = drums.vol / 100; dg.connect(mg);
         for (var k = 0; k * st < end; k++) stepHits(oc, dg, k % nn, k * st);
@@ -1359,5 +1393,6 @@
   paintTransport();
   paintLag();
   paintPad();
+  if (drums.on) loadKit();
   root.addEventListener('beforeunload', function (e) { if (recording || queue.length) { e.preventDefault(); e.returnValue = ''; } });
 })(window);

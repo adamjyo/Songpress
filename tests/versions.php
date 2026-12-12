@@ -679,7 +679,7 @@ $pf  = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'pull', arr
 check( 'tempo, time signature and key save for everyone, and come back', array( $pf['fields']['tempo'], $pf['fields']['meter'], $pf['fields']['musical_key'], $bad, count( $pf['tracks'] ) ), array( '300', '6/8', 'G maj', false, 3 ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'drums', 'value' => '{"on":true,"vol":900,"k":"1000100010001000x","s":"00001000<b>","h":"1010","z":"1"}' ) );
 $dr = json_decode( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'pull', array( 'rev' => 0, 'since' => 0 ) )['fields']['drums'], true );
-check( 'the drum loop saves for everyone, tidied', $dr, array( 'on' => 1, 'vol' => 150, 'k' => '1000100010001000', 's' => '00001000', 'h' => '1010', 'o' => '' ) );
+check( 'the drum loop saves for everyone, tidied', $dr, array( 'on' => 1, 'vol' => 150, 'k' => '1000100010001000', 's' => '00001000', 'x' => '', 'h' => '1010', 'o' => '', 'r' => '', 'c' => '', 't' => '', 'f' => '' ) );
 check( 'a drum loop that is not JSON is dropped', Songpress_Sessions::clean_drums( 'nope' ), '' );
 check( 'a take reads as text in the chat', Songpress_Sessions::chat_text( 'take', 'Verse' ), 'Recorded a take: Verse' );
 check( 'an old colored session converts when opened', array( Songpress_Sessions::get( $lid )->lyrics, Songpress_Sessions::get( $lid )->lyrics_who ), array( 'hey', '[[3,"bob"]]' ) );

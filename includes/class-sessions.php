@@ -585,8 +585,9 @@ class Songpress_Sessions {
 	}
 
 	/**
-	 * The session's drum loop, kept tidy: on or off, its volume, and a row of steps (1 = hit) for the kick, snare,
-	 * hi-hat and open hat, up to 32 steps of sixteenth notes. Anything else is dropped.
+	 * The session's drum loop, kept tidy: on or off, its volume, and a row of steps (1 = hit) for each drum (kick,
+	 * snare, side stick, hi-hat, open hat, ride, crash, tom, floor tom), up to 32 steps of sixteenth notes.
+	 * Anything else is dropped.
 	 */
 	public static function clean_drums( $json ) {
 		$d = json_decode( (string) $json, true );
@@ -594,7 +595,7 @@ class Songpress_Sessions {
 			return '';
 		}
 		$out = array( 'on' => empty( $d['on'] ) ? 0 : 1, 'vol' => max( 0, min( 150, (int) ( $d['vol'] ?? 80 ) ) ) );
-		foreach ( array( 'k', 's', 'h', 'o' ) as $v ) {
+		foreach ( array( 'k', 's', 'x', 'h', 'o', 'r', 'c', 't', 'f' ) as $v ) {
 			$out[ $v ] = substr( preg_replace( '/[^01]/', '', (string) ( $d[ $v ] ?? '' ) ), 0, 32 );
 		}
 		return wp_json_encode( $out );
@@ -1291,6 +1292,7 @@ class Songpress_Sessions {
 			'maxtext' => $max ? size_format( $max ) : '',
 			'maxmin'  => self::MAX_TAKE_MIN,
 			'kbps'    => 192,
+			'kit'     => SONGPRESS_URL . 'assets/drums/',
 			'tracks'  => $tracks,
 			'takes'   => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ),
 			'i'       => array(
@@ -1328,9 +1330,9 @@ class Songpress_Sessions {
 				'nothing' => __( 'No tracks to play. Unmute one, or record a take.', 'songpress' ), 'loadfail' => __( 'A track could not be loaded. Reload the page and try again.', 'songpress' ),
 				'mixing' => __( 'Mixing the tracks…', 'songpress' ),
 				'drums' => __( 'Drums', 'songpress' ), 'drumson' => __( 'Play the drum loop', 'songpress' ), 'pattern' => __( 'Pattern', 'songpress' ), 'custom' => __( 'Your own', 'songpress' ),
-				'kick' => __( 'Kick', 'songpress' ), 'snare' => __( 'Snare', 'songpress' ), 'hat' => __( 'Hi-hat', 'songpress' ), 'open' => __( 'Open hat', 'songpress' ), 'clear' => __( 'Clear', 'songpress' ),
+				'kick' => __( 'Kick', 'songpress' ), 'snare' => __( 'Snare', 'songpress' ), 'hat' => __( 'Hi-hat', 'songpress' ), 'open' => __( 'Open hat', 'songpress' ), 'stick' => __( 'Side stick', 'songpress' ), 'ride' => __( 'Ride', 'songpress' ), 'crash' => __( 'Crash', 'songpress' ), 'tom' => __( 'Tom', 'songpress' ), 'floor' => __( 'Floor tom', 'songpress' ), 'clear' => __( 'Clear', 'songpress' ),
 				'drumhelp' => __( 'Tap the squares to make your own beat. It plays with the tracks and while you record, everyone in the session hears the same loop, and it goes into a bounce.', 'songpress' ),
-				'p_rock' => __( 'Rock', 'songpress' ), 'p_four' => __( 'Four on the floor', 'songpress' ), 'p_half' => __( 'Half-time', 'songpress' ), 'p_hip' => __( 'Hip-hop', 'songpress' ), 'p_ballad' => __( 'Ballad', 'songpress' ), 'p_waltz' => __( 'Waltz (3/4)', 'songpress' ), 'p_six' => __( '6/8', 'songpress' ),
+				'p_rock' => __( 'Rock', 'songpress' ), 'p_four' => __( 'Four on the floor', 'songpress' ), 'p_half' => __( 'Half-time', 'songpress' ), 'p_hip' => __( 'Hip-hop', 'songpress' ), 'p_ballad' => __( 'Ballad', 'songpress' ), 'p_ride' => __( 'Rock on the ride', 'songpress' ), 'p_waltz' => __( 'Waltz (3/4)', 'songpress' ), 'p_six' => __( '6/8', 'songpress' ),
 				/* translators: %d: beats per minute */
 				'tapnow' => __( 'Tap anywhere, in time', 'songpress' ), 'tapend' => __( 'Press any key when done', 'songpress' ),
 				/* translators: %d: a number */

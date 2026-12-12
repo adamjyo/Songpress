@@ -2004,3 +2004,4 @@ body.admin-bar .songpress-lockhead{top:32px}
 .spss-phone .spd-dgrid{grid-template-columns:52px repeat(var(--n),minmax(0,1fr));gap:2px}
 .spss-phone .spd-dc{height:26px}
 .spd-empty{z-index:3}
+.spd-dc{height:18px}.spd-dgrid{gap:2px}
