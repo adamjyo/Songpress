@@ -1945,6 +1945,7 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .spd-st em{flex:none;font-style:normal;font-size:11px;color:var(--d-mute)}
 .spd-st:hover:not(:disabled){border-color:var(--d-line2)!important}.spd-st.on{border-color:var(--d-acc)!important}.spd-st.on em{color:var(--d-acc)}
 .spd-st:disabled{opacity:.5;cursor:default}
+.spd-inlive{flex:none;max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px;color:#ffb1a8;margin-left:6px}.spd-inlive:empty{display:none}
 .spd-ip-note{margin:8px 2px;color:var(--d-mute);font-size:12px;line-height:1.45}
 .spd-ms{width:22px;height:22px;flex:none;border-radius:5px;border:1px solid var(--d-line2);background:transparent;font:700 10px Inter,system-ui,sans-serif!important;color:var(--d-mute);display:grid;place-items:center;padding:0;cursor:pointer;touch-action:manipulation}
 .spd-ms:hover{color:var(--d-text);border-color:#3d4048}

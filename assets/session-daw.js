@@ -117,7 +117,9 @@
       ds.forEach(function (d) {
         if (d.kind === 'audiooutput' && (d.deviceId === 'default' || !outLabel)) outLabel = (d.label || '').replace(/^Default - /, '');
         if (d.kind !== 'audioinput' || d.deviceId === 'communications') return;
-        var o = el('option', '', d.label || (I.input + ' ' + (++n)));
+        var lb = d.label || (I.input + ' ' + (++n));
+        if (d.deviceId === 'default') lb = I.sysdef.replace('%s', lb.replace(/^Default - /, ''));
+        var o = el('option', '', lb);
         o.value = d.deviceId;
         inSel.appendChild(o);
       });
@@ -219,6 +221,17 @@
     }).catch(old).then(hook);
   }
 
+  /* What the browser is really listening to, by name, so a wrong device is plain to see. */
+  var liveLabel = '', liveGone = '';
+  function paintLive() {
+    var t = liveLabel ? I.listento.replace('%s', liveLabel) : '';
+    inSel.title = t;
+    var tag = $('spd-inlive');
+    if (!tag && box) { tag = el('span', 'spd-inlive'); tag.id = 'spd-inlive'; inSel.parentNode.insertBefore(tag, inSel.nextSibling); }
+    var o = inSel.options[inSel.selectedIndex], shown = o ? o.textContent : '';
+    var same = !liveLabel || shown === liveLabel || shown.indexOf('(' + liveLabel + ')') >= 0 || liveLabel.indexOf(shown) === 0;
+    if (tag) { tag.textContent = same ? '' : I.listento.replace('%s', liveLabel); tag.title = t; } // only when the browser is not using the device shown
+  }
   function openInput() {
     ensureAc();
     var dev = inSel.value || saved.dev;
@@ -227,13 +240,19 @@
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     return ac.resume().then(function () {
       return navigator.mediaDevices.getUserMedia({ audio: audio }).catch(function (e) {
-        if (dev && e && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) { delete audio.deviceId; return navigator.mediaDevices.getUserMedia({ audio: audio }); }
+        if (dev && e && (e.name === 'OverconstrainedError' || e.name === 'NotFoundError')) { // the chosen device is gone (unplugged): say so, then use the system default
+          var gone = inSel.options[inSel.selectedIndex] ? inSel.options[inSel.selectedIndex].textContent : '';
+          delete audio.deviceId;
+          return navigator.mediaDevices.getUserMedia({ audio: audio }).then(function (s2) { s2._gone = gone; return s2; });
+        }
         throw e;
       });
     }).then(function (s) {
       stream = s;
-      var tr = s.getAudioTracks()[0];
-      if (tr && tr.getSettings && tr.getSettings().deviceId) saved.dev = tr.getSettings().deviceId;
+      var tr = s.getAudioTracks()[0], st = tr && tr.getSettings ? tr.getSettings() : {};
+      if (st.deviceId) saved.dev = st.deviceId;
+      liveLabel = ((tr && tr.label) || '').replace(/^Default - /, '');
+      liveGone = s._gone || '';
       return listInputs();
     }).then(function () {
       if (saved.dev && Array.prototype.some.call(inSel.options, function (o) { return o.value === saved.dev; })) inSel.value = saved.dev;
@@ -244,7 +263,9 @@
       if (onBtn) onBtn.textContent = I.inputon;
       meter();
       paintLag();
-      if (!measured() && !recording) say(looksWireless(outLabel, ac.outputLatency) ? I.btwarn : I.ready);
+      paintLive();
+      if (liveGone) say(I.ingone.replace('%1$s', liveGone).replace('%2$s', liveLabel), true);
+      else if (!measured() && !recording) say(looksWireless(outLabel, ac.outputLatency) ? I.btwarn : I.ready);
     }).catch(function (e) {
       say((e && e.name === 'NotAllowedError') ? I.denied : (I.nomic + (e && e.message ? ' (' + e.message + ')' : '')), true);
       throw e;
