@@ -426,6 +426,9 @@ CREATE TABLE {prefix}songpress_sessions (
   share_token varchar(40) NOT NULL DEFAULT '',
   lyrics_rev int(10) unsigned NOT NULL DEFAULT 0,
   lyrics_who longtext,
+  tempo smallint(5) unsigned NOT NULL DEFAULT 120,
+  meter varchar(5) NOT NULL DEFAULT '4/4',
+  musical_key varchar(12) NOT NULL DEFAULT '',
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (id),
@@ -497,6 +500,25 @@ CREATE TABLE {prefix}songpress_session_takes (
   gain smallint(5) unsigned NOT NULL DEFAULT 100,
   muted tinyint(1) unsigned NOT NULL DEFAULT 0,
   is_mix tinyint(1) unsigned NOT NULL DEFAULT 0,
+  track_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  created_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY session_id (session_id),
+  KEY track_id (track_id)
+) {charset};
+
+-- The tracks of a session's multitrack, top to bottom by position. Each take above is a region on one track
+-- (track_id); a region split in two is two rows sharing one file. pan runs -100 (left) to 100 (right).
+CREATE TABLE {prefix}songpress_session_tracks (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  session_id bigint(20) unsigned NOT NULL,
+  name varchar(191) NOT NULL DEFAULT '',
+  color varchar(9) NOT NULL DEFAULT '',
+  gain smallint(5) unsigned NOT NULL DEFAULT 100,
+  pan smallint(6) NOT NULL DEFAULT 0,
+  muted tinyint(1) unsigned NOT NULL DEFAULT 0,
+  position int(10) NOT NULL DEFAULT 0,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY session_id (session_id)
