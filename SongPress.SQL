@@ -432,8 +432,10 @@ CREATE TABLE {prefix}songpress_sessions (
   drums varchar(600) NOT NULL DEFAULT '',
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
+  archived_at datetime DEFAULT NULL,
   PRIMARY KEY  (id),
   KEY session_date (session_date),
+  KEY archived_at (archived_at),
   KEY song_id (song_id),
   KEY source_key (source_key),
   KEY share_token (share_token)

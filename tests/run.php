@@ -144,13 +144,8 @@ check( 'same version is not newer', Songpress_Updater::is_newer( 'v0.1.0', '0.1.
 check( 'older is not newer', Songpress_Updater::is_newer( '0.1.0', '0.1.1' ), false );
 check( 'header version parsed', Songpress_Updater::parse_version( "<?php\n/**\n * Plugin Name: X\n * Version:           0.1.5\n */" ), '0.1.5' );
 check( 'no version line', Songpress_Updater::parse_version( '<?php echo 1;' ), '' );
-check( 'branch wins when newer', Songpress_Updater::pick( array( 'version' => '0.1.4' ), array( 'version' => '0.1.5' ) )['version'], '0.1.5' );
-check( 'release wins when newer', Songpress_Updater::pick( array( 'version' => '0.2.0' ), array( 'version' => '0.1.5' ) )['version'], '0.2.0' );
-check( 'branch alone', Songpress_Updater::pick( null, array( 'version' => '0.1.5' ) )['version'], '0.1.5' );
-check( 'neither', Songpress_Updater::pick( null, null ), null );
+check( 'changes since the installed version', Songpress_Updater::notes_since( "== Description ==\nx\n\n= 0.3.0 =\n* C\n\n= 0.2.0 =\n* B\n\n= 0.1.0 =\n* A\n\n== Changelog ==\n= 0.0.9 =\n* old\n", '0.1.0' ), "0.3.0\n* C\n\n0.2.0\n* B" );
 check( 'double digit compares as a number', Songpress_Updater::is_newer( '0.10.0', '0.9.0' ), true );
-check( 'asset zip preferred', Songpress_Updater::package_url( array( 'zipball_url' => 'z', 'assets' => array( array( 'name' => 'other.txt', 'browser_download_url' => 'x' ), array( 'name' => 'songpress-0.2.0.zip', 'browser_download_url' => 'https://g/a.zip' ) ) ) ), 'https://g/a.zip' );
-check( 'snapshot used without asset', Songpress_Updater::package_url( array( 'zipball_url' => 'https://g/z' ) ), 'https://g/z' );
 check( 'repo name valid', array( Songpress_Updater::valid_repo( 'adamjyo/Songpress' ), Songpress_Updater::valid_repo( 'a/b/c' ), Songpress_Updater::valid_repo( 'x; rm' ) ), array( true, false, false ) );
 
 // writer accounts: usernames

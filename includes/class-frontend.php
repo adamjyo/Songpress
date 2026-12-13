@@ -213,7 +213,7 @@ class Songpress_Frontend {
 			? self::nav_item( add_query_arg( 'sp_page', Songpress_Caps::can( 'settings' ) ? 'settings' : 'people', $cat_url ), __( 'Settings', 'songpress' ), $manage, $set_on, Songpress_Caps::can( 'logins' ) ? count( Songpress_Access::asks() ) : 0, __( 'Asked for a new password', 'songpress' ) )
 			: '';
 		$body = do_shortcode( 'catalog' === $which ? '[songpress_catalog]' : '[songpress_profile]' );
-		return Songpress_Push::install_banner() . '<div class="sp-shell' . ( ! wp_is_mobile() && Songpress_Caps::is_phone() ? ' sp-phone' : '' ) . '"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . '<script>(function(){var s=document.querySelector(".sp-shell > .sp-side");if(!s){return;}var sh=s.parentNode,moved=false;function check(){if(moved||window.innerWidth<760||window.pageYOffset<40){return;}var b=document.getElementById("wpadminbar"),t=b&&getComputedStyle(b).position==="fixed"?b.offsetHeight:0;if(Math.abs(s.getBoundingClientRect().top-t)>2){moved=true;document.body.appendChild(sh);window.removeEventListener("scroll",check);}}window.addEventListener("scroll",check,{passive:true});})();</script>';
+		return Songpress_Push::install_banner() . '<div class="sp-shell' . ( ! wp_is_mobile() && Songpress_Caps::is_phone() ? ' sp-phone' : '' ) . '"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/shell.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 	}
 
 	private static function gate() {
@@ -274,6 +274,9 @@ class Songpress_Frontend {
 		$uid = get_current_user_id();
 		if ( $desktop && isset( $_GET['sp_song'] ) && empty( $_GET['sp_view'] ) && Songpress_Caps::can_edit_song( absint( $_GET['sp_song'] ) ) ) {
 			return Songpress_Editor::render( absint( $_GET['sp_song'] ) ); // people who can edit a song open it in the editor
+		}
+		if ( ! $desktop && isset( $_GET['sp_song'], $_GET['sp_pedit'] ) ) { // Writers and above: lyrics and notes on the phone
+			return '<div class="songpress sp-app">' . Songpress_PhoneEdit::render( absint( $_GET['sp_song'] ) ) . '</div>';
 		}
 		if ( isset( $_GET['sp_song'] ) ) {
 			return self::song_view( absint( $_GET['sp_song'] ), $uid ); // nothing under the chart
@@ -587,6 +590,10 @@ class Songpress_Frontend {
 			return '<p class="songpress-note">' . esc_html__( 'That song does not exist.', 'songpress' ) . '</p>';
 		}
 		$edit = ( ! Songpress_Caps::is_phone() && Songpress_Caps::can_edit_song( $id ) ) ? '<a class="songpress-editlink" href="' . esc_url( Songpress_Editor::edit_url( $id ) ) . '">' . esc_html__( 'Edit', 'songpress' ) . '</a>' : '';
+		$edit .= Songpress_PhoneEdit::button( $id );
+		if ( Songpress_Caps::is_phone() && ! empty( $_GET['sp_saved'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- only a message.
+			$edit .= '<p class="songpress-note ok songpress-pedit-ok">' . esc_html__( 'Saved.', 'songpress' ) . '</p>';
+		}
 		$edit .= Songpress_Caps::is_phone() ? '' : '<a class="songpress-editlink songpress-exportlink" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'work', array( 'song' => (int) $id ) ) ) . '">' . esc_html__( 'Export PDF', 'songpress' ) . '</a>';
 		return '<div class="songpress sp-app">' . ( Songpress_Caps::is_phone() ? self::userbar( 'catalog', $id, remove_query_arg( 'sp_song' ) ) : self::tabs( 'catalog', 'top' ) ) . self::song_body( $s, $uid, $edit . ( Songpress_Caps::is_phone() ? '' : '<a class="songpress-back" href="' . esc_url( remove_query_arg( 'sp_song' ) ) . '">&lsaquo; ' . esc_html__( 'Works', 'songpress' ) . '</a>' ) ) . self::tabs( 'catalog' ) . '</div>';
 	}

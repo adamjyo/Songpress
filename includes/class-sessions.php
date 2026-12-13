@@ -22,6 +22,8 @@ class Songpress_Sessions {
 		add_action( 'admin_post_songpress_session_new', array( __CLASS__, 'handle_new' ) );
 		add_action( 'admin_post_songpress_session_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'admin_post_songpress_session_delete', array( __CLASS__, 'handle_delete' ) );
+		add_action( 'admin_post_songpress_session_restore', array( __CLASS__, 'handle_restore' ) );
+		add_action( 'admin_post_songpress_session_purge', array( __CLASS__, 'handle_purge' ) );
 		add_action( 'admin_post_songpress_session_chat', array( __CLASS__, 'handle_chat' ) );
 		add_action( 'wp_ajax_songpress_session_live', array( __CLASS__, 'ajax_live' ) );
 		add_action( 'admin_post_songpress_session_live', array( __CLASS__, 'ajax_live' ) ); // admin-ajax.php is blocked on some hosts
@@ -40,7 +42,7 @@ class Songpress_Sessions {
 		if ( ! preg_match( '/^[a-f0-9]{32}$/', $token ) ) {
 			return null;
 		}
-		return $wpdb->get_row( $wpdb->prepare( 'SELECT id, title FROM ' . self::t() . ' WHERE share_token = %s', $token ) ); // phpcs:ignore WordPress.DB
+		return $wpdb->get_row( $wpdb->prepare( 'SELECT id, title FROM ' . self::t() . ' WHERE share_token = %s AND archived_at IS NULL', $token ) ); // phpcs:ignore WordPress.DB
 	}
 
 	/** What a new guest typed, checked. Returns array( name, email, error ). Pure but for the email check. */
@@ -211,9 +213,9 @@ class Songpress_Sessions {
 		if ( Songpress_Caps::can( 'edit_any', $user_id ) ) {
 			return true;
 		}
-		$s = $wpdb->get_row( $wpdb->prepare( 'SELECT owner_user_id FROM ' . self::t() . ' WHERE id = %d', $sid ) ); // phpcs:ignore WordPress.DB
-		if ( ! $s ) {
-			return false;
+		$s = $wpdb->get_row( $wpdb->prepare( 'SELECT owner_user_id, archived_at FROM ' . self::t() . ' WHERE id = %d', $sid ) ); // phpcs:ignore WordPress.DB
+		if ( ! $s || ! empty( $s->archived_at ) ) {
+			return false; // an archived session is only for Managers, who can bring it back
 		}
 		if ( (int) $s->owner_user_id === (int) $user_id ) {
 			return true;
@@ -413,6 +415,14 @@ class Songpress_Sessions {
 		}
 		return array( $trim, self::clean_runs( $runs, $trim ) );
 	}
+
+	/** Does a pull need to write "I am here"? Only when what I am doing changed, or the last write is getting old. Pure. */
+	public static function here_due( $seen, $was, $now, $doing ) {
+		return $was !== $doing || $now - $seen >= self::HERE_EVERY;
+	}
+
+	/** Seconds between "I am here" writes. Well inside HERE_FOR, so nobody drops off the list between writes. */
+	const HERE_EVERY = 8;
 
 	/** The people a session's page should show as here now: seen within HERE_FOR seconds, newest first, one per person. */
 	public static function here_from( array $rows, $now, $me = 0 ) {
@@ -945,7 +955,7 @@ class Songpress_Sessions {
 	private static function go( $args = array() ) {
 		$ret  = isset( $_POST['sp_return'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sp_return'] ) ), '' ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- checked by guard().
 		$base = '' !== $ret ? $ret : Songpress_Editor::list_url();
-		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => 'sessions' ), $args ), remove_query_arg( array( 'session', 's_ok', 'join' ), $base ) ) );
+		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => 'sessions' ), $args ), remove_query_arg( array( 'session', 's_ok', 'join', 'archived' ), $base ) ) );
 		exit;
 	}
 
@@ -1009,21 +1019,63 @@ class Songpress_Sessions {
 		self::go( array( 'session' => $id, 's_ok' => __( 'Session saved.', 'songpress' ) ) );
 	}
 
+	/** "Delete" archives: the session leaves the list and its link stops working, and a Manager can bring it back. */
 	public static function handle_delete() {
 		self::guard( 'songpress_session_delete' );
 		global $wpdb;
 		$id = absint( $_POST['session_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by guard().
 		if ( $id && Songpress_Caps::can( 'edit_any' ) ) {
-			$wpdb->delete( self::t(), array( 'id' => $id ) );
-			$wpdb->delete( self::t( 'session_people' ), array( 'session_id' => $id ) );
-			$wpdb->delete( self::t( 'session_chat' ), array( 'session_id' => $id ) );
-			$wpdb->delete( self::t( 'session_here' ), array( 'session_id' => $id ) );
-			foreach ( self::takes( $id ) as $tk ) {
-				self::drop_take( $tk );
-			}
-			$wpdb->delete( self::t( 'session_tracks' ), array( 'session_id' => $id ) );
+			self::archive( $id );
 		}
-		self::go( array( 's_ok' => __( 'Session deleted.', 'songpress' ) ) );
+		self::go( array( 's_ok' => __( 'Session archived. Find it under Archived sessions to bring it back.', 'songpress' ) ) );
+	}
+
+	/** Archive a session (null brings it back). Public for the tests. */
+	public static function archive( $id, $when = 'now' ) {
+		global $wpdb;
+		$s = self::get( $id );
+		if ( ! $s ) {
+			return;
+		}
+		$wpdb->update( self::t(), array( 'archived_at' => null === $when ? null : current_time( 'mysql' ) ), array( 'id' => (int) $id ) );
+		if ( null !== $when ) {
+			$wpdb->delete( self::t( 'session_here' ), array( 'session_id' => (int) $id ) );
+		}
+		Songpress_Audit::log( 'sessions', null === $when ? 'Brought back a session' : 'Archived a session', (string) $s->title );
+	}
+
+	public static function handle_restore() {
+		self::guard( 'songpress_session_restore' );
+		$id = absint( $_POST['session_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by guard().
+		if ( $id && Songpress_Caps::can( 'edit_any' ) ) {
+			self::archive( $id, null );
+		}
+		self::go( array( 'session' => $id, 's_ok' => __( 'Session brought back.', 'songpress' ) ) );
+	}
+
+	/** Delete for good: only an archived session, with its people, chat, tracks and recorded takes. */
+	public static function handle_purge() {
+		self::guard( 'songpress_session_purge' );
+		$id = absint( $_POST['session_id'] ?? 0 ); // phpcs:ignore WordPress.Security.NonceVerification -- checked by guard().
+		$s  = $id ? self::get( $id ) : null;
+		if ( $s && ! empty( $s->archived_at ) && Songpress_Caps::can( 'edit_any' ) ) {
+			Songpress_Audit::log( 'sessions', 'Deleted a session for good', (string) $s->title );
+			self::purge( $id );
+		}
+		self::go( array( 'archived' => 1, 's_ok' => __( 'Session deleted for good.', 'songpress' ) ) );
+	}
+
+	/** Remove a session and everything in it. Public for the tests. */
+	public static function purge( $id ) {
+		global $wpdb;
+		$wpdb->delete( self::t(), array( 'id' => $id ) );
+		$wpdb->delete( self::t( 'session_people' ), array( 'session_id' => $id ) );
+		$wpdb->delete( self::t( 'session_chat' ), array( 'session_id' => $id ) );
+		$wpdb->delete( self::t( 'session_here' ), array( 'session_id' => $id ) );
+		foreach ( self::takes( $id ) as $tk ) {
+			self::drop_take( $tk );
+		}
+		$wpdb->delete( self::t( 'session_tracks' ), array( 'session_id' => $id ) );
 	}
 
 	/** The chat form for pages without JavaScript. */
@@ -1340,8 +1392,11 @@ class Songpress_Sessions {
 		$uid   = get_current_user_id();
 		$doing = in_array( $in['doing'] ?? '', array( 'lyrics', 'chat', 'recording' ), true ) ? (string) $in['doing'] : '';
 		$t     = time();
-		$hid   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'session_here' ) . ' WHERE session_id = %d AND user_id = %d', $id, $uid ) ); // phpcs:ignore WordPress.DB
-		if ( $hid ) {
+		$mine  = $wpdb->get_row( $wpdb->prepare( 'SELECT id, seen, doing FROM ' . self::t( 'session_here' ) . ' WHERE session_id = %d AND user_id = %d', $id, $uid ) ); // phpcs:ignore WordPress.DB
+		$hid   = $mine ? (int) $mine->id : 0;
+		if ( $hid && ! self::here_due( (int) $mine->seen, (string) $mine->doing, $t, $doing ) ) {
+			// Seen a moment ago and doing the same thing: nothing to write. Most pulls end up here.
+		} elseif ( $hid ) {
 			$wpdb->update( self::t( 'session_here' ), array( 'seen' => $t, 'doing' => $doing, 'name' => self::me_name() ), array( 'id' => $hid ) );
 		} else {
 			$quiet = method_exists( $wpdb, 'suppress_errors' ) ? $wpdb->suppress_errors( true ) : false; // two tabs can race to make the row
@@ -1425,13 +1480,14 @@ class Songpress_Sessions {
 	}
 
 	private static function url( $args = array() ) {
-		return add_query_arg( array_merge( array( 'sp_page' => 'sessions' ), $args ), remove_query_arg( array( 'session', 'join', 's_ok', 'q' ), Songpress_Editor::list_url() ) );
+		return add_query_arg( array_merge( array( 'sp_page' => 'sessions' ), $args ), remove_query_arg( array( 'session', 'join', 's_ok', 'q', 'archived' ), Songpress_Editor::list_url() ) );
 	}
 
 	private static function render_list() {
 		global $wpdb;
 		$q     = isset( $_GET['q'] ) ? sanitize_text_field( wp_unslash( $_GET['q'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
-		$where = '1=1';
+		$arch  = ! empty( $_GET['archived'] ) && Songpress_Caps::can( 'edit_any' ); // phpcs:ignore WordPress.Security.NonceVerification -- only picks a view.
+		$where = $arch ? 's.archived_at IS NOT NULL' : 's.archived_at IS NULL';
 		$args  = array();
 		if ( '' !== $q ) {
 			$like   = '%' . $wpdb->esc_like( $q ) . '%';
@@ -1441,7 +1497,19 @@ class Songpress_Sessions {
 		$sql  = 'SELECT s.*, so.serial FROM ' . self::t() . ' s LEFT JOIN ' . Songpress_Install::table( 'songs' ) . " so ON so.id = s.song_id WHERE {$where} ORDER BY s.session_date DESC, s.id DESC LIMIT 300";
 		$rows = $wpdb->get_results( $args ? $wpdb->prepare( $sql, $args ) : $sql ); // phpcs:ignore WordPress.DB
 		$o    = ! self::can_start() ? '' : Songpress_Money::form_open( 'songpress_session_new', 'spss-form' ) . '<input type="text" name="title" placeholder="' . esc_attr__( 'Name the session (you can change it later)', 'songpress' ) . '" aria-label="' . esc_attr__( 'Session name', 'songpress' ) . '"><button class="spe-save" type="submit">' . esc_html__( 'Start a session', 'songpress' ) . '</button></form>';
-		$o   .= '<form method="get" class="spe-search"><input type="hidden" name="sp_page" value="sessions"><input type="search" name="q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search sessions', 'songpress' ) . '"> <button class="spe-btn" type="submit">' . esc_html__( 'Search', 'songpress' ) . '</button></form>';
+		$o   .= '<form method="get" class="spe-search"><input type="hidden" name="sp_page" value="sessions">' . ( $arch ? '<input type="hidden" name="archived" value="1">' : '' ) . '<input type="search" name="q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search sessions', 'songpress' ) . '"> <button class="spe-btn" type="submit">' . esc_html__( 'Search', 'songpress' ) . '</button>';
+		if ( Songpress_Caps::can( 'edit_any' ) ) {
+			$na = $arch ? 0 : (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::t() . ' WHERE archived_at IS NOT NULL' ); // phpcs:ignore WordPress.DB
+			if ( $arch ) {
+				$o .= ' <a class="spe-btn" href="' . esc_url( self::url() ) . '">' . esc_html__( 'Back to sessions', 'songpress' ) . '</a>';
+			} elseif ( $na ) {
+				$o .= ' <a class="spe-btn" href="' . esc_url( self::url( array( 'archived' => 1 ) ) ) . '">' . esc_html( sprintf( /* translators: %d: archived sessions */ __( 'Archived sessions (%d)', 'songpress' ), $na ) ) . '</a>';
+			}
+		}
+		$o .= '</form>';
+		if ( $arch ) {
+			$o .= '<p class="spe-help">' . esc_html__( 'Archived sessions are hidden from everyone else and their links do not work. Bring one back, or delete it for good with its tracks and recordings.', 'songpress' ) . '</p>';
+		}
 		$here  = $wpdb->get_results( $wpdb->prepare( 'SELECT session_id, COUNT(*) AS n FROM ' . self::t( 'session_here' ) . ' WHERE seen >= %d GROUP BY session_id', time() - self::HERE_FOR ) ); // phpcs:ignore WordPress.DB
 		$live  = array();
 		foreach ( $here as $h ) {
@@ -1450,7 +1518,7 @@ class Songpress_Sessions {
 		$shown = 0;
 		$tb    = '<div class="spm-scroll"><table class="spm-table"><thead><tr><th>' . esc_html__( 'Date', 'songpress' ) . '</th><th>' . esc_html__( 'Session', 'songpress' ) . '</th><th>' . esc_html__( 'Song', 'songpress' ) . '</th><th>' . esc_html__( 'With', 'songpress' ) . '</th><th>' . esc_html__( 'Chat', 'songpress' ) . '</th></tr></thead><tbody>';
 		foreach ( $rows as $r ) {
-			if ( ! self::can_see( (int) $r->id ) ) {
+			if ( ! $arch && ! self::can_see( (int) $r->id ) ) {
 				continue;
 			}
 			++$shown;
@@ -1460,7 +1528,10 @@ class Songpress_Sessions {
 			}
 			$cn   = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'session_chat' ) . ' WHERE session_id = %d', $r->id ) ); // phpcs:ignore WordPress.DB
 			$now  = $live[ (int) $r->id ] ?? 0;
-			$tb  .= '<tr><td>' . esc_html( $r->session_date ) . '</td><td><a href="' . esc_url( self::url( array( 'session' => (int) $r->id ) ) ) . '">' . esc_html( '' !== $r->title ? $r->title : __( '(untitled)', 'songpress' ) ) . '</a>' . ( $now ? ' <span class="spl-livetag">' . esc_html( sprintf( /* translators: %d: number of people */ _n( '%d here now', '%d here now', $now, 'songpress' ), $now ) ) . '</span>' : '' ) . '</td><td>' . esc_html( (string) $r->serial ) . '</td><td>' . esc_html( implode( ', ', $names ) ) . '</td><td>' . (int) $cn . '</td></tr>';
+			$tb  .= '<tr><td>' . esc_html( $r->session_date ) . '</td><td><a href="' . esc_url( self::url( array( 'session' => (int) $r->id ) ) ) . '">' . esc_html( '' !== $r->title ? $r->title : __( '(untitled)', 'songpress' ) ) . '</a>' . ( $arch ? ' ' . self::archived_buttons( (int) $r->id ) : '' ) . ( $now ? ' <span class="spl-livetag">' . esc_html( sprintf( /* translators: %d: number of people */ _n( '%d here now', '%d here now', $now, 'songpress' ), $now ) ) . '</span>' : '' ) . '</td><td>' . esc_html( (string) $r->serial ) . '</td><td>' . esc_html( implode( ', ', $names ) ) . '</td><td>' . (int) $cn . '</td></tr>';
+		}
+		if ( $arch && ! $shown ) {
+			return $o . '<p class="spe-help">' . esc_html__( 'No archived sessions.', 'songpress' ) . '</p>';
 		}
 		return $o . ( $shown ? $tb . '</tbody></table></div>' : '<p class="spe-help">' . ( self::can_start() ? esc_html__( 'No sessions yet. Start one above, then send its link to the people writing with you.', 'songpress' ) : esc_html__( 'No sessions yet. When someone sends you a session link, it will be listed here.', 'songpress' ) ) . '</p>' );
 	}
@@ -1541,6 +1612,7 @@ class Songpress_Sessions {
 			'maxmin'  => self::MAX_TAKE_MIN,
 			'kbps'    => 192,
 			'kit'     => SONGPRESS_URL . 'assets/drums/',
+			'lame'    => SONGPRESS_URL . 'assets/lame.min.js?v=' . SONGPRESS_VERSION, // loaded by session-daw.js when a take or a bounce is first saved
 			'tracks'  => $tracks,
 			'takes'   => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ),
 			'i'       => array(
@@ -1617,8 +1689,17 @@ class Songpress_Sessions {
 		);
 	}
 
+	/** Bring back and Delete for good, for an archived session. */
+	private static function archived_buttons( $id ) {
+		return Songpress_Money::form_open( 'songpress_session_restore', 'spl-restore' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spe-btn" type="submit">' . esc_html__( 'Bring back', 'songpress' ) . '</button></form> '
+			. Songpress_Money::form_open( 'songpress_session_purge', 'spl-purge' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spe-btn quiet" type="submit" onclick="return confirm(\'' . esc_js( __( 'Delete this session for good, with its tracks, recordings and chat? This cannot be undone.', 'songpress' ) ) . '\')">' . esc_html__( 'Delete for good', 'songpress' ) . '</button></form>';
+	}
+
 	private static function render_one( $id ) {
 		$s = $id ? self::get( $id ) : null;
+		if ( $s && ! empty( $s->archived_at ) && Songpress_Caps::can( 'edit_any' ) ) {
+			return '<div class="spe-top">' . Songpress_Screens::back( self::url( array( 'archived' => 1 ) ), __( 'Archived sessions', 'songpress' ) ) . '<h2>' . esc_html( '' !== (string) $s->title ? $s->title : __( '(untitled)', 'songpress' ) ) . '</h2></div><p class="spe-note">' . esc_html__( 'This session is archived. Bring it back to open it.', 'songpress' ) . '</p><div class="spl-archived">' . self::archived_buttons( (int) $s->id ) . '</div>';
+		}
 		if ( ! $s || ! self::can_see( $id ) ) {
 			return '<div class="spe-top">' . Songpress_Screens::back( self::url(), __( 'Sessions', 'songpress' ) ) . '<h2>' . esc_html__( 'Writing session', 'songpress' ) . '</h2></div><p class="spe-note bad">' . esc_html__( 'That session was not found, or you are not in it. Ask someone in it for its link.', 'songpress' ) . '</p>';
 		}
@@ -1640,7 +1721,7 @@ class Songpress_Sessions {
 			$o  .= '<button type="button" class="spd-btn acc" id="spl-work" data-serial="' . esc_attr( $ser ) . '">' . esc_html( '' !== $ser ? sprintf( /* translators: %s: serial number */ __( 'Update work %s', 'songpress' ), $ser ) : __( 'Make it a work', 'songpress' ) ) . '</button>';
 		}
 		if ( Songpress_Caps::can( 'edit_any' ) ) {
-			$o .= Songpress_Money::form_open( 'songpress_session_delete', 'spl-del' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spd-btn quiet" type="submit" onclick="return confirm(\'' . esc_js( __( 'Delete this session, its tracks and its chat? This cannot be undone.', 'songpress' ) ) . '\')">' . esc_html__( 'Delete', 'songpress' ) . '</button></form>';
+			$o .= Songpress_Money::form_open( 'songpress_session_delete', 'spl-del' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spd-btn quiet" type="submit" onclick="return confirm(\'' . esc_js( __( 'Archive this session? It leaves the list and its link stops working. A Manager can bring it back from Archived sessions.', 'songpress' ) ) . '\')">' . esc_html__( 'Archive', 'songpress' ) . '</button></form>';
 		}
 		$o .= '</div>';
 		$o .= self::transport( $s );
@@ -1702,6 +1783,7 @@ class Songpress_Sessions {
 			'full'  => $full,
 			'me'    => self::me_name(),
 			'every' => 1200,
+			'idle'  => 5000,
 			'users' => $full ? self::candidates() : array(),
 			'rec'   => self::recorder_cfg( $id ),
 			'i'     => array(
@@ -1724,7 +1806,6 @@ class Songpress_Sessions {
 		$o .= '<script>window.SP_SS=' . wp_json_encode( $cfg ) . ';</script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-merge.js?v=' . SONGPRESS_VERSION ) . '"></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/sessions.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
-		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/lame.min.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-recorder.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-daw.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		return $o;

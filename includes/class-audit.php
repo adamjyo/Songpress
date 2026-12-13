@@ -4,7 +4,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The activity log: one plain record of who did what and when, anywhere in the app. Managers only.
  * Entries are written when a SongPress form or action succeeds (it hooks the nonce check), when someone signs in,
- * and whenever a song's own history is written. Nothing here is edited or deleted by the plugin.
+ * and whenever a song's own history is written. Nothing here is edited. Entries older than the time chosen under
+ * "Keep the logs for" (forever unless a Manager picks less) are trimmed once a day, with the app's usage log.
  */
 class Songpress_Audit {
 
@@ -17,6 +18,7 @@ class Songpress_Audit {
 		'songpress_art_delete'        => array( 'art', 'Deleted artwork' ),
 		'songpress_download'          => array( 'uploads', 'Downloaded a file' ),
 		'songpress_journal_save'      => array( 'notes', 'Saved a note' ),
+		'songpress_phone_edit'        => array( 'songs', 'Edited lyrics or notes on the phone' ),
 		'songpress_journal_flag'      => array( 'notes', 'Pinned or archived a note' ),
 		'songpress_health_clear'      => array( 'other', 'Cleared the error list' ),
 		'songpress_lists_save'        => array( 'other', 'Changed the lists' ),
@@ -60,6 +62,8 @@ class Songpress_Audit {
 	public static function init() {
 		add_action( 'check_admin_referer', array( __CLASS__, 'on_referer' ), 10, 2 );
 		add_action( 'wp_login', array( __CLASS__, 'on_login' ), 10, 2 );
+		add_action( 'admin_post_songpress_log_keep', array( __CLASS__, 'handle_keep' ) );
+		add_action( 'shutdown', array( __CLASS__, 'maybe_trim' ) );
 	}
 
 	/** Write one entry. Safe to call from anywhere. */
@@ -210,6 +214,83 @@ class Songpress_Audit {
 		return implode( ' · ', $bits );
 	}
 
+	/** How long the activity log and the usage log are kept: months => label. 0 is forever. */
+	public static function keep_choices() {
+		return array(
+			0  => __( 'Forever', 'songpress' ),
+			6  => __( '6 months', 'songpress' ),
+			12 => __( '1 year', 'songpress' ),
+			24 => __( '2 years', 'songpress' ),
+			60 => __( '5 years', 'songpress' ),
+		);
+	}
+
+	public static function keep_months() {
+		$m = (int) get_option( 'songpress_log_keep', 0 );
+		return isset( self::keep_choices()[ $m ] ) ? $m : 0;
+	}
+
+	/** The oldest time kept, as a database date, or '' to keep everything. Pure. */
+	public static function cutoff( $months, $now ) {
+		return $months > 0 ? gmdate( 'Y-m-d H:i:s', strtotime( '-' . (int) $months . ' months', (int) $now ) ) : '';
+	}
+
+	/** Once a day at most, after the page has been sent: remove log entries older than the chosen time. */
+	public static function maybe_trim() {
+		$months = self::keep_months();
+		if ( ! $months || (int) get_option( 'songpress_log_trimmed', 0 ) > time() - DAY_IN_SECONDS ) {
+			return;
+		}
+		update_option( 'songpress_log_trimmed', time() );
+		self::trim( $months );
+	}
+
+	/** Remove activity-log and usage-log entries older than $months. Returns how many went. */
+	public static function trim( $months ) {
+		global $wpdb;
+		$cut = self::cutoff( $months, time() );
+		if ( '' === $cut ) {
+			return 0;
+		}
+		$n = 0;
+		foreach ( array( 'audit', 'usage' ) as $t ) {
+			$n += (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM ' . Songpress_Install::table( $t ) . ' WHERE created_at < %s', $cut ) ); // phpcs:ignore WordPress.DB
+		}
+		return $n;
+	}
+
+	public static function handle_keep() {
+		check_admin_referer( 'songpress_log_keep' );
+		if ( ! Songpress_Caps::can( 'settings' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		$m = absint( $_POST['keep'] ?? 0 );
+		$m = isset( self::keep_choices()[ $m ] ) ? $m : 0;
+		update_option( 'songpress_log_keep', $m );
+		delete_option( 'songpress_log_trimmed' );
+		$gone = $m ? self::trim( $m ) : 0;
+		update_option( 'songpress_log_trimmed', time() );
+		self::log( 'other', 'Changed how long the logs are kept', self::keep_choices()[ $m ] );
+		wp_safe_redirect( add_query_arg( array( 'sp_page' => 'health', 'a_ok' => $gone ), Songpress_Editor::list_url() ) . '#activity' );
+		exit;
+	}
+
+	/** The "Keep the logs for" choice, for Managers who can change settings. */
+	private static function keep_form() {
+		if ( ! Songpress_Caps::can( 'settings' ) ) {
+			return '';
+		}
+		$o = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="spj-find">' . wp_nonce_field( 'songpress_log_keep', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_log_keep"><label>' . esc_html__( 'Keep the activity log and the app usage log for', 'songpress' ) . ' <select name="keep">';
+		foreach ( self::keep_choices() as $m => $l ) {
+			$o .= '<option value="' . (int) $m . '"' . selected( self::keep_months(), $m, false ) . '>' . esc_html( $l ) . '</option>';
+		}
+		$o .= '</select></label> <button class="spe-btn" type="submit">' . esc_html__( 'Save', 'songpress' ) . '</button></form>';
+		if ( isset( $_GET['a_ok'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- only a message.
+			$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %d: entries removed */ __( 'Saved. %d older entries were removed.', 'songpress' ), absint( $_GET['a_ok'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
+		}
+		return $o . '<p class="spe-help">' . esc_html__( 'Older entries are removed once a day. Song histories, notes and earnings are never trimmed.', 'songpress' ) . '</p>';
+	}
+
 	public static function render() {
 		if ( ! Songpress_Caps::can( 'activity' ) ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can open this screen.', 'songpress' ) . '</p></div>';
@@ -223,7 +304,7 @@ class Songpress_Audit {
 		$res  = self::rows( $area, $uid, $q, $page );
 		$base = Songpress_Editor::list_url();
 		$o    = '<div class="songpress sp-app sp-editor sp-audit"><div class="spe-top"><h2>' . esc_html__( 'Activity log', 'songpress' ) . '</h2></div>';
-		$o   .= '<p class="spe-help">' . esc_html__( 'Who did what, and when, across the whole app. Only Managers can see this. Entries are never changed or removed.', 'songpress' ) . '</p>';
+		$o   .= '<p class="spe-help">' . esc_html__( 'Who did what, and when, across the whole app. Only Managers can see this. Entries are never changed.', 'songpress' ) . '</p>' . self::keep_form();
 		$o   .= '<form method="get" action="#activity" class="spj-find"><input type="hidden" name="sp_page" value="health"><select name="aarea" onchange="this.form.submit()"><option value="">' . esc_html__( 'Everything', 'songpress' ) . '</option>';
 		foreach ( self::areas() as $k => $l ) {
 			$o .= '<option value="' . esc_attr( $k ) . '"' . selected( $area, $k, false ) . '>' . esc_html( $l ) . '</option>';

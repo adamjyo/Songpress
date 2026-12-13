@@ -66,7 +66,7 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_agreements (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, serial TEXT, kind TEXT, title TEXT, body TEXT, print_token TEXT UNIQUE, source_key TEXT UNIQUE, user_id INT, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_signers (id INTEGER PRIMARY KEY AUTOINCREMENT, agreement_id INT, name TEXT, role TEXT, share TEXT, token TEXT UNIQUE, signed_as TEXT, signed_at TEXT, ip TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, kind TEXT, song_id INT DEFAULT 0, serial TEXT, title TEXT, detail TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
-		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', tempo INT DEFAULT 120, meter TEXT DEFAULT \'4/4\', musical_key TEXT DEFAULT \'\', drums TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', tempo INT DEFAULT 120, meter TEXT DEFAULT \'4/4\', musical_key TEXT DEFAULT \'\', drums TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT, archived_at TEXT DEFAULT NULL)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_here (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT, name TEXT DEFAULT \'\', doing TEXT DEFAULT \'\', seen INT DEFAULT 0, UNIQUE(session_id,user_id))' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, rate INT DEFAULT 0, offset_ms INT DEFAULT 0, trim_in_ms INT DEFAULT 0, trim_out_ms INT DEFAULT 0, gain INT DEFAULT 100, muted INT DEFAULT 0, is_mix INT DEFAULT 0, track_id INT DEFAULT 0, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT DEFAULT \'\', color TEXT DEFAULT \'\', icon TEXT DEFAULT \'\', song_id INT DEFAULT 0, gain INT DEFAULT 100, pan INT DEFAULT 0, muted INT DEFAULT 0, position INT DEFAULT 0, user_id INT DEFAULT 0, created_at TEXT)' );
@@ -525,6 +525,8 @@ if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public
 if ( ! function_exists( 'get_current_user_id' ) ) { function get_current_user_id() { return 1; } }
 if ( ! function_exists( 'add_query_arg' ) ) { function add_query_arg( $a, $url = '' ) { return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $a ); } }
 require_once __DIR__ . '/../includes/class-steps.php';
+require_once __DIR__ . '/../admin/class-admin.php';
+check( 'an old admin screen opens in the app', array( Songpress_Admin::app_address( 'songpress', array( 'page' => 'songpress' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-song', array( 'page' => 'songpress-song', 'song' => '12' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-settings', array( 'page' => 'songpress-settings', 'saved' => '1' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-members', array(), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress', array(), '' ) ), array( 'https://site.test/catalog/', 'https://site.test/catalog/?sp_edit=12', 'https://site.test/catalog/?sp_page=settings&saved=1', 'https://site.test/catalog/?sp_page=people', '' ) );
 $sn = new class { function invoke( $x, $id ) { return Songpress_Steps::nav( $id, 'https://site.test/works/' ); } };
 $all = Songpress_Songs::query( array( 'ids_only' => 1 ) )['ids'];
 check( 'ids-only query lists every work', count( $all ) > 1 && count( $all ) === Songpress_Songs::query( array( 'per_page' => 1000 ) )['total'], true );
@@ -739,6 +741,15 @@ check( 'the drum loop saves for everyone, tidied', $dr, array( 'on' => 1, 'vol' 
 check( 'a drum loop that is not JSON is dropped', Songpress_Sessions::clean_drums( 'nope' ), '' );
 check( 'a take reads as text in the chat', Songpress_Sessions::chat_text( 'take', 'Verse' ), 'Recorded a take: Verse' );
 check( 'an old colored session converts when opened', array( Songpress_Sessions::get( $lid )->lyrics, Songpress_Sessions::get( $lid )->lyrics_who ), array( 'hey', '[[3,"bob"]]' ) );
+check( 'a pull writes "here" only when it changed or is getting old', array( Songpress_Sessions::here_due( 100, '', 103, '' ), Songpress_Sessions::here_due( 100, '', 108, '' ), Songpress_Sessions::here_due( 100, '', 101, 'chat' ) ), array( false, true, true ) );
+Songpress_Sessions::archive( $lid );
+check( 'an archived session keeps everything', array( (bool) Songpress_Sessions::get( $lid )->archived_at, Songpress_Sessions::get( $lid )->lyrics ), array( true, 'hey' ) );
+Songpress_Sessions::archive( $lid, null );
+check( 'an archived session comes back', Songpress_Sessions::get( $lid )->archived_at, null );
+require_once __DIR__ . '/../includes/class-phoneedit.php';
+$pe_o = array( 'lyrics' => md5( 'a' ), 'chords_lyrics' => md5( '' ), 'chordpro' => md5( '' ), 'notes' => md5( 'n' ) );
+check( 'phone edit saves only what you changed', Songpress_PhoneEdit::plan( $pe_o, array( 'lyrics' => 'b', 'chords_lyrics' => '', 'chordpro' => '', 'notes' => 'n' ), array( 'lyrics' => 'a', 'chords_lyrics' => '', 'chordpro' => '', 'notes' => 'n2' ) ), array( array( 'lyrics' => 'b' ), array() ) );
+check( 'phone edit sees a clash when both changed a field', Songpress_PhoneEdit::plan( $pe_o, array( 'lyrics' => 'b', 'notes' => 'n' ), array( 'lyrics' => 'c', 'notes' => 'n' ) ), array( array( 'lyrics' => 'b' ), array( 'lyrics' ) ) );
 
 // Notes: serial links, key/tempo/authors
 check( 'serials in a note', Songpress_Journal::serials_in( 'worked on ^0378-00 and #0258-01, ^0378 again, #12' ), array( '0378', '0258-01' ) );
@@ -813,6 +824,12 @@ check( 'notes screen: delete', array( Songpress_Journal::ajax_op( array( 'op' =>
 check( 'audit: known action', Songpress_Audit::classify( 'songpress_session_save' ), array( 'sessions', 'Saved a session' ) );
 check( 'audit: money action by prefix', Songpress_Audit::classify( 'songpress_money_import' ), array( 'money', 'Import' ) );
 check( 'audit: payment actions log themselves, not as plain entries', array( Songpress_Audit::classify( 'songpress_money_payment' ), Songpress_Audit::classify( 'songpress_money_payment_update' ), Songpress_Audit::classify( 'songpress_money_expense_add' ) ), array( null, null, null ) );
+$wpdb->insert( Songpress_Install::table( 'audit' ), array( 'user_id' => 0, 'area' => 'other', 'action' => 'Old', 'created_at' => '2001-01-01 00:00:00' ) );
+$wpdb->insert( Songpress_Install::table( 'usage' ), array( 'created_at' => '2001-01-01 00:00:00', 'kind' => 'play' ) );
+$audit_before = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'audit' ) );
+check( 'logs: forever keeps everything', array( Songpress_Audit::cutoff( 0, time() ), Songpress_Audit::trim( 0 ) ), array( '', 0 ) );
+check( 'logs: a year cuts a year back', Songpress_Audit::cutoff( 12, strtotime( '2026-12-13 00:00:00 UTC' ) ), '2025-12-13 00:00:00' );
+check( 'logs: trimming removes only old entries', array( Songpress_Audit::trim( 12 ), (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'audit' ) ) ), array( 2, $audit_before - 1 ) );
 // bands: the payee gets the band's DistroKid money less the performers' shares
 $bs = Songpress_Songs::create( array( 'title' => 'Band Song', 'artist' => 'Test Band' ), 1 );
 Songpress_Songs::replace_credits( $bs, array( array( 'role' => 'performer', 'name' => 'Lead Singer', 'share' => '25' ), array( 'role' => 'performer', 'name' => 'Drummer', 'share' => '' ) ) );

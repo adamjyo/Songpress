@@ -5,6 +5,7 @@ class Songpress_Admin {
 
 	public static function init() {
 		add_action( 'admin_menu', array( __CLASS__, 'menu' ) );
+		add_action( 'admin_init', array( __CLASS__, 'to_app' ) );
 		add_action( 'admin_post_songpress_save', array( __CLASS__, 'handle_save' ) );
 		add_action( 'wp_ajax_songpress_autosave', array( __CLASS__, 'handle_autosave' ) );
 		add_action( 'wp_ajax_songpress_sheet', array( __CLASS__, 'handle_sheet_ajax' ) );
@@ -35,18 +36,18 @@ class Songpress_Admin {
 	}
 
 	/**
-	 * The SongPress menu has two entries: Catalog, and Members for people management.
-	 * Everything else (Add song, Import, Export, Link writers, Settings) is a button on those two screens.
-	 * Those screens are real pages, just kept out of the menu: they are registered under options.php.
+	 * Everything in SongPress happens in the app (the Catalog page on the site). The WordPress admin menu has one
+	 * entry, "SongPress", that opens the app. The old admin screens stay registered, kept out of the menu under
+	 * options.php, so the app can reuse their code (see Songpress_Screens) and old bookmarks still land somewhere:
+	 * opening one in wp-admin goes to the same screen in the app.
 	 */
 	public static function menu() {
 		if ( ! Songpress_Caps::can_view() ) {
 			return; // people without a SongPress class do not see the plugin at all
 		}
-		add_menu_page( 'SongPress', 'SongPress', 'read', 'songpress', array( __CLASS__, 'page_catalog' ), 'dashicons-format-audio', 26 );
-		add_submenu_page( 'songpress', __( 'Catalog', 'songpress' ), __( 'Catalog', 'songpress' ), 'read', 'songpress', array( __CLASS__, 'page_catalog' ) );
+		add_menu_page( __( 'Open SongPress', 'songpress' ), 'SongPress', 'read', 'songpress', array( __CLASS__, 'page_catalog' ), 'dashicons-format-audio', 26 );
 		if ( Songpress_Caps::can( 'members' ) ) {
-			add_submenu_page( 'songpress', __( 'Members', 'songpress' ), __( 'Members', 'songpress' ), 'read', 'songpress-members', array( __CLASS__, 'page_members' ) );
+			add_submenu_page( 'options.php', __( 'Members', 'songpress' ), __( 'Members', 'songpress' ), 'read', 'songpress-members', array( __CLASS__, 'page_members' ) );
 		}
 		foreach ( array(
 			array( 'create', 'songpress-song', 'page_song', __( 'Song', 'songpress' ) ),
@@ -60,6 +61,40 @@ class Songpress_Admin {
 			if ( Songpress_Caps::can( $m[0] ) || ( 'songpress-song' === $m[1] && Songpress_Caps::can( 'edit_own' ) ) ) {
 				add_submenu_page( 'options.php', $m[3], $m[3], 'read', $m[1], array( __CLASS__, $m[2] ) );
 			}
+		}
+	}
+
+	/** The app address for an old admin screen, or '' when the app has no page yet. Pure apart from $base. */
+	public static function app_address( $page, array $args, $base ) {
+		if ( '' === $base || 0 !== strpos( $page, 'songpress' ) ) {
+			return '';
+		}
+		unset( $args['page'] );
+		if ( 'songpress' === $page ) {
+			return $args ? add_query_arg( $args, $base ) : $base;
+		}
+		if ( 'songpress-song' === $page ) {
+			return add_query_arg( array( 'sp_edit' => ! empty( $args['song'] ) ? (int) $args['song'] : 'new' ), $base );
+		}
+		if ( 'songpress-members' === $page || 'songpress-people' === $page ) {
+			return add_query_arg( array( 'sp_page' => 'people' ), $base );
+		}
+		return add_query_arg( array_merge( array( 'sp_page' => preg_replace( '/^songpress-/', '', $page ) ), $args ), $base );
+	}
+
+	/** Opening a SongPress admin screen goes to the app. Without a Catalog page the old screen still opens. */
+	public static function to_app() {
+		global $pagenow;
+		if ( 'admin.php' !== $pagenow || empty( $_GET['page'] ) || 'GET' !== ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) || wp_doing_ajax() || ! empty( $_GET['sp_admin'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- only picks where to go.
+			return;
+		}
+		$page = sanitize_key( wp_unslash( $_GET['page'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$id   = class_exists( 'Songpress_Frontend' ) ? Songpress_Frontend::main_id( 'catalog' ) : 0;
+		$args = array_map( 'sanitize_text_field', wp_unslash( array_filter( $_GET, 'is_scalar' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$to   = self::app_address( $page, $args, $id ? (string) get_permalink( $id ) : '' );
+		if ( '' !== $to ) {
+			wp_safe_redirect( $to );
+			exit;
 		}
 	}
 
@@ -1534,9 +1569,9 @@ class Songpress_Admin {
 		echo '<p><label><input type="checkbox" name="github_updates" value="1"' . checked( Songpress_Updater::enabled(), true, false ) . '> ' . esc_html__( 'Get SongPress updates from GitHub', 'songpress' ) . '</label></p>';
 		echo '<p><label><input type="checkbox" name="auto_update" value="1"' . checked( Songpress_Updater::auto_enabled(), true, false ) . '> ' . esc_html__( 'Install SongPress updates automatically (checked every hour)', 'songpress' ) . '</label></p>';
 		echo '<p><label>' . esc_html__( 'GitHub repository', 'songpress' ) . ' <input name="github_repo" size="28" value="' . esc_attr( Songpress_Updater::repo() ) . '" placeholder="owner/repository"></label></p>';
-		echo '<p class="sp-help">' . esc_html__( 'SongPress checks GitHub every few minutes for a newer version. Nothing about your site is sent. New versions show up under Dashboard > Updates.', 'songpress' ) . '</p>';
+		echo '<p class="sp-help">' . esc_html__( 'SongPress checks GitHub every hour, and whenever you open Plugins or Updates, for a newer version on the main branch. Nothing about your site is sent. New versions show up under Dashboard > Updates.', 'songpress' ) . '</p>';
 		echo '<input type="hidden" name="action" value="songpress_settings"><p><label><input type="checkbox" name="delete_on_uninstall" value="1"' . checked( get_option( 'songpress_delete_on_uninstall' ), '1', false ) . '> ' . esc_html__( 'Delete all SongPress data when the plugin is deleted', 'songpress' ) . '</label></p>';
-		echo '<p class="sp-help">' . esc_html__( 'Off by default. Leave it off to keep your catalog if you remove the plugin by accident.', 'songpress' ) . '</p>';
+		echo '<p class="sp-help">' . esc_html__( 'Off by default. Leave it off to keep your catalog if you remove the plugin by accident. When it is on, deleting the plugin removes every SongPress table and setting; Media Library files and backup files in uploads/songpress-private stay.', 'songpress' ) . '</p>';
 		echo '<p><label><input type="checkbox" name="public_donate" value="1"' . checked( get_option( 'songpress_public_donate' ), '1', false ) . '> ' . esc_html__( 'Show a small "Donate: buy me a cup of coffee" link at the bottom of public SongPress pages', 'songpress' ) . '</label></p>';
 		echo '<p class="sp-help">' . esc_html__( 'SongPress is free. This link helps support it. It is off unless you turn it on, and it never appears on your public pages without your say.', 'songpress' ) . '</p>';
 		$gk = (string) get_option( Songpress_Transcriber::KEY, '' );
