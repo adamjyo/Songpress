@@ -1708,6 +1708,7 @@ class Songpress_Sessions {
 				'nosplit' => __( 'Put the playhead over a region to split it (S).', 'songpress' ),
 				'nothing' => __( 'No tracks to play. Unmute one, or record a take.', 'songpress' ), 'loadfail' => __( 'A track could not be loaded. Reload the page and try again.', 'songpress' ),
 				'mixing' => __( 'Mixing the tracks…', 'songpress' ),
+				'stemsing' => __( 'Making stems…', 'songpress' ), 'stemsdone' => __( 'Stems downloaded: %d files.', 'songpress' ),
 				'drums' => __( 'Drums', 'songpress' ), 'drumson' => __( 'Play the drum loop', 'songpress' ), 'pattern' => __( 'Pattern', 'songpress' ), 'custom' => __( 'Your own', 'songpress' ),
 				'kick' => __( 'Kick', 'songpress' ), 'snare' => __( 'Snare', 'songpress' ), 'hat' => __( 'Hi-hat', 'songpress' ), 'open' => __( 'Open hat', 'songpress' ), 'stick' => __( 'Side stick', 'songpress' ), 'ride' => __( 'Ride', 'songpress' ), 'crash' => __( 'Crash', 'songpress' ), 'tom' => __( 'Tom', 'songpress' ), 'floor' => __( 'Floor tom', 'songpress' ), 'clear' => __( 'Clear', 'songpress' ),
 				'drumhelp' => __( 'Tap the squares to make your own beat. It plays with the tracks and while you record, everyone in the session hears the same loop, and it goes into a bounce.', 'songpress' ),
@@ -1751,6 +1752,7 @@ class Songpress_Sessions {
 		$o .= '<span id="spl-state" class="spl-state" role="status" aria-live="polite"></span><span class="spd-grow"></span>';
 		$o .= '<button type="button" class="spd-btn spd-ico" id="spd-sidebtn" aria-controls="spd-side" aria-pressed="true" title="' . esc_attr__( 'Show or hide lyrics and chat', 'songpress' ) . '">' . self::icon( 'side' ) . '<span>' . esc_html__( 'Lyrics and chat', 'songpress' ) . '</span></button>';
 		$o .= '<button type="button" class="spd-btn" id="spd-bounce" title="' . esc_attr__( 'Mix what you hear to one MP3', 'songpress' ) . '">' . esc_html__( 'Bounce', 'songpress' ) . '</button>';
+		$o .= '<button type="button" class="spd-btn" id="spd-stems" title="' . esc_attr__( 'Download one WAV file per track, all starting at bar 1, for a producer or another program', 'songpress' ) . '">' . esc_html__( 'Stems', 'songpress' ) . '</button>';
 		if ( self::can_make_work( $s ) ) {
 			$ser = self::serial_of( $s );
 			$o  .= '<button type="button" class="spd-btn acc" id="spl-work" data-serial="' . esc_attr( $ser ) . '">' . esc_html( '' !== $ser ? sprintf( /* translators: %s: serial number */ __( 'Update work %s', 'songpress' ), $ser ) : __( 'Make it a work', 'songpress' ) ) . '</button>';

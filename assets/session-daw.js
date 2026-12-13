@@ -1506,6 +1506,54 @@
     }).catch(function (e) { busy = false; paintTransport(); say((e && e.message) || I.encfail, true); }).then(function () { bounceBtn.disabled = false; });
   }
 
+  /* Stems: one WAV per track (each take at its clip level, no track volume or pan), all from bar 1 to the end of the
+     song so they line up in any other program, plus the drum loop when it is on; downloaded as one zip. */
+  function stems() {
+    if (recording || busy) return;
+    var list = tracks.filter(function (t) { return regions.some(function (r) { return r.track === t.id && !r.mix; }); });
+    if (!list.length) { say(I.nothing, true); return; }
+    stopPlay();
+    busy = true; paintTransport(); if (stemsBtn) stemsBtn.disabled = true;
+    var rate = 44100, OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext, files = [], used = {};
+    Promise.all([fetchAll(regions), drums.on ? loadKit() : null]).then(function () {
+      var end = regions.filter(function (r) { return !r.mix && r._b; }).reduce(function (m, r) { return Math.max(m, (r.off || 0) / 1000 + trackLen(r)); }, 0);
+      var frames = Math.max(1, Math.ceil((end + 0.1) * rate)), i = 0;
+      function one() {
+        if (i >= list.length) return Promise.resolve();
+        var t = list[i], n = i++;
+        say((I.stemsing || 'Making stems') + ' ' + n + '/' + list.length);
+        var oc = new OAC(2, frames, rate);
+        regions.forEach(function (r) {
+          if (r.track !== t.id || r.mix || !r._b) return;
+          var pl = place(r, 0);
+          if (!pl || pl.dur <= 0.005) return;
+          var s = oc.createBufferSource(), g = oc.createGain();
+          s.buffer = r._b.buf; g.gain.value = (r.gain == null ? 100 : r.gain) / 100;
+          s.connect(g); g.connect(oc.destination);
+          s.start(pl.wait, Math.min(pl.from, r._b.buf.duration), pl.dur);
+        });
+        return oc.startRendering().then(function (b) {
+          files.push({ name: X.stemName(t.name, n, used) + '.wav', data: X.wav([b.getChannelData(0), b.getChannelData(1)], rate) });
+          return one();
+        });
+      }
+      return one().then(function () {
+        if (!drums.on || !kitLoading) return null;
+        var oc = new OAC(2, frames, rate), dg = oc.createGain(), st = stepLen(), nn = stepsPerBar();
+        dg.gain.value = drums.vol / 100; dg.connect(oc.destination);
+        for (var k = 0; k * st < end; k++) stepHits(oc, dg, k % nn, k * st);
+        return oc.startRendering().then(function (b) { files.push({ name: X.stemName('Drum loop', 0, used) + '.wav', data: X.wav([b.getChannelData(0), b.getChannelData(1)], rate) }); });
+      });
+    }).then(function () {
+      var blob = new Blob(X.zip(files), { type: 'application/zip' }), a = document.createElement('a');
+      var title = (document.getElementById('spl-title') || {}).value || 'Session';
+      a.href = URL.createObjectURL(blob); a.download = (title.replace(/[^A-Za-z0-9 _-]+/g, '').trim() || 'Session') + ' stems.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      say((I.stemsdone || 'Stems ready').replace('%d', files.length));
+    }).catch(function (e) { say((e && e.message) || I.encfail, true); }).then(function () { busy = false; paintTransport(); if (stemsBtn) stemsBtn.disabled = false; });
+  }
+
   /* The MP3 encoder is big (about 150 KB), so it loads the first time something is saved, not with the page. */
   var lameP = null;
   function loadLame() {
@@ -1634,6 +1682,8 @@
   if (sideBtn) sideBtn.addEventListener('click', function () { view.side = view.side === false; keep(); paintSide(); paintAll(); });
   paintSide();
   if (bounceBtn) bounceBtn.addEventListener('click', bounce);
+  var stemsBtn = $('spd-stems');
+  if (stemsBtn) stemsBtn.addEventListener('click', stems);
   if (addBtn) addBtn.addEventListener('click', addTrack);
   [tempoIn, meterSel].forEach(function (f) { if (f) f.addEventListener('change', function () { paintAll(); paintPad(); }); });
   document.addEventListener('keydown', function (e) {

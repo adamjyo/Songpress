@@ -131,7 +131,51 @@
     return out;
   }
 
-  var api = { padSec: padSec, trackLen: trackLen, mixEnd: mixEnd, heard: heard, place: place, peaks: peaks, mp3Pad: mp3Pad, median: median, measureLag: measureLag, startIndex: startIndex, join: join, fitRate: fitRate, toInt16: toInt16, clock: clock, looksWireless: looksWireless };
+  /* A 16-bit PCM WAV file from one or two channels of floats. */
+  function wav(chs, rate) {
+    var n = chs[0].length, c = chs.length, data = n * c * 2, b = new ArrayBuffer(44 + data), v = new DataView(b), o = 0;
+    function s(t) { for (var i = 0; i < t.length; i++) v.setUint8(o++, t.charCodeAt(i)); }
+    function u32(x) { v.setUint32(o, x, true); o += 4; }
+    function u16(x) { v.setUint16(o, x, true); o += 2; }
+    s('RIFF'); u32(36 + data); s('WAVE'); s('fmt '); u32(16); u16(1); u16(c); u32(rate); u32(rate * c * 2); u16(c * 2); u16(16); s('data'); u32(data);
+    for (var i = 0; i < n; i++) for (var k = 0; k < c; k++) { var x = Math.max(-1, Math.min(1, chs[k][i])); v.setInt16(o, x < 0 ? x * 0x8000 : x * 0x7fff, true); o += 2; }
+    return new Uint8Array(b);
+  }
+
+  var crcT = null;
+  function crc32(u8) {
+    if (!crcT) { crcT = new Uint32Array(256); for (var i = 0; i < 256; i++) { var c = i; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; crcT[i] = c >>> 0; } }
+    var x = 0xFFFFFFFF;
+    for (var j = 0; j < u8.length; j++) x = crcT[(x ^ u8[j]) & 0xFF] ^ (x >>> 8);
+    return (x ^ 0xFFFFFFFF) >>> 0;
+  }
+
+  /* A zip (stored, not compressed: audio barely shrinks) of [{ name, data: Uint8Array }]. Returns the parts, for a Blob. */
+  function zip(files) {
+    var parts = [], central = [], off = 0, enc = function (t) { var a = []; for (var i = 0; i < t.length; i++) { var ch = t.charCodeAt(i); a.push(ch < 128 ? ch : 63); } return new Uint8Array(a); };
+    files.forEach(function (f) {
+      var nm = enc(f.name), crc = crc32(f.data), h = new DataView(new ArrayBuffer(30));
+      h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(8, 0, true); h.setUint32(14, crc, true); h.setUint32(18, f.data.length, true); h.setUint32(22, f.data.length, true); h.setUint16(26, nm.length, true);
+      parts.push(new Uint8Array(h.buffer), nm, f.data);
+      var c = new DataView(new ArrayBuffer(46));
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint32(16, crc, true); c.setUint32(20, f.data.length, true); c.setUint32(24, f.data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true);
+      central.push(new Uint8Array(c.buffer), nm);
+      off += 30 + nm.length + f.data.length;
+    });
+    var size = central.reduce(function (m, p) { return m + p.length; }, 0), e = new DataView(new ArrayBuffer(22));
+    e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+    return parts.concat(central, [new Uint8Array(e.buffer)]);
+  }
+
+  /* A file name from a track name: letters, numbers, spaces and dashes, never empty, never twice. */
+  function stemName(name, i, used) {
+    var b = String(name || '').replace(/[^A-Za-z0-9 _-]+/g, '').trim().slice(0, 40) || ('Track ' + (i + 1)), n = b, k = 2;
+    while (used[n.toLowerCase()]) n = b + ' ' + (k++);
+    used[n.toLowerCase()] = 1;
+    return n;
+  }
+
+  var api = { wav: wav, crc32: crc32, zip: zip, stemName: stemName, padSec: padSec, trackLen: trackLen, mixEnd: mixEnd, heard: heard, place: place, peaks: peaks, mp3Pad: mp3Pad, median: median, measureLag: measureLag, startIndex: startIndex, join: join, fitRate: fitRate, toInt16: toInt16, clock: clock, looksWireless: looksWireless };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   root.SPRecMath = api;
 })(typeof window !== 'undefined' ? window : this);

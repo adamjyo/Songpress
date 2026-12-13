@@ -70,5 +70,14 @@ check('muted tracks are not heard', R.heard(ts, {}).map(function (t) { return t.
 check('solo plays only the soloed ones, even a muted one', R.heard(ts, { 2: 1 }).map(function (t) { return t.id; }), [2]);
 check('peaks per slice', Array.from(R.peaks(new Float32Array([0.25, -0.5, 0.125, 0.75]), 2, 1)), [0.5, 0.75]);
 
+// stems: WAV, CRC-32 and zip
+check('crc32 of "123456789"', R.crc32(new Uint8Array([49,50,51,52,53,54,55,56,57])).toString(16), 'cbf43926');
+var w = R.wav([new Float32Array([0, 1, -1]), new Float32Array([0.5, 0, 0])], 44100);
+check('a wav has a 44-byte header and 2 bytes per sample per channel', [w.length, String.fromCharCode(w[0], w[1], w[2], w[3]), String.fromCharCode(w[8], w[9], w[10], w[11])], [44 + 12, 'RIFF', 'WAVE']);
+check('full scale is 32767 and -32768', [w[48] | (w[49] << 8), (w[52] | (w[53] << 8)) - 65536], [32767, -32768]);
+var z = R.zip([{ name: 'Vocal.wav', data: new Uint8Array([1, 2, 3]) }]), zl = z.reduce(function (m, p) { return m + p.length; }, 0);
+check('a zip of one 3-byte file', [zl, z[0][0], z[0][1], z[z.length - 1][0], z[z.length - 1][1]], [30 + 9 + 3 + 46 + 9 + 22, 0x50, 0x4b, 0x50, 0x4b]);
+var used = {};
+check('stem names are safe and never twice', [R.stemName('Vocals / lead', 0, used), R.stemName('Vocals  lead', 1, used), R.stemName('', 2, used)], ['Vocals  lead', 'Vocals  lead 2', 'Track 3']);
 console.log(bad ? bad + ' of ' + n + ' checks failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);
