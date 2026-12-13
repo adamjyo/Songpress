@@ -223,6 +223,9 @@
       var sb = el('button', 'sp-rd-sec2'); sb.type = 'button'; sb.appendChild(ico('shuffle', 18)); sb.appendChild(document.createTextNode(I.shuffle));
       pb.addEventListener('click', function () { startList(l, 0, false); }); sb.addEventListener('click', function () { startList(l, 0, true); });
       ac.appendChild(pb); ac.appendChild(sb);
+      if (window.SPOffline && window.SPOffline.ok && l.k !== 'all') { // keep this playlist's songs, and their lyrics pages, on this device
+        ac.appendChild(window.SPOffline.button(function () { return l.ids.map(function (id) { var t = T[id]; return t && t.s ? { audio: t.s, page: t.u } : null; }).filter(Boolean); }, 'sp-rd-sec2 sp-rd-off'));
+      }
       if (l.link) { // a playlist someone shared: keep it as one of yours
         var sv = el('button', 'sp-rd-sec2'); sv.type = 'button'; sv.appendChild(document.createTextNode(I.savepl));
         sv.addEventListener('click', function () {

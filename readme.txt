@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.259
+Stable tag: 0.72.260
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,19 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.260 =
+* Lyrics: every saved change to the lyrics, chords and lyrics, or ChordPro is kept. "Earlier versions" in the editor shows each one with what changed, and "Bring this back" restores it.
+* Writing help: under the lyrics, each line shows its syllable count, and Rhymes suggests rhymes for the word you pick.
+* Search: press / or Ctrl+K (Cmd+K on a Mac), or tap Search, to find works, notes, sessions and people you can see.
+* Share links: when someone plays a work from its share link, its writers get a notification (at most once an hour per work).
+* Sessions: "Split sheet" makes the split agreement from the session's writers and gives each one their signing link.
+* Sessions: Stems downloads one WAV per track, all starting at bar 1, in a zip.
+* Sessions: cut, copy and paste regions (Ctrl or Cmd + X, C, V). Paste goes at the playhead, on the selected or armed track.
+* Sessions: take folders. A track with several takes shows a count; open it to pick which take plays. A new pass over the same spot plays and the takes it covers stay in the folder, muted. Split at the phrases (S) to use the best piece of each.
+* Sessions: editing is non-destructive. Deleting or cutting a region, or deleting a track, puts the audio in the session's Pool, where you can put it back on any track. Only "Delete for good" in the Pool removes a file.
+* Profile: writers see where their money comes from, by source, and what has been paid to them.
+* Phone: the app works offline. Pages you open (lyrics, charts, works) are kept on the device, and "Save offline" on a Radio playlist keeps its songs and their pages. A bar says when you are offline.
 
 = 0.72.259 =
 * Phone: Writers and above get "Edit lyrics and notes" on a work they can edit. It opens a full-screen editor for the lyrics, chords and lyrics, ChordPro and notes, with Save and Cancel. If someone else saved the same part meanwhile, your text is kept and you choose.
@@ -125,10 +138,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.241 =
 * Works editor: hovering the audio player shows the full file name. It updates when you choose or drop a different file, and goes back to the drop hint when the audio is removed.
 
-= 0.72.240 =
-* Works: the page row (‹ 1–100 of N › and Export catalog) is now locked to the top with the search bar, so both stay in view while the list scrolls.
-
-= 0.72.239 =
-* Settings page redesign: Notifications and Cover art pictures are now cards, key fields are narrow and dark with Save and Remove beside them, and the other fields and file pickers on the page match instead of stretching across it in white.
-
-Older changes are in CHANGELOG.md in the plugin folder.

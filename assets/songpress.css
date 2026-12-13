@@ -2169,3 +2169,6 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .spd-poolbox .spd-tk{cursor:default;flex-wrap:nowrap}.spd-tk-tx{flex:1;min-width:0;display:flex;flex-direction:column}.spd-tk-tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .spd-tk-x{width:28px;padding:0!important}
 #spd-pool span{display:inline-block;min-width:16px;margin-left:4px;padding:0 4px;border-radius:8px;background:var(--d-line);font-size:11px}#spd-pool.on span{background:var(--d-acc);color:#000}
+/* Offline */
+.sp-offbar{position:fixed;left:50%;bottom:calc(14px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:99998;max-width:calc(100% - 24px);padding:8px 14px;border-radius:999px;background:#2a2c30;border:1px solid #3a3d42;color:#e9eaec;font:13px/1.3 Inter,system-ui,sans-serif;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.sp-rd-off.on{color:#7dffb3}
