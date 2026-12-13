@@ -2094,3 +2094,17 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 @media (max-width:600px){.spd-bar{flex-wrap:wrap}.spd-bar .spd-grow{display:none}.spd-bar #spl-work{flex:1 1 100%;order:5;justify-content:center}.spd-hd .spd-f,.spd-hd .spd-kn{display:none}}
 .spd-drumpad.off .spd-dc.on{opacity:.4}
 .spss-phone .spd-timeg .spd-tb{width:40px;height:32px}
+
+/* Phone: edit lyrics and notes (Writers and above) */
+.songpress-pedit-btn { display: inline-block; margin: 6px 0; }
+.songpress-pedit { display: flex; flex-direction: column; gap: 10px; padding-bottom: 84px; }
+.songpress-pedit-top { display: flex; align-items: center; gap: 12px; }
+.songpress-pedit-top h2 { margin: 0; font-size: 1.15rem; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.songpress-pedit-cancel { color: inherit; opacity: .75; text-decoration: none; }
+.songpress-pedit-f { border: 1px solid rgba(255,255,255,.12); border-radius: 10px; padding: 8px 10px; margin: 0 0 8px; }
+.songpress-pedit-f summary { font-weight: 600; cursor: pointer; padding: 4px 0; }
+.songpress-pedit-help { margin: 2px 0 6px; font-size: .85rem; opacity: .7; }
+.songpress-pedit textarea { width: 100%; box-sizing: border-box; font: 15px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; border-radius: 8px; padding: 10px; background: #1b1815; color: inherit; border: 1px solid rgba(255,255,255,.15); }
+.songpress-pedit-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #15120f; border-top: 1px solid rgba(255,255,255,.1); z-index: 50; }
+.songpress-pedit-bar .songpress-btn { background: var(--sp-accent, #e9a847); color: #111; border: 0; border-radius: 999px; padding: 10px 26px; font-weight: 600; }
+.songpress-pedit-bar .songpress-btn2 { border-radius: 999px; padding: 10px 20px; color: inherit; text-decoration: none; border: 1px solid rgba(255,255,255,.25); }

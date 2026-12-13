@@ -6,30 +6,33 @@ if ( '1' !== get_option( 'songpress_delete_on_uninstall' ) ) {
 	return;
 }
 global $wpdb;
-foreach ( array( 'profiles', 'artists', 'history', 'credits', 'identifiers', 'links', 'songs', 'families' ) as $t ) {
-	$wpdb->query( "DROP TABLE IF EXISTS {$wpdb->prefix}songpress_{$t}" ); // phpcs:ignore WordPress.DB.PreparedSQL
-}
-delete_option( 'songpress_db_version' );
-delete_option( 'songpress_delete_on_uninstall' );
-delete_option( 'songpress_public_donate' );
-delete_option( 'songpress_donate_prompt' );
-delete_option( 'songpress_classes_migrated' );
-delete_option( 'songpress_classes_v2' );
-delete_option( 'songpress_accounts_ready' );
-delete_option( 'songpress_default_artist' );
-delete_option( 'songpress_main_moved' );
-delete_option( 'songpress_pages_done' ); // the pages themselves are left in place: they are yours
-delete_option( 'songpress_page_catalog' );
-delete_option( 'songpress_page_profile' );
-delete_option( 'songpress_github_updates' );
-delete_option( 'songpress_github_repo' );
-delete_transient( 'songpress_github_release' );
-delete_metadata( 'user', 0, 'songpress_class', '', true );
-remove_role( 'songpress_writer' ); // left over from versions before SongPress had its own classes
-foreach ( array( 'administrator', 'editor' ) as $name ) {
-	$role = get_role( $name );
-	if ( $role ) {
-		$role->remove_cap( 'songpress_manage' );
-		$role->remove_cap( 'songpress_view' );
+
+// Every SongPress table, whatever version made it: works, sessions, notes, money, agreements, playlists, logs and the rest.
+$songpress_like   = $wpdb->esc_like( $wpdb->prefix . 'songpress_' ) . '%';
+$songpress_tables = (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $songpress_like ) ); // phpcs:ignore WordPress.DB
+foreach ( $songpress_tables as $songpress_table ) {
+	if ( preg_match( '/^[A-Za-z0-9_]+$/', $songpress_table ) ) {
+		$wpdb->query( "DROP TABLE IF EXISTS `{$songpress_table}`" ); // phpcs:ignore WordPress.DB
 	}
 }
+
+// Settings, remembered checks and timers.
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( 'songpress_' ) . '%', $wpdb->esc_like( '_transient_songpress_' ) . '%', $wpdb->esc_like( '_transient_timeout_songpress_' ) . '%' ) ); // phpcs:ignore WordPress.DB
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_site_transient_songpress_' ) . '%', $wpdb->esc_like( '_site_transient_timeout_songpress_' ) . '%' ) ); // phpcs:ignore WordPress.DB
+foreach ( array( 'songpress_check_updates', 'songpress_people_topup' ) as $songpress_hook ) {
+	wp_clear_scheduled_hook( $songpress_hook );
+}
+
+// What SongPress wrote on people and on Media Library files. The files themselves stay: they belong to the site.
+$wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( 'songpress_' ) . '%' ) ); // phpcs:ignore WordPress.DB
+$wpdb->query( "DELETE FROM {$wpdb->postmeta} WHERE meta_key IN ('_sp_icon','_sp_track_icon')" ); // phpcs:ignore WordPress.DB
+
+remove_role( 'songpress_writer' ); // left over from versions before SongPress had its own classes
+foreach ( array( 'administrator', 'editor' ) as $songpress_name ) {
+	$songpress_role = get_role( $songpress_name );
+	if ( $songpress_role ) {
+		$songpress_role->remove_cap( 'songpress_manage' );
+		$songpress_role->remove_cap( 'songpress_view' );
+	}
+}
+// Backup files in uploads/songpress-private are left in place on purpose: they are the way back if the delete was a mistake.

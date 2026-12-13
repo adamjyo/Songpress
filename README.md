@@ -10,23 +10,26 @@ A song catalog manager for WordPress. Every song and every version under one ser
 - ChordPro charts render with chords above the words.
 - Archive instead of delete, a history of changes, CSV export.
 - Import from the old S&P Catalog SQLite file, with a dry-run report first.
-- Updates itself from GitHub releases (can be turned off in SongPress > Settings).
+- Updates itself from the main branch on GitHub (can be turned off in SongPress > Settings).
 
 ## Install
 
-Download `songpress-X.Y.Z.zip` from the latest [release](../../releases/latest), then in WordPress go to Plugins > Add New Plugin > Upload Plugin. SongPress creates a Catalog page and a My songs page when you activate it.
+Download the repository zip (Code > Download ZIP), then in WordPress go to Plugins > Add New Plugin > Upload Plugin. SongPress creates a Catalog page and a My songs page when you activate it.
 
 ## Releasing a new version
 
-1. Change the version in `songpress.php` (the `Version:` header and `SONGPRESS_VERSION`) and `readme.txt` (`Stable tag`).
-2. Commit, then tag and push: `git tag v0.2.0 && git push origin v0.2.0`.
-3. GitHub Actions checks the tag matches the plugin version, runs the tests, builds `songpress-0.2.0.zip` and publishes the release. Sites running SongPress then show the update under Dashboard > Updates within about 12 hours.
+Merging to `main` is shipping. Sites running SongPress read the `Version:` line of `songpress.php` on `main` every hour (and whenever Plugins or Updates is opened) and offer the update under Dashboard > Updates. No tag or GitHub release is needed.
+
+1. Change the version in `songpress.php` (the `Version:` header and `SONGPRESS_VERSION`) and `readme.txt` (`Stable tag`), and add a `= X.Y.Z =` entry at the top of the changes in `readme.txt`.
+2. Open a pull request. The Tests workflow checks the three version numbers match and runs every test.
+3. Merge it once the tests pass.
 
 ## Tests
 
 ```
 php tests/run.php        # pure classes
 php tests/versions.php   # versions, history, sharing, export, media (SQLite stand-in for the database)
+node tests/session-merge.js && node tests/session-recorder.js && node tests/transcriber.js
 ```
 
 ## License

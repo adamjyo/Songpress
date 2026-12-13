@@ -1506,8 +1506,26 @@
     }).catch(function (e) { busy = false; paintTransport(); say((e && e.message) || I.encfail, true); }).then(function () { bounceBtn.disabled = false; });
   }
 
+  /* The MP3 encoder is big (about 150 KB), so it loads the first time something is saved, not with the page. */
+  var lameP = null;
+  function loadLame() {
+    if (root.lamejs && root.lamejs.Mp3Encoder) return Promise.resolve();
+    if (lameP) return lameP;
+    lameP = new Promise(function (ok, bad) {
+      var sc = document.createElement('script');
+      sc.src = R.lame; sc.async = true;
+      sc.onload = function () { ok(); };
+      sc.onerror = function () { lameP = null; bad(new Error(I.encfail)); };
+      document.head.appendChild(sc);
+    });
+    return lameP;
+  }
+
   /* MP3 (mono or stereo), in slices so the page keeps drawing. */
   function encode(chs, rate) {
+    return loadLame().then(function () { return encodeNow(chs, rate); });
+  }
+  function encodeNow(chs, rate) {
     if (!root.lamejs || !root.lamejs.Mp3Encoder) return Promise.reject(new Error(I.encfail));
     var fits = chs.map(function (c) { return fitRate(c, rate); }), r2 = fits[0].rate;
     var pcm = fits.map(function (f) { return toInt16(f.data); });

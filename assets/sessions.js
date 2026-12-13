@@ -366,6 +366,7 @@
       (j.chat || []).forEach(function (m) { addChat(m); if (m.id > since) since = m.id; });
       if (!since && !log.children.length) log.appendChild(el('p', 'spl-empty spe-help', I.nochat));
       paintHere(j.here || []);
+      others = (j.here || []).length > 1;
       if (window.SPRec && window.SPRec.sync) window.SPRec.sync(j);
       if (!peopleEdit && JSON.stringify(j.people) !== JSON.stringify(people)) { people = j.people || []; paintPeople(); }
     }).catch(function () { pulling = false; });
@@ -419,8 +420,18 @@
 
   window.SPLive = { post: post, pullSoon: pullSoon, say: say };
 
-  var timer = setInterval(function () { if (!document.hidden) pull(); }, C.every || 1200);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) pull(); });
+  // Every request loads the whole site, so ask quickly only when it matters: someone else is here, or you are busy.
+  // Alone and idle, the page asks every few seconds instead (it still shows anyone who joins within that time).
+  var fast = C.every || 1200, slow = C.idle || 5000, others = false, actAt = Date.now();
+  ['keydown', 'pointerdown', 'input'].forEach(function (ev) { document.addEventListener(ev, function () { actAt = Date.now(); }, { passive: true, capture: true }); });
+  function nextWait() {
+    var busy = Date.now() - actAt < 30000 || (window.SPRec && window.SPRec.busy && window.SPRec.busy());
+    return others || busy ? fast : slow;
+  }
+  var timer = 0;
+  function tick() { if (!document.hidden) pull(); timer = setTimeout(tick, nextWait()); }
+  timer = setTimeout(tick, fast);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) { actAt = Date.now(); pull(); } });
   window.addEventListener('beforeunload', function (e) {
     if (ta.value !== base) { push(); e.preventDefault(); e.returnValue = ''; }
   });
