@@ -185,6 +185,35 @@ class Songpress_Sessions {
 		return implode( "\n", $lines );
 	}
 
+	/**
+	 * The cowriter split sheet for the work this session made: an agreement with a signing link for each writer, the
+	 * same as Agreements makes, so it is listed there too. Made once; asking again returns the same links.
+	 */
+	public static function split_sheet( $s ) {
+		global $wpdb;
+		$song = (int) $s->song_id ? Songpress_Songs::get( (int) $s->song_id ) : null;
+		if ( ! $song ) {
+			return array( 'ok' => false, 'error' => __( 'Make it a work first: the split sheet lists the writers and shares on the work.', 'songpress' ) );
+		}
+		$aid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'agreements' ) . " WHERE song_id = %d AND kind = 'split' ORDER BY id DESC LIMIT 1", (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		$new = false;
+		if ( ! $aid ) {
+			$aid = Songpress_Agreements::create( (int) $song->id, 'split' );
+			$new = true;
+			if ( $aid ) {
+				Songpress_Audit::log( 'agreements', 'Started a split sheet from a session', (string) $song->serial );
+			}
+		}
+		$out = array();
+		foreach ( (array) Songpress_Agreements::signers( $aid ) as $g ) {
+			$out[] = array( 'name' => (string) $g->name, 'share' => (string) $g->share, 'signed' => ! empty( $g->signed_at ), 'url' => Songpress_Agreements::sign_url( (string) $g->token ) );
+		}
+		if ( ! $out ) {
+			return array( 'ok' => false, 'error' => __( 'The work has no writers yet. Add the people in the session, then update the work.', 'songpress' ) );
+		}
+		return array( 'ok' => true, 'new' => $new, 'serial' => (string) $song->serial, 'signers' => $out );
+	}
+
 	/** A chat line for display. Old lyric edits were saved as {"from":"...","to":"..."}. */
 	public static function chat_text( $kind, $body ) {
 		if ( 'lyric' === $kind ) {
@@ -531,7 +560,7 @@ class Songpress_Sessions {
 			'id' => (int) $t->id, 'name' => (string) $t->name, 'who' => (string) $t->author, 'key' => Songpress_People::key_for( (string) $t->author ), 'url' => (string) $t->url,
 			'ms' => (int) $t->duration_ms, 'lag' => (int) $t->lag_ms, 'bpm' => (int) $t->bpm, 'at' => (string) $t->created_at, 'mine' => (int) $t->user_id && (int) $t->user_id === get_current_user_id(),
 			'rate' => (int) ( $t->rate ?? 0 ), 'off' => (int) ( $t->offset_ms ?? 0 ), 'tin' => (int) ( $t->trim_in_ms ?? 0 ), 'tout' => (int) ( $t->trim_out_ms ?? 0 ),
-			'gain' => isset( $t->gain ) ? (int) $t->gain : 100, 'mute' => ! empty( $t->muted ), 'mix' => ! empty( $t->is_mix ), 'track' => (int) ( $t->track_id ?? 0 ),
+			'gain' => isset( $t->gain ) ? (int) $t->gain : 100, 'mute' => ! empty( $t->muted ), 'mix' => ! empty( $t->is_mix ), 'track' => (int) ( $t->track_id ?? 0 ), 'bin' => ! empty( $t->binned ),
 		);
 	}
 
@@ -1273,6 +1302,39 @@ class Songpress_Sessions {
 				$wpdb->update( self::t( 'session_takes' ), array( 'trim_out_ms' => (int) $tk->trim_out_ms + ( $len - $at ) ), array( 'id' => (int) $tk->id ) );
 				return array( 'ok' => true, 'takes' => array( self::take_out( self::take( (int) $tk->id ) ), self::take_out( self::take( $nid ) ) ) );
 
+			case 'take_copy': // the same audio again somewhere else: a new region over the same file
+			case 'take_back': // from the audio pool back onto a track
+				$tk = self::take( absint( $in['take'] ?? 0 ) );
+				if ( ! $tk || (int) $tk->session_id !== $id ) {
+					return array( 'ok' => false, 'error' => __( 'That take is gone.', 'songpress' ) );
+				}
+				$tr = self::track( absint( $in['track'] ?? 0 ) );
+				if ( ! $tr || (int) $tr->session_id !== $id ) {
+					return array( 'ok' => false, 'error' => __( 'Pick a track for it first: click a region on that track, or arm it.', 'songpress' ) );
+				}
+				$put = array( 'offset_ms' => max( 0, min( 6 * 3600000, (int) ( $in['off'] ?? 0 ) ) ), 'track_id' => (int) $tr->id, 'binned' => 0, 'muted' => 0 );
+				if ( 'take_back' === $op ) {
+					$wpdb->update( self::t( 'session_takes' ), $put, array( 'id' => (int) $tk->id ) );
+					return array( 'ok' => true, 'take' => self::take_out( self::take( (int) $tk->id ) ) );
+				}
+				$copy = array_merge( (array) $tk, $put );
+				unset( $copy['id'] );
+				$copy['user_id']    = get_current_user_id();
+				$copy['created_at'] = $now;
+				$wpdb->insert( self::t( 'session_takes' ), $copy );
+				return array( 'ok' => true, 'take' => self::take_out( self::take( (int) $wpdb->insert_id ) ) );
+
+			case 'take_purge': // delete for good, from the audio pool only
+				$tk = self::take( absint( $in['take'] ?? 0 ) );
+				if ( ! $tk || (int) $tk->session_id !== $id || ! (int) $tk->binned ) {
+					return array( 'ok' => false, 'error' => __( 'Only audio in the pool can be deleted for good.', 'songpress' ) );
+				}
+				if ( ! $full && (int) $tk->user_id !== get_current_user_id() ) {
+					return array( 'ok' => false, 'error' => __( 'Only the person who recorded a take, the person who started the session, or a Manager can change it.', 'songpress' ) );
+				}
+				self::drop_take( $tk );
+				return array( 'ok' => true );
+
 			case 'track_add':
 				$tid = self::add_track( $id, (string) ( $in['name'] ?? '' ) );
 				return array( 'ok' => true, 'track' => self::track_out( self::track( $tid ) ) );
@@ -1314,9 +1376,8 @@ class Songpress_Sessions {
 					if ( ! $full && $mine ) {
 						return array( 'ok' => false, 'error' => __( 'This track has someone else\'s takes on it. Only the person who started the session, or a Manager, can delete it.', 'songpress' ) );
 					}
-					foreach ( $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_takes' ) . ' WHERE track_id = %d', $tr->id ) ) as $tk ) { // phpcs:ignore WordPress.DB
-						self::drop_take( $tk );
-					}
+					// Non-destructive: the track's takes go to the session's audio pool, not away. Pull them back onto any track.
+					$wpdb->update( self::t( 'session_takes' ), array( 'binned' => 1 ), array( 'track_id' => (int) $tr->id ) );
 					$wpdb->delete( self::t( 'session_tracks' ), array( 'id' => (int) $tr->id ) );
 					return array( 'ok' => true );
 				}
@@ -1360,9 +1421,9 @@ class Songpress_Sessions {
 				if ( ! $full && (int) $tk->user_id !== get_current_user_id() ) {
 					return array( 'ok' => false, 'error' => __( 'Only the person who recorded a take, the person who started the session, or a Manager can change it.', 'songpress' ) );
 				}
-				if ( 'take_del' === $op ) {
-					self::drop_take( $tk );
-					return array( 'ok' => true );
+				if ( 'take_del' === $op ) { // non-destructive: off the timeline and into the session's audio pool
+					$wpdb->update( self::t( 'session_takes' ), array( 'binned' => 1 ), array( 'id' => (int) $tk->id ) );
+					return array( 'ok' => true, 'take' => self::take_out( self::take( (int) $tk->id ) ) );
 				}
 				$name = trim( sanitize_text_field( (string) ( $in['name'] ?? '' ) ) );
 				if ( '' === $name ) {
@@ -1380,6 +1441,12 @@ class Songpress_Sessions {
 					return array( 'ok' => false, 'error' => $w );
 				}
 				return array( 'ok' => true, 'serial' => $w[1], 'new' => $w[2], 'url' => self::work_url( $w[0] ) );
+
+			case 'split':
+				if ( ! self::can_make_work( $s ) ) {
+					return array( 'ok' => false, 'error' => __( 'Only the person who started this session, or a Manager, can start the split sheet.', 'songpress' ) );
+				}
+				return self::split_sheet( $s );
 
 			case 'link':
 				if ( ! $full ) {
@@ -1642,7 +1709,6 @@ class Songpress_Sessions {
 				'saved' => __( 'Saved "%s" to the session.', 'songpress' ), 'retry' => __( 'Try saving again', 'songpress' ), 'download' => __( 'Download', 'songpress' ),
 				'takename' => __( 'Region name', 'songpress' ), 'take' => __( 'Take', 'songpress' ), 'recshort' => __( 'Recording…', 'songpress' ),
 				/* translators: %s: region name */
-				'delask' => __( 'Delete "%s"? When no other region uses its recording, the file is removed from the Media Library too.', 'songpress' ),
 				/* translators: %s: milliseconds */
 				'lagged' => __( 'moved %s ms', 'songpress' ),
 				'mute' => __( 'Mute for everyone', 'songpress' ), 'solo' => __( 'Solo (just for you)', 'songpress' ), 'arm' => __( 'Arm for recording (just for you)', 'songpress' ),
@@ -1669,10 +1735,18 @@ class Songpress_Sessions {
 				'starterok' => __( 'Starter "%s" is on the top track.', 'songpress' ),
 				'trackname' => __( 'Track name', 'songpress' ), 'deltrack' => __( 'Delete the track', 'songpress' ),
 				/* translators: %s: track name */
-				'deltrackask' => __( 'Delete the track "%s" and its regions?', 'songpress' ),
+				'deltrackask' => __( 'Delete the track "%s"? Its regions go to the audio pool, so you can put them back.', 'songpress' ),
 				'nosplit' => __( 'Put the playhead over a region to split it (S).', 'songpress' ),
 				'nothing' => __( 'No tracks to play. Unmute one, or record a take.', 'songpress' ), 'loadfail' => __( 'A track could not be loaded. Reload the page and try again.', 'songpress' ),
 				'mixing' => __( 'Mixing the tracks…', 'songpress' ),
+				'nopick' => __( 'Select a take first: click it.', 'songpress' ), 'inuse' => __( 'That take is already the one in use.', 'songpress' ), 'picked' => __( 'Using %s here. The other takes are muted and stay in the take folder.', 'songpress' ),
+				'cutdone' => __( 'Cut. It is in the audio pool until you paste it (Ctrl+V or Cmd+V) at the playhead.', 'songpress' ), 'copydone' => __( 'Copied. Move the playhead and paste (Ctrl+V or Cmd+V).', 'songpress' ), 'nopaste' => __( 'Nothing to paste. Select a region and cut or copy it first.', 'songpress' ),
+				/* translators: %s: track name */ 'folder' => __( 'Take folder: %s', 'songpress' ), 'foldertip' => __( 'Every take on this track. Pick the one that plays; the others stay here, muted. Split at the phrases (S) to use the best piece of each.', 'songpress' ),
+				/* translators: %s: bar number */ 'barat' => __( 'bar %s', 'songpress' ), 'tkon' => __( 'playing', 'songpress' ), 'tkoff' => __( 'in the folder', 'songpress' ),
+				'pool' => __( 'Audio pool', 'songpress' ), 'pooltip' => __( 'Audio taken off the timeline is kept here. Put it back at the playhead on the selected or armed track.', 'songpress' ), 'poolnone' => __( 'Nothing here. Deleted regions and the takes of deleted tracks land here, so nothing is lost.', 'songpress' ),
+				'putback' => __( 'Put back', 'songpress' ), 'forgood' => __( 'Delete for good', 'songpress' ), /* translators: %s: take name */ 'forgoodask' => __( 'Delete "%s" and its audio for good? This cannot be undone.', 'songpress' ),
+				/* translators: %s: take name */ 'binned' => __( '%s is in the audio pool. Open the pool to put it back.', 'songpress' ), 'notrack' => __( 'Make a track first.', 'songpress' ),
+				'stemsing' => __( 'Making stems…', 'songpress' ), 'stemsdone' => __( 'Stems downloaded: %d files.', 'songpress' ),
 				'drums' => __( 'Drums', 'songpress' ), 'drumson' => __( 'Play the drum loop', 'songpress' ), 'pattern' => __( 'Pattern', 'songpress' ), 'custom' => __( 'Your own', 'songpress' ),
 				'kick' => __( 'Kick', 'songpress' ), 'snare' => __( 'Snare', 'songpress' ), 'hat' => __( 'Hi-hat', 'songpress' ), 'open' => __( 'Open hat', 'songpress' ), 'stick' => __( 'Side stick', 'songpress' ), 'ride' => __( 'Ride', 'songpress' ), 'crash' => __( 'Crash', 'songpress' ), 'tom' => __( 'Tom', 'songpress' ), 'floor' => __( 'Floor tom', 'songpress' ), 'clear' => __( 'Clear', 'songpress' ),
 				'drumhelp' => __( 'Tap the squares to make your own beat. It plays with the tracks and while you record, everyone in the session hears the same loop, and it goes into a bounce.', 'songpress' ),
@@ -1716,9 +1790,13 @@ class Songpress_Sessions {
 		$o .= '<span id="spl-state" class="spl-state" role="status" aria-live="polite"></span><span class="spd-grow"></span>';
 		$o .= '<button type="button" class="spd-btn spd-ico" id="spd-sidebtn" aria-controls="spd-side" aria-pressed="true" title="' . esc_attr__( 'Show or hide lyrics and chat', 'songpress' ) . '">' . self::icon( 'side' ) . '<span>' . esc_html__( 'Lyrics and chat', 'songpress' ) . '</span></button>';
 		$o .= '<button type="button" class="spd-btn" id="spd-bounce" title="' . esc_attr__( 'Mix what you hear to one MP3', 'songpress' ) . '">' . esc_html__( 'Bounce', 'songpress' ) . '</button>';
+		$o .= '<button type="button" class="spd-btn" id="spd-pool" title="' . esc_attr__( 'Audio taken off the timeline: put it back on any track', 'songpress' ) . '">' . esc_html__( 'Pool', 'songpress' ) . ' <span>0</span></button>';
+		$o .= '<button type="button" class="spd-btn" id="spd-use" title="' . esc_attr__( 'Use the selected take here: other takes on its track that overlap it are muted, not deleted (U)', 'songpress' ) . '">' . esc_html__( 'Use this take', 'songpress' ) . '</button>';
+		$o .= '<button type="button" class="spd-btn" id="spd-stems" title="' . esc_attr__( 'Download one WAV file per track, all starting at bar 1, for a producer or another program', 'songpress' ) . '">' . esc_html__( 'Stems', 'songpress' ) . '</button>';
 		if ( self::can_make_work( $s ) ) {
 			$ser = self::serial_of( $s );
 			$o  .= '<button type="button" class="spd-btn acc" id="spl-work" data-serial="' . esc_attr( $ser ) . '">' . esc_html( '' !== $ser ? sprintf( /* translators: %s: serial number */ __( 'Update work %s', 'songpress' ), $ser ) : __( 'Make it a work', 'songpress' ) ) . '</button>';
+			$o  .= '<button type="button" class="spd-btn" id="spl-split" title="' . esc_attr__( 'A cowriter split sheet for the work, with a signing link for each writer', 'songpress' ) . '"' . ( '' === $ser ? ' hidden' : '' ) . '>' . esc_html__( 'Split sheet', 'songpress' ) . '</button>';
 		}
 		if ( Songpress_Caps::can( 'edit_any' ) ) {
 			$o .= Songpress_Money::form_open( 'songpress_session_delete', 'spl-del' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spd-btn quiet" type="submit" onclick="return confirm(\'' . esc_js( __( 'Archive this session? It leaves the list and its link stops working. A Manager can bring it back from Archived sessions.', 'songpress' ) ) . '\')">' . esc_html__( 'Archive', 'songpress' ) . '</button></form>';
@@ -1801,6 +1879,7 @@ class Songpress_Sessions {
 				'workmade' => __( 'Work %s is in the Works list.', 'songpress' ), 'workupd' => __( 'Work %s is updated.', 'songpress' ),
 				/* translators: %s: serial number */
 				'updbtn' => __( 'Update work %s', 'songpress' ),
+				'splith' => __( 'Split sheet for %s: send each writer their link to sign', 'songpress' ), 'signed' => __( 'signed', 'songpress' ), 'copylink' => __( 'Copy link', 'songpress' ), 'copied1' => __( 'Copied', 'songpress' ), 'close' => __( 'Close', 'songpress' ),
 			),
 		);
 		$o .= '<script>window.SP_SS=' . wp_json_encode( $cfg ) . ';</script>';
@@ -1808,6 +1887,7 @@ class Songpress_Sessions {
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/sessions.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-recorder.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-daw.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
+		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/writing-tools.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		return $o;
 	}
 }

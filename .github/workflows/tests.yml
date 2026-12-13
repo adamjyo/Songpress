@@ -36,3 +36,4 @@ jobs:
           node tests/session-merge.js
           node tests/session-recorder.js
           node tests/transcriber.js
+          node tests/writing-tools.js

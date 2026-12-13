@@ -247,10 +247,36 @@ class Songpress_Push {
 		$next = esc_url_raw( add_query_arg( 'sp_push', 'next', home_url( '/' ) ) );
 		$app  = esc_url_raw( Songpress_Access::app_url() );
 		$icon = esc_url_raw( SONGPRESS_URL . 'assets/icon-192.png' );
-		echo 'var NEXT=' . wp_json_encode( $next ) . ',APP=' . wp_json_encode( $app ) . ',ICON=' . wp_json_encode( $icon ) . ";\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON.
+		echo 'var NEXT=' . wp_json_encode( $next ) . ',APP=' . wp_json_encode( $app ) . ',ICON=' . wp_json_encode( $icon ) . ',ASSETS=' . wp_json_encode( esc_url_raw( SONGPRESS_URL . 'assets/' ) ) . ',VER=' . wp_json_encode( SONGPRESS_VERSION ) . ',OFFLINE=' . wp_json_encode( self::offline_page() ) . ";\n"; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON.
 		echo <<<'JS'
 self.addEventListener('install',function(){self.skipWaiting()});
-self.addEventListener('activate',function(e){e.waitUntil(self.clients.claim())});
+/* Offline: the app's own files, the pages you opened (lyrics, charts, works) and the songs you saved for offline.
+   Pages are fetched fresh when there is a connection and kept for when there is not. A different person signing in
+   on this phone clears what the last one kept. */
+var SHELL='sp-shell-'+VER,PAGES='sp-pages',AUDIO='sp-audio',META='sp-meta',KEEP=80;
+self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n.indexOf('sp-shell-')===0&&n!==SHELL}).map(function(n){return caches.delete(n)}))}).then(function(){return self.clients.claim()}))});
+function whoIs(u){return caches.open(META).then(function(c){return c.match('/sp-uid').then(function(r){return r?r.text():''}).then(function(was){if(was===u)return;return Promise.all([caches.delete(PAGES),u==='0'?caches.delete(AUDIO):null]).then(function(){return c.put('/sp-uid',new Response(u))})})})}
+function trim(c){return c.keys().then(function(k){return Promise.all(k.slice(0,Math.max(0,k.length-KEEP)).map(function(r){return c.delete(r)}))})}
+function ranged(req,res){var h=req.headers.get('range');if(!h||res.status!==200)return res;return res.arrayBuffer().then(function(b){var n=b.byteLength,m=/bytes=(\d*)-(\d*)/.exec(h)||[],s=m[1]?+m[1]:0,e=m[2]?+m[2]:n-1;if(!m[1]&&m[2]){s=Math.max(0,n-+m[2]);e=n-1}e=Math.min(e,n-1);return new Response(b.slice(s,e+1),{status:206,headers:{'Content-Type':res.headers.get('Content-Type')||'audio/mpeg','Content-Range':'bytes '+s+'-'+e+'/'+n,'Content-Length':String(e-s+1),'Accept-Ranges':'bytes'}})})}
+self.addEventListener('fetch',function(e){
+ var q=e.request;if(q.method!=='GET')return;
+ var u=q.url.split('#')[0];
+ if(q.mode==='navigate'){
+  e.respondWith(fetch(q).then(function(r){
+   var who=r.headers.get('X-SP-User');
+   if(who!==null){var cp=r.clone();e.waitUntil(whoIs(who).then(function(){if(who==='0'||!r.ok||r.redirected)return;return caches.open(PAGES).then(function(c){return c.put(u,cp).then(function(){return trim(c)})})}))}
+   return r;
+  }).catch(function(){return caches.open(PAGES).then(function(c){return c.match(u)}).then(function(m){return m||new Response(OFFLINE,{headers:{'Content-Type':'text/html; charset=utf-8'}})})}));
+  return;
+ }
+ if(u.indexOf(ASSETS)===0){
+  e.respondWith(caches.open(SHELL).then(function(c){return c.match(q).then(function(m){var f=fetch(q).then(function(r){if(r.ok)c.put(q,r.clone());return r});if(m){e.waitUntil(f.catch(function(){}));return m}return f})}));
+  return;
+ }
+ if(q.destination==='audio'||/\.(mp3|m4a|aac|wav|ogg|flac)(\?|$)/i.test(u)){
+  e.respondWith(caches.open(AUDIO).then(function(c){return c.match(u,{ignoreVary:true})}).then(function(m){return m?ranged(q,m):fetch(q)}));
+ }
+});
 self.addEventListener('push',function(e){
  e.waitUntil(fetch(NEXT,{credentials:'include',cache:'no-store'}).then(function(r){return r.ok?r.json():null}).catch(function(){return null}).then(function(d){
   d=d&&d.title?d:{title:'SongPress',body:'You have something new.',url:APP};
@@ -267,6 +293,31 @@ self.addEventListener('notificationclick',function(e){
 });
 JS;
 		exit;
+	}
+
+	/** What a phone shows offline for a page it never opened. */
+	private static function offline_page() {
+		return '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SongPress</title></head><body style="margin:0;background:#0f1012;color:#e9eaec;font:16px/1.5 system-ui,sans-serif;display:flex;min-height:100vh;align-items:center;justify-content:center;text-align:center;padding:24px;box-sizing:border-box"><div><h1 style="font-size:20px">' . esc_html__( 'You are offline', 'songpress' ) . '</h1><p style="color:#9a9ea5">' . esc_html__( 'This page was not saved on this phone. Pages you opened before, and playlists you saved for offline, still work.', 'songpress' ) . '</p><p><a style="color:#ff9900" href="' . esc_url( Songpress_Access::app_url() ) . '">' . esc_html__( 'Open SongPress', 'songpress' ) . '</a></p></div></body></html>';
+	}
+
+	/** Offline for the app: registers the worker on every app page, with or without notifications. Printed once. */
+	public static function offline_tag() {
+		static $done = false;
+		if ( $done || ! is_user_logged_in() ) {
+			return '';
+		}
+		$done = true;
+		$i    = array(
+			'off'     => __( 'Offline. You are seeing pages saved on this device.', 'songpress' ),
+			'save'    => __( 'Save offline', 'songpress' ),
+			'saving'  => __( 'Saving %1$s of %2$s…', 'songpress' ),
+			'saved'   => __( 'Saved offline', 'songpress' ),
+			'some'    => __( 'Saved offline, but %s songs could not be saved.', 'songpress' ),
+			'remove'  => __( 'Remove from this device?', 'songpress' ),
+			'removed' => __( 'Removed from this device.', 'songpress' ),
+			'nosw'    => __( 'This browser cannot keep songs for offline.', 'songpress' ),
+		);
+		return '<script src="' . esc_url( SONGPRESS_URL . 'assets/offline.js?v=' . SONGPRESS_VERSION ) . '" data-sw="' . esc_url( add_query_arg( 'sp_sw', '1', home_url( '/' ) ) ) . '" data-scope="' . esc_attr( (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ?: '/' ) . '" data-i="' . esc_attr( wp_json_encode( $i ) ) . '"></script>';
 	}
 
 	/** Called by the service worker with the person's own sign-in: the next thing to say. */

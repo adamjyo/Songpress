@@ -2133,6 +2133,47 @@ JS;
 		return $o;
 	}
 
+	/**
+	 * Under the quarterly chart on a writer's Profile: where their money came from (each source, all time) and the
+	 * payouts they have been sent. Only their own: the key comes from their own name. Empty when nothing is recorded.
+	 */
+	public static function my_detail_html( $display_name ) {
+		$key = self::person_key( $display_name );
+		if ( '' === $key ) {
+			return '';
+		}
+		$src = array();
+		foreach ( self::my_rows( $key ) as $r ) {
+			if ( 'band' === $r->src ) {
+				continue;
+			}
+			$src[ $r->src ] = ( $src[ $r->src ] ?? 0 ) + (float) $r->total;
+		}
+		$paid = self::payments_of( $key );
+		if ( ! $src && ! $paid ) {
+			return '';
+		}
+		arsort( $src );
+		$o = '<details class="songpress-myinfo songpress-mymoney"><summary>' . esc_html__( 'Where my money comes from', 'songpress' ) . '</summary>';
+		if ( $src ) {
+			$o .= '<table class="spm-table"><tbody>';
+			foreach ( $src as $k => $v ) {
+				$o .= '<tr><td>' . esc_html( self::SOURCES[ $k ] ?? strtoupper( $k ) ) . '</td><td class="n">' . esc_html( self::money( $v ) ) . '</td></tr>';
+			}
+			$o .= '</tbody></table>';
+		}
+		if ( $paid ) {
+			$sum = 0.0;
+			$o  .= '<h4>' . esc_html__( 'Paid to me', 'songpress' ) . '</h4><table class="spm-table"><tbody>';
+			foreach ( $paid as $p ) {
+				$sum += (float) $p->amount;
+				$o   .= '<tr><td>' . esc_html( $p->pay_year . ' Q' . $p->pay_quarter ) . ( $p->paid_on ? ' <small>' . esc_html( $p->paid_on ) . '</small>' : '' ) . '</td><td class="n">' . esc_html( self::money( $p->amount ) ) . '</td></tr>';
+			}
+			$o .= '<tr><th>' . esc_html__( 'In all', 'songpress' ) . '</th><th class="n">' . esc_html( self::money( $sum ) ) . '</th></tr></tbody></table>';
+		}
+		return $o . '<p class="songpress-note">' . esc_html__( 'Only you and the Managers see this.', 'songpress' ) . '</p></details>';
+	}
+
 	/** A column chart of what one person earned each quarter, oldest on the left. Empty when nothing is recorded for them. */
 	public static function quarterly_html( $display_name, $max_q = 12 ) {
 		$key = self::person_key( $display_name );

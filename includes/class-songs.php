@@ -576,6 +576,9 @@ class Songpress_Songs {
 			}
 		}
 		$data['updated_at'] = current_time( 'mysql', true );
+		if ( $was && class_exists( 'Songpress_LyricVersions' ) ) {
+			Songpress_LyricVersions::record( $was, $data ); // every version of the words, kept per family
+		}
 		$ok = false !== $wpdb->update( $t, $data, array( 'id' => (int) $id ) );
 		self::reset_lists();
 		// Every save bumps the revision. The editor compares it to detect that someone else saved first.

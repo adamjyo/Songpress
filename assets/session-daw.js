@@ -29,7 +29,7 @@
   var recAt = 0, recording = false, busy = false, downbeat = 0, clickTimer = 0, beatLen = 0.5, tickT = 0, recLag = 0, recTracks = [], lives = [], queue = [];
   var meterOn = false, peakHold = 0, clipAt = 0, wake = null;
   var outLabel = '';
-  var tracks = [], regions = [], jsonT = '', jsonR = '', bufs = {}, solo = {}, arm = {}, sel = 0, drag = null;
+  var tracks = [], regions = [], pool = [], jsonT = '', jsonR = '', bufs = {}, solo = {}, arm = {}, sel = 0, drag = null;
   var head = 0, playing = false, passes = [], playRaf = 0, playNodes = [], strips = {}, master = null, masterAn = null;
   var key = 'sp_daw_' + C.id;
   var view = { ppb: 28, snap: 'beat', loop: false, a: 0, b: 0, mixer: !document.querySelector('.spss-phone') };
@@ -362,7 +362,7 @@
     var nodes = [];
     regions.forEach(function (r) {
       var t = trackOf(r.track);
-      if (!t || !r._b || (r.mix && dest)) return;
+      if (!t || !r._b || (r.mix && dest) || r.mute) return; // a muted region is a take kept but not used
       var pl = place(r, from);
       if (!pl) return;
       var dur = Math.min(pl.dur, until - from - pl.wait);
@@ -796,7 +796,7 @@
   }
   var picker = null, iconLib = null;
   function closePicker() { if (!picker) return; picker.remove(); picker = null; document.removeEventListener('pointerdown', pickerOut, true); document.removeEventListener('keydown', pickerKey, true); }
-  function pickerOut(e) { if (picker && !picker.contains(e.target) && !(e.target.closest && e.target.closest('.spd-ib'))) closePicker(); }
+  function pickerOut(e) { if (picker && !picker.contains(e.target) && !(e.target.closest && e.target.closest('.spd-ib,.spd-tf,#spd-pool'))) closePicker(); }
   function pickerKey(e) { if (e.key === 'Escape') { e.stopPropagation(); closePicker(); } }
   function setIcon(t, icon) {
     return act({ op: 'track_set', track: t.id, icon: icon }).then(function (j) {
@@ -934,8 +934,7 @@
           act({ op: 'starter', song: s.id }).then(function (r) {
             if (!r.ok) { say(r.error || '', true); return; }
             tracks = r.tracks; jsonT = JSON.stringify(tracks);
-            var had = {}; regions.forEach(function (g) { had[g.url] = g._b; });
-            regions = r.takes.map(function (g) { if (had[g.url]) g._b = had[g.url]; return g; }); jsonR = JSON.stringify(regions);
+            takeIn(r.takes);
             say(I.starterok.replace('%s', s.title));
             paintAll();
             if (root.SPLive) root.SPLive.pullSoon();
@@ -974,6 +973,12 @@
     var sb = btn('spd-ms s' + (solo[t.id] ? ' on' : ''), 'S', I.solo);
     sb.addEventListener('click', function () { if (solo[t.id]) delete solo[t.id]; else solo[t.id] = 1; levels(); paintAll(); });
     [rb, mb, sb].forEach(function (x) { top.appendChild(x); });
+    var nTk = regions.filter(function (r) { return r.track === t.id && !r.mix; }).length;
+    if (nTk > 1) { // the take folder: every take on the track, pick which plays
+      var tf = btn('spd-ms spd-tf', String(nTk), (I.folder || '%s').replace('%s', t.name));
+      tf.addEventListener('click', function () { if (picker) closePicker(); else openFolder(t, tf); });
+      top.appendChild(tf);
+    }
     h.appendChild(top);
     var ctl = el('div', 'spd-hrow spd-ctl');
     ctl.appendChild(inPicker(t));
@@ -985,8 +990,10 @@
       act({ op: 'track_del', track: t.id }).then(function (j) {
         if (!j.ok) { say(j.error || '', true); return; }
         tracks = tracks.filter(function (y) { return y.id !== t.id; });
+        regions.forEach(function (y) { if (y.track === t.id) { y.bin = true; pool.push(y); } });
         regions = regions.filter(function (y) { return y.track !== t.id; });
         delete arm[t.id];
+        paintPool();
         paintAll();
       }).catch(function () { say(I.upfail, true); });
     });
@@ -1071,7 +1078,8 @@
   }
 
   function region(g, t) {
-    var len = trackLen(g), d = el('div', 'spd-reg' + (g.id === sel ? ' sel' : '') + (g.mix ? ' mix' : ''));
+    var len = trackLen(g), d = el('div', 'spd-reg' + (g.id === sel ? ' sel' : '') + (g.mix ? ' mix' : '') + (g.mute ? ' off' : ''));
+    d.style.zIndex = g.mute ? 1 : 2; // the take in use sits on top of the ones in the folder
     d.style.left = ((g.off || 0) / 1000 * pps()) + 'px';
     d.style.width = Math.max(4, len * pps()) + 'px';
     d.setAttribute('data-id', g.id);
@@ -1356,17 +1364,172 @@
       paintAll();
     }).catch(function () { say(I.upfail, true); });
   }
+  /* Takes from the server: the ones on the timeline, and the ones in the audio pool (taken off, kept). */
+  function takeIn(list) {
+    var had = {};
+    regions.concat(pool).forEach(function (g) { if (g._b) had[g.url] = g._b; });
+    list = (list || []).map(function (g) { if (had[g.url]) g._b = had[g.url]; return g; });
+    jsonR = JSON.stringify(list);
+    regions = list.filter(function (g) { return !g.bin; });
+    pool = list.filter(function (g) { return g.bin; });
+    paintPool();
+  }
+
+  /* ---------- take folders: which take plays where; cut, copy and paste ---------- */
+
+  var useBtn = $('spd-use'), clip = null;
+  function regionById(id) { for (var i = 0; i < regions.length; i++) if (regions[i].id === id) return regions[i]; return null; }
+  function overlaps(a, b) { var a0 = a.off || 0, a1 = a0 + trackLen(a) * 1000, b0 = b.off || 0, b1 = b0 + trackLen(b) * 1000; return a0 < b1 && a1 > b0; }
+  /* Use a take here: it plays, and every other take on its track that overlaps it is muted (kept in the take folder,
+     not deleted). Record a part several times, split at the phrases (S), and pick the best piece of each. */
+  function useTake(g, quiet) {
+    if (!g) { say(I.nopick || '', true); return; }
+    var n = 0;
+    regions.forEach(function (r) {
+      if (r.track !== g.track || r.mix) return;
+      var want = r === g ? false : (overlaps(r, g) ? true : null);
+      if (want === null || !!r.mute === want) return;
+      r.mute = want; n++;
+      setRegion(r, { mute: want ? 1 : 0 });
+    });
+    paintAll();
+    if (!quiet) say(n ? (I.picked || '').replace('%s', g.name) : (I.inuse || ''));
+  }
+  function useSel() { useTake(regionById(sel)); }
+  /* A new pass over the same spot goes on top: the takes it covers stay in the folder, muted. */
+  function newPass(g) { if (g && !g.mix && regions.some(function (r) { return r !== g && r.track === g.track && !r.mix && !r.mute && overlaps(r, g); })) useTake(g, true); }
+
+  function copySel(cut) {
+    var g = regionById(sel);
+    if (!g) { say(I.nopick || '', true); return; }
+    clip = { id: g.id, cut: !!cut };
+    if (cut) toPool(g).then(function (ok) { if (ok) say(I.cutdone); }); // a cut region waits in the audio pool, so nothing is lost
+    else say(I.copydone);
+  }
+  function pasteHere() {
+    var g = clip && (regionById(clip.id) || poolById(clip.id));
+    if (!g) { say(I.nopaste || '', true); return; }
+    if (clip.cut) { putBack(g); clip = null; return; }
+    act({ op: 'take_copy', take: g.id, off: playOff(), track: whereTo(g) }).then(function (j) {
+      if (!j.ok) { say(j.error || '', true); return; }
+      j.take._b = g._b; regions.push(j.take); jsonR = ''; sel = j.take.id;
+      newPass(j.take); paintAll();
+    }).catch(function () { say(I.upfail, true); });
+  }
+
+  /* ---------- the audio pool: nothing taken off the timeline is lost ---------- */
+
+  var poolBtn = $('spd-pool');
+  function poolById(id) { for (var i = 0; i < pool.length; i++) if (pool[i].id === id) return pool[i]; return null; }
+  function playOff() { return Math.max(0, Math.round(snap(pos()) * 1000)); }
+  function whereTo(g) { var on = regionById(sel), arms = armedIds(); return on && on !== g ? on.track : (arms[0] || (trackOf(g.track) ? g.track : (tracks[0] ? tracks[0].id : 0))); }
+  function toPool(g) {
+    return act({ op: 'take_del', take: g.id }).then(function (j) {
+      if (!j.ok) { say(j.error || '', true); return false; }
+      regions = regions.filter(function (r) { return r.id !== g.id; });
+      g.bin = true; pool.push(g); jsonR = '';
+      if (sel === g.id) sel = 0;
+      paintAll(); paintPool();
+      return true;
+    }).catch(function () { say(I.upfail, true); return false; });
+  }
+  function putBack(g) {
+    var track = whereTo(g);
+    if (!track) { say(I.notrack || '', true); return; }
+    act({ op: 'take_back', take: g.id, off: playOff(), track: track }).then(function (j) {
+      if (!j.ok) { say(j.error || '', true); return; }
+      pool = pool.filter(function (r) { return r.id !== g.id; });
+      Object.assign(g, j.take); regions.push(g); jsonR = ''; sel = g.id;
+      newPass(g); paintAll(); paintPool();
+      if (picker && picker.classList.contains('spd-poolbox')) openPool();
+    }).catch(function () { say(I.upfail, true); });
+  }
+  function paintPool() {
+    if (!poolBtn) return;
+    var n = poolBtn.querySelector('span');
+    if (n) n.textContent = String(pool.length);
+    poolBtn.classList.toggle('on', pool.length > 0);
+  }
+  function openPool() {
+    closePicker();
+    picker = el('div', 'spd-ipick spd-folder spd-poolbox');
+    picker.setAttribute('role', 'dialog');
+    var hd = el('div', 'spd-ip-hd');
+    hd.appendChild(el('b', '', I.pool));
+    var x = btn('spd-ip-x', '\u00d7', I.close); x.addEventListener('click', closePicker); hd.appendChild(x);
+    picker.appendChild(hd);
+    picker.appendChild(el('p', 'spd-ip-note', pool.length ? I.pooltip : I.poolnone));
+    var body = el('div', 'spd-ip-body');
+    pool.slice().sort(function (a, b) { return b.id - a.id; }).forEach(function (r) {
+      var row = el('div', 'spd-tk');
+      var tx = el('div', 'spd-tk-tx');
+      tx.appendChild(el('b', '', r.name));
+      tx.appendChild(el('span', '', (r.who ? r.who + ' \u00b7 ' : '') + trackLen(r).toFixed(1) + 's'));
+      row.appendChild(tx);
+      var back = btn('spd-btn', I.putback, I.putback);
+      back.addEventListener('click', function () { putBack(r); });
+      row.appendChild(back);
+      if (r.mine || C.full) {
+        var gone = btn('spd-btn spd-tk-x', '\u00d7', I.forgood);
+        gone.addEventListener('click', function () {
+          if (!root.confirm((I.forgoodask || '%s').replace('%s', r.name))) return;
+          act({ op: 'take_purge', take: r.id }).then(function (j) {
+            if (!j.ok) { say(j.error || '', true); return; }
+            pool = pool.filter(function (y) { return y.id !== r.id; }); jsonR = '';
+            paintPool(); openPool();
+          }).catch(function () { say(I.upfail, true); });
+        });
+        row.appendChild(gone);
+      }
+      body.appendChild(row);
+    });
+    picker.appendChild(body);
+    (document.querySelector('.spd') || document.body).appendChild(picker);
+    var a = poolBtn.getBoundingClientRect(), w = Math.min(380, root.innerWidth - 16);
+    picker.style.width = w + 'px';
+    picker.style.left = Math.max(8, Math.min(a.left, root.innerWidth - w - 8)) + 'px';
+    picker.style.top = Math.max(8, Math.min(a.bottom + 6, root.innerHeight - 400)) + 'px';
+    document.addEventListener('pointerdown', pickerOut, true);
+    document.addEventListener('keydown', pickerKey, true);
+  }
+  if (poolBtn) poolBtn.addEventListener('click', function () { if (picker && picker.classList.contains('spd-poolbox')) closePicker(); else openPool(); });
+
+  /* The take folder of a track: every take on it, newest first; pick the one that plays. */
+  function openFolder(t, anchor) {
+    closePicker();
+    picker = el('div', 'spd-ipick spd-folder');
+    picker.setAttribute('role', 'dialog');
+    var hd = el('div', 'spd-ip-hd');
+    hd.appendChild(el('b', '', (I.folder || '%s').replace('%s', t.name)));
+    var x = btn('spd-ip-x', '\u00d7', I.close); x.addEventListener('click', closePicker); hd.appendChild(x);
+    picker.appendChild(hd);
+    picker.appendChild(el('p', 'spd-ip-note', I.foldertip));
+    var body = el('div', 'spd-ip-body');
+    regions.filter(function (r) { return r.track === t.id && !r.mix; }).sort(function (a, b) { return (a.off || 0) - (b.off || 0) || b.id - a.id; }).forEach(function (r) {
+      var row = btn('spd-tk' + (r.mute ? '' : ' on') + (r.id === sel ? ' sel' : ''), null, r.name);
+      var bars = (r.off || 0) / 1000 / (bar() || 1);
+      row.appendChild(el('b', '', r.name));
+      row.appendChild(el('span', '', (r.who ? r.who + ' \u00b7 ' : '') + (I.barat || 'bar %s').replace('%s', String(Math.floor(bars) + 1)) + ' \u00b7 ' + trackLen(r).toFixed(1) + 's'));
+      row.appendChild(el('small', '', r.mute ? I.tkoff : I.tkon));
+      row.addEventListener('click', function () { sel = r.id; useTake(r); closePicker(); openFolder(t, anchor); });
+      body.appendChild(row);
+    });
+    picker.appendChild(body);
+    (document.querySelector('.spd') || document.body).appendChild(picker);
+    var a = anchor.getBoundingClientRect(), w = Math.min(360, root.innerWidth - 16);
+    picker.style.width = w + 'px';
+    picker.style.left = Math.max(8, Math.min(a.left, root.innerWidth - w - 8)) + 'px';
+    picker.style.top = Math.max(8, Math.min(a.bottom + 6, root.innerHeight - 400)) + 'px';
+    document.addEventListener('pointerdown', pickerOut, true);
+    document.addEventListener('keydown', pickerKey, true);
+  }
+  if (useBtn) useBtn.addEventListener('click', useSel);
+
   function deleteSel() {
     var g = null;
     regions.forEach(function (r) { if (r.id === sel) g = r; });
     if (!g) return;
-    if (!root.confirm(I.delask.replace('%s', g.name))) return;
-    act({ op: 'take_del', take: g.id }).then(function (j) {
-      if (!j.ok) { say(j.error || '', true); return; }
-      regions = regions.filter(function (r) { return r.id !== g.id; });
-      sel = 0;
-      paintAll();
-    }).catch(function () { say(I.upfail, true); });
+    toPool(g).then(function (ok) { if (ok) say((I.binned || '%s').replace('%s', g.name)); });
   }
 
   /* ---------- record onto the armed track ---------- */
@@ -1506,6 +1669,54 @@
     }).catch(function (e) { busy = false; paintTransport(); say((e && e.message) || I.encfail, true); }).then(function () { bounceBtn.disabled = false; });
   }
 
+  /* Stems: one WAV per track (each take at its clip level, no track volume or pan), all from bar 1 to the end of the
+     song so they line up in any other program, plus the drum loop when it is on; downloaded as one zip. */
+  function stems() {
+    if (recording || busy) return;
+    var list = tracks.filter(function (t) { return regions.some(function (r) { return r.track === t.id && !r.mix; }); });
+    if (!list.length) { say(I.nothing, true); return; }
+    stopPlay();
+    busy = true; paintTransport(); if (stemsBtn) stemsBtn.disabled = true;
+    var rate = 44100, OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext, files = [], used = {};
+    Promise.all([fetchAll(regions), drums.on ? loadKit() : null]).then(function () {
+      var end = regions.filter(function (r) { return !r.mix && r._b; }).reduce(function (m, r) { return Math.max(m, (r.off || 0) / 1000 + trackLen(r)); }, 0);
+      var frames = Math.max(1, Math.ceil((end + 0.1) * rate)), i = 0;
+      function one() {
+        if (i >= list.length) return Promise.resolve();
+        var t = list[i], n = i++;
+        say((I.stemsing || 'Making stems') + ' ' + n + '/' + list.length);
+        var oc = new OAC(2, frames, rate);
+        regions.forEach(function (r) {
+          if (r.track !== t.id || r.mix || !r._b || r.mute) return;
+          var pl = place(r, 0);
+          if (!pl || pl.dur <= 0.005) return;
+          var s = oc.createBufferSource(), g = oc.createGain();
+          s.buffer = r._b.buf; g.gain.value = (r.gain == null ? 100 : r.gain) / 100;
+          s.connect(g); g.connect(oc.destination);
+          s.start(pl.wait, Math.min(pl.from, r._b.buf.duration), pl.dur);
+        });
+        return oc.startRendering().then(function (b) {
+          files.push({ name: X.stemName(t.name, n, used) + '.wav', data: X.wav([b.getChannelData(0), b.getChannelData(1)], rate) });
+          return one();
+        });
+      }
+      return one().then(function () {
+        if (!drums.on || !kitLoading) return null;
+        var oc = new OAC(2, frames, rate), dg = oc.createGain(), st = stepLen(), nn = stepsPerBar();
+        dg.gain.value = drums.vol / 100; dg.connect(oc.destination);
+        for (var k = 0; k * st < end; k++) stepHits(oc, dg, k % nn, k * st);
+        return oc.startRendering().then(function (b) { files.push({ name: X.stemName('Drum loop', 0, used) + '.wav', data: X.wav([b.getChannelData(0), b.getChannelData(1)], rate) }); });
+      });
+    }).then(function () {
+      var blob = new Blob(X.zip(files), { type: 'application/zip' }), a = document.createElement('a');
+      var title = (document.getElementById('spl-title') || {}).value || 'Session';
+      a.href = URL.createObjectURL(blob); a.download = (title.replace(/[^A-Za-z0-9 _-]+/g, '').trim() || 'Session') + ' stems.zip';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+      say((I.stemsdone || 'Stems ready').replace('%d', files.length));
+    }).catch(function (e) { say((e && e.message) || I.encfail, true); }).then(function () { busy = false; paintTransport(); if (stemsBtn) stemsBtn.disabled = false; });
+  }
+
   /* The MP3 encoder is big (about 150 KB), so it loads the first time something is saved, not with the page. */
   var lameP = null;
   function loadLame() {
@@ -1584,6 +1795,7 @@
       lives = lives.filter(function (l) { if (l.id === p.track) { l.el.remove(); return false; } return true; });
       say(x.j.take.mix ? (x.j.audio ? I.bounced : I.bouncedme).replace('%s', x.j.take.name) : I.saved.replace('%s', x.j.take.name));
       regions.push(x.j.take);
+      newPass(x.j.take);
       if (!trackOf(x.j.take.track)) jsonT = '';
       paintAll();
       if (root.SPLive) root.SPLive.pullSoon();
@@ -1634,10 +1846,18 @@
   if (sideBtn) sideBtn.addEventListener('click', function () { view.side = view.side === false; keep(); paintSide(); paintAll(); });
   paintSide();
   if (bounceBtn) bounceBtn.addEventListener('click', bounce);
+  var stemsBtn = $('spd-stems');
+  if (stemsBtn) stemsBtn.addEventListener('click', stems);
   if (addBtn) addBtn.addEventListener('click', addTrack);
   [tempoIn, meterSel].forEach(function (f) { if (f) f.addEventListener('change', function () { paintAll(); paintPad(); }); });
   document.addEventListener('keydown', function (e) {
     var tg = e.target || {};
+    if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && !tg.isContentEditable && !(root.getSelection && String(root.getSelection()))) {
+      var ck = (e.key || '').toLowerCase();
+      if (ck === 'x') { e.preventDefault(); copySel(true); return; }
+      if (ck === 'c' && sel) { e.preventDefault(); copySel(false); return; }
+      if (ck === 'v' && clip) { e.preventDefault(); pasteHere(); return; }
+    }
     if (e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && !(tg.type === 'range' || tg.type === 'checkbox') || tg.isContentEditable) return;
     var k = e.key;
     if (k === ' ') { e.preventDefault(); playBtn.click(); }
@@ -1647,6 +1867,7 @@
     else if (k === 'c' || k === 'C') { e.preventDefault(); clickBtn.click(); }
     else if ((k === 't' || k === 'T') && tapBtn) { e.preventDefault(); tapStart(); }
     else if ((k === 'd' || k === 'D') && dBtn) { e.preventDefault(); dBtn.click(); }
+    else if ((k === 'u' || k === 'U') && sel) { e.preventDefault(); useSel(); }
     else if (k === 'Home' || k === 'Enter') { e.preventDefault(); homeBtn.click(); }
     else if ((k === 'Delete' || k === 'Backspace') && sel) { e.preventDefault(); deleteSel(); }
     else if (k === '+' || k === '=') { view.ppb = Math.min(160, view.ppb * 1.25); keep(); paintAll(); paintTransport(); }
@@ -1664,21 +1885,15 @@
         jsonT = a; tracks = j.tracks || []; ch = true;
         Object.keys(arm).forEach(function (id) { if (!trackOf(parseInt(id, 10))) delete arm[id]; });
       }
-      if (b !== jsonR) {
-        jsonR = b;
-        var had = {};
-        regions.forEach(function (r) { had[r.url] = r._b; });
-        regions = (j.takes || []).map(function (r) { if (had[r.url]) r._b = had[r.url]; return r; });
-        ch = true;
-      }
+      if (b !== jsonR) { takeIn(j.takes); ch = true; }
       if (tm !== lastTempo) { lastTempo = tm; ch = true; paintPad(); }
       if (dval && dval.value !== lastDrums && document.activeElement && !(document.activeElement.closest && document.activeElement.closest('.spd-drumpad'))) { lastDrums = dval.value; drums = readDrums(); if (dOut) dOut.gain.value = drums.vol / 100; paintPad(); }
       if (ch) { levels(); paintAll(); }
     }
   };
   tracks = R.tracks || [];
-  regions = R.takes || [];
-  jsonT = JSON.stringify(tracks); jsonR = JSON.stringify(regions);
+  jsonT = JSON.stringify(tracks);
+  takeIn(R.takes);
   root.addEventListener('resize', function () { if (!drag) paintAll(); });
   paintAll();
   paintTransport();

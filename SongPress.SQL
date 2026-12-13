@@ -504,6 +504,7 @@ CREATE TABLE {prefix}songpress_session_takes (
   muted tinyint(1) unsigned NOT NULL DEFAULT 0,
   is_mix tinyint(1) unsigned NOT NULL DEFAULT 0,
   track_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  binned tinyint(1) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY session_id (session_id),
@@ -608,4 +609,15 @@ CREATE TABLE {prefix}songpress_pitch_kits (
   explicit tinyint(1) NOT NULL DEFAULT 0,
   updated_at datetime NOT NULL,
   PRIMARY KEY  (song_id)
+) {charset};
+
+CREATE TABLE {prefix}songpress_lyric_versions (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  family_id bigint(20) unsigned NOT NULL,
+  field varchar(16) NOT NULL DEFAULT 'lyrics',
+  body longtext NULL,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  saved_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY family_field (family_id,field)
 ) {charset};

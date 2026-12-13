@@ -2,6 +2,20 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.260
+
+* Lyrics: every saved change to the lyrics, chords and lyrics, or ChordPro is kept. "Earlier versions" in the editor shows each one with what changed, and "Bring this back" restores it.
+* Writing help: under the lyrics, each line shows its syllable count, and Rhymes suggests rhymes for the word you pick.
+* Search: press / or Ctrl+K (Cmd+K on a Mac), or tap Search, to find works, notes, sessions and people you can see.
+* Share links: when someone plays a work from its share link, its writers get a notification (at most once an hour per work).
+* Sessions: "Split sheet" makes the split agreement from the session's writers and gives each one their signing link.
+* Sessions: Stems downloads one WAV per track, all starting at bar 1, in a zip.
+* Sessions: cut, copy and paste regions (Ctrl or Cmd + X, C, V). Paste goes at the playhead, on the selected or armed track.
+* Sessions: take folders. A track with several takes shows a count; open it to pick which take plays. A new pass over the same spot plays and the takes it covers stay in the folder, muted. Split at the phrases (S) to use the best piece of each.
+* Sessions: editing is non-destructive. Deleting or cutting a region, or deleting a track, puts the audio in the session's Pool, where you can put it back on any track. Only "Delete for good" in the Pool removes a file.
+* Profile: writers see where their money comes from, by source, and what has been paid to them.
+* Phone: the app works offline. Pages you open (lyrics, charts, works) are kept on the device, and "Save offline" on a Radio playlist keeps its songs and their pages. A bar says when you are offline.
+
 ## 0.72.259
 
 * Phone: Writers and above get "Edit lyrics and notes" on a work they can edit. It opens a full-screen editor for the lyrics, chords and lyrics, ChordPro and notes, with Save and Cancel. If someone else saved the same part meanwhile, your text is kept and you choose.
