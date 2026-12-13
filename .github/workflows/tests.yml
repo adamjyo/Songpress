@@ -1,0 +1,38 @@
+name: Tests
+# Sites update straight from main, so every pull request and every push to main runs the whole test suite.
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Version numbers match
+        run: |
+          HEAD_VER=$(grep -m1 '^ \* Version:' songpress.php | sed 's/.*Version:[[:space:]]*//')
+          CONST_VER=$(grep -m1 "define( 'SONGPRESS_VERSION'" songpress.php | sed "s/.*, '\(.*\)' );/\1/")
+          TAG_VER=$(grep -m1 '^Stable tag:' readme.txt | sed 's/Stable tag:[[:space:]]*//')
+          echo "header=$HEAD_VER constant=$CONST_VER readme=$TAG_VER"
+          [ "$HEAD_VER" = "$CONST_VER" ] && [ "$HEAD_VER" = "$TAG_VER" ] || { echo "songpress.php Version, SONGPRESS_VERSION and readme.txt Stable tag must match"; exit 1; }
+      - name: PHP lint
+        run: find . -name '*.php' -not -path './.git/*' -print0 | xargs -0 -n1 php -l > /dev/null
+      - name: PHP tests
+        run: |
+          php tests/run.php
+          php tests/versions.php
+      - name: JavaScript tests
+        run: |
+          node tests/session-merge.js
+          node tests/session-recorder.js
+          node tests/transcriber.js
