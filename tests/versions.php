@@ -524,7 +524,7 @@ if ( ! function_exists( 'get_user_meta' ) ) {
 }
 if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public static function can( $c ) { return true; } public static function can_edit_song( $id ) { return true; } } }
 if ( ! function_exists( 'get_current_user_id' ) ) { function get_current_user_id() { return 1; } }
-if ( ! function_exists( 'add_query_arg' ) ) { function add_query_arg( $a, $url = '' ) { return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $a ); } }
+if ( ! function_exists( 'add_query_arg' ) ) { function add_query_arg( $a, $url = '', $u3 = null ) { if ( ! is_array( $a ) ) { $a = array( $a => $url ); $url = (string) $u3; } return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $a ); } }
 require_once __DIR__ . '/../includes/class-steps.php';
 require_once __DIR__ . '/../admin/class-admin.php';
 check( 'an old admin screen opens in the app', array( Songpress_Admin::app_address( 'songpress', array( 'page' => 'songpress' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-song', array( 'page' => 'songpress-song', 'song' => '12' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-settings', array( 'page' => 'songpress-settings', 'saved' => '1' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-members', array(), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress', array(), '' ) ), array( 'https://site.test/catalog/', 'https://site.test/catalog/?sp_edit=12', 'https://site.test/catalog/?sp_page=settings&saved=1', 'https://site.test/catalog/?sp_page=people', '' ) );
@@ -662,6 +662,9 @@ $GLOBALS['wpdb']->update( 'wp_songpress_sessions', array( 'lyrics' => 'New words
 $mw2 = Songpress_Sessions::live_op( Songpress_Sessions::get( $wid ), 'work', array() );
 check( 'again, it updates the same work: new lyrics and writers, the publisher kept', array( $mw2['new'], $mw2['serial'] === $mw['serial'], Songpress_Songs::get( $ws->id )->lyrics, array_map( function ( $c ) { return $c->role . ':' . $c->name; }, Songpress_Songs::credits( $ws->id ) ) ), array( false, true, 'New words', array( 'publisher:Page Music', 'writer:Adam Page', 'writer:Bob Lee' ) ) );
 check( 'the chat says it became a work', Songpress_Sessions::chat_text( 'work', '{"serial":"0001","title":"River song","new":true}' ), 'Made it a work: 0001 River song' );
+$sp1 = Songpress_Sessions::live_op( Songpress_Sessions::get( $wid ), 'split', array() );
+$sp2 = Songpress_Sessions::live_op( Songpress_Sessions::get( $wid ), 'split', array() );
+check( 'a split sheet from the session: one link per writer, made once', array( $sp1['ok'], $sp1['new'], count( $sp1['signers'] ) > 0, $sp2['new'], $sp1['signers'][0]['url'] === $sp2['signers'][0]['url'] ), array( true, true, true, false, true ) );
 // tracks and regions
 $trs = Songpress_Sessions::tracks( $lid );
 check( 'takes from before tracks each get a track, once', array( count( $trs ), count( Songpress_Sessions::tracks( $lid ) ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_session_takes WHERE session_id=$lid AND track_id=0" ) ), array( 3, 3, 0 ) );

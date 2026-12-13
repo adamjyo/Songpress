@@ -185,6 +185,35 @@ class Songpress_Sessions {
 		return implode( "\n", $lines );
 	}
 
+	/**
+	 * The cowriter split sheet for the work this session made: an agreement with a signing link for each writer, the
+	 * same as Agreements makes, so it is listed there too. Made once; asking again returns the same links.
+	 */
+	public static function split_sheet( $s ) {
+		global $wpdb;
+		$song = (int) $s->song_id ? Songpress_Songs::get( (int) $s->song_id ) : null;
+		if ( ! $song ) {
+			return array( 'ok' => false, 'error' => __( 'Make it a work first: the split sheet lists the writers and shares on the work.', 'songpress' ) );
+		}
+		$aid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'agreements' ) . " WHERE song_id = %d AND kind = 'split' ORDER BY id DESC LIMIT 1", (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		$new = false;
+		if ( ! $aid ) {
+			$aid = Songpress_Agreements::create( (int) $song->id, 'split' );
+			$new = true;
+			if ( $aid ) {
+				Songpress_Audit::log( 'agreements', 'Started a split sheet from a session', (string) $song->serial );
+			}
+		}
+		$out = array();
+		foreach ( (array) Songpress_Agreements::signers( $aid ) as $g ) {
+			$out[] = array( 'name' => (string) $g->name, 'share' => (string) $g->share, 'signed' => ! empty( $g->signed_at ), 'url' => Songpress_Agreements::sign_url( (string) $g->token ) );
+		}
+		if ( ! $out ) {
+			return array( 'ok' => false, 'error' => __( 'The work has no writers yet. Add the people in the session, then update the work.', 'songpress' ) );
+		}
+		return array( 'ok' => true, 'new' => $new, 'serial' => (string) $song->serial, 'signers' => $out );
+	}
+
 	/** A chat line for display. Old lyric edits were saved as {"from":"...","to":"..."}. */
 	public static function chat_text( $kind, $body ) {
 		if ( 'lyric' === $kind ) {
@@ -1381,6 +1410,12 @@ class Songpress_Sessions {
 				}
 				return array( 'ok' => true, 'serial' => $w[1], 'new' => $w[2], 'url' => self::work_url( $w[0] ) );
 
+			case 'split':
+				if ( ! self::can_make_work( $s ) ) {
+					return array( 'ok' => false, 'error' => __( 'Only the person who started this session, or a Manager, can start the split sheet.', 'songpress' ) );
+				}
+				return self::split_sheet( $s );
+
 			case 'link':
 				if ( ! $full ) {
 					return array( 'ok' => false, 'error' => __( 'Only the person who started this session, or a Manager, can share it.', 'songpress' ) );
@@ -1719,6 +1754,7 @@ class Songpress_Sessions {
 		if ( self::can_make_work( $s ) ) {
 			$ser = self::serial_of( $s );
 			$o  .= '<button type="button" class="spd-btn acc" id="spl-work" data-serial="' . esc_attr( $ser ) . '">' . esc_html( '' !== $ser ? sprintf( /* translators: %s: serial number */ __( 'Update work %s', 'songpress' ), $ser ) : __( 'Make it a work', 'songpress' ) ) . '</button>';
+			$o  .= '<button type="button" class="spd-btn" id="spl-split" title="' . esc_attr__( 'A cowriter split sheet for the work, with a signing link for each writer', 'songpress' ) . '"' . ( '' === $ser ? ' hidden' : '' ) . '>' . esc_html__( 'Split sheet', 'songpress' ) . '</button>';
 		}
 		if ( Songpress_Caps::can( 'edit_any' ) ) {
 			$o .= Songpress_Money::form_open( 'songpress_session_delete', 'spl-del' ) . '<input type="hidden" name="session_id" value="' . (int) $id . '"><button class="spd-btn quiet" type="submit" onclick="return confirm(\'' . esc_js( __( 'Archive this session? It leaves the list and its link stops working. A Manager can bring it back from Archived sessions.', 'songpress' ) ) . '\')">' . esc_html__( 'Archive', 'songpress' ) . '</button></form>';
@@ -1801,6 +1837,7 @@ class Songpress_Sessions {
 				'workmade' => __( 'Work %s is in the Works list.', 'songpress' ), 'workupd' => __( 'Work %s is updated.', 'songpress' ),
 				/* translators: %s: serial number */
 				'updbtn' => __( 'Update work %s', 'songpress' ),
+				'splith' => __( 'Split sheet for %s: send each writer their link to sign', 'songpress' ), 'signed' => __( 'signed', 'songpress' ), 'copylink' => __( 'Copy link', 'songpress' ), 'copied1' => __( 'Copied', 'songpress' ), 'close' => __( 'Close', 'songpress' ),
 			),
 		);
 		$o .= '<script>window.SP_SS=' . wp_json_encode( $cfg ) . ';</script>';

@@ -2148,3 +2148,10 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .sp-sx-tx small { opacity: .65; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sp-sx-none, .sp-sx-hint { opacity: .6; font-size: .82rem; margin: 8px 4px 2px; }
 .sp-searchbtn { background: none; border: 0; color: inherit; cursor: pointer; padding: 6px; }
+
+/* Sessions: split sheet links */
+.spl-splitbox { margin: 8px 12px; padding: 10px 12px; border: 1px solid rgba(233,168,71,.45); border-radius: 10px; background: rgba(233,168,71,.06); display: grid; gap: 6px; }
+.spl-splith { margin: 0 0 4px; font-weight: 600; }
+.spl-signer { display: flex; gap: 10px; align-items: center; }
+.spl-signer b { flex: 1; font-weight: 500; }
+.spl-signed { color: #6cc070; font-size: .85rem; }

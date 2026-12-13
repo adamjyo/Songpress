@@ -391,9 +391,40 @@
         if (state) state.appendChild(document.createTextNode(' ')), state.appendChild(a);
         wb.setAttribute('data-serial', j.serial);
         wb.textContent = I.updbtn.replace('%s', j.serial);
+        if (sp) sp.hidden = false;
         pullSoon();
       }).catch(function () { wb.disabled = false; say(I.offline, true); });
     }, ta.value !== base ? 900 : 0);
+  });
+
+  /* ---------- the split sheet: a signing link for each writer on the work ---------- */
+
+  var sp = $('spl-split');
+  if (sp) sp.addEventListener('click', function () {
+    sp.disabled = true;
+    post({ op: 'split' }).then(function (j) {
+      sp.disabled = false;
+      if (!j.ok) { say(j.error || '', true); return; }
+      var old = $('spl-splitbox'); if (old) old.remove();
+      var box = el('div', 'spl-splitbox'); box.id = 'spl-splitbox';
+      box.appendChild(el('p', 'spl-splith', (I.splith || '%s').replace('%s', j.serial)));
+      (j.signers || []).forEach(function (g) {
+        var row = el('div', 'spl-signer');
+        row.appendChild(el('b', '', g.name + (g.share ? ' ' + g.share + '%' : '')));
+        if (g.signed) row.appendChild(el('span', 'spl-signed', I.signed));
+        var b = el('button', 'spd-btn', I.copylink); b.type = 'button';
+        b.addEventListener('click', function () {
+          var ok = function () { b.textContent = I.copied1; };
+          if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(g.url).then(ok, function () { window.prompt(I.copy, g.url); });
+          else window.prompt(I.copy, g.url);
+        });
+        row.appendChild(b);
+        box.appendChild(row);
+      });
+      var x = el('button', 'spd-btn quiet', I.close); x.type = 'button'; x.addEventListener('click', function () { box.remove(); });
+      box.appendChild(x);
+      var bar = sp.closest('.spd-bar'); bar.parentNode.insertBefore(box, bar.nextSibling);
+    }).catch(function () { sp.disabled = false; say(I.offline, true); });
   });
 
   /* ---------- the side panel's tabs: lyrics, chat, the session; new messages counted on Chat while it is hidden ---------- */
