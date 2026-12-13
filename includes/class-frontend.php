@@ -805,7 +805,7 @@ class Songpress_Frontend {
 			$out .= '<p class="songpress-mycat"><a class="songpress-mycatbtn" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'list', array( 'mine' => 1 ) ) ) . '">' . esc_html__( 'Export my Catalog', 'songpress' ) . '</a></p>';
 		}
 		$out .= Songpress_Profiles::avatar_tool( $u ) . Songpress_Profiles::mine_form( $u );
-		$out .= Songpress_Money::quarterly_html( $u->display_name );
+		$out .= Songpress_Money::quarterly_html( $u->display_name ) . Songpress_Money::my_detail_html( $u->display_name );
 		// the songs this person wrote or performed, each with what it has made on DistroKid
 		$mine = array();
 		$role = array();
