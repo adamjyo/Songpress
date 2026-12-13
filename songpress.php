@@ -62,6 +62,7 @@ require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-persons.php';
 require_once SONGPRESS_DIR . 'includes/class-sessions.php';
 require_once SONGPRESS_DIR . 'includes/class-phoneedit.php';
+require_once SONGPRESS_DIR . 'includes/class-search.php';
 require_once SONGPRESS_DIR . 'includes/class-chordtool.php';
 require_once SONGPRESS_DIR . 'includes/class-export.php';
 require_once SONGPRESS_DIR . 'includes/class-transcriber.php';
@@ -102,6 +103,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Sessions::init();
 		Songpress_PhoneEdit::init();
 		Songpress_LyricVersions::init();
+		Songpress_Search::init();
 		Songpress_ChordTool::init();
 		Songpress_Export::init();
 		Songpress_Transcriber::init();

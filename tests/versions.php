@@ -758,6 +758,9 @@ Songpress_Songs::update( $lv_id, array( 'lyrics' => 'second words' ) );
 Songpress_Songs::update( $lv_id, array( 'lyrics' => 'second words, fixed' ) );
 check( 'lyric versions: the words before, then one copy per sitting', array_map( function ( $v ) { return $v['body']; }, Songpress_LyricVersions::of( $lv_id ) ), array( 'second words, fixed', 'first words' ) );
 check( 'lyric versions: a different person, or later, makes a new copy', array( Songpress_LyricVersions::merges( (object) array( 'user_id' => 2, 'saved_at' => gmdate( 'Y-m-d H:i:s' ) ), 1, time() ), Songpress_LyricVersions::merges( (object) array( 'user_id' => 1, 'saved_at' => gmdate( 'Y-m-d H:i:s', time() - 3600 ) ), 1, time() ), Songpress_LyricVersions::merges( (object) array( 'user_id' => 1, 'saved_at' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ), 1, time() ) ), array( false, false, true ) );
+require_once __DIR__ . '/../includes/class-search.php';
+check( 'search splits words', Songpress_Search::words( '  river   cold ' ), array( 'river', 'cold' ) );
+check( 'search shows text around the word', Songpress_Search::snippet( 'Walked along the river with cold water running', array( 'running' ), 20 ), '…ng the river with co…' );
 
 // Notes: serial links, key/tempo/authors
 check( 'serials in a note', Songpress_Journal::serials_in( 'worked on ^0378-00 and #0258-01, ^0378 again, #12' ), array( '0378', '0258-01' ) );

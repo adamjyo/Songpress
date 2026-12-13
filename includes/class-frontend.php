@@ -181,6 +181,7 @@ class Songpress_Frontend {
 		$who     = '' !== trim( (string) $cu->display_name ) ? $cu->display_name : __( 'Profile', 'songpress' );
 		$face    = $avatar ? '<img class="sp-me" src="' . esc_url( $avatar ) . '" width="22" height="22" alt="">' : $me;
 		$nav     = '<div class="sp-who">' . self::nav_item( $pro_url, $who, $face, 'profile' === $which ) . Songpress_Push::item() . '</div>' . ( Songpress_Caps::can_view() ? self::nav_item( $cat_url, __( 'Works', 'songpress' ), $songs, 'catalog' === $which && $in_app ) : '' );
+		$nav .= '<a href="#" data-sp-search title="' . esc_attr__( 'Search (/ or Ctrl+K)', 'songpress' ) . '">' . $svg( '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>' ) . esc_html__( 'Search', 'songpress' ) . '</a>';
 		if ( Songpress_Caps::can( 'sessions' ) ) {
 			$nav .= self::nav_item( add_query_arg( 'sp_page', 'sessions', $cat_url ), __( 'Sessions', 'songpress' ), $svg( '<path d="M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zM5 11a7 7 0 0014 0M12 18v3"/>' ), 'sessions' === $page || ( ! Songpress_Caps::can_view() && 'catalog' === $which ) );
 		}
@@ -213,7 +214,7 @@ class Songpress_Frontend {
 			? self::nav_item( add_query_arg( 'sp_page', Songpress_Caps::can( 'settings' ) ? 'settings' : 'people', $cat_url ), __( 'Settings', 'songpress' ), $manage, $set_on, Songpress_Caps::can( 'logins' ) ? count( Songpress_Access::asks() ) : 0, __( 'Asked for a new password', 'songpress' ) )
 			: '';
 		$body = do_shortcode( 'catalog' === $which ? '[songpress_catalog]' : '[songpress_profile]' );
-		return Songpress_Push::install_banner() . '<div class="sp-shell' . ( ! wp_is_mobile() && Songpress_Caps::is_phone() ? ' sp-phone' : '' ) . '"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/shell.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
+		return Songpress_Push::install_banner() . '<div class="sp-shell' . ( ! wp_is_mobile() && Songpress_Caps::is_phone() ? ' sp-phone' : '' ) . '"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . Songpress_Search::script_tag() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/shell.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 	}
 
 	private static function gate() {
@@ -447,7 +448,12 @@ class Songpress_Frontend {
 		}
 		$pic = '' !== $face ? '<img class="songpress-userpic" src="' . esc_url( $face ) . '" width="36" height="36" alt="">' : '<span class="songpress-userpic songpress-userpic-ini" aria-hidden="true">' . esc_html( function_exists( 'mb_substr' ) ? mb_strtoupper( mb_substr( $name, 0, 1 ) ) : strtoupper( substr( $name, 0, 1 ) ) ) . '</span>';
 		$arrow = '' !== $back ? self::swipe_back() : ''; // no back button: a swipe in from the left edge goes back (the bar carries where to)
-		return '<nav class="songpress-userbar"' . ( '' !== $back ? ' data-back="' . esc_url( $back ) . '"' : '' ) . ' aria-label="SongPress">' . $arrow . '<span class="songpress-userl"><a class="songpress-userlink" href="' . esc_url( $p ? get_permalink( $p ) : '#' ) . '">' . $pic . '<span class="songpress-username">' . esc_html( $name ) . '</span></a></span>' . self::note_bell() . Songpress_Push::item() . ( $share_id ? self::share_icon( $share_id ) : '' ) . '</nav>';
+		return '<nav class="songpress-userbar"' . ( '' !== $back ? ' data-back="' . esc_url( $back ) . '"' : '' ) . ' aria-label="SongPress">' . $arrow . '<span class="songpress-userl"><a class="songpress-userlink" href="' . esc_url( $p ? get_permalink( $p ) : '#' ) . '">' . $pic . '<span class="songpress-username">' . esc_html( $name ) . '</span></a></span>' . self::search_icon() . self::note_bell() . Songpress_Push::item() . ( $share_id ? self::share_icon( $share_id ) : '' ) . '</nav>' . Songpress_Search::script_tag();
+	}
+
+	/** A magnifier that opens the search box (see Songpress_Search). */
+	private static function search_icon() {
+		return '<button type="button" class="sp-notebell sp-searchbtn" data-sp-search title="' . esc_attr__( 'Search', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search', 'songpress' ) . '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>';
 	}
 
 	/** Administrators, on a phone: a bell beside the name that opens what users did and asked for, with a count of what is not dealt with yet. */
