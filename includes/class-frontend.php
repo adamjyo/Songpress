@@ -736,7 +736,7 @@ class Songpress_Frontend {
 		echo '<style>body{margin:0;background:#0f1012;color:#e9eaec}.songpress-share{max-width:560px;margin:0 auto;padding:16px}.songpress-share .sp-app{border-radius:0;padding:0 16px 8px}.songpress-sharelogo{display:block;width:44px;height:44px;margin:4px 0 12px}</style></head><body><main class="songpress-share">';
 		echo '<img class="songpress-sharelogo" src="' . esc_url( SONGPRESS_URL . 'assets/seal-amber.svg' ) . '" alt="SongPress">';
 		if ( $s ) {
-			echo '<div class="sp-app">' . self::song_body( $s, 0 ) . '</div>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
+			echo '<div class="sp-app">' . self::song_body( $s, 0 ) . '</div>' . Songpress_SharePlays::script( (string) $s->share_token ); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
 		} else {
 			echo '<p>' . esc_html__( 'This link is no longer active.', 'songpress' ) . '</p>';
 		}

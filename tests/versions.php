@@ -760,6 +760,8 @@ check( 'lyric versions: the words before, then one copy per sitting', array_map(
 check( 'lyric versions: a different person, or later, makes a new copy', array( Songpress_LyricVersions::merges( (object) array( 'user_id' => 2, 'saved_at' => gmdate( 'Y-m-d H:i:s' ) ), 1, time() ), Songpress_LyricVersions::merges( (object) array( 'user_id' => 1, 'saved_at' => gmdate( 'Y-m-d H:i:s', time() - 3600 ) ), 1, time() ), Songpress_LyricVersions::merges( (object) array( 'user_id' => 1, 'saved_at' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ), 1, time() ) ), array( false, false, true ) );
 require_once __DIR__ . '/../includes/class-search.php';
 check( 'search splits words', Songpress_Search::words( '  river   cold ' ), array( 'river', 'cold' ) );
+require_once __DIR__ . '/../includes/class-shareplays.php';
+check( 'share plays tell the writers with a login, not the listener', Songpress_SharePlays::recipients( array( (object) array( 'user_id' => 3, 'role' => 'writer' ), (object) array( 'user_id' => 4, 'role' => 'performer' ), (object) array( 'user_id' => 0, 'role' => 'writer' ), (object) array( 'user_id' => 5, 'role' => 'writer' ), (object) array( 'user_id' => 3, 'role' => 'writer' ) ), 5 ), array( 3 ) );
 check( 'search shows text around the word', Songpress_Search::snippet( 'Walked along the river with cold water running', array( 'running' ), 20 ), '…ong the river with c…' );
 
 // Notes: serial links, key/tempo/authors

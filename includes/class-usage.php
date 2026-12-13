@@ -32,6 +32,7 @@ class Songpress_Usage {
 			'tour_start'   => __( 'Tutorial started', 'songpress' ),
 			'tour_done'    => __( 'Tutorial finished', 'songpress' ),
 			'tour_skip'    => __( 'Tutorial closed early', 'songpress' ),
+			'shareplay'    => __( 'Played from a share link', 'songpress' ),
 		);
 	}
 
