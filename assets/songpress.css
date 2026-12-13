@@ -2159,3 +2159,13 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 /* Sessions: a muted take (kept, not used) */
 .spd-reg.off { opacity: .35; filter: grayscale(.8); }
 .spd-reg.off::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.25) 6px 8px); pointer-events: none; }
+/* Sessions: take folders and the audio pool */
+.spd-tf{min-width:22px;font-variant-numeric:tabular-nums}
+.spd-folder .spd-ip-body{display:flex;flex-direction:column;gap:6px}
+.spd-folder .spd-ip-note{margin:0 14px 8px;color:var(--d-mute);font-size:12px;line-height:1.4}
+.spd-tk{display:flex;align-items:center;gap:8px;width:100%;text-align:left;padding:8px 10px!important;border-radius:9px;border:1px solid var(--d-line)!important;background:var(--d-panel)!important;color:#cfd2d6!important;cursor:pointer;font:12px Inter,system-ui,sans-serif!important;flex-wrap:wrap}
+.spd-tk b{font-weight:600;color:var(--d-text)}.spd-tk span{color:var(--d-mute);flex:1;min-width:0}.spd-tk small{color:var(--d-mute)}
+.spd-tk.on{border-color:var(--d-acc)!important}.spd-tk.on small{color:var(--d-acc)}.spd-tk.sel{box-shadow:inset 0 0 0 1px var(--d-line2)}
+.spd-poolbox .spd-tk{cursor:default;flex-wrap:nowrap}.spd-tk-tx{flex:1;min-width:0;display:flex;flex-direction:column}.spd-tk-tx b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.spd-tk-x{width:28px;padding:0!important}
+#spd-pool span{display:inline-block;min-width:16px;margin-left:4px;padding:0 4px;border-radius:8px;background:var(--d-line);font-size:11px}#spd-pool.on span{background:var(--d-acc);color:#000}

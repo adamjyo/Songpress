@@ -69,7 +69,7 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_lyric_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, family_id INT, field TEXT, body TEXT, user_id INT DEFAULT 0, saved_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', tempo INT DEFAULT 120, meter TEXT DEFAULT \'4/4\', musical_key TEXT DEFAULT \'\', drums TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT, archived_at TEXT DEFAULT NULL)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_here (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT, name TEXT DEFAULT \'\', doing TEXT DEFAULT \'\', seen INT DEFAULT 0, UNIQUE(session_id,user_id))' );
-		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, rate INT DEFAULT 0, offset_ms INT DEFAULT 0, trim_in_ms INT DEFAULT 0, trim_out_ms INT DEFAULT 0, gain INT DEFAULT 100, muted INT DEFAULT 0, is_mix INT DEFAULT 0, track_id INT DEFAULT 0, created_at TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, rate INT DEFAULT 0, offset_ms INT DEFAULT 0, trim_in_ms INT DEFAULT 0, trim_out_ms INT DEFAULT 0, gain INT DEFAULT 100, muted INT DEFAULT 0, is_mix INT DEFAULT 0, track_id INT DEFAULT 0, binned INT DEFAULT 0, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_tracks (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT DEFAULT \'\', color TEXT DEFAULT \'\', icon TEXT DEFAULT \'\', song_id INT DEFAULT 0, gain INT DEFAULT 100, pan INT DEFAULT 0, muted INT DEFAULT 0, position INT DEFAULT 0, user_id INT DEFAULT 0, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_people (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, name TEXT, person_key TEXT, user_id INT DEFAULT 0, ipi TEXT DEFAULT \'\', share TEXT DEFAULT \'\')' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_chat (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, author TEXT, user_id INT DEFAULT 0, kind TEXT DEFAULT \'text\', body TEXT, audio_url TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
@@ -641,7 +641,10 @@ check( 'takes are named, kept to sensible sizes, and told to the chat', array( S
 $pl = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'pull', array( 'rev' => 0, 'since' => 0, 'doing' => 'recording' ) );
 check( 'pull sends the takes, and who is recording', array( array_map( function ( $t ) { return array( $t['name'], $t['ms'], $t['lag'], $t['bpm'], $t['key'], $t['mine'] ); }, $pl['takes'] ), $pl['here'][0]['doing'] ), array( array( array( 'Take 1', 12345, 180, 92, 'adampage', true ), array( 'Chorus idea', 1200000, 2000, 0, 'adampage', true ) ), 'recording' ) );
 check( 'a take can be renamed, not to nothing', array( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_name', array( 'take' => $t1, 'name' => 'Verse' ) ), Songpress_Sessions::take( $t1 )->name, Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_name', array( 'take' => $t1, 'name' => ' ' ) )['ok'] ), array( array( 'ok' => true ), 'Verse', false ) );
-check( 'deleting a take removes its file too', array( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => $t2 ) ), Songpress_Sessions::take( $t2 ), $GLOBALS['sp_deleted'] ), array( array( 'ok' => true ), null, array( 42 ) ) );
+$dl = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => $t2 ) );
+check( 'deleting a region puts it in the audio pool: the take and its file are kept', array( $dl['ok'], $dl['take']['bin'], (int) Songpress_Sessions::take( $t2 )->binned, $GLOBALS['sp_deleted'] ), array( true, true, 1, array() ) );
+check( 'only audio in the pool can be deleted for good', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_purge', array( 'take' => $t1 ) )['ok'], false );
+check( 'deleting for good from the pool removes its file too', array( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_purge', array( 'take' => $t2 ) ), Songpress_Sessions::take( $t2 ), $GLOBALS['sp_deleted'] ), array( array( 'ok' => true ), null, array( 42 ) ) );
 check( 'a take from another session is not touched', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => 999 ) )['ok'], false );
 $t3 = Songpress_Sessions::add_take( $lid, 43, 'http://x/c.mp3', 'Overdub', 5000, 0, 0, array( 'off' => 2500, 'rate' => 44100, 'gain' => 999 ) );
 check( 'an overdub keeps where it starts and its MP3 rate', array_intersect_key( Songpress_Sessions::take_out( Songpress_Sessions::take( $t3 ) ), array( 'off' => 1, 'rate' => 1, 'gain' => 1, 'mute' => 1, 'mix' => 1 ) ), array( 'rate' => 44100, 'off' => 2500, 'gain' => 200, 'mute' => false, 'mix' => false ) );
@@ -678,7 +681,17 @@ $sp = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_split'
 check( 'splitting at 3.5 s makes two regions that play on from each other', array_map( function ( $t ) { return array( $t['off'], $t['tin'], $t['tout'], $t['ms'], $t['url'] ); }, $sp['takes'] ), array( array( 0, 300, 1200, 5000, 'http://x/c.mp3' ), array( 3500, 3800, 120, 5000, 'http://x/c.mp3' ) ) );
 check( 'a split outside the region is refused', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_split', array( 'take' => $t3, 'at' => 9000 ) )['ok'], false );
 $GLOBALS['sp_deleted'] = array();
+$cp = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_copy', array( 'take' => $sp['takes'][1]['id'], 'off' => 12000, 'track' => $na['id'] ) );
+check( 'a pasted copy is a new region over the same file, at the playhead', array( $cp['ok'], $cp['take']['off'], $cp['take']['tin'], $cp['take']['url'], $cp['take']['id'] !== $sp['takes'][1]['id'] ), array( true, 12000, 3800, 'http://x/c.mp3', true ) );
+check( 'pasting onto a track of another session is refused', Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_copy', array( 'take' => $t3, 'off' => 0, 'track' => 99999 ) )['ok'], false );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => $cp['take']['id'] ) );
+$bk = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_back', array( 'take' => $cp['take']['id'], 'off' => 2000, 'track' => $na['id'] ) )['take'];
+check( 'a region comes back from the pool at the playhead', array( $bk['bin'], $bk['off'], $bk['track'] ), array( false, 2000, $na['id'] ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_purge', array( 'take' => $cp['take']['id'] ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => $cp['take']['id'] ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_purge', array( 'take' => $cp['take']['id'] ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_del', array( 'take' => $sp['takes'][1]['id'] ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_purge', array( 'take' => $sp['takes'][1]['id'] ) );
 $d1 = $GLOBALS['sp_deleted'];
 // track icons
 $GLOBALS['sp_images'] = array( 701 => 1, 702 => 1, 703 => 1 );
@@ -732,7 +745,9 @@ check( 'a new session takes the starter\'s tempo, time signature and key', array
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_del', array( 'track' => $r2['track'] ) );
 check( 'deleting the starter track leaves the work\'s audio alone', array( $GLOBALS['sp_deleted'], Songpress_Sessions::starter_track( $lid ) ), array( array(), null ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_del', array( 'track' => $na['id'] ) );
-check( 'a shared file stays until its last region goes, with the track', array( $d1, $GLOBALS['sp_deleted'], Songpress_Sessions::track( $na['id'] ) ), array( array(), array( 43 ), null ) );
+check( 'deleting a track puts its regions in the pool, files kept', array( $d1, $GLOBALS['sp_deleted'], Songpress_Sessions::track( $na['id'] ), (int) Songpress_Sessions::take( $t3 )->binned ), array( array(), array(), null, 1 ) );
+Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_purge', array( 'take' => $t3 ) );
+check( 'a shared file stays until its last region is deleted for good', $GLOBALS['sp_deleted'], array( 43 ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'tempo', 'value' => '500' ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'meter', 'value' => '6/8' ) );
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'musical_key', 'value' => 'G maj' ) );

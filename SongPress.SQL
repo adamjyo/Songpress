@@ -504,6 +504,7 @@ CREATE TABLE {prefix}songpress_session_takes (
   muted tinyint(1) unsigned NOT NULL DEFAULT 0,
   is_mix tinyint(1) unsigned NOT NULL DEFAULT 0,
   track_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  binned tinyint(1) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY session_id (session_id),
