@@ -66,6 +66,7 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_agreements (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, serial TEXT, kind TEXT, title TEXT, body TEXT, print_token TEXT UNIQUE, source_key TEXT UNIQUE, user_id INT, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_signers (id INTEGER PRIMARY KEY AUTOINCREMENT, agreement_id INT, name TEXT, role TEXT, share TEXT, token TEXT UNIQUE, signed_as TEXT, signed_at TEXT, ip TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_activity (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, kind TEXT, song_id INT DEFAULT 0, serial TEXT, title TEXT, detail TEXT, source_key TEXT DEFAULT \'\', created_at TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_lyric_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, family_id INT, field TEXT, body TEXT, user_id INT DEFAULT 0, saved_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_sessions (id INTEGER PRIMARY KEY AUTOINCREMENT, session_date TEXT, session_time TEXT, title TEXT, song_id INT DEFAULT 0, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, owner_user_id INT DEFAULT 0, source_key TEXT DEFAULT \'\', share_token TEXT DEFAULT \'\', lyrics_rev INT DEFAULT 0, lyrics_who TEXT DEFAULT \'\', tempo INT DEFAULT 120, meter TEXT DEFAULT \'4/4\', musical_key TEXT DEFAULT \'\', drums TEXT DEFAULT \'\', created_at TEXT, updated_at TEXT, archived_at TEXT DEFAULT NULL)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_here (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT, name TEXT DEFAULT \'\', doing TEXT DEFAULT \'\', seen INT DEFAULT 0, UNIQUE(session_id,user_id))' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_session_takes (id INTEGER PRIMARY KEY AUTOINCREMENT, session_id INT, user_id INT DEFAULT 0, author TEXT DEFAULT \'\', name TEXT DEFAULT \'\', attachment_id INT DEFAULT 0, url TEXT DEFAULT \'\', duration_ms INT DEFAULT 0, lag_ms INT DEFAULT 0, bpm INT DEFAULT 0, rate INT DEFAULT 0, offset_ms INT DEFAULT 0, trim_in_ms INT DEFAULT 0, trim_out_ms INT DEFAULT 0, gain INT DEFAULT 100, muted INT DEFAULT 0, is_mix INT DEFAULT 0, track_id INT DEFAULT 0, created_at TEXT)' );
@@ -750,6 +751,13 @@ require_once __DIR__ . '/../includes/class-phoneedit.php';
 $pe_o = array( 'lyrics' => md5( 'a' ), 'chords_lyrics' => md5( '' ), 'chordpro' => md5( '' ), 'notes' => md5( 'n' ) );
 check( 'phone edit saves only what you changed', Songpress_PhoneEdit::plan( $pe_o, array( 'lyrics' => 'b', 'chords_lyrics' => '', 'chordpro' => '', 'notes' => 'n' ), array( 'lyrics' => 'a', 'chords_lyrics' => '', 'chordpro' => '', 'notes' => 'n2' ) ), array( array( 'lyrics' => 'b' ), array() ) );
 check( 'phone edit sees a clash when both changed a field', Songpress_PhoneEdit::plan( $pe_o, array( 'lyrics' => 'b', 'notes' => 'n' ), array( 'lyrics' => 'c', 'notes' => 'n' ) ), array( array( 'lyrics' => 'b' ), array( 'lyrics' ) ) );
+require_once __DIR__ . '/../includes/class-lyricversions.php';
+$lv_id = (int) $wpdb->get_var( 'SELECT id FROM wp_songpress_songs ORDER BY id LIMIT 1' );
+$wpdb->update( 'wp_songpress_songs', array( 'lyrics' => 'first words' ), array( 'id' => $lv_id ) );
+Songpress_Songs::update( $lv_id, array( 'lyrics' => 'second words' ) );
+Songpress_Songs::update( $lv_id, array( 'lyrics' => 'second words, fixed' ) );
+check( 'lyric versions: the words before, then one copy per sitting', array_map( function ( $v ) { return $v['body']; }, Songpress_LyricVersions::of( $lv_id ) ), array( 'second words, fixed', 'first words' ) );
+check( 'lyric versions: a different person, or later, makes a new copy', array( Songpress_LyricVersions::merges( (object) array( 'user_id' => 2, 'saved_at' => gmdate( 'Y-m-d H:i:s' ) ), 1, time() ), Songpress_LyricVersions::merges( (object) array( 'user_id' => 1, 'saved_at' => gmdate( 'Y-m-d H:i:s', time() - 3600 ) ), 1, time() ), Songpress_LyricVersions::merges( (object) array( 'user_id' => 1, 'saved_at' => gmdate( 'Y-m-d H:i:s', time() - 60 ) ), 1, time() ) ), array( false, false, true ) );
 
 // Notes: serial links, key/tempo/authors
 check( 'serials in a note', Songpress_Journal::serials_in( 'worked on ^0378-00 and #0258-01, ^0378 again, #12' ), array( '0378', '0258-01' ) );

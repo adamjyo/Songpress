@@ -2108,3 +2108,29 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .songpress-pedit-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; justify-content: flex-end; gap: 10px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: #15120f; border-top: 1px solid rgba(255,255,255,.1); z-index: 50; }
 .songpress-pedit-bar .songpress-btn { background: var(--sp-accent, #e9a847); color: #111; border: 0; border-radius: 999px; padding: 10px 26px; font-weight: 600; }
 .songpress-pedit-bar .songpress-btn2 { border-radius: 999px; padding: 10px 20px; color: inherit; text-decoration: none; border: 1px solid rgba(255,255,255,.25); }
+
+/* Writing tools: syllables and rhymes under lyrics boxes */
+.sp-wt { display: flex; align-items: center; gap: 10px; margin: 4px 0 2px; font-size: .82rem; opacity: .85; }
+.sp-wt-info { flex: 1; }
+.sp-wt-btn { font: inherit; padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(127,127,127,.4); background: transparent; color: inherit; cursor: pointer; }
+.sp-wt-btn:disabled { opacity: .4; cursor: default; }
+.sp-wt-out:empty { display: none; }
+.sp-wt-out { font-size: .85rem; margin: 4px 0 10px; }
+.sp-wt-row { margin: 4px 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.sp-wt-word { font: inherit; padding: 2px 9px; border-radius: 999px; border: 1px solid rgba(233,168,71,.5); background: rgba(233,168,71,.08); color: inherit; cursor: pointer; }
+.sp-wt-word.copied { background: rgba(233,168,71,.35); }
+
+/* Earlier versions of the words */
+.sp-lv { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 100000; display: flex; align-items: center; justify-content: center; padding: 20px; }
+.sp-lv-card { background: #1d1a17; color: #eee; border-radius: 14px; width: min(1000px, 100%); max-height: 90vh; display: flex; flex-direction: column; padding: 16px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.sp-lv-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sp-lv-head h3 { margin: 0; }
+.sp-lv-body { display: grid; grid-template-columns: 240px 1fr; gap: 14px; min-height: 0; flex: 1; }
+.sp-lv-list, .sp-lv-view { overflow: auto; max-height: 70vh; }
+.sp-lv-item { display: grid; width: 100%; text-align: left; gap: 2px; padding: 8px 10px; margin: 0 0 6px; border-radius: 8px; border: 1px solid rgba(255,255,255,.1); background: transparent; color: inherit; cursor: pointer; font: inherit; }
+.sp-lv-item.on { border-color: #e9a847; background: rgba(233,168,71,.1); }
+.sp-lv-item small { opacity: .65; }
+.sp-lv-diff { white-space: pre-wrap; font: 13px/1.5 ui-monospace, Menlo, monospace; margin: 10px 0 0; }
+.sp-lv-diff .del { background: rgba(220,70,70,.22); display: block; }
+.sp-lv-diff .add { background: rgba(70,180,90,.22); display: block; }
+@media (max-width: 700px) { .sp-lv-body { grid-template-columns: 1fr; } }

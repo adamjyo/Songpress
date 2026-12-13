@@ -233,7 +233,7 @@ class Songpress_Editor {
 		$o = $before . ( $root ? $people . $pub . $rel : $rel . $pub . $people );
 
 		/* Lyrics and chords */
-		$o .= '<section class="spe-panel simple" data-panel="chart"><h3>' . esc_html__( 'Notation', 'songpress' ) . '</h3>';
+		$o .= '<section class="spe-panel simple" data-panel="chart"><h3>' . esc_html__( 'Notation', 'songpress' ) . ' ' . Songpress_LyricVersions::button( $song ? (int) $song->id : 0 ) . '</h3>' . '<script src="' . esc_url( SONGPRESS_URL . 'assets/writing-tools.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$lv  = $song ? Songpress_Songs::lyric_levels( $song ) : array();
 		$hint = function ( $level ) use ( $lv ) {
 			if ( empty( $lv[ $level ] ) || 'own' === $lv[ $level ][1] || '' === $lv[ $level ][1] ) {

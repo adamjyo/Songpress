@@ -19,7 +19,7 @@
 defined( 'ABSPATH' ) || exit;
 
 define( 'SONGPRESS_VERSION', '0.72.259' );
-define( 'SONGPRESS_DB_VERSION', '34' );
+define( 'SONGPRESS_DB_VERSION', '35' );
 define( 'SONGPRESS_FILE', __FILE__ );
 define( 'SONGPRESS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SONGPRESS_URL', plugin_dir_url( __FILE__ ) );
@@ -28,6 +28,7 @@ define( 'SONGPRESS_COFFEE_URL', 'https://www.buymeacoffee.com/adamjyoo' );
 require_once SONGPRESS_DIR . 'includes/class-serial.php';
 require_once SONGPRESS_DIR . 'includes/class-install.php';
 require_once SONGPRESS_DIR . 'includes/class-history.php';
+require_once SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require_once SONGPRESS_DIR . 'includes/class-audit.php';
 require_once SONGPRESS_DIR . 'includes/class-names.php';
 require_once SONGPRESS_DIR . 'includes/class-backup.php';
@@ -100,6 +101,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Profiles::init_mine();
 		Songpress_Sessions::init();
 		Songpress_PhoneEdit::init();
+		Songpress_LyricVersions::init();
 		Songpress_ChordTool::init();
 		Songpress_Export::init();
 		Songpress_Transcriber::init();

@@ -1808,6 +1808,7 @@ class Songpress_Sessions {
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/sessions.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-recorder.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-daw.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
+		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/writing-tools.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		return $o;
 	}
 }

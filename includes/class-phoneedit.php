@@ -90,7 +90,7 @@ class Songpress_PhoneEdit {
 				. '<input type="hidden" name="base_' . esc_attr( $f ) . '" value="' . esc_attr( md5( $vals[ $f ] ) ) . '">'
 				. '<textarea name="' . esc_attr( $f ) . '" rows="' . ( 'notes' === $f ? 6 : 14 ) . '" spellcheck="' . ( 'chordpro' === $f || 'chords_lyrics' === $f ? 'false' : 'true' ) . '" autocapitalize="sentences">' . esc_textarea( $show ) . '</textarea></details>';
 		}
-		$o .= '<div class="songpress-pedit-bar"><a class="songpress-btn2" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'songpress' ) . '</a> <button class="songpress-btn" type="submit">' . esc_html__( 'Save', 'songpress' ) . '</button></div></form></div>';
+		$o .= '<div class="songpress-pedit-bar"><a class="songpress-btn2" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'songpress' ) . '</a> <button class="songpress-btn" type="submit">' . esc_html__( 'Save', 'songpress' ) . '</button></div></form></div>' . '<script src="' . esc_url( SONGPRESS_URL . 'assets/writing-tools.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		return $o;
 	}
 

@@ -609,3 +609,14 @@ CREATE TABLE {prefix}songpress_pitch_kits (
   updated_at datetime NOT NULL,
   PRIMARY KEY  (song_id)
 ) {charset};
+
+CREATE TABLE {prefix}songpress_lyric_versions (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  family_id bigint(20) unsigned NOT NULL,
+  field varchar(16) NOT NULL DEFAULT 'lyrics',
+  body longtext NULL,
+  user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  saved_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY family_field (family_id,field)
+) {charset};
