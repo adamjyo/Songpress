@@ -362,7 +362,7 @@
     var nodes = [];
     regions.forEach(function (r) {
       var t = trackOf(r.track);
-      if (!t || !r._b || (r.mix && dest)) return;
+      if (!t || !r._b || (r.mix && dest) || r.mute) return; // a muted region is a take kept but not used
       var pl = place(r, from);
       if (!pl) return;
       var dur = Math.min(pl.dur, until - from - pl.wait);
@@ -1071,7 +1071,7 @@
   }
 
   function region(g, t) {
-    var len = trackLen(g), d = el('div', 'spd-reg' + (g.id === sel ? ' sel' : '') + (g.mix ? ' mix' : ''));
+    var len = trackLen(g), d = el('div', 'spd-reg' + (g.id === sel ? ' sel' : '') + (g.mix ? ' mix' : '') + (g.mute ? ' off' : ''));
     d.style.left = ((g.off || 0) / 1000 * pps()) + 'px';
     d.style.width = Math.max(4, len * pps()) + 'px';
     d.setAttribute('data-id', g.id);
@@ -1327,6 +1327,7 @@
       if (!dd.moved) return;
       var data = { off: g.off, tin: g.tin, tout: g.tout };
       if (g.track !== dd.track) data.track = g.track;
+      remember({ k: 'set', list: [{ id: g.id, prev: { off: dd.off, tin: dd.tin, tout: dd.tout, track: dd.track } }] });
       setRegion(g, data).then(paintAll);
     };
     d.addEventListener('pointerup', end);
@@ -1348,14 +1349,64 @@
     var p = pos();
     if (!g || !regionAt(p) || regionAt(p, g.track) !== g) g = regionAt(p, armedIds()[0]) || regionAt(p);
     if (!g) { say(I.nosplit, true); return; }
+    var prevTout = g.tout || 0;
     act({ op: 'take_split', take: g.id, at: Math.round(p * 1000) }).then(function (j) {
       if (!j.ok) { say(j.error || '', true); return; }
+      remember({ k: 'split', id: g.id, extra: j.takes[1].id, prev: { tout: prevTout } });
       var b = g._b;
       regions = regions.filter(function (r) { return r.id !== g.id; }).concat(j.takes.map(function (x) { x._b = b; return x; }));
       sel = j.takes[1].id;
       paintAll();
     }).catch(function () { say(I.upfail, true); });
   }
+  /* ---------- undo (moves, trims, splits, and which take is used) and picking the best take ---------- */
+
+  var undos = [], undoBtn = $('spd-undo'), useBtn = $('spd-use');
+  function paintUndo() { if (undoBtn) undoBtn.disabled = !undos.length; }
+  function remember(u) { undos.push(u); if (undos.length > 60) undos.shift(); paintUndo(); }
+  function regionById(id) { for (var i = 0; i < regions.length; i++) if (regions[i].id === id) return regions[i]; return null; }
+  function undo() {
+    var u = undos.pop();
+    paintUndo();
+    if (!u) { say(I.noundo || '', true); return; }
+    if (u.k === 'split') { // the second piece goes (it shares the file, which stays) and the first gets its end back
+      var a = regionById(u.id), b = regionById(u.extra);
+      var gone = b ? act({ op: 'take_del', take: b.id }).then(function (j) { if (j.ok) regions = regions.filter(function (r) { return r.id !== u.extra; }); }) : Promise.resolve();
+      gone.then(function () { if (a) { a.tout = u.prev.tout; return setRegion(a, { tout: u.prev.tout }); } }).then(paintAll).catch(function () { say(I.upfail, true); });
+      return;
+    }
+    Promise.all(u.list.map(function (x) {
+      var g = regionById(x.id);
+      if (!g) return null;
+      var data = {};
+      Object.keys(x.prev).forEach(function (k) { g[k] = x.prev[k]; data[k] = k === 'mute' ? (x.prev[k] ? 1 : 0) : x.prev[k]; });
+      return setRegion(g, data);
+    })).then(paintAll);
+    paintAll();
+  }
+  /* Use the selected take here: it plays, and every other take on its track that overlaps it is muted (kept, not deleted).
+     Record a part several times, split at the phrases, and pick the best piece of each. */
+  function useSel() {
+    var g = regionById(sel);
+    if (!g) { say(I.nopick || '', true); return; }
+    var a = (g.off || 0), b = a + trackLen(g) * 1000, list = [];
+    regions.forEach(function (r) {
+      if (r.track !== g.track || r.mix) return;
+      var ra = (r.off || 0), rb = ra + trackLen(r) * 1000, want = r === g ? false : (ra < b && rb > a ? true : null);
+      if (want === null || !!r.mute === want) return;
+      list.push({ id: r.id, prev: { mute: !!r.mute } });
+      r.mute = want;
+      setRegion(r, { mute: want ? 1 : 0 });
+    });
+    if (!list.length) { say(I.inuse || '', false); return; }
+    remember({ k: 'set', list: list });
+    paintAll();
+    say((I.picked || '').replace('%s', g.name));
+  }
+  if (undoBtn) undoBtn.addEventListener('click', undo);
+  if (useBtn) useBtn.addEventListener('click', useSel);
+  paintUndo();
+
   function deleteSel() {
     var g = null;
     regions.forEach(function (r) { if (r.id === sel) g = r; });
@@ -1524,7 +1575,7 @@
         say((I.stemsing || 'Making stems') + ' ' + n + '/' + list.length);
         var oc = new OAC(2, frames, rate);
         regions.forEach(function (r) {
-          if (r.track !== t.id || r.mix || !r._b) return;
+          if (r.track !== t.id || r.mix || !r._b || r.mute) return;
           var pl = place(r, 0);
           if (!pl || pl.dur <= 0.005) return;
           var s = oc.createBufferSource(), g = oc.createGain();
@@ -1688,6 +1739,7 @@
   [tempoIn, meterSel].forEach(function (f) { if (f) f.addEventListener('change', function () { paintAll(); paintPad(); }); });
   document.addEventListener('keydown', function (e) {
     var tg = e.target || {};
+    if ((e.metaKey || e.ctrlKey) && (e.key === 'z' || e.key === 'Z') && !e.shiftKey && !/^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && !tg.isContentEditable) { e.preventDefault(); undo(); return; }
     if (e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && !(tg.type === 'range' || tg.type === 'checkbox') || tg.isContentEditable) return;
     var k = e.key;
     if (k === ' ') { e.preventDefault(); playBtn.click(); }
@@ -1697,6 +1749,7 @@
     else if (k === 'c' || k === 'C') { e.preventDefault(); clickBtn.click(); }
     else if ((k === 't' || k === 'T') && tapBtn) { e.preventDefault(); tapStart(); }
     else if ((k === 'd' || k === 'D') && dBtn) { e.preventDefault(); dBtn.click(); }
+    else if ((k === 'u' || k === 'U') && sel) { e.preventDefault(); useSel(); }
     else if (k === 'Home' || k === 'Enter') { e.preventDefault(); homeBtn.click(); }
     else if ((k === 'Delete' || k === 'Backspace') && sel) { e.preventDefault(); deleteSel(); }
     else if (k === '+' || k === '=') { view.ppb = Math.min(160, view.ppb * 1.25); keep(); paintAll(); paintTransport(); }

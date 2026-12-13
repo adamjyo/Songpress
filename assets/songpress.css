@@ -2155,3 +2155,7 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .spl-signer { display: flex; gap: 10px; align-items: center; }
 .spl-signer b { flex: 1; font-weight: 500; }
 .spl-signed { color: #6cc070; font-size: .85rem; }
+
+/* Sessions: a muted take (kept, not used) */
+.spd-reg.off { opacity: .35; filter: grayscale(.8); }
+.spd-reg.off::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.25) 6px 8px); pointer-events: none; }
