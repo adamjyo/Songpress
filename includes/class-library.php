@@ -83,6 +83,12 @@ class Songpress_Library {
 		return $map;
 	}
 
+	/** True when a file's name appears in the content of a page or post. */
+	public static function named_in_pages( $file ) {
+		$n = self::norm( wp_basename( (string) $file ) );
+		return '' !== $n && isset( self::site_names()[ $n ] );
+	}
+
 	/** Why a file is locked ('' when nothing uses it). */
 	public static function used_reason( $id, $file ) {
 		$ids = self::used_ids();
