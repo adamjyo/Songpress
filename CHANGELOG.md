@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.265
+
+* Sessions: right-click menus (or press and hold on a phone or tablet). On a region: cut, copy, paste here, duplicate, split here, delete, fade in or out (1 beat or 1 bar), remove fades, loop 4×, stop looping, use this take, mute, rename, loop playback over it and move the playhead there. On an empty lane: paste, add a marker, move the playhead. On a track header: rename, icon, arm, mute, solo, paste, take folder and delete track. On the timeline or a marker: rename, color, set its start or end to the playhead, loop or play the section, delete it, add a marker, turn the loop into a marker and delete all markers.
+* Sessions: Logic-style region edges. Drag the top half of a region's right edge to loop it (notches show each repeat). Drag the bottom half of either edge to trim the front or the back. Drag the small handles inside the top corners to fade in and out. Fades and loops play back, bounce and export in stems.
+* Sessions: take folders. A track with more than one take shows a ▸ N button in its header that opens its takes in lanes under the track. With Swipe on, drag across part of a take to use that part in the comp (Quick Swipe Comping); click a take to use all of it. The track plays the comp, joined with short crossfades, and the chosen parts are highlighted in the take lanes. The track menu flattens the comp (keeps the comp, sends the unused takes to the Pool) or unpacks the takes to their own tracks.
+
 ## 0.72.264
 
 * Sessions: markers are sections now. Each one runs from its start to its end, shown as a bar under the bar numbers and a faint band down the lanes. Drag either edge to resize it, drag the middle to move it (it snaps; Alt drags freely), click it to jump to its start, Shift-click it to loop it, and double-click it to rename or remove it. A new marker runs 8 bars, or up to the next marker. Older markers run up to the next marker until you resize them.

@@ -20,7 +20,7 @@
   var box = $('spr');
   if (!box) return;
   var measureLag = X.measureLag, join = X.join, fitRate = X.fitRate, toInt16 = X.toInt16, clock = X.clock, looksWireless = X.looksWireless;
-  var startIndex = X.startIndex, trackLen = X.trackLen, place = X.place, peaks = X.peaks, padSec = X.padSec;
+  var startIndex = X.startIndex, trackLen = X.trackLen, place = X.place, peaks = X.peaks, padSec = X.padSec, segLen = X.segLen, fades = X.fades, fadeAt = X.fadeAt, fadeSteps = X.fadeSteps;
 
   var inSel = $('spr-in'), lvl = $('spr-lvl'), clip = $('spr-clip');
   var lagOut = $('spr-lag'), lagBtn = $('spr-measure'), cal = $('spr-cal'), calGo = $('spr-calgo'), calRead = $('spr-calread'), lagIn = $('spr-lagms'), onBtn = $('spr-on');
@@ -202,6 +202,9 @@
     f.addEventListener('pointerup', up);
     f.addEventListener('pointercancel', up);
     f.addEventListener('dblclick', function (e) { e.stopPropagation(); editMark(m); });
+    f.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); d0 = null; rulerMenu(m, (e.clientX - f.parentNode.getBoundingClientRect().left) / pps(), e.clientX, e.clientY); });
+    holdMenu(f, function (x, y) { d0 = null; rulerMenu(m, m.t / 1000, x, y); });
+    if (m.c) f.style.setProperty('--mk', m.c);
     return f;
   }
 
@@ -612,15 +615,26 @@
       if (!pl) return;
       var dur = Math.min(pl.dur, until - from - pl.wait);
       if (dur <= 0.005) return;
-      var s = ctx.createBufferSource(), g = ctx.createGain();
-      s.buffer = r._b.buf;
-      g.gain.value = (r.gain == null ? 100 : r.gain) / 100;
-      s.connect(g);
-      g.connect(dest ? dest(t) : strip(t).g);
-      s.start(when + pl.wait, Math.min(pl.from, r._b.buf.duration), dur);
-      nodes.push(s);
+      nodes.push(voice(ctx, r, pl, when, dur, dest ? dest(t) : strip(t).g));
     });
     return nodes;
+  }
+
+  /* One region sounding into `out`: its level, its fades, and its loop when it has one. `pl` is from place(). */
+  function voice(ctx, r, pl, when, dur, out) {
+    var s = ctx.createBufferSource(), g = ctx.createGain(), base = (r.gain == null ? 100 : r.gain) / 100, at = when + pl.wait;
+    s.buffer = r._b.buf;
+    if (pl.loop) { s.loop = true; s.loopStart = Math.min(pl.loop.a, r._b.buf.duration); s.loopEnd = Math.min(pl.loop.b, r._b.buf.duration); }
+    g.gain.value = base;
+    var steps = fadeSteps(r, trackLen(r) - pl.dur);
+    steps.forEach(function (st) {
+      var v = Math.max(0.0001, st[1] * base);
+      if (st[2] === 'set') g.gain.setValueAtTime(v, at + st[0]); else g.gain.linearRampToValueAtTime(st[1] === 0 ? 0 : v, at + st[0]);
+    });
+    s.connect(g);
+    g.connect(out);
+    s.start(at, Math.min(pl.from, r._b.buf.duration), dur);
+    return s;
   }
 
   /* Where the playhead is now, on the timeline. */
@@ -996,12 +1010,16 @@
       e.appendChild(a2);
       rowsEl.appendChild(e);
     }
-    tracks.forEach(function (t) { rowsEl.appendChild(row(t, W)); });
+    tracks.forEach(function (t) {
+      rowsEl.appendChild(row(t, W));
+      if (view.open && view.open[t.id] && rawTakes(t).length > 1) rowsEl.appendChild(takeLanes(t, W));
+    });
     lives.forEach(function (l) { var ln = rowsEl.querySelector('.spd-row[data-track="' + l.id + '"] .spd-lane'); if (ln) ln.appendChild(l.el); });
     inner.appendChild(rowsEl);
     marks.forEach(function (mk, k) { // each section, shaded faintly down the lanes
       var z = el('i', 'spd-mkz' + (k % 2 ? ' odd' : ''));
       z.setAttribute('data-k', k);
+      if (mk.c) z.style.setProperty('--mk', mk.c);
       z.style.left = (HW + mk.t / 1000 * pps()) + 'px';
       z.style.width = Math.max(1, (markEnd(mk) - mk.t) / 1000 * pps()) + 'px';
       inner.appendChild(z);
@@ -1206,6 +1224,7 @@
     r.style.setProperty('--c', t.color || '#7eb6ff');
     r.setAttribute('data-track', t.id);
     var big = HW > 200, h = el('div', 'spd-hd' + (big ? ' big' : ''));
+    h.addEventListener('contextmenu', function (e) { if (/^(INPUT|SELECT)$/.test(e.target.tagName)) return; e.preventDefault(); trackMenu(t, h, e.clientX, e.clientY); });
     var nm = el('input', 'spd-name');
     nm.value = t.name;
     nm.setAttribute('aria-label', I.trackname);
@@ -1228,10 +1247,12 @@
     var sb = btn('spd-ms s' + (solo[t.id] ? ' on' : ''), 'S', I.solo);
     sb.addEventListener('click', function () { if (solo[t.id]) delete solo[t.id]; else solo[t.id] = 1; levels(); paintAll(); });
     [rb, mb, sb].forEach(function (x) { top.appendChild(x); });
-    var nTk = regions.filter(function (r) { return r.track === t.id && !r.mix; }).length;
-    if (nTk > 1) { // the take folder: every take on the track, pick which plays
-      var tf = btn('spd-ms spd-tf', String(nTk), (I.folder || '%s').replace('%s', t.name));
-      tf.addEventListener('click', function () { if (picker) closePicker(); else openFolder(t, tf); });
+    var nTk = rawTakes(t).length;
+    if (nTk > 1) { // the take folder: open it to see every take in its own lane and swipe the best bits into the comp
+      var open = !!(view.open && view.open[t.id]);
+      var tf = btn('spd-ms spd-tf' + (open ? ' on' : ''), (open ? '\u25be ' : '\u25b8 ') + nTk, (I.folder || '%s').replace('%s', t.name));
+      tf.setAttribute('aria-expanded', open ? 'true' : 'false');
+      tf.addEventListener('click', function () { toggleFolder(t); });
       top.appendChild(tf);
     }
     h.appendChild(top);
@@ -1273,7 +1294,10 @@
       setHead(snap((e.clientX - lane.getBoundingClientRect().left) / pps(), e.altKey));
       Array.prototype.forEach.call(inner.querySelectorAll('.spd-reg.sel'), function (z) { z.classList.remove('sel'); });
     });
-    regions.filter(function (g) { return g.track === t.id; }).forEach(function (g) { lane.appendChild(region(g, t)); });
+    lane.addEventListener('contextmenu', function (e) { if (e.target !== lane) return; e.preventDefault(); laneMenu(t, lane, e.clientX, e.clientY); });
+    holdMenu(lane, function (x, y, e) { if (e.target === lane) laneMenu(t, lane, x, y); });
+    var comped = isComped(t);
+    regions.filter(function (g) { return g.track === t.id && (!comped || g.comp || g.mix); }).forEach(function (g) { lane.appendChild(region(g, t)); });
     r.appendChild(lane);
     return r;
   }
@@ -1348,8 +1372,34 @@
     d.appendChild(lb);
     var cv = el('canvas');
     d.appendChild(cv);
-    var drawIt = function () { wave(cv, g, Math.max(4, len * pps()), rowH - 26, t.color); };
+    var drawIt = function () { wave(cv, g, Math.max(4, trackLen(g) * pps()), rowH - 26, t.color); };
     drawIt();
+    if (!g.mix && len * pps() > 40) { // fade handles, just inside the top corners: drag in to fade
+      ['fin', 'fout'].forEach(function (k) {
+        var hnd = el('i', 'spd-fh ' + k);
+        hnd.title = k === 'fin' ? I.fadein : I.fadeout;
+        var put = function () { var px = (g[k] || 0) / 1000 * pps(); hnd.style[k === 'fin' ? 'left' : 'right'] = (12 + px) + 'px'; };
+        put();
+        hnd.addEventListener('pointerdown', function (e) {
+          if (recording || e.button > 0) return;
+          e.stopPropagation(); e.preventDefault();
+          hnd.setPointerCapture(e.pointerId);
+          var x0 = e.clientX, v0 = g[k] || 0, moved = false;
+          var mv = function (ev) {
+            var dx = (ev.clientX - x0) * (k === 'fin' ? 1 : -1), other = k === 'fin' ? (g.fout || 0) : (g.fin || 0);
+            moved = true;
+            g[k] = Math.round(Math.max(0, Math.min(trackLen(g) * 1000 - other, v0 + dx / pps() * 1000)));
+            put(); drawIt();
+          };
+          var up = function () {
+            hnd.removeEventListener('pointermove', mv); hnd.removeEventListener('pointerup', up); hnd.removeEventListener('pointercancel', up);
+            if (moved) { var dd = {}; dd[k] = g[k]; setRegion(g, dd); }
+          };
+          hnd.addEventListener('pointermove', mv); hnd.addEventListener('pointerup', up); hnd.addEventListener('pointercancel', up);
+        });
+        d.appendChild(hnd);
+      });
+    }
     if (!g._b) fetchBuf(g).then(function (x) { g._b = x; if (learnLen(g)) paintAll(); else drawIt(); }, function () {});
     bindRegion(d, g);
     return d;
@@ -1363,12 +1413,34 @@
     if (!x2 || !g._b) return;
     x2.scale(dpr, dpr);
     var pk = g._b.peaks, from = (padSec(g.rate) + (g.tin || 0) / 1000) / 0.01, per = 1 / pps() / 0.01, gain = (g.gain == null ? 100 : g.gain) / 100;
+    var seg = segLen(g) / 0.01, looped = trackLen(g) > segLen(g) + 0.0005;
     x2.fillStyle = color || '#cfd2d6';
     for (var x = 0; x < w; x++) {
-      var a = Math.floor(from + x * per), b = Math.max(a + 1, Math.floor(from + (x + 1) * per)), m = 0;
+      var r0 = x * per, r1 = (x + 1) * per;
+      if (looped) { r0 = r0 % seg; r1 = r0 + per; }
+      var a = Math.floor(from + r0), b = Math.max(a + 1, Math.floor(from + r1)), m = 0;
       for (var i = a; i < b && i < pk.length; i++) if (pk[i] > m) m = pk[i];
-      var y = Math.max(1, Math.min(1, m * gain) * (h - 2));
+      var y = Math.max(1, Math.min(1, m * gain * fadeAt(g, x / pps())) * (h - 2));
       x2.fillRect(x, (h - y) / 2, 1, y);
+    }
+    if (looped) { // where the piece starts again: a notch at the top and bottom, like a looped region in a DAW
+      x2.fillStyle = 'rgba(0,0,0,.55)';
+      for (var k = 1; k * segLen(g) < trackLen(g); k++) { var lx = Math.round(k * segLen(g) * pps()); x2.fillRect(lx, 0, 1, h); }
+    }
+    var f = fades(g);
+    if (f.fin > 0 || f.fout > 0) { // the fades: a line over the wave, the area above it dimmed
+      x2.beginPath();
+      x2.moveTo(0, 0);
+      for (var fx = 0; fx <= w; fx += 2) x2.lineTo(fx, (1 - fadeAt(g, fx / pps())) * h);
+      x2.lineTo(w, 0);
+      x2.closePath();
+      x2.fillStyle = 'rgba(10,11,13,.45)';
+      x2.fill();
+      x2.beginPath();
+      for (var fy = 0; fy <= w; fy += 2) { var yy = (1 - fadeAt(g, fy / pps())) * h; if (fy) x2.lineTo(fy, yy); else x2.moveTo(fy, yy); }
+      x2.strokeStyle = 'rgba(255,255,255,.7)';
+      x2.lineWidth = 1;
+      x2.stroke();
     }
   }
 
@@ -1549,6 +1621,8 @@
   /* Click the ruler to move the playhead; drag along it to set the loop. */
   function bindRuler(ru) {
     var d0 = null;
+    ru.addEventListener('contextmenu', function (e) { e.preventDefault(); d0 = null; rulerMenu(null, (e.clientX - ru.getBoundingClientRect().left) / pps(), e.clientX, e.clientY); });
+    holdMenu(ru, function (x, y) { d0 = null; rulerMenu(null, (x - ru.getBoundingClientRect().left) / pps(), x, y); });
     ru.addEventListener('pointerdown', function (e) {
       if (recording) return;
       var x = e.clientX - ru.getBoundingClientRect().left;
@@ -1576,29 +1650,46 @@
     ru.addEventListener('pointercancel', end);
   }
 
-  /* Drag a region to move it (to another track too), its ends to trim it. Snaps to the grid; Alt drags freely. */
+  /* Which part of a region the pointer is on, the way Logic does it: the bottom half of either edge trims, the top
+     half of the right edge loops, anywhere else moves. */
+  function edgeMode(d, e) {
+    var r = d.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, edge = Math.min(10, r.width / 4), low = y > r.height / 2;
+    if (x > r.width - edge) return low ? 'out' : 'loop';
+    if (x < edge && low) return 'in';
+    return 'move';
+  }
+  /* Fades never run past the region: after a trim or a loop they shrink to fit. */
+  function clampFades(g) {
+    var L = trackLen(g) * 1000;
+    if ((g.fin || 0) + (g.fout || 0) > L) { var k = L / ((g.fin || 0) + (g.fout || 0)); g.fin = Math.floor((g.fin || 0) * k); g.fout = Math.floor((g.fout || 0) * k); }
+  }
+
+  /* Drag a region to move it (to another track too), its ends to trim it, the top of its right end to loop it.
+     Snaps to the grid; Alt drags freely. Right-click (or press and hold on a phone) for the region menu. */
   function bindRegion(d, g) {
+    d.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); regionMenu(g, d, e.clientX, e.clientY); });
+    holdMenu(d, function (x, y) { if (drag && drag.g === g) drag = null; regionMenu(g, d, x, y); });
     d.addEventListener('pointerdown', function (e) {
       if (recording || e.button > 0) return;
       e.stopPropagation();
       sel = g.id;
       Array.prototype.forEach.call(inner.querySelectorAll('.spd-reg.sel'), function (z) { z.classList.remove('sel'); });
       d.classList.add('sel');
-      var r = d.getBoundingClientRect(), x = e.clientX - r.left, edge = Math.min(10, r.width / 4);
-      drag = { g: g, d: d, mode: x < edge ? 'in' : (x > r.width - edge ? 'out' : 'move'), x0: e.clientX, y0: e.clientY, off: g.off || 0, tin: g.tin || 0, tout: g.tout || 0, track: g.track, moved: false, grab: (x / pps()) };
+      var r = d.getBoundingClientRect(), mode = edgeMode(d, e);
+      drag = { g: g, d: d, mode: mode, x0: e.clientX, y0: e.clientY, off: g.off || 0, tin: g.tin || 0, tout: g.tout || 0, loop: trackLen(g) * 1000, track: g.track, moved: false, grab: ((e.clientX - r.left) / pps()) };
       d.setPointerCapture(e.pointerId);
       e.preventDefault();
     });
     d.addEventListener('pointermove', function (e) {
-      var r0 = d.getBoundingClientRect(), x0 = e.clientX - r0.left, edge = Math.min(10, r0.width / 4);
-      if (!drag || drag.g !== g) { d.style.cursor = x0 < edge || x0 > r0.width - edge ? 'ew-resize' : 'grab'; return; }
+      if (!drag || drag.g !== g) { var em = edgeMode(d, e); d.style.cursor = em === 'loop' ? 'alias' : (em === 'move' ? 'grab' : 'ew-resize'); d.classList.toggle('looping', em === 'loop'); return; }
       if (Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) > 3) drag.moved = true;
       if (!drag.moved) return;
       var dt = (e.clientX - drag.x0) / pps(), free = e.altKey, ms = function (s) { return Math.round(s * 1000); };
       if (drag.mode === 'move') {
         g.off = ms(snap(drag.off / 1000 + dt, free));
-        var rows = rowsEl.querySelectorAll('.spd-row'), rr = rowsEl.getBoundingClientRect(), i = Math.floor((e.clientY - rr.top) / rowH);
-        if (rows[i]) {
+        var rows = rowsEl.querySelectorAll('.spd-row'), i = -1;
+        for (var ri = 0; ri < rows.length; ri++) { var rb0 = rows[ri].getBoundingClientRect(); if (e.clientY >= rb0.top && e.clientY < rb0.bottom) i = ri; }
+        if (rows[i] && !g.comp) { // comp pieces stay on their take folder's track
           var tid = parseInt(rows[i].getAttribute('data-track'), 10);
           if (tid !== g.track) { g.track = tid; rows[i].querySelector('.spd-lane').appendChild(d); }
         }
@@ -1606,19 +1697,27 @@
         var start = snap((drag.off) / 1000 + dt, free), shift = ms(start) - drag.off;
         shift = Math.max(-drag.tin, Math.min(shift, g.ms - drag.tin - drag.tout - 100));
         g.tin = drag.tin + shift; g.off = drag.off + shift;
+      } else if (drag.mode === 'loop') { // the top half of the right edge: the piece repeats to fill the region
+        var endL = snap(drag.off / 1000 + drag.loop / 1000 + dt, free), segMs = Math.max(1, g.ms - g.tin - g.tout);
+        g.loop = Math.max(0, ms(endL - drag.off / 1000));
+        if (g.loop <= segMs + 20) g.loop = 0;
+        clampFades(g);
       } else {
         var endT = snap((drag.off) / 1000 + (g.ms - drag.tin - drag.tout) / 1000 + dt, free);
         g.tout = Math.max(0, Math.min(g.ms - drag.tin - 100, ms(drag.off / 1000 + (g.ms - drag.tin) / 1000 - endT)));
+        if (g.loop && g.loop <= g.ms - g.tin - g.tout) g.loop = 0;
+        clampFades(g);
       }
       d.style.left = (g.off / 1000 * pps()) + 'px';
       d.style.width = Math.max(4, trackLen(g) * pps()) + 'px';
+      if (drag.mode !== 'move') { var cv2 = d.querySelector('canvas'), tt = trackOf(g.track); if (cv2) wave(cv2, g, Math.max(4, trackLen(g) * pps()), rowH - 26, tt && tt.color); }
     });
     var end = function () {
       if (!drag || drag.g !== g) return;
       var dd = drag;
       drag = null;
       if (!dd.moved) return;
-      var data = { off: g.off, tin: g.tin, tout: g.tout };
+      var data = { off: g.off, tin: g.tin, tout: g.tout, loop: g.loop || 0, fin: g.fin || 0, fout: g.fout || 0 };
       if (g.track !== dd.track) data.track = g.track;
       setRegion(g, data).then(paintAll);
     };
@@ -1635,11 +1734,11 @@
     var ms = t * 1000;
     return regions.filter(function (r) { return (!onTrack || r.track === onTrack) && ms > (r.off || 0) && ms < (r.off || 0) + trackLen(r) * 1000; })[0] || null;
   }
-  function splitHere() {
-    var g = null;
-    regions.forEach(function (r) { if (r.id === sel) g = r; });
-    var p = pos();
-    if (!g || !regionAt(p) || regionAt(p, g.track) !== g) g = regionAt(p, armedIds()[0]) || regionAt(p);
+  function splitHere(g0, at) {
+    var g = g0 && g0.id ? g0 : null;
+    if (!g) regions.forEach(function (r) { if (r.id === sel) g = r; });
+    var p = at == null ? pos() : at;
+    if (!g0 && (!g || !regionAt(p) || regionAt(p, g.track) !== g)) g = regionAt(p, armedIds()[0]) || regionAt(p);
     if (!g) { say(I.nosplit, true); return; }
     act({ op: 'take_split', take: g.id, at: Math.round(p * 1000) }).then(function (j) {
       if (!j.ok) { say(j.error || '', true); return; }
@@ -1669,6 +1768,8 @@
      not deleted). Record a part several times, split at the phrases (S), and pick the best piece of each. */
   function useTake(g, quiet) {
     if (!g) { say(I.nopick || '', true); return; }
+    var tk = trackOf(g.track);
+    if (tk && isComped(tk)) { var src = g.comp ? regionById(g.comp) : g; if (src) compIn(src, src.off || 0, (src.off || 0) + trackLen(src) * 1000); return; }
     var n = 0;
     regions.forEach(function (r) {
       if (r.track !== g.track || r.mix) return;
@@ -1682,7 +1783,11 @@
   }
   function useSel() { useTake(regionById(sel)); }
   /* A new pass over the same spot goes on top: the takes it covers stay in the folder, muted. */
-  function newPass(g) { if (g && !g.mix && regions.some(function (r) { return r !== g && r.track === g.track && !r.mix && !r.mute && overlaps(r, g); })) useTake(g, true); }
+  function newPass(g) {
+    var tk = g && trackOf(g.track);
+    if (tk && !g.mix && isComped(tk)) { compIn(g, g.off || 0, (g.off || 0) + trackLen(g) * 1000); return; } // a new take over a comp goes into it whole
+    if (g && !g.mix && regions.some(function (r) { return r !== g && r.track === g.track && !r.mix && !r.mute && overlaps(r, g); })) useTake(g, true);
+  }
 
   function copySel(cut) {
     var g = regionById(sel);
@@ -1691,11 +1796,11 @@
     if (cut) toPool(g).then(function (ok) { if (ok) say(I.cutdone); }); // a cut region waits in the audio pool, so nothing is lost
     else say(I.copydone);
   }
-  function pasteHere() {
+  function pasteHere(at, onTrack) {
     var g = clip && (regionById(clip.id) || poolById(clip.id));
     if (!g) { say(I.nopaste || '', true); return; }
-    if (clip.cut) { putBack(g); clip = null; return; }
-    act({ op: 'take_copy', take: g.id, off: playOff(), track: whereTo(g) }).then(function (j) {
+    if (clip.cut) { putBack(g, at, onTrack); clip = null; return; }
+    act({ op: 'take_copy', take: g.id, off: at == null ? playOff() : at, track: onTrack || whereTo(g) }).then(function (j) {
       if (!j.ok) { say(j.error || '', true); return; }
       j.take._b = g._b; regions.push(j.take); jsonR = ''; sel = j.take.id;
       newPass(j.take); paintAll();
@@ -1718,10 +1823,10 @@
       return true;
     }).catch(function () { say(I.upfail, true); return false; });
   }
-  function putBack(g) {
-    var track = whereTo(g);
+  function putBack(g, at, onTrack) {
+    var track = onTrack || whereTo(g);
     if (!track) { say(I.notrack || '', true); return; }
-    act({ op: 'take_back', take: g.id, off: playOff(), track: track }).then(function (j) {
+    act({ op: 'take_back', take: g.id, off: at == null ? playOff() : at, track: track }).then(function (j) {
       if (!j.ok) { say(j.error || '', true); return; }
       pool = pool.filter(function (r) { return r.id !== g.id; });
       Object.assign(g, j.take); regions.push(g); jsonR = ''; sel = g.id;
@@ -1790,7 +1895,7 @@
     picker.appendChild(hd);
     picker.appendChild(el('p', 'spd-ip-note', I.foldertip));
     var body = el('div', 'spd-ip-body');
-    regions.filter(function (r) { return r.track === t.id && !r.mix; }).sort(function (a, b) { return (a.off || 0) - (b.off || 0) || b.id - a.id; }).forEach(function (r) {
+    regions.filter(function (r) { return r.track === t.id && !r.mix && !r.comp; }).sort(function (a, b) { return (a.off || 0) - (b.off || 0) || b.id - a.id; }).forEach(function (r) {
       var row = btn('spd-tk' + (r.mute ? '' : ' on') + (r.id === sel ? ' sel' : ''), null, r.name);
       var bars = (r.off || 0) / 1000 / (bar() || 1);
       row.appendChild(el('b', '', r.name));
@@ -1815,6 +1920,288 @@
     regions.forEach(function (r) { if (r.id === sel) g = r; });
     if (!g) return;
     toPool(g).then(function (ok) { if (ok) say((I.binned || '%s').replace('%s', g.name)); });
+  }
+
+  /* ---------- take folders, the Logic way: every take in its own lane, swipe the best bits into the comp ---------- */
+
+  /* A track's takes: what was recorded (or put there), not the comp's pieces of it. */
+  function rawTakes(t) { return regions.filter(function (r) { return r.track === t.id && !r.mix && !r.comp; }); }
+  function isComped(t) { return regions.some(function (r) { return r.track === t.id && r.comp; }); }
+  function toggleFolder(t) { view.open = view.open || {}; if (view.open[t.id]) delete view.open[t.id]; else view.open[t.id] = 1; keep(); paintAll(); }
+  function takesIn(j) { if (j && j.takes) { takeIn(j.takes); paintAll(); } }
+  /* Put the stretch from a to b (ms) of take g into its track's comp. */
+  function compIn(g, a, b) {
+    return act({ op: 'comp', take: g.id, a: Math.round(a), b: Math.round(b) }).then(function (j) {
+      if (!j.ok) { say(j.error || '', true); return; }
+      takesIn(j);
+      say((I.compin || '%s').replace('%s', g.name));
+    }).catch(function () { say(I.upfail, true); });
+  }
+  function folderOp(t, op) {
+    return act({ op: op, track: t.id }).then(function (j) {
+      if (!j.ok) { say(j.error || '', true); return; }
+      if (j.tracks) { tracks = j.tracks; jsonT = JSON.stringify(tracks); }
+      if (view.open) delete view.open[t.id];
+      keep();
+      takesIn(j);
+      paintPool();
+    }).catch(function () { say(I.upfail, true); });
+  }
+  /* The open folder: one lane per take, newest on top. What is in the comp is bright; drag across a take to swipe
+     that stretch in (Quick Swipe Comping), click a take to use all of it. With swiping off, click selects the take. */
+  function takeLanes(t, W) {
+    var box = el('div', 'spd-takes');
+    box.style.setProperty('--c', t.color || '#7eb6ff');
+    var comped = isComped(t), qsc = view.qsc !== false;
+    rawTakes(t).sort(function (a, b) { return b.id - a.id; }).forEach(function (g, n) {
+      var r = el('div', 'spd-tl');
+      var hd = el('div', 'spd-tlh');
+      hd.appendChild(el('b', '', g.name || I.take));
+      hd.appendChild(el('small', '', (g.who ? g.who + ' \u00b7 ' : '') + clock(trackLen(g) * 1000)));
+      if (!n) { var q = btn('spd-qsc' + (qsc ? ' on' : ''), qsc ? I.qscon : I.qscoff, I.qsctip); q.addEventListener('click', function () { view.qsc = !qsc; keep(); paintAll(); }); hd.appendChild(q); }
+      hd.addEventListener('contextmenu', function (e) { e.preventDefault(); takeMenu(t, g, e.clientX, e.clientY); });
+      r.appendChild(hd);
+      var lane = el('div', 'spd-tll');
+      lane.style.width = W + 'px';
+      var strip = el('div', 'spd-tk-s' + (g.id === sel ? ' sel' : ''));
+      var x0 = (g.off || 0) / 1000 * pps(), w0 = Math.max(4, trackLen(g) * pps());
+      strip.style.left = x0 + 'px'; strip.style.width = w0 + 'px';
+      var cv = el('canvas');
+      strip.appendChild(cv);
+      var drawIt = function () { wave(cv, g, w0, 26, t.color); };
+      drawIt();
+      if (!g._b) fetchBuf(g).then(function (x) { g._b = x; drawIt(); }, function () {});
+      // what of this take is in the comp
+      var used = comped ? regions.filter(function (p) { return p.comp === g.id && !p.bin; }) : (g.mute ? [] : [g]);
+      used.forEach(function (p) {
+        var u = el('i', 'spd-cs');
+        u.style.left = ((p.off || 0) / 1000 * pps() - x0) + 'px';
+        u.style.width = Math.max(2, trackLen(p) * pps()) + 'px';
+        strip.appendChild(u);
+      });
+      var swipe = el('i', 'spd-sw-sel'); swipe.hidden = true; strip.appendChild(swipe);
+      var d0 = null;
+      strip.addEventListener('pointerdown', function (e) {
+        if (recording || e.button > 0) return;
+        e.stopPropagation();
+        var rx = strip.getBoundingClientRect().left;
+        d0 = { x: e.clientX, rx: rx, t: (g.off || 0) / 1000 + (e.clientX - rx) / pps(), alt: e.altKey, moved: false };
+        strip.setPointerCapture(e.pointerId);
+      });
+      strip.addEventListener('pointermove', function (e) {
+        if (!d0 || !qsc) return;
+        if (!d0.moved && Math.abs(e.clientX - d0.x) < 4) return;
+        d0.moved = true;
+        var t1 = (g.off || 0) / 1000 + (e.clientX - d0.rx) / pps(), a = Math.min(d0.t, t1), b = Math.max(d0.t, t1);
+        a = snap(a, e.altKey); b = snap(b, e.altKey);
+        d0.a = a; d0.b = b;
+        swipe.hidden = false;
+        swipe.style.left = (a * pps() - x0) + 'px'; swipe.style.width = Math.max(2, (b - a) * pps()) + 'px';
+      });
+      var up = function () {
+        if (!d0) return;
+        var dd = d0; d0 = null;
+        if (!qsc) { sel = g.id; paintAll(); return; }
+        if (dd.moved && dd.b > dd.a) compIn(g, dd.a * 1000, dd.b * 1000);
+        else if (!dd.moved) compIn(g, g.off || 0, (g.off || 0) + trackLen(g) * 1000);
+        else swipe.hidden = true;
+      };
+      strip.addEventListener('pointerup', up);
+      strip.addEventListener('pointercancel', function () { d0 = null; swipe.hidden = true; });
+      strip.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); d0 = null; takeMenu(t, g, e.clientX, e.clientY); });
+      holdMenu(strip, function (x, y) { d0 = null; swipe.hidden = true; takeMenu(t, g, x, y); });
+      lane.appendChild(strip);
+      r.appendChild(lane);
+      box.appendChild(r);
+    });
+    return box;
+  }
+  function takeMenu(t, g, x, y) {
+    if (recording) return;
+    var qsc = view.qsc !== false;
+    openMenu(x, y, [
+      { head: g.name || I.take },
+      { label: I.m_usewhole, run: function () { compIn(g, g.off || 0, (g.off || 0) + trackLen(g) * 1000); } },
+      { label: I.m_rename, off: !mineOrFull(g), run: function () { var v = root.prompt(I.takename, g.name); if (v && v.trim()) act({ op: 'take_name', take: g.id, name: v.trim() }).then(function (j) { if (j.ok) { g.name = v.trim(); paintAll(); } else say(j.error || '', true); }); } },
+      { label: I.m_copy, run: function () { sel = g.id; copySel(false); } },
+      { label: I.m_deltake, run: function () { toPool(g).then(function (ok) { if (ok) say((I.binned || '%s').replace('%s', g.name)); }); } },
+      'sep',
+      { label: qsc ? I.m_qscoff : I.m_qscon, run: function () { view.qsc = !qsc; keep(); paintAll(); } },
+      { label: I.m_flatten, run: function () { if (root.confirm(I.m_flattenq)) folderOp(t, 'comp_flatten'); } },
+      { label: I.m_unpack, run: function () { folderOp(t, 'comp_unpack'); } },
+      { label: I.m_closef, run: function () { toggleFolder(t); } }
+    ]);
+  }
+
+  /* ---------- right-click menus: regions, lanes, the ruler and markers, track headers ---------- */
+
+  var ctx = null;
+  function closeMenu() {
+    if (!ctx) return;
+    ctx.remove(); ctx = null;
+    document.removeEventListener('pointerdown', menuOut, true);
+    root.removeEventListener('blur', closeMenu);
+    if (scroll) scroll.removeEventListener('scroll', closeMenu);
+  }
+  function menuOut(e) { if (ctx && !ctx.contains(e.target)) closeMenu(); }
+  /* A menu at x, y. Items: { label, hint, run, off } or 'sep', or { colors: [...], pick, now }. */
+  function openMenu(x, y, items) {
+    closeMenu();
+    closePicker();
+    ctx = el('div', 'spd-ctx');
+    ctx.setAttribute('role', 'menu');
+    items.forEach(function (it) {
+      if (it === 'sep') { if (ctx.lastChild && !ctx.lastChild.classList.contains('sep')) ctx.appendChild(el('i', 'sep')); return; }
+      if (!it) return;
+      if (it.colors) {
+        var row = el('div', 'spd-ctx-col');
+        it.colors.forEach(function (c) {
+          var sw = btn('spd-sw' + (c === it.now ? ' on' : ''), null, c);
+          sw.style.background = c;
+          sw.addEventListener('click', function () { closeMenu(); it.pick(c); });
+          row.appendChild(sw);
+        });
+        ctx.appendChild(row);
+        return;
+      }
+      if (it.head) { ctx.appendChild(el('b', 'spd-ctx-hd', it.head)); return; }
+      var b = btn('spd-ctx-i');
+      b.setAttribute('role', 'menuitem');
+      b.appendChild(el('span', '', it.label));
+      if (it.hint) b.appendChild(el('kbd', '', it.hint));
+      if (it.off) b.disabled = true;
+      b.addEventListener('click', function () { closeMenu(); it.run(); });
+      ctx.appendChild(b);
+    });
+    if (ctx.lastChild && ctx.lastChild.classList.contains('sep')) ctx.lastChild.remove();
+    document.body.appendChild(ctx);
+    var w = ctx.offsetWidth, h = ctx.offsetHeight;
+    ctx.style.left = Math.max(6, Math.min(x, root.innerWidth - w - 6)) + 'px';
+    ctx.style.top = Math.max(6, Math.min(y, root.innerHeight - h - 6)) + 'px';
+    var first = ctx.querySelector('button:not([disabled])');
+    if (first) first.focus({ preventScroll: true });
+    ctx.addEventListener('keydown', function (e) {
+      var all = Array.prototype.filter.call(ctx.querySelectorAll('button'), function (z) { return !z.disabled; }), i = all.indexOf(document.activeElement);
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); var n = all[(i + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length]; if (n) n.focus(); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeMenu(); }
+    });
+    setTimeout(function () { document.addEventListener('pointerdown', menuOut, true); }, 0);
+    root.addEventListener('blur', closeMenu);
+    if (scroll) scroll.addEventListener('scroll', closeMenu);
+  }
+  /* Press and hold on a phone or tablet opens the same menu as a right-click (iPhones and iPads have no right-click). */
+  function holdMenu(node, open) {
+    var t0 = 0, x0 = 0, y0 = 0;
+    var stop = function () { clearTimeout(t0); t0 = 0; };
+    node.addEventListener('pointerdown', function (e) {
+      if (e.pointerType !== 'touch' || recording) return;
+      x0 = e.clientX; y0 = e.clientY;
+      stop();
+      t0 = setTimeout(function () { t0 = 0; if (navigator.vibrate) navigator.vibrate(10); open(x0, y0, e); }, 550);
+    });
+    node.addEventListener('pointermove', function (e) { if (t0 && Math.abs(e.clientX - x0) + Math.abs(e.clientY - y0) > 8) stop(); });
+    node.addEventListener('pointerup', stop);
+    node.addEventListener('pointercancel', stop);
+  }
+  function timeAt(node, x) { return Math.max(0, (x - node.getBoundingClientRect().left) / pps()); }
+  function selectRegion(g) {
+    sel = g.id;
+    Array.prototype.forEach.call(inner.querySelectorAll('.spd-reg.sel'), function (z) { z.classList.remove('sel'); });
+    var d = inner.querySelector('.spd-reg[data-id="' + g.id + '"]');
+    if (d) d.classList.add('sel');
+  }
+  function duplicate(g) {
+    if (!g) return;
+    act({ op: 'take_copy', take: g.id, off: Math.round((g.off || 0) + trackLen(g) * 1000), track: g.track }).then(function (j) {
+      if (!j.ok) { say(j.error || '', true); return; }
+      j.take._b = g._b; regions.push(j.take); jsonR = ''; sel = j.take.id;
+      paintAll();
+    }).catch(function () { say(I.upfail, true); });
+  }
+  function setFades(g, d) { Object.keys(d).forEach(function (k) { g[k] = d[k]; }); clampFades(g); var send = {}; Object.keys(d).forEach(function (k) { send[k] = g[k] || 0; }); setRegion(g, send).then(paintAll); paintAll(); }
+  function regionMenu(g, d, x, y) {
+    if (recording) return;
+    selectRegion(g);
+    var lane = d.parentNode, at = Math.round(snap(timeAt(lane, x)) * 1000), looped = trackLen(g) > segLen(g) + 0.0005;
+    var b1 = Math.round(beat() * 1000), br = Math.round(bar() * 1000), hasF = (g.fin || 0) + (g.fout || 0) > 0, mine = mineOrFull(g);
+    openMenu(x, y, [
+      { head: g.name },
+      { label: I.m_cut, hint: '⌘X', run: function () { copySel(true); } },
+      { label: I.m_copy, hint: '⌘C', run: function () { copySel(false); } },
+      { label: I.m_paste, hint: '⌘V', off: !clip, run: function () { pasteHere(at, g.track); } },
+      { label: I.m_dup, hint: '⌘D', run: function () { duplicate(g); } },
+      { label: I.m_split, hint: 'S', off: looped, run: function () { splitHere(g, at / 1000); } },
+      { label: I.m_delete, hint: '⌫', run: function () { toPool(g).then(function (ok) { if (ok) say((I.binned || '%s').replace('%s', g.name)); }); } },
+      'sep',
+      { label: I.m_fin1, run: function () { setFades(g, { fin: b1 }); } },
+      { label: I.m_fin2, run: function () { setFades(g, { fin: br }); } },
+      { label: I.m_fout1, run: function () { setFades(g, { fout: b1 }); } },
+      { label: I.m_fout2, run: function () { setFades(g, { fout: br }); } },
+      { label: I.m_nofade, off: !hasF, run: function () { setFades(g, { fin: 0, fout: 0 }); } },
+      'sep',
+      { label: I.m_loop4, run: function () { g.loop = Math.round(segLen(g) * 4000); clampFades(g); setRegion(g, { loop: g.loop }).then(paintAll); paintAll(); } },
+      { label: I.m_unloop, off: !looped, run: function () { g.loop = 0; clampFades(g); setRegion(g, { loop: 0, fin: g.fin || 0, fout: g.fout || 0 }).then(paintAll); paintAll(); } },
+      'sep',
+      { label: I.m_use, hint: 'U', off: g.mix, run: function () { useTake(g); } },
+      { label: g.mute ? I.m_unmute : I.m_mute, run: function () { g.mute = !g.mute; setRegion(g, { mute: g.mute ? 1 : 0 }).then(paintAll); paintAll(); } },
+      { label: I.m_rename, off: !mine, run: function () { var v = root.prompt(I.takename, g.name); if (v && v.trim()) act({ op: 'take_name', take: g.id, name: v.trim() }).then(function (j) { if (j.ok) { g.name = v.trim(); paintAll(); } else say(j.error || '', true); }); } },
+      { label: I.m_loopplay, run: function () { view.a = (g.off || 0) / 1000; view.b = view.a + trackLen(g); view.loop = true; keep(); paintAll(); paintTransport(); } },
+      { label: I.m_head, run: function () { setHead(at / 1000); } }
+    ]);
+  }
+  function laneMenu(t, lane, x, y) {
+    if (recording) return;
+    var at = Math.round(snap(timeAt(lane, x)) * 1000);
+    openMenu(x, y, [
+      { head: t.name },
+      { label: I.m_paste, hint: '⌘V', off: !clip, run: function () { pasteHere(at, t.id); } },
+      { label: I.m_head, run: function () { setHead(at / 1000); } },
+      { label: I.m_addmark, hint: 'M', run: function () { setHead(at / 1000); addMark(); } }
+    ]);
+  }
+  var MARK_COLORS = ['#5ec8f0', '#7ee0a1', '#f5a524', '#f07e7e', '#c69cf5', '#f2d36b', '#9aa0a8'];
+  function rulerMenu(m, t, x, y) {
+    if (recording) return;
+    var at = Math.round(snap(t) * 1000), p = Math.round(pos() * 1000);
+    if (!m) m = marks.filter(function (z) { return at >= z.t && at < markEnd(z); }).pop() || null;
+    var items = [];
+    if (m) {
+      items.push({ head: m.n });
+      items.push({ label: I.m_rename, run: function () { editMark(m); } });
+      items.push({ colors: MARK_COLORS, now: m.c || MARK_COLORS[0], pick: function (c) { m.c = c === MARK_COLORS[0] ? undefined : c; if (!m.c) delete m.c; saveMarks(); } });
+      items.push({ label: I.m_startph, off: p >= markEnd(m), run: function () { var e = markEnd(m); m.t = p; m.e = e; saveMarks(); } });
+      items.push({ label: I.m_endph, off: p <= m.t, run: function () { m.e = p; saveMarks(); } });
+      items.push({ label: I.m_loopsec, run: function () { view.a = m.t / 1000; view.b = markEnd(m) / 1000; view.loop = true; keep(); paintAll(); paintTransport(); setHead(view.a); } });
+      items.push({ label: I.m_playsec, run: function () { setHead(m.t / 1000); if (!playing) playBtn.click(); } });
+      items.push({ label: I.m_delmark, run: function () { marks = marks.filter(function (z) { return z !== m; }); say(I.markgone.replace('%s', m.n)); saveMarks(); } });
+      items.push('sep');
+    }
+    items.push({ label: I.m_addmark, hint: 'M', run: function () { setHead(at / 1000); addMark(); } });
+    items.push({ label: I.m_head, run: function () { setHead(at / 1000); } });
+    if (view.b > view.a) items.push({ label: I.m_markloop, run: function () { var n = root.prompt(I.markname, I.marker + ' ' + (marks.length + 1)); if (n && n.trim()) { marks.push({ t: Math.round(view.a * 1000), e: Math.round(view.b * 1000), n: n.trim().slice(0, 40) }); saveMarks(); } } });
+    if (marks.length > 1) items.push({ label: I.m_delall, run: function () { if (root.confirm(I.m_delallq)) { marks = []; saveMarks(); } } });
+    openMenu(x, y, items);
+  }
+  function trackMenu(t, h, x, y) {
+    if (recording) return;
+    var nm = h.querySelector('.spd-name');
+    openMenu(x, y, [
+      { head: t.name },
+      { label: I.m_rename, run: function () { if (nm) { nm.focus(); nm.select(); } } },
+      { label: I.m_icon, run: function () { var ib = h.querySelector('.spd-ib'); if (ib) ib.click(); } },
+      'sep',
+      { label: arm[t.id] ? I.m_disarm : I.m_arm, hint: 'R', run: function () { var rb = h.querySelector('.spd-ms.r'); if (rb) rb.click(); } },
+      { label: t.mute ? I.m_unmute : I.m_mute, run: function () { var mb = h.querySelector('.spd-ms.m'); if (mb) mb.click(); } },
+      { label: solo[t.id] ? I.m_unsolo : I.m_solo, run: function () { var sb = h.querySelector('.spd-ms.s'); if (sb) sb.click(); } },
+      { label: I.m_paste, off: !clip, run: function () { pasteHere(playOff(), t.id); } },
+      rawTakes(t).length > 1 ? 'sep' : null,
+      rawTakes(t).length > 1 ? { label: view.open && view.open[t.id] ? I.m_closef : I.m_openf, run: function () { toggleFolder(t); } } : null,
+      rawTakes(t).length > 1 ? { label: I.m_takelist, run: function () { openFolder(t, h); } } : null,
+      rawTakes(t).length > 1 ? { label: I.m_flatten, run: function () { if (root.confirm(I.m_flattenq)) folderOp(t, 'comp_flatten'); } } : null,
+      rawTakes(t).length > 1 ? { label: I.m_unpack, run: function () { folderOp(t, 'comp_unpack'); } } : null,
+      'sep',
+      { label: I.m_deltrack, run: function () { var xb = h.querySelector('.spd-x'); if (xb) xb.click(); } }
+    ]);
   }
 
   /* ---------- record onto the armed track ---------- */
@@ -2001,10 +2388,7 @@
           if (r.track !== t.id || r.mix || !r._b || r.mute) return;
           var pl = place(r, 0);
           if (!pl || pl.dur <= 0.005) return;
-          var s = oc.createBufferSource(), g = oc.createGain();
-          s.buffer = r._b.buf; g.gain.value = (r.gain == null ? 100 : r.gain) / 100;
-          s.connect(g); g.connect(oc.destination);
-          s.start(pl.wait, Math.min(pl.from, r._b.buf.duration), pl.dur);
+          voice(oc, r, pl, 0, pl.dur, oc.destination);
         });
         return oc.startRendering().then(function (b) {
           files.push({ name: X.stemName(t.name, n, used) + '.wav', data: X.wav([b.getChannelData(0), b.getChannelData(1)], rate) });
@@ -2171,12 +2555,14 @@
       if (ck === 'x') { e.preventDefault(); copySel(true); return; }
       if (ck === 'c' && sel) { e.preventDefault(); copySel(false); return; }
       if (ck === 'v' && clip) { e.preventDefault(); pasteHere(); return; }
+      if (ck === 'd' && sel) { e.preventDefault(); duplicate(regionById(sel)); return; }
     }
     if (e.metaKey || e.ctrlKey || /^(INPUT|TEXTAREA|SELECT)$/.test(tg.tagName || '') && !(tg.type === 'range' || tg.type === 'checkbox') || tg.isContentEditable) return;
     var k = e.key;
     if (k === ' ') { e.preventDefault(); playBtn.click(); }
     else if (k === 'r' || k === 'R') { e.preventDefault(); recBtn.click(); }
     else if (k === 's' || k === 'S') { e.preventDefault(); splitHere(); }
+    else if (k === 'Escape' && ctx) { closeMenu(); }
     else if (k === 'l' || k === 'L') { e.preventDefault(); loopBtn.click(); }
     else if (k === 'c' || k === 'C') { e.preventDefault(); clickBtn.click(); }
     else if ((k === 't' || k === 'T') && tapBtn) { e.preventDefault(); tapStart(); }

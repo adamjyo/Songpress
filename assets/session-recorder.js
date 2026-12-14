@@ -102,7 +102,10 @@
   /* ---------- tracks on the timeline (times in seconds, take fields in ms) ---------- */
 
   function padSec(rate) { return MP3_PAD / (rate || 48000); }
-  function trackLen(t) { return Math.max(0, (t.ms || 0) - (t.tin || 0) - (t.tout || 0)) / 1000; }
+  /* The piece of the file a region plays once (seconds), and the region's whole length: longer when it loops, the
+     piece repeating to fill it. */
+  function segLen(t) { return Math.max(0, (t.ms || 0) - (t.tin || 0) - (t.tout || 0)) / 1000; }
+  function trackLen(t) { var s = segLen(t); return s > 0 ? Math.max(s, (t.loop || 0) / 1000) : 0; }
   function trackEnd(t) { return (t.off || 0) / 1000 + trackLen(t); }
   function mixEnd(ts) { return ts.reduce(function (m, t) { return Math.max(m, trackEnd(t)); }, 0); }
 
@@ -115,9 +118,39 @@
   /* Playing from timeline position p: how long to wait, where in the file to start (past the MP3's own delay and
      the trimmed start), and for how long. null when the track is over by then. */
   function place(t, p) {
-    var start = (t.off || 0) / 1000, len = trackLen(t), skip = Math.max(0, p - start);
+    var start = (t.off || 0) / 1000, len = trackLen(t), seg = segLen(t), skip = Math.max(0, p - start);
     if (len <= 0 || start + len <= p) return null;
-    return { wait: Math.max(0, start - p), from: padSec(t.rate) + (t.tin || 0) / 1000 + skip, dur: len - skip };
+    var a = padSec(t.rate) + (t.tin || 0) / 1000, looped = len > seg + 0.0005;
+    return { wait: Math.max(0, start - p), from: a + (looped ? skip % seg : skip), dur: len - skip, loop: looped ? { a: a, b: a + seg } : null };
+  }
+
+  /* A region's fades, in seconds, kept inside it: the fade in and the fade out never add up to more than its length. */
+  function fades(t) {
+    var len = trackLen(t), fi = Math.max(0, (t.fin || 0) / 1000), fo = Math.max(0, (t.fout || 0) / 1000);
+    if (fi + fo > len && fi + fo > 0) { var k = len / (fi + fo); fi *= k; fo *= k; }
+    return { len: len, fin: fi, fout: fo };
+  }
+  /* How loud a region is (0 to 1) `rel` seconds into it, from its fades (straight lines). */
+  function fadeAt(t, rel) {
+    var f = fades(t), v = 1;
+    if (f.fin > 0 && rel < f.fin) v = Math.min(v, Math.max(0, rel) / f.fin);
+    if (f.fout > 0 && rel > f.len - f.fout) v = Math.min(v, Math.max(0, f.len - rel) / f.fout);
+    return v;
+  }
+  /* The gain steps that play a region's fades from `rel0` seconds into it: [seconds after it starts sounding, level,
+     'set' or 'ramp'], for AudioParam.setValueAtTime and linearRampToValueAtTime. Empty when it has no fades. */
+  function fadeSteps(t, rel0) {
+    var f = fades(t), out = [];
+    if (!(f.fin > 0 || f.fout > 0)) return out;
+    rel0 = Math.max(0, rel0 || 0);
+    out.push([0, fadeAt(t, rel0), 'set']);
+    if (f.fin > rel0) out.push([f.fin - rel0, fadeAt(t, f.fin), 'ramp']);
+    var fo = f.len - f.fout;
+    if (f.fout > 0) {
+      if (fo > rel0) out.push([fo - rel0, fadeAt(t, fo), 'set']);
+      out.push([f.len - rel0, 0, 'ramp']);
+    }
+    return out;
   }
 
   /* Loudest sample in each `per` seconds of a channel, for drawing. */
@@ -175,7 +208,7 @@
     return n;
   }
 
-  var api = { wav: wav, crc32: crc32, zip: zip, stemName: stemName, padSec: padSec, trackLen: trackLen, mixEnd: mixEnd, heard: heard, place: place, peaks: peaks, mp3Pad: mp3Pad, median: median, measureLag: measureLag, startIndex: startIndex, join: join, fitRate: fitRate, toInt16: toInt16, clock: clock, looksWireless: looksWireless };
+  var api = { wav: wav, crc32: crc32, zip: zip, stemName: stemName, padSec: padSec, trackLen: trackLen, mixEnd: mixEnd, heard: heard, place: place, segLen: segLen, fades: fades, fadeAt: fadeAt, fadeSteps: fadeSteps, peaks: peaks, mp3Pad: mp3Pad, median: median, measureLag: measureLag, startIndex: startIndex, join: join, fitRate: fitRate, toInt16: toInt16, clock: clock, looksWireless: looksWireless };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   root.SPRecMath = api;
 })(typeof window !== 'undefined' ? window : this);
