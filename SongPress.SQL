@@ -485,7 +485,8 @@ CREATE TABLE {prefix}songpress_session_here (
 -- Takes recorded in a live session. The sound is an MP3 in the Media Library (attachment_id); lag_ms is the
 -- headphone and interface delay that was taken off the start so the take lines up with the click. Each take is a
 -- track: it starts offset_ms into the session's timeline, trim_in_ms/trim_out_ms are cut from its two ends, gain is
--- a percentage, rate is the MP3's sample rate. is_mix marks a bounce of the other tracks.
+-- a percentage, rate is the MP3's sample rate. is_mix marks a bounce of the other tracks. rev counts the changes
+-- people made to the region (rev_by: who made the last), so a change made offline can tell it is out of date.
 CREATE TABLE {prefix}songpress_session_takes (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   session_id bigint(20) unsigned NOT NULL,
@@ -510,6 +511,8 @@ CREATE TABLE {prefix}songpress_session_takes (
   is_mix tinyint(1) unsigned NOT NULL DEFAULT 0,
   track_id bigint(20) unsigned NOT NULL DEFAULT 0,
   binned tinyint(1) unsigned NOT NULL DEFAULT 0,
+  rev int(10) unsigned NOT NULL DEFAULT 0,
+  rev_by bigint(20) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY session_id (session_id),
@@ -517,7 +520,8 @@ CREATE TABLE {prefix}songpress_session_takes (
 ) {charset};
 
 -- The tracks of a session's multitrack, top to bottom by position. Each take above is a region on one track
--- (track_id); a region split in two is two rows sharing one file. pan runs -100 (left) to 100 (right).
+-- (track_id); a region split in two is two rows sharing one file. pan runs -100 (left) to 100 (right). rev and
+-- rev_by as on takes.
 CREATE TABLE {prefix}songpress_session_tracks (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   session_id bigint(20) unsigned NOT NULL,
@@ -530,6 +534,8 @@ CREATE TABLE {prefix}songpress_session_tracks (
   muted tinyint(1) unsigned NOT NULL DEFAULT 0,
   position int(10) NOT NULL DEFAULT 0,
   user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  rev int(10) unsigned NOT NULL DEFAULT 0,
+  rev_by bigint(20) unsigned NOT NULL DEFAULT 0,
   created_at datetime NOT NULL,
   PRIMARY KEY  (id),
   KEY session_id (session_id)

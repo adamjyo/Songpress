@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.266
+
+* Sessions work offline. Changes made with no connection (chat, notes and markers, people, a track's or region's settings, renaming, deleting to the pool) and new takes wait on your device and are sent, in order, when the connection is back. Unsent lyrics are kept too and merged with any newer lyrics on your next visit. A session you opened before opens offline with its tracks, and its takes play.
+* Sessions: when someone else changed the same take or track while you were offline, your change is not made over theirs: a note says who changed what, with Use mine (or Delete anyway) and Keep theirs. Tracks and takes now count their changes (DB 38).
+* SongPress for Mac 0.2.0: pages you opened open again with no connection, from a copy kept on the Mac.
+
 ## 0.72.265
 
 * Sessions: right-click menus (or press and hold on a phone or tablet). On a region: cut, copy, paste here, duplicate, split here, delete, fade in or out (1 beat or 1 bar), remove fades, loop 4×, stop looping, use this take, mute, rename, loop playback over it and move the playhead there. On an empty lane: paste, add a marker, move the playhead. On a track header: rename, icon, arm, mute, solo, paste, take folder and delete track. On the timeline or a marker: rename, color, set its start or end to the playhead, loop or play the section, delete it, add a marker, turn the loop into a marker and delete all markers.

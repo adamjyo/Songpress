@@ -32,6 +32,14 @@ the app captures each armed track's input itself, then the page encodes the take
 in a browser. Measure the headphone delay once in the app (the same Measure button); it is kept apart from your
 browser's.
 
+## Offline
+
+Every SongPress page that finishes loading in the app is kept on the Mac (the newest 120, in
+~/Library/Application Support/SongPress/Pages). With no connection, a page you opened before opens from that copy,
+and the window title says "(offline)". In Sessions, changes and new takes made offline wait on the Mac and are sent
+when the connection is back (the plugin's outbox, assets/outbox.js); if someone else changed the same take or track
+meanwhile, the page asks whether to use yours or keep theirs. Pages you never opened can't open offline.
+
 ## Build it yourself
 
 On a Mac with Xcode or the command line tools: `apps/native/build-mac.sh`. It makes `build/SongPress.app` (Apple

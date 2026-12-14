@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.265
+Stable tag: 0.72.266
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.266 =
+* Sessions work offline. Changes made with no connection (chat, notes and markers, people, a track's or region's settings, renaming, deleting to the pool) and new takes wait on your device and are sent, in order, when the connection is back. Unsent lyrics are kept too and merged with any newer lyrics on your next visit. A session you opened before opens offline with its tracks, and its takes play.
+* Sessions: when someone else changed the same take or track while you were offline, your change is not made over theirs: a note says who changed what, with Use mine (or Delete anyway) and Keep theirs. Tracks and takes now count their changes (DB 38).
+* SongPress for Mac 0.2.0: pages you opened open again with no connection, from a copy kept on the Mac.
 
 = 0.72.265 =
 * Sessions: right-click menus (or press and hold on a phone or tablet). On a region: cut, copy, paste here, duplicate, split here, delete, fade in or out (1 beat or 1 bar), remove fades, loop 4×, stop looping, use this take, mute, rename, loop playback over it and move the playhead there. On an empty lane: paste, add a marker, move the playhead. On a track header: rename, icon, arm, mute, solo, paste, take folder and delete track. On the timeline or a marker: rename, color, set its start or end to the playhead, loop or play the section, delete it, add a marker, turn the loop into a marker and delete all markers.
@@ -147,6 +152,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.247 =
 * Settings: the tabs along the top have icons, drawn like the rail's (Settings and People use the rail's own).
 * Settings: Backups and the Activity log are now sections of the Health tab, Earnings is a section of the Settings tab, and Export CSV is a button on Upload / Download. Their old addresses still open the right page.
-
-= 0.72.246 =
-* Media tab: "Used in SongPress" no longer locks a file. Files only named in an art project, note or pitch can be deleted. Still locked: the cover or audio of a work, profile photos, the sheet logo, the site logo and icon, and files named in a page or post.
