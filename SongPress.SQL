@@ -430,6 +430,7 @@ CREATE TABLE {prefix}songpress_sessions (
   meter varchar(5) NOT NULL DEFAULT '4/4',
   musical_key varchar(12) NOT NULL DEFAULT '',
   drums varchar(600) NOT NULL DEFAULT '',
+  markers text,
   created_at datetime NOT NULL,
   updated_at datetime NOT NULL,
   archived_at datetime DEFAULT NULL,

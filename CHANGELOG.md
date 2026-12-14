@@ -2,6 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.262
+
+* Sessions: markers. Press the flag button in the transport (or M) to drop a named marker at the playhead (Intro, Verse, Chorus…). Markers sit in their own strip under the bar numbers, with a dashed line down the lanes. Click one to jump there, drag it to move it (it snaps; Alt drags freely), double-click it to rename it or clear the name to remove it. , and . jump to the previous and next marker. Markers are shared with everyone in the session and save as you go.
+* Sessions: a starter's tempo comes from its file name when the name has one ("Long Road 84bpm.wav", "beat_140_BPM.mp3"), ahead of the work's tempo field. Its region is named after the file, with the tempo added when the file name has none ("Night Drive (92 BPM).mp3"), and the file name shows under the starter track's name.
+* Sessions: Bounce mixes what you hear to one MP3 and saves it to your computer ("Session name mix 84 BPM.mp3"). It no longer adds a Bounces track.
+* Sessions: zoom goes out far enough to show the whole song, however long, and the new Fit button (or Z) does it in one step. The zoom slider moves evenly from the whole song to a few beats, and the grid thins out when zoomed far out.
+* Sessions: next to the Interface menu, a note says how many inputs your browser passes from the interface. Chrome and Edge pass at most 2 and Safari 1, whatever the interface has.
+
 ## 0.72.261
 
 * Radio on the desktop: a new Radio item in the rail opens a full-page player laid out like a music app, with a sidebar (library search, Recent releases, Artists, Albums, All releases, Favorites, your playlists), sortable song lists, album and artist pages, Up Next, and a right-click menu (play next, play later, add to playlist, favorite, rate, go to the artist or album).

@@ -69,8 +69,104 @@
   }
   function tlen() {
     var end = regions.reduce(function (m, r) { return Math.max(m, (r.off || 0) / 1000 + trackLen(r)); }, 0);
-    var want = Math.max(end + bar() * 4, head + bar() * 2, bar() * 16, (scroll ? scroll.clientWidth : 800) / pps());
+    var want = Math.max(end + bar() * 4, head + bar() * 2, bar() * 16, laneView() / pps());
     return Math.ceil(want / bar()) * bar();
+  }
+
+  /* ---------- zoom: from the whole song on screen to a few beats ---------- */
+
+  var ZOOM_MAX = 160; // pixels per beat, zoomed all the way in
+  function laneView() { return Math.max(120, (scroll ? scroll.clientWidth : 800) - (HW || 0)); }
+  function songEnd() { return regions.reduce(function (m, r) { return Math.max(m, (r.off || 0) / 1000 + trackLen(r)); }, 0); }
+  /* Zoomed all the way out, the whole song and a little after it fits the lanes, however long it is; a short or
+     empty session can still zoom out to 16 bars. */
+  function zoomMin() {
+    var len = Math.max(songEnd() + bar() * 4, bar() * 16, (marks.length ? marks[marks.length - 1].t / 1000 + bar() * 2 : 0));
+    return Math.min(4, Math.max(0.02, laneView() / (len / beat())));
+  }
+  function zoomTo(ppb) { view.ppb = Math.max(zoomMin(), Math.min(ZOOM_MAX, ppb)); keep(); paintAll(); paintTransport(); }
+  function zoomFit() { zoomTo(zoomMin()); if (scroll) scroll.scrollLeft = 0; }
+  function sliderOf(ppb) { var lo = zoomMin(); return Math.round(1000 * Math.log(Math.max(lo, ppb) / lo) / Math.log(ZOOM_MAX / lo)); }
+  function ppbOf(v) { var lo = zoomMin(); return lo * Math.pow(ZOOM_MAX / lo, v / 1000); }
+  /* Grid lines on the lanes: beats, bars, or every few bars, so they never run together when zoomed far out. */
+  function gridPx() {
+    var bp = beat() * pps(), br = bar() * pps(), every = Math.max(1, Math.ceil(36 / br));
+    return { beat: bp >= 5 ? bp : (br >= 5 ? br : br * every), bar: br >= 5 ? br : br * every };
+  }
+
+  /* ---------- markers: named points on the timeline (Intro, Verse, Chorus…), shared by everyone ---------- */
+
+  var mval = $('spd-marksval'), markBtn = $('spd-mark');
+  function readMarks() {
+    var d = null;
+    try { d = JSON.parse((mval && mval.value) || '[]'); } catch (e) {}
+    return (Array.isArray(d) ? d : []).filter(function (m) { return m && typeof m.t === 'number'; }).sort(function (a, b) { return a.t - b.t; });
+  }
+  var marks = readMarks(), lastMarks = mval ? mval.value : '';
+  function saveMarks() {
+    if (!mval) return;
+    marks.sort(function (a, b) { return a.t - b.t; });
+    mval.value = marks.length ? JSON.stringify(marks) : '';
+    lastMarks = mval.value;
+    mval.dispatchEvent(new Event('change', { bubbles: true }));
+    paintAll();
+  }
+  function addMark() {
+    if (!mval || recording) return;
+    var t = Math.round(snap(pos()) * 1000), have = marks.filter(function (m) { return Math.abs(m.t - t) < 20; })[0];
+    var n = root.prompt(have ? I.markedit : I.markname, have ? have.n : I.marker + ' ' + (marks.length + 1));
+    if (n === null) return;
+    n = n.trim().slice(0, 40);
+    if (have) { if (n) have.n = n; else marks = marks.filter(function (m) { return m !== have; }); }
+    else if (n) marks.push({ t: t, n: n });
+    saveMarks();
+  }
+  function editMark(m) {
+    var n = root.prompt(I.markedit, m.n);
+    if (n === null) return;
+    n = n.trim().slice(0, 40);
+    if (n) m.n = n;
+    else { marks = marks.filter(function (x) { return x !== m; }); say(I.markgone.replace('%s', m.n)); }
+    saveMarks();
+  }
+  function jumpMark(dir) {
+    var p = pos() * 1000, list = dir > 0 ? marks.filter(function (m) { return m.t > p + 30; }) : marks.filter(function (m) { return m.t < p - 30; });
+    if (!list.length) { if (dir < 0) setHead(0); return; }
+    setHead((dir > 0 ? list[0] : list[list.length - 1]).t / 1000);
+  }
+  /* A marker on the ruler: click it to jump there, drag it to move it (snapped; Alt drags freely), double-click it to rename or remove it. */
+  function markEl(m) {
+    var f = el('b', 'spd-mk');
+    f.style.left = (m.t / 1000 * pps()) + 'px';
+    f.title = m.n + ' · ' + bbt(m.t / 1000) + '. ' + I.markjump;
+    f.appendChild(el('span', '', m.n));
+    var d0 = null;
+    f.addEventListener('pointerdown', function (e) {
+      e.stopPropagation();
+      if (recording || e.button > 0) return;
+      d0 = { x: e.clientX, t: m.t, moved: false };
+      f.setPointerCapture(e.pointerId);
+    });
+    f.addEventListener('pointermove', function (e) {
+      if (!d0) return;
+      var dx = e.clientX - d0.x;
+      if (!d0.moved && Math.abs(dx) < 4) return;
+      d0.moved = true;
+      m.t = Math.round(snap(d0.t / 1000 + dx / pps(), e.altKey) * 1000);
+      f.style.left = (m.t / 1000 * pps()) + 'px';
+      var ln = inner && inner.querySelector('.spd-mkl[data-k="' + f.getAttribute('data-k') + '"]');
+      if (ln) ln.style.left = (HW + m.t / 1000 * pps()) + 'px';
+    });
+    var up = function () {
+      if (!d0) return;
+      var moved = d0.moved;
+      d0 = null;
+      if (moved) saveMarks(); else setHead(m.t / 1000);
+    };
+    f.addEventListener('pointerup', up);
+    f.addEventListener('pointercancel', up);
+    f.addEventListener('dblclick', function (e) { e.stopPropagation(); editMark(m); });
+    return f;
   }
 
   /* ---------- the input and the headphone delay (from the recorder) ---------- */
@@ -170,6 +266,9 @@
     split = ac.createChannelSplitter(n);
     src.connect(split);
     if (n !== nCh) { nCh = n; store('sp_rec_n', n); paintAll(); }
+    var tag = $('spd-chans');
+    if (!tag && inSel.parentNode) { tag = el('span', 'spd-chans'); tag.id = 'spd-chans'; inSel.parentNode.appendChild(tag); }
+    if (tag) { tag.textContent = n === 1 ? I.chan1 : I.chans.replace('%d', n); tag.title = I.chanstip.replace('%d', n); }
     taps();
   }
   function tapOf(chs) {
@@ -353,6 +452,13 @@
   }
   function fetchAll(rs) {
     return Promise.all(rs.map(function (r) { return fetchBuf(r).then(function (x) { r._b = x; learnLen(r); }, function () { r._b = null; }); }));
+  }
+  /* A starter region's file name: the name it came in with when that is a file name, otherwise the end of its address. */
+  function fileLabel(g) {
+    if (/\.[A-Za-z0-9]{2,4}$/.test(g.name || '')) return g.name;
+    var f = String(g.url || '').split('?')[0].split('/').pop();
+    try { f = decodeURIComponent(f); } catch (e) {}
+    return f;
   }
   function trackOf(id) { for (var i = 0; i < tracks.length; i++) if (tracks[i].id === id) return tracks[i]; return null; }
 
@@ -732,6 +838,12 @@
       m.style.left = (n * b * pps()) + 'px';
       ru.appendChild(m);
     }
+    marks.forEach(function (mk, k) { // a marker's name runs up to the next marker, so names never cover each other
+      var f = markEl(mk), nx = marks[k + 1];
+      f.setAttribute('data-k', k);
+      if (nx) f.style.maxWidth = Math.max(10, Math.min(160, (nx.t - mk.t) / 1000 * pps() - 2)) + 'px';
+      ru.appendChild(f);
+    });
     var lp = el('i', 'spd-loopbar' + (view.loop ? ' on' : ''));
     lp.style.left = (view.a * pps()) + 'px';
     lp.style.width = Math.max(0, (view.b - view.a) * pps()) + 'px';
@@ -753,6 +865,7 @@
     tracks.forEach(function (t) { rowsEl.appendChild(row(t, W)); });
     lives.forEach(function (l) { var ln = rowsEl.querySelector('.spd-row[data-track="' + l.id + '"] .spd-lane'); if (ln) ln.appendChild(l.el); });
     inner.appendChild(rowsEl);
+    marks.forEach(function (mk, k) { var l = el('i', 'spd-mkl'); l.setAttribute('data-k', k); l.style.left = (HW + mk.t / 1000 * pps()) + 'px'; inner.appendChild(l); });
     var ph = el('i', 'spd-ph');
     ph.id = 'spd-ph';
     inner.appendChild(ph);
@@ -982,6 +1095,10 @@
       top.appendChild(tf);
     }
     h.appendChild(top);
+    if (t.song) { // the starter: its file's name, with the tempo in it
+      var sg = regions.filter(function (y) { return y.track === t.id; })[0], fn = sg ? fileLabel(sg) : '';
+      if (fn) { var fl = el('small', 'spd-file', fn); fl.title = fn; h.appendChild(fl); h.classList.add('hasfile'); }
+    }
     var ctl = el('div', 'spd-hrow spd-ctl');
     ctl.appendChild(inPicker(t));
     ctl.appendChild(fader(t, 'gain', 0, 200, I.volume));
@@ -1007,8 +1124,9 @@
     r.appendChild(h);
     var lane = el('div', 'spd-lane');
     lane.style.width = W + 'px';
-    lane.style.setProperty('--beat', (beat() * pps()) + 'px');
-    lane.style.setProperty('--bar', (bar() * pps()) + 'px');
+    var gp = gridPx();
+    lane.style.setProperty('--beat', gp.beat + 'px');
+    lane.style.setProperty('--bar', gp.bar + 'px');
     lane.addEventListener('pointerdown', function (e) {
       if (e.target !== lane || recording) return;
       sel = 0;
@@ -1210,7 +1328,7 @@
     loopBtn.classList.toggle('on', !!view.loop);
     clickBtn.classList.toggle('on', !!view.click);
     box.classList.toggle('rec', recording);
-    if (zoomIn) zoomIn.value = view.ppb;
+    if (zoomIn) zoomIn.value = sliderOf(view.ppb);
     if (snapSel) snapSel.value = view.snap;
     if (countSel && view.count != null) countSel.value = view.count;
   }
@@ -1665,11 +1783,14 @@
       for (i = 0; i < L.length; i++) pk = Math.max(pk, Math.abs(L[i]), Math.abs(Rr[i]));
       if (pk > 0.98) for (i = 0; i < L.length; i++) { L[i] *= 0.98 / pk; Rr[i] *= 0.98 / pk; }
       return encode([L, Rr], rate).then(function (mp3) {
-        var n = regions.filter(function (r) { return r.mix; }).length + 1;
-        queue.push({ blob: mp3, ms: Math.round(L.length / rate * 1000), lag: 0, bpm: 0, name: I.mixname.replace('%d', n), off: 0, rate: rate, mix: true });
-        return sendAll();
+        var title = ((document.getElementById('spl-title') || {}).value || '').replace(/[^A-Za-z0-9 _-]+/g, '').trim() || 'Session';
+        var name = title + ' mix ' + bpm() + ' BPM.mp3', a = document.createElement('a');
+        a.href = URL.createObjectURL(mp3); a.download = name;
+        document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
+        say(I.bouncedl.replace('%s', name));
       });
-    }).catch(function (e) { busy = false; paintTransport(); say((e && e.message) || I.encfail, true); }).then(function () { bounceBtn.disabled = false; });
+    }).catch(function (e) { say((e && e.message) || I.encfail, true); }).then(function () { busy = false; paintTransport(); bounceBtn.disabled = false; });
   }
 
   /* Stems: one WAV per track (each take at its clip level, no track volume or pan), all from bar 1 to the end of the
@@ -1838,7 +1959,10 @@
   });
   clickBtn.addEventListener('click', function () { view.click = !view.click; keep(); paintTransport(); });
   if (countSel) countSel.addEventListener('change', function () { view.count = countSel.value; keep(); });
-  if (zoomIn) zoomIn.addEventListener('input', function () { view.ppb = parseInt(zoomIn.value, 10); keep(); paintAll(); });
+  if (zoomIn) zoomIn.addEventListener('input', function () { view.ppb = ppbOf(parseInt(zoomIn.value, 10)); keep(); paintAll(); });
+  var fitBtn = $('spd-fit');
+  if (fitBtn) fitBtn.addEventListener('click', zoomFit);
+  if (markBtn) markBtn.addEventListener('click', addMark);
   if (snapSel) snapSel.addEventListener('change', function () { view.snap = snapSel.value; keep(); });
   var sideBtn = $('spd-sidebtn');
   function paintSide() {
@@ -1873,8 +1997,12 @@
     else if ((k === 'u' || k === 'U') && sel) { e.preventDefault(); useSel(); }
     else if (k === 'Home' || k === 'Enter') { e.preventDefault(); homeBtn.click(); }
     else if ((k === 'Delete' || k === 'Backspace') && sel) { e.preventDefault(); deleteSel(); }
-    else if (k === '+' || k === '=') { view.ppb = Math.min(160, view.ppb * 1.25); keep(); paintAll(); paintTransport(); }
-    else if (k === '-' || k === '_') { view.ppb = Math.max(4, view.ppb / 1.25); keep(); paintAll(); paintTransport(); }
+    else if (k === '+' || k === '=') zoomTo(view.ppb * 1.25);
+    else if (k === '-' || k === '_') zoomTo(view.ppb / 1.25);
+    else if (k === 'z' || k === 'Z') { e.preventDefault(); zoomFit(); }
+    else if ((k === 'm' || k === 'M') && markBtn) { e.preventDefault(); addMark(); }
+    else if (k === ',' || k === '<') { e.preventDefault(); jumpMark(-1); }
+    else if (k === '.' || k === '>') { e.preventDefault(); jumpMark(1); }
   });
   var lastTempo = tempoIn.value + meterSel.value;
 
@@ -1891,6 +2019,7 @@
       if (b !== jsonR) { takeIn(j.takes); ch = true; }
       if (tm !== lastTempo) { lastTempo = tm; ch = true; paintPad(); }
       if (dval && dval.value !== lastDrums && document.activeElement && !(document.activeElement.closest && document.activeElement.closest('.spd-drumpad'))) { lastDrums = dval.value; drums = readDrums(); if (dOut) dOut.gain.value = drums.vol / 100; paintPad(); }
+      if (mval && mval.value !== lastMarks) { lastMarks = mval.value; marks = readMarks(); ch = true; }
       if (ch) { levels(); paintAll(); }
     }
   };
