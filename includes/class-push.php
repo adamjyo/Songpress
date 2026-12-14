@@ -253,10 +253,11 @@ self.addEventListener('install',function(){self.skipWaiting()});
 /* Offline: the app's own files, the pages you opened (lyrics, charts, works) and the songs you saved for offline.
    Pages are fetched fresh when there is a connection and kept for when there is not. A different person signing in
    on this phone clears what the last one kept. */
-var SHELL='sp-shell-'+VER,PAGES='sp-pages',AUDIO='sp-audio',META='sp-meta',KEEP=80;
+var SHELL='sp-shell-'+VER,PAGES='sp-pages',AUDIO='sp-audio',TAKES='sp-takes',META='sp-meta',KEEP=80,TAKEKEEP=200;
 self.addEventListener('activate',function(e){e.waitUntil(caches.keys().then(function(k){return Promise.all(k.filter(function(n){return n.indexOf('sp-shell-')===0&&n!==SHELL}).map(function(n){return caches.delete(n)}))}).then(function(){return self.clients.claim()}))});
-function whoIs(u){return caches.open(META).then(function(c){return c.match('/sp-uid').then(function(r){return r?r.text():''}).then(function(was){if(was===u)return;return Promise.all([caches.delete(PAGES),u==='0'?caches.delete(AUDIO):null]).then(function(){return c.put('/sp-uid',new Response(u))})})})}
+function whoIs(u){return caches.open(META).then(function(c){return c.match('/sp-uid').then(function(r){return r?r.text():''}).then(function(was){if(was===u)return;return Promise.all([caches.delete(PAGES),caches.delete(TAKES),u==='0'?caches.delete(AUDIO):null]).then(function(){return c.put('/sp-uid',new Response(u))})})})}
 function trim(c){return c.keys().then(function(k){return Promise.all(k.slice(0,Math.max(0,k.length-KEEP)).map(function(r){return c.delete(r)}))})}
+function trimTo(c,n){return c.keys().then(function(k){return Promise.all(k.slice(0,Math.max(0,k.length-n)).map(function(r){return c.delete(r)}))})}
 function ranged(req,res){var h=req.headers.get('range');if(!h||res.status!==200)return res;return res.arrayBuffer().then(function(b){var n=b.byteLength,m=/bytes=(\d*)-(\d*)/.exec(h)||[],s=m[1]?+m[1]:0,e=m[2]?+m[2]:n-1;if(!m[1]&&m[2]){s=Math.max(0,n-+m[2]);e=n-1}e=Math.min(e,n-1);return new Response(b.slice(s,e+1),{status:206,headers:{'Content-Type':res.headers.get('Content-Type')||'audio/mpeg','Content-Range':'bytes '+s+'-'+e+'/'+n,'Content-Length':String(e-s+1),'Accept-Ranges':'bytes'}})})}
 self.addEventListener('fetch',function(e){
  var q=e.request;if(q.method!=='GET')return;
@@ -274,7 +275,15 @@ self.addEventListener('fetch',function(e){
   return;
  }
  if(q.destination==='audio'||/\.(mp3|m4a|aac|wav|ogg|flac)(\?|$)/i.test(u)){
-  e.respondWith(caches.open(AUDIO).then(function(c){return c.match(u,{ignoreVary:true})}).then(function(m){return m?ranged(q,m):fetch(q)}));
+  /* Saved songs first; then sound a page read whole (a session's takes, not a player streaming in ranges), which
+     is kept too, so a session you opened plays offline. */
+  e.respondWith(caches.open(AUDIO).then(function(c){return c.match(u,{ignoreVary:true})}).then(function(m){
+   if(m)return ranged(q,m);
+   return caches.open(TAKES).then(function(c){return c.match(u,{ignoreVary:true}).then(function(t){
+    if(t)return ranged(q,t);
+    return fetch(q).then(function(r){if(!q.headers.get('range')&&r.status===200){var cp=r.clone();e.waitUntil(c.put(u,cp).then(function(){return trimTo(c,TAKEKEEP)}).catch(function(){}))}return r});
+   })});
+  }));
  }
 });
 self.addEventListener('push',function(e){

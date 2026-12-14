@@ -1,6 +1,13 @@
 /* SongPress live writing session: lyrics, notes and chat that everyone in the session sees change within about a
    second, and who has it open. Asks the server for changes every C.every ms. Lyrics are sent with the revision
-   they were based on; when someone else saved first, the two versions are merged (session-merge.js) and sent again. */
+   they were based on; when someone else saved first, the two versions are merged (session-merge.js) and sent again.
+
+   Offline: changes that need no answer from the site (chat, fields and markers, the people, a track's or region's
+   settings, renaming, deleting to the pool) wait in the outbox (outbox.js) when the site cannot be reached, marked
+   offline=1 with the change number they were made on (base), and go first when the connection is back. The site
+   refuses one only when someone else changed the same thing since; the page then asks: use mine, or keep theirs.
+   Unsent lyrics are kept on this device too, and merged on the next visit. The last state the site sent is kept,
+   so the session opens offline with its tracks and takes. */
 (function () {
   'use strict';
   var C = window.SP_SS, M = window.SPMerge;
@@ -24,13 +31,83 @@
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function say(t, bad) { if (!state) return; state.textContent = t || ''; state.classList.toggle('bad', !!bad); }
 
+  /* ---------- offline: the outbox, the last state, unsent lyrics ---------- */
+
+  var OB = window.SPOutbox || null, scope = 'session:' + C.id, waiting = 0, flushing = null;
+  var QUEUE = { chat: 1, field: 1, people: 1, take_set: 1, take_name: 1, take_del: 1, track_set: 1, track_del: 1 };
+  function store(k, v) { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch (e) {} }
+  function stored(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function sayWaiting() { if (waiting) say((I.waiting || '%d').replace('%d', waiting), true); }
+  function countWaiting() {
+    if (!OB) return Promise.resolve(0);
+    return OB.list(scope).then(function (l) { waiting = l.length; return waiting; }, function () { return waiting; });
+  }
+  function queue(data) {
+    var f = { action: 'songpress_session_live', n: C.n, id: String(C.id), offline: '1' };
+    Object.keys(data).forEach(function (k) { f[k] = data[k] == null ? '' : String(data[k]); });
+    return OB.add(scope, data.op, url, f, null, '').then(function () { waiting++; sayWaiting(); return { ok: true, queued: true }; });
+  }
+  /* Send what waits, oldest first, with this page's fresh token. Then the page asks for the latest. */
+  function flush() {
+    if (!OB) return Promise.resolve();
+    if (flushing) return flushing;
+    flushing = OB.flush(scope, { n: C.n }).then(function (r) {
+      return countWaiting().then(function () {
+        flushing = null;
+        if (waiting) sayWaiting(); else if (r.sent) say((I.sentup || '%d').replace('%d', r.sent));
+        return r;
+      });
+    }, function () { flushing = null; });
+    return flushing;
+  }
+  var notes = null;
+  function notice(text, act, actLabel) {
+    if (!notes) {
+      notes = el('div', 'spl-conflicts');
+      notes.setAttribute('role', 'status');
+      document.body.appendChild(notes);
+    }
+    var row = el('div', 'spl-conflict'), x = el('span', '', text);
+    row.appendChild(x);
+    if (act) {
+      var b = el('button', 'spe-btn', actLabel); b.type = 'button';
+      b.addEventListener('click', function () { row.remove(); act(); });
+      row.appendChild(b);
+    }
+    var k = el('button', 'spe-btn', act ? (I.keeptheirs || 'Keep theirs') : (I.ok || 'OK')); k.type = 'button';
+    k.addEventListener('click', function () { row.remove(); });
+    row.appendChild(k);
+    notes.appendChild(row);
+  }
+  /* What the site refused, as the page shows it: a change someone else overtook, or one that cannot be done now. */
+  if (OB) OB.resolve(scope, function (it, j) {
+    var f = it.fields, mine = {};
+    Object.keys(f).forEach(function (k) { if (['action', 'n', 'id', 'offline', 'base'].indexOf(k) < 0) mine[k] = f[k]; });
+    if (!j.conflict) { notice((I.notsent || '%s').replace('%s', j.error || '')); return 'drop'; }
+    var thing = (j.take && j.take.name) || (j.track && j.track.name) || '', who = j.who || I.someone || '';
+    var del = it.kind === 'take_del' || it.kind === 'track_del';
+    notice((del ? (I.keptdel || '%1$s %2$s') : (I.overtaken || '%1$s %2$s')).replace('%1$s', who).replace('%2$s', thing),
+      function () { post(mine).then(function (r) { if (r && !r.ok && r.error) say(r.error, true); pullSoon(); }).catch(function () { say(I.offline, true); }); },
+      del ? (I.delanyway || 'Delete anyway') : (I.usemine || 'Use mine'));
+    return 'drop';
+  });
+  if (OB) countWaiting().then(function () { sayWaiting(); });
+  window.addEventListener('online', function () { flush().then(pullSoon); });
+
+  /* Lyrics not yet on the site stay on this device (with what they were based on), and are sent, merged with any
+     newer lyrics, on the next visit. */
+  var draftKey = 'sp_ss_draft:' + C.id;
+  function keepDraft() { store(draftKey, ta.value !== base ? JSON.stringify({ base: base, rev: rev, text: ta.value }) : null); }
+
   function post(data) {
     var body = new URLSearchParams();
     body.set('action', 'songpress_session_live');
     body.set('n', C.n);
     body.set('id', String(C.id));
     Object.keys(data).forEach(function (k) { body.set(k, data[k] == null ? '' : String(data[k])); });
-    return fetch(url, { method: 'POST', credentials: 'same-origin', body: body }).then(function (r) {
+    return fetch(url, { method: 'POST', credentials: 'same-origin', body: body }).catch(function (e) {
+      e = e || new Error('offline'); e.net = true; throw e; // no answer at all: no connection, or the site is down
+    }).then(function (r) {
       return r.text().then(function (t) {
         var j = null;
         try { j = JSON.parse(t); } catch (e) {}
@@ -43,6 +120,9 @@
         if (j.reload) say(j.error || '', true);
         return j;
       });
+    }).catch(function (e) {
+      if (!e || !e.net || !OB || !QUEUE[data.op]) throw e;
+      return queue(data);
     });
   }
 
@@ -110,12 +190,13 @@
     say(I.saving);
     post({ op: 'lyrics', rev: rev, text: sent, who: JSON.stringify(sentWho) }).then(function (j) {
       sending = false;
-      if (j.ok) { base = sent; whoBase = sentWho; rev = j.rev; fails = 0; say(I.saved); }
+      if (j.ok) { base = sent; whoBase = sentWho; rev = j.rev; fails = 0; say(I.saved); keepDraft(); }
       else if (j.conflict) { remote(j.lyrics, j.rev, j.who); }
       else if (j.error) { say(j.error, true); }
       if (again || ta.value !== base) schedule(150);
     }).catch(function () {
       sending = false; fails++;
+      keepDraft();
       say(I.offline, true);
       schedule(Math.min(10000, 1000 * fails));
     });
@@ -138,6 +219,7 @@
     schedule(400);
     if (annT) clearTimeout(annT);
     annT = setTimeout(announce, 4000);
+    keepDraft();
   });
   ta.addEventListener('blur', function () { if (ta.value !== base) push(); });
 
@@ -352,24 +434,41 @@
 
   var soon = 0;
   function pullSoon() { if (soon) clearTimeout(soon); soon = setTimeout(pull, 120); }
+  var lastKey = 'sp_ss_last:' + C.id, loaded = false;
   function pull() {
     if (pulling) return;
+    if (waiting && OB && navigator.onLine !== false && !flushing) { pulling = true; flush().then(function () { pulling = false; pull(); }); return; }
     pulling = true;
     var now = Date.now();
     var doing = window.SPRec && window.SPRec.busy() ? 'recording' : (now - typedAt < 3000 ? 'lyrics' : (now - chatAt < 3000 ? 'chat' : ''));
     post({ op: 'pull', since: since, rev: rev, doing: doing }).then(function (j) {
       pulling = false;
       if (!j.ok) return;
-      if (state && state.classList.contains('bad') && state.textContent === I.offline) say('');
-      if (typeof j.lyrics === 'string' && j.rev > rev && !sending) remote(j.lyrics, j.rev, j.who); // an older reply that crossed my save is ignored
-      applyFields(j.fields || {});
-      (j.chat || []).forEach(function (m) { addChat(m); if (m.id > since) since = m.id; });
-      if (!since && !log.children.length) log.appendChild(el('p', 'spl-empty spe-help', I.nochat));
-      paintHere(j.here || []);
-      others = (j.here || []).length > 1;
-      if (window.SPRec && window.SPRec.sync) window.SPRec.sync(j);
-      if (!peopleEdit && JSON.stringify(j.people) !== JSON.stringify(people)) { people = j.people || []; paintPeople(); }
-    }).catch(function () { pulling = false; });
+      apply(j);
+      loaded = true;
+      var keep = {}; // the session as it was, for opening it offline: everything but the chat, which comes in pieces
+      Object.keys(j).forEach(function (k) { if (k !== 'chat' && k !== 'here') keep[k] = j[k]; });
+      store(lastKey, JSON.stringify(keep));
+    }).catch(function () {
+      pulling = false;
+      if (loaded) return;
+      loaded = true;
+      var j = null;
+      try { j = JSON.parse(stored(lastKey) || 'null'); } catch (e) {}
+      if (j) { j.chat = []; j.here = []; apply(j); }
+      say(waiting ? (I.waiting || '%d').replace('%d', waiting) : I.offline, true);
+    });
+  }
+  function apply(j) {
+    if (state && state.classList.contains('bad') && state.textContent === I.offline) say('');
+    if (typeof j.lyrics === 'string' && j.rev > rev && !sending) remote(j.lyrics, j.rev, j.who); // an older reply that crossed my save is ignored
+    applyFields(j.fields || {});
+    (j.chat || []).forEach(function (m) { addChat(m); if (m.id > since) since = m.id; });
+    if (!since && !log.children.length) log.appendChild(el('p', 'spl-empty spe-help', I.nochat));
+    paintHere(j.here || []);
+    others = (j.here || []).length > 1;
+    if (window.SPRec && window.SPRec.sync) window.SPRec.sync(j);
+    if (!peopleEdit && JSON.stringify(j.people) !== JSON.stringify(people)) { people = j.people || []; paintPeople(); }
   }
 
   /* ---------- make it a work ---------- */
@@ -467,6 +566,15 @@
     if (ta.value !== base) { push(); e.preventDefault(); e.returnValue = ''; }
   });
   window.addEventListener('resize', paint);
+  (function () { // lyrics typed on an earlier visit that never reached the site: back in, based on what they were
+    var d = null;
+    try { d = JSON.parse(stored(draftKey) || 'null'); } catch (e) {}
+    if (!d || typeof d.text !== 'string' || d.text === ta.value || typeof d.rev !== 'number' || d.rev > rev) return;
+    base = d.base; rev = d.rev; annBase = d.base;
+    who = M.edit(who, ta.value, d.text, C.key);
+    ta.value = d.text; prev = d.text;
+    schedule(300); // sent on the old revision: when the site has newer lyrics it refuses, and the two are merged
+  })();
   paint();
   pull();
   void timer;

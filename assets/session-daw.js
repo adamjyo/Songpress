@@ -959,7 +959,17 @@
   /* ---------- drawing ---------- */
 
   var HW = 0, inner = null, rowsEl = null, rowH = 76;
-  function act(data) { return root.SPLive ? root.SPLive.post(data) : Promise.reject(new Error('offline')); }
+  /* A change to a region or a track says which of its revs it was made on, so a change that waits offline can be
+     told when someone else changed the same thing first (the site checks only changes sent from the outbox). */
+  function act(data) {
+    if (!root.SPLive) return Promise.reject(new Error('offline'));
+    if (data.base == null) {
+      var on = /^take_/.test(data.op || '') ? regionOf(data.take) : (/^track_/.test(data.op || '') ? trackOf(data.track) : null);
+      if (on && on.rev != null) data.base = on.rev;
+    }
+    return root.SPLive.post(data);
+  }
+  function regionOf(id) { for (var i = 0; i < regions.length; i++) if (regions[i].id === id) return regions[i]; for (i = 0; i < pool.length; i++) if (pool[i].id === id) return pool[i]; return null; }
   function mineOrFull(r) { return r.mine || C.full; }
 
   function paintAll() {
@@ -2248,12 +2258,12 @@
         drumGo();
         busy = false;
         holdAwake(true);
-        lives = recTracks.map(function (rt) {
+        lives = lives.filter(function (l) { return l.wait; }).concat(recTracks.map(function (rt) {
           var d = el('div', 'spd-reg rec');
           d.style.left = (recAt * pps()) + 'px';
           d.appendChild(el('span', 'spd-rl', I.recshort));
           return { id: rt.id, el: d };
-        });
+        }));
         paintAll();
         paintTransport();
         say(count ? I.counting : I.recording);
@@ -2270,7 +2280,7 @@
     }).catch(function (e) { busy = false; paintTransport(); if (NAT && e) say((e && e.message) || String(e), true); });
   }
 
-  function dropLives() { lives.forEach(function (l) { l.el.remove(); }); lives = []; }
+  function dropLives() { lives = lives.filter(function (l) { if (l.wait) return true; l.el.remove(); return false; }); } // takes waiting to upload stay
 
   function stop() {
     if (!recording) return;
@@ -2487,7 +2497,7 @@
     }).then(function (x) {
       if (!x.j || !x.j.ok) { busy = false; paintTransport(); say((x.j && x.j.error) || I.upfail, true); keepLocal(); return false; }
       var k = $('spr-keep'); if (k) k.remove();
-      lives = lives.filter(function (l) { if (l.id === p.track) { l.el.remove(); return false; } return true; });
+      lives = lives.filter(function (l) { if (l.id === p.track && !l.wait) { l.el.remove(); return false; } return true; });
       say(x.j.take.mix ? (x.j.audio ? I.bounced : I.bouncedme).replace('%s', x.j.take.name) : I.saved.replace('%s', x.j.take.name));
       regions.push(x.j.take);
       newPass(x.j.take);
@@ -2495,8 +2505,29 @@
       paintAll();
       if (root.SPLive) root.SPLive.pullSoon();
       return true;
-    }).catch(function () { busy = false; paintTransport(); say(I.upfail, true); keepLocal(); return false; });
+    }).catch(function () {
+      // no answer at all: the take waits on this device and goes up when the connection is back
+      if (root.SPOutbox && !p.mix) return wait(p);
+      busy = false; paintTransport(); say(I.upfail, true); keepLocal(); return false;
+    });
   }
+  var OBX = root.SPOutbox, obScope = 'session:' + C.id;
+  function wait(p) {
+    var f = { action: 'songpress_session_live', n: C.n, id: String(C.id), op: 'take' };
+    ['name', 'ms', 'lag', 'bpm', 'off', 'rate', 'track'].forEach(function (k) { f[k] = String(p[k] == null ? '' : p[k]); });
+    return OBX.add(obScope, 'take', C.ajax, f, { file: { blob: p.blob, name: 'take.mp3' } }, p.name).then(function () {
+      lives.forEach(function (l) { if (l.id === p.track && !l.wait) { l.wait = p.name; l.el.classList.add('wait'); var lb = l.el.querySelector('.spd-rl'); if (lb) lb.textContent = I.takewait || ''; } });
+      say((I.takewaits || '%s').replace('%s', p.name), true);
+      return true;
+    }, function () { busy = false; paintTransport(); say(I.upfail, true); keepLocal(); return false; });
+  }
+  if (OBX) OBX.onDone(function (it, j) { // a take that waited has arrived: it takes the place of its waiting region
+    if (it.scope !== obScope || it.kind !== 'take' || !j.take) return;
+    var gone = false;
+    lives = lives.filter(function (l) { if (!gone && l.wait && l.wait === it.label) { gone = true; l.el.remove(); return false; } return true; });
+    if (!regions.some(function (r) { return r.id === j.take.id; })) { regions.push(j.take); newPass(j.take); }
+    paintAll();
+  });
   /* Takes that could not be saved stay on the page: try again, or download them. */
   function keepLocal() {
     var k = $('spr-keep');

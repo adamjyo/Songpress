@@ -562,6 +562,7 @@ class Songpress_Sessions {
 			'rate' => (int) ( $t->rate ?? 0 ), 'off' => (int) ( $t->offset_ms ?? 0 ), 'tin' => (int) ( $t->trim_in_ms ?? 0 ), 'tout' => (int) ( $t->trim_out_ms ?? 0 ),
 			'fin' => (int) ( $t->fade_in_ms ?? 0 ), 'fout' => (int) ( $t->fade_out_ms ?? 0 ), 'loop' => (int) ( $t->loop_ms ?? 0 ), 'comp' => (int) ( $t->comp_of ?? 0 ),
 			'gain' => isset( $t->gain ) ? (int) $t->gain : 100, 'mute' => ! empty( $t->muted ), 'mix' => ! empty( $t->is_mix ), 'track' => (int) ( $t->track_id ?? 0 ), 'bin' => ! empty( $t->binned ),
+			'rev' => (int) ( $t->rev ?? 0 ),
 		);
 	}
 
@@ -711,7 +712,32 @@ class Songpress_Sessions {
 		$t    = (object) $t;
 		$icon = (string) ( $t->icon ?? '' );
 		$pic  = self::icon_pic( $icon );
-		return array( 'id' => (int) $t->id, 'name' => (string) $t->name, 'color' => (string) $t->color, 'gain' => (int) $t->gain, 'pan' => (int) $t->pan, 'mute' => ! empty( $t->muted ), 'pos' => (int) $t->position, 'icon' => $pic ? $icon : ( 0 === strpos( $icon, 'g:' ) ? $icon : '' ), 'iurl' => $pic ? $pic[0] : '', 'icrop' => $pic ? $pic[1] : false, 'song' => (int) ( $t->song_id ?? 0 ) );
+		return array( 'id' => (int) $t->id, 'name' => (string) $t->name, 'color' => (string) $t->color, 'gain' => (int) $t->gain, 'pan' => (int) $t->pan, 'mute' => ! empty( $t->muted ), 'pos' => (int) $t->position, 'icon' => $pic ? $icon : ( 0 === strpos( $icon, 'g:' ) ? $icon : '' ), 'iurl' => $pic ? $pic[0] : '', 'icrop' => $pic ? $pic[1] : false, 'song' => (int) ( $t->song_id ?? 0 ), 'rev' => (int) ( $t->rev ?? 0 ) );
+	}
+
+	/**
+	 * A change made offline (offline=1) names the rev of the take or track it was made on (base). When someone else
+	 * changed it since, the change is refused with what it is now and who changed it, so the page can ask: use mine,
+	 * or keep theirs. Changes made online are not checked: the newest wins, as always. null when the change can go.
+	 */
+	public static function stale( $row, $in, $kind ) {
+		$by = (int) ( $row->rev_by ?? 0 );
+		if ( empty( $in['offline'] ) || ! isset( $in['base'] ) || '' === $in['base'] || (int) $in['base'] === (int) ( $row->rev ?? 0 ) || ( $by && get_current_user_id() === $by ) ) {
+			return null; // my own newer change (an earlier one from the same outbox) does not count
+		}
+		$who = $by && function_exists( 'get_userdata' ) && ( $u = get_userdata( $by ) ) ? (string) $u->display_name : '';
+		return array(
+			'ok'       => false,
+			'conflict' => true,
+			'rev'      => (int) ( $row->rev ?? 0 ),
+			'who'      => $who,
+			$kind      => 'take' === $kind ? self::take_out( $row ) : self::track_out( $row ),
+		);
+	}
+
+	/** The change counter for an edit someone makes to a take or track row. */
+	public static function bump( $row ) {
+		return array( 'rev' => 1 + (int) ( $row->rev ?? 0 ), 'rev_by' => get_current_user_id() );
 	}
 
 	/* ---------- the starter: a work's audio to write over ---------- */
@@ -1420,6 +1446,10 @@ class Songpress_Sessions {
 				if ( ! $tk || (int) $tk->session_id !== $id ) {
 					return array( 'ok' => false, 'error' => __( 'That take is gone.', 'songpress' ) );
 				}
+				$late = self::stale( $tk, $in, 'take' );
+				if ( $late ) {
+					return $late;
+				}
 				$row = self::track_fields( $in );
 				unset( $row['rate'] );
 				if ( ! (int) $tk->duration_ms && isset( $in['ms'] ) && (int) $in['ms'] > 0 ) { // a starter's length, learned by the page from the file
@@ -1429,7 +1459,7 @@ class Songpress_Sessions {
 					unset( $row['track_id'] );
 				}
 				if ( $row ) {
-					$wpdb->update( self::t( 'session_takes' ), $row, array( 'id' => (int) $tk->id ) );
+					$wpdb->update( self::t( 'session_takes' ), $row + self::bump( $tk ), array( 'id' => (int) $tk->id ) );
 				}
 				return array( 'ok' => true, 'take' => self::take_out( self::take( (int) $tk->id ) ) );
 
@@ -1559,6 +1589,10 @@ class Songpress_Sessions {
 				if ( ! $tr || (int) $tr->session_id !== $id ) {
 					return array( 'ok' => false, 'error' => __( 'That track is gone.', 'songpress' ) );
 				}
+				$late = self::stale( $tr, $in, 'track' );
+				if ( $late ) {
+					return $late;
+				}
 				if ( 'track_del' === $op ) {
 					$mine = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'session_takes' ) . ' WHERE track_id = %d AND user_id <> %d', $tr->id, get_current_user_id() ) ); // phpcs:ignore WordPress.DB
 					if ( ! $full && $mine ) {
@@ -1596,7 +1630,7 @@ class Songpress_Sessions {
 					$row['icon'] = $icon;
 				}
 				if ( $row ) {
-					$wpdb->update( self::t( 'session_tracks' ), $row, array( 'id' => (int) $tr->id ) );
+					$wpdb->update( self::t( 'session_tracks' ), $row + self::bump( $tr ), array( 'id' => (int) $tr->id ) );
 				}
 				return array( 'ok' => true, 'track' => self::track_out( self::track( (int) $tr->id ) ) );
 
@@ -1609,15 +1643,19 @@ class Songpress_Sessions {
 				if ( ! $full && (int) $tk->user_id !== get_current_user_id() ) {
 					return array( 'ok' => false, 'error' => __( 'Only the person who recorded a take, the person who started the session, or a Manager can change it.', 'songpress' ) );
 				}
+				$late = self::stale( $tk, $in, 'take' );
+				if ( $late ) {
+					return $late;
+				}
 				if ( 'take_del' === $op ) { // non-destructive: off the timeline and into the session's audio pool
-					$wpdb->update( self::t( 'session_takes' ), array( 'binned' => 1 ), array( 'id' => (int) $tk->id ) );
+					$wpdb->update( self::t( 'session_takes' ), array( 'binned' => 1 ) + self::bump( $tk ), array( 'id' => (int) $tk->id ) );
 					return array( 'ok' => true, 'take' => self::take_out( self::take( (int) $tk->id ) ) );
 				}
 				$name = trim( sanitize_text_field( (string) ( $in['name'] ?? '' ) ) );
 				if ( '' === $name ) {
 					return array( 'ok' => false, 'error' => __( 'Give the take a name.', 'songpress' ) );
 				}
-				$wpdb->update( self::t( 'session_takes' ), array( 'name' => mb_substr( $name, 0, 190 ) ), array( 'id' => (int) $tk->id ) );
+				$wpdb->update( self::t( 'session_takes' ), array( 'name' => mb_substr( $name, 0, 190 ) ) + self::bump( $tk ), array( 'id' => (int) $tk->id ) );
 				return array( 'ok' => true );
 
 			case 'work':
@@ -1960,6 +1998,9 @@ class Songpress_Sessions {
 				'chanstip' => __( 'Your browser passes %d inputs from this interface to the page. Chrome and Edge pass at most 2 from any interface; Firefox can pass more. Each track picks one of these, or a stereo pair.', 'songpress' ),
 				/* translators: %d: number of inputs */
 				'natchans' => __( 'The SongPress app records all %d inputs of this interface itself. Each track picks one of these, or a stereo pair.', 'songpress' ),
+				'takewait' => __( 'Waiting to upload', 'songpress' ),
+				/* translators: %s: take name */
+				'takewaits' => __( 'Not connected: "%s" is kept on this device and will upload when the connection is back. Keep this page open, or come back to this session later.', 'songpress' ),
 				'fit' => __( 'Fit', 'songpress' ),
 				'fadein' => __( 'Fade in: drag right', 'songpress' ), 'fadeout' => __( 'Fade out: drag left', 'songpress' ),
 				'm_cut' => __( 'Cut', 'songpress' ), 'm_copy' => __( 'Copy', 'songpress' ), 'm_paste' => __( 'Paste here', 'songpress' ), 'm_dup' => __( 'Duplicate', 'songpress' ),
@@ -2088,6 +2129,17 @@ class Songpress_Sessions {
 			'rec'   => self::recorder_cfg( $id ),
 			'i'     => array(
 				'saving' => __( 'Saving…', 'songpress' ), 'saved' => __( 'Saved', 'songpress' ), 'offline' => __( 'Not connected. Your typing is kept and will be sent when the connection is back.', 'songpress' ),
+				/* translators: %d: number of changes */
+				'waiting' => __( 'Not connected. %d changes are kept on this device and will be sent when the connection is back.', 'songpress' ),
+				/* translators: %d: number of changes */
+				'sentup' => __( 'Back online: %d changes made offline were sent.', 'songpress' ),
+				/* translators: 1: a person's name, 2: a take or track name */
+				'overtaken' => __( '%1$s changed "%2$s" while you were offline, so your change to it was not made.', 'songpress' ),
+				/* translators: 1: a person's name, 2: a take or track name */
+				'keptdel' => __( '%1$s changed "%2$s" while you were offline, so it was not deleted.', 'songpress' ),
+				/* translators: %s: the reason */
+				'notsent' => __( 'A change made offline could not be made: %s', 'songpress' ),
+				'usemine' => __( 'Use mine', 'songpress' ), 'keeptheirs' => __( 'Keep theirs', 'songpress' ), 'delanyway' => __( 'Delete anyway', 'songpress' ), 'ok' => __( 'OK', 'songpress' ), 'someone' => __( 'Someone', 'songpress' ),
 				'merged' => __( 'Merged with changes from someone else', 'songpress' ), 'here' => __( 'Here now', 'songpress' ), 'you' => __( 'you', 'songpress' ), 'typing' => __( 'writing lyrics', 'songpress' ), 'chatting' => __( 'typing a message', 'songpress' ),
 				'changed' => __( 'changed', 'songpress' ), 'to' => __( 'to', 'songpress' ), 'added' => __( 'added', 'songpress' ), 'removed' => __( 'removed', 'songpress' ), 'nochat' => __( 'No messages yet. Say hello.', 'songpress' ),
 				'name' => __( 'Name', 'songpress' ), 'ipi' => __( 'IPI', 'songpress' ), 'share' => __( 'Share %', 'songpress' ), 'remove' => __( 'Remove', 'songpress' ), 'login' => __( 'has a login', 'songpress' ), 'nologin' => __( 'no login', 'songpress' ),
@@ -2106,6 +2158,7 @@ class Songpress_Sessions {
 		);
 		$o .= '<script>window.SP_SS=' . wp_json_encode( $cfg ) . ';</script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-merge.js?v=' . SONGPRESS_VERSION ) . '"></script>';
+		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/outbox.js?v=' . SONGPRESS_VERSION ) . '"></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/sessions.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-recorder.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		$o .= '<script src="' . esc_url( SONGPRESS_URL . 'assets/session-daw.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';

@@ -37,3 +37,4 @@ jobs:
           node tests/session-recorder.js
           node tests/transcriber.js
           node tests/writing-tools.js
+          node tests/outbox.js

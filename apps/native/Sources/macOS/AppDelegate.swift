@@ -5,6 +5,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var window: NSWindow!
     var webView: WKWebView!
     var bridge: Bridge!
+    let pages = PageStore()
+    var offlineURL: URL? // the page on screen is the kept copy of this address
     let siteKey = "siteURL", lastKey = "lastURL"
 
     var siteURL: URL? {
@@ -70,6 +72,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         var text = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.lowercased().hasPrefix("http") { text = "https://" + text }
         guard let u = URL(string: text), u.host != nil else { askForSite(first: first); return }
+        if u.host != siteURL?.host { pages.clear() }
         siteURL = u
         UserDefaults.standard.removeObject(forKey: lastKey)
         webView.load(URLRequest(url: u))
@@ -103,16 +106,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if isSite(wv.url), let u = wv.url { UserDefaults.standard.set(u.absoluteString, forKey: lastKey) }
     }
 
-    func webView(_ wv: WKWebView, didFinish nav: WKNavigation!) { window.title = wv.title?.isEmpty == false ? wv.title! : "SongPress" }
+    func webView(_ wv: WKWebView, didFinish nav: WKNavigation!) {
+        let t = wv.title?.isEmpty == false ? wv.title! : "SongPress"
+        if offlineURL != nil, wv.url == offlineURL {
+            window.title = t + " (offline)"
+        } else {
+            offlineURL = nil
+            window.title = t
+            if isSite(wv.url) { pages.save(wv) }
+        }
+    }
 
-    func webView(_ wv: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError error: Error) { showLoadError(error) }
+    func webView(_ wv: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError error: Error) {
+        // no connection: open the copy kept the last time this page loaded
+        let failed = ((error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? wv.url
+        if PageStore.isOffline(error), let u = failed, isSite(u), let data = pages.saved(u) {
+            offlineURL = u
+            wv.load(data, mimeType: "application/x-webarchive", characterEncodingName: "utf-8", baseURL: u)
+            return
+        }
+        showLoadError(error)
+    }
 
     func showLoadError(_ error: Error) {
         let e = error as NSError
         if e.code == NSURLErrorCancelled || e.domain == "WebKitErrorDomain" && e.code == 102 { return }
         let a = NSAlert()
-        a.messageText = "The page could not open"
-        a.informativeText = e.localizedDescription
+        a.messageText = PageStore.isOffline(error) ? "You are offline" : "The page could not open"
+        a.informativeText = PageStore.isOffline(error) ? "This page was not opened in the app before, so there is no copy of it on this Mac. Pages you opened before still open offline." : e.localizedDescription
         a.addButton(withTitle: "Try again")
         a.addButton(withTitle: "Change site…")
         a.addButton(withTitle: "Close")
