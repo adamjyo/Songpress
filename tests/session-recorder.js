@@ -79,5 +79,16 @@ var z = R.zip([{ name: 'Vocal.wav', data: new Uint8Array([1, 2, 3]) }]), zl = z.
 check('a zip of one 3-byte file', [zl, z[0][0], z[0][1], z[z.length - 1][0], z[z.length - 1][1]], [30 + 9 + 3 + 46 + 9 + 22, 0x50, 0x4b, 0x50, 0x4b]);
 var used = {};
 check('stem names are safe and never twice', [R.stemName('Vocals / lead', 0, used), R.stemName('Vocals  lead', 1, used), R.stemName('', 2, used)], ['Vocals  lead', 'Vocals  lead 2', 'Track 3']);
+var rg = { ms: 10000, tin: 0, tout: 0, fin: 2000, fout: 4000 };
+check('a fade in rises and a fade out falls', [R.fadeAt(rg, 0), R.fadeAt(rg, 1), R.fadeAt(rg, 5), R.fadeAt(rg, 8), R.fadeAt(rg, 10)], [0, 0.5, 1, 0.5, 0]);
+check('fades longer than the region are scaled to fit', R.fades({ ms: 3000, fin: 3000, fout: 3000 }), { len: 3, fin: 1.5, fout: 1.5 });
+check('no fades, no gain steps', R.fadeSteps({ ms: 5000 }, 0), []);
+check('fade steps from the start', R.fadeSteps(rg, 0), [[0, 0, 'set'], [2, 1, 'ramp'], [6, 1, 'set'], [10, 0, 'ramp']]);
+check('fade steps from inside the fade out', R.fadeSteps(rg, 8), [[0, 0.5, 'set'], [2, 0, 'ramp']]);
+var lp = { ms: 10000, tin: 2000, tout: 4000, loop: 13000, rate: 48000 }, lpa = R.padSec(48000) + 2;
+check('a looped region is as long as its loop', [R.segLen(lp), R.trackLen(lp)], [4, 13]);
+var pl = R.place(lp, 9);
+check('a looped region plays its piece over and over', [Math.round((pl.from - lpa) * 1000), Math.round(pl.dur * 1000), Math.round((pl.loop.b - pl.loop.a) * 1000)], [1000, 4000, 4000]);
+check('a loop shorter than its piece does nothing', [R.trackLen({ ms: 5000, loop: 2000 }), R.place({ ms: 5000, loop: 2000 }, 0).loop], [5, null]);
 console.log(bad ? bad + ' of ' + n + ' checks failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

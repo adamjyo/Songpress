@@ -560,6 +560,7 @@ class Songpress_Sessions {
 			'id' => (int) $t->id, 'name' => (string) $t->name, 'who' => (string) $t->author, 'key' => Songpress_People::key_for( (string) $t->author ), 'url' => (string) $t->url,
 			'ms' => (int) $t->duration_ms, 'lag' => (int) $t->lag_ms, 'bpm' => (int) $t->bpm, 'at' => (string) $t->created_at, 'mine' => (int) $t->user_id && (int) $t->user_id === get_current_user_id(),
 			'rate' => (int) ( $t->rate ?? 0 ), 'off' => (int) ( $t->offset_ms ?? 0 ), 'tin' => (int) ( $t->trim_in_ms ?? 0 ), 'tout' => (int) ( $t->trim_out_ms ?? 0 ),
+			'fin' => (int) ( $t->fade_in_ms ?? 0 ), 'fout' => (int) ( $t->fade_out_ms ?? 0 ), 'loop' => (int) ( $t->loop_ms ?? 0 ), 'comp' => (int) ( $t->comp_of ?? 0 ),
 			'gain' => isset( $t->gain ) ? (int) $t->gain : 100, 'mute' => ! empty( $t->muted ), 'mix' => ! empty( $t->is_mix ), 'track' => (int) ( $t->track_id ?? 0 ), 'bin' => ! empty( $t->binned ),
 		);
 	}
@@ -660,6 +661,9 @@ class Songpress_Sessions {
 			$one   = array( 't' => $t, 'n' => mb_substr( $n, 0, 40 ) );
 			if ( isset( $m['e'] ) && is_numeric( $m['e'] ) && (int) round( (float) $m['e'] ) > $t ) { // the section's end, when it has one
 				$one['e'] = min( self::MAX_TAKE_MIN * 60000 * 4, (int) round( (float) $m['e'] ) );
+			}
+			if ( isset( $m['c'] ) && preg_match( '/^#[0-9a-f]{6}$/i', (string) $m['c'] ) ) { // its color, when not the usual one
+				$one['c'] = strtolower( (string) $m['c'] );
 			}
 			$out[] = $one;
 			if ( count( $out ) >= 200 ) {
@@ -913,7 +917,7 @@ class Songpress_Sessions {
 	public static function track_fields( array $in ) {
 		$row = array();
 		$cap = self::MAX_TAKE_MIN * 60000 * 3;
-		foreach ( array( 'off' => 'offset_ms', 'tin' => 'trim_in_ms', 'tout' => 'trim_out_ms' ) as $k => $col ) {
+		foreach ( array( 'off' => 'offset_ms', 'tin' => 'trim_in_ms', 'tout' => 'trim_out_ms', 'fin' => 'fade_in_ms', 'fout' => 'fade_out_ms', 'loop' => 'loop_ms' ) as $k => $col ) {
 			if ( isset( $in[ $k ] ) && '' !== $in[ $k ] ) {
 				$row[ $col ] = max( 0, min( $cap, (int) $in[ $k ] ) );
 			}
@@ -931,6 +935,85 @@ class Songpress_Sessions {
 			$row['rate'] = (int) $in['rate'];
 		}
 		return $row;
+	}
+
+	/**
+	 * Quick Swipe Comping, the way Logic does it. A track's takes stay whole; what plays is the comp: pieces of the
+	 * takes (regions with comp_of = the take they come from). Putting from $a to $b (ms on the timeline) of take
+	 * $take into the comp cuts that stretch out of the pieces already there and puts a piece of the take in its
+	 * place, with a 10 ms crossfade at each join. The first time, the takes that were playing become comp pieces
+	 * and every take is muted. Returns true, or an error string.
+	 */
+	public static function comp( $s, $take, $a, $b ) {
+		global $wpdb;
+		$tk = self::take( $take );
+		if ( ! $tk || (int) $tk->session_id !== (int) $s->id || (int) $tk->comp_of || (int) $tk->is_mix || (int) $tk->binned ) {
+			return __( 'That take is gone.', 'songpress' );
+		}
+		$len = (int) $tk->duration_ms - (int) $tk->trim_in_ms - (int) $tk->trim_out_ms;
+		$t0  = (int) $tk->offset_ms;
+		$a   = max( $t0, min( $a, $t0 + $len ) );
+		$b   = max( $t0, min( $b, $t0 + $len ) );
+		if ( $b - $a < 30 ) {
+			return __( 'Swipe a little further along the take.', 'songpress' );
+		}
+		$x   = 10; // crossfade at the joins, ms
+		$tbl = self::t( 'session_takes' );
+		$on  = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tbl} WHERE track_id = %d AND binned = 0 AND is_mix = 0", $tk->track_id ) ); // phpcs:ignore WordPress.DB
+		$has = false;
+		foreach ( $on as $r ) {
+			$has = $has || (int) $r->comp_of > 0;
+		}
+		if ( ! $has ) { // the first swipe: what was playing becomes the comp, and the takes are kept whole, muted
+			foreach ( $on as $r ) {
+				if ( ! (int) $r->muted ) {
+					$c            = (array) $r;
+					$c['comp_of'] = (int) $r->id;
+					unset( $c['id'] );
+					$wpdb->insert( $tbl, $c );
+				}
+				$wpdb->update( $tbl, array( 'muted' => 1 ), array( 'id' => (int) $r->id ) );
+			}
+		}
+		$pieces = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tbl} WHERE track_id = %d AND binned = 0 AND comp_of > 0", $tk->track_id ) ); // phpcs:ignore WordPress.DB
+		foreach ( $pieces as $p ) {
+			$ps = (int) $p->offset_ms;
+			$pl = max( (int) $p->loop_ms, (int) $p->duration_ms - (int) $p->trim_in_ms - (int) $p->trim_out_ms );
+			$pe = $ps + $pl;
+			if ( $b <= $ps || $a >= $pe ) {
+				continue;
+			}
+			if ( $a <= $ps && $b >= $pe ) { // all of it is replaced: the piece goes (its file stays with its take)
+				$wpdb->delete( $tbl, array( 'id' => (int) $p->id ) );
+			} elseif ( $a <= $ps ) { // its front is replaced
+				$wpdb->update( $tbl, array( 'trim_in_ms' => (int) $p->trim_in_ms + ( $b - $ps ), 'offset_ms' => $b, 'fade_in_ms' => $x, 'loop_ms' => 0 ), array( 'id' => (int) $p->id ) );
+			} elseif ( $b >= $pe ) { // its end is replaced
+				$wpdb->update( $tbl, array( 'trim_out_ms' => (int) $p->trim_out_ms + ( $pe - $a ), 'fade_out_ms' => $x, 'loop_ms' => 0 ), array( 'id' => (int) $p->id ) );
+			} else { // the middle is replaced: two pieces either side
+				$c = (array) $p;
+				unset( $c['id'] );
+				$c['trim_in_ms'] = (int) $p->trim_in_ms + ( $b - $ps );
+				$c['offset_ms']  = $b;
+				$c['fade_in_ms'] = $x;
+				$c['loop_ms']    = 0;
+				$wpdb->insert( $tbl, $c );
+				$wpdb->update( $tbl, array( 'trim_out_ms' => (int) $p->trim_out_ms + ( $pe - $a ), 'fade_out_ms' => $x, 'loop_ms' => 0 ), array( 'id' => (int) $p->id ) );
+			}
+		}
+		$c = (array) $tk;
+		unset( $c['id'] );
+		$c['comp_of']     = (int) $tk->id;
+		$c['muted']       = 0;
+		$c['offset_ms']   = $a;
+		$c['trim_in_ms']  = (int) $tk->trim_in_ms + ( $a - $t0 );
+		$c['trim_out_ms'] = (int) $tk->trim_out_ms + ( $t0 + $len - $b );
+		$c['fade_in_ms']  = $a > $t0 ? $x : (int) $tk->fade_in_ms;
+		$c['fade_out_ms'] = $b < $t0 + $len ? $x : (int) $tk->fade_out_ms;
+		$c['loop_ms']     = 0;
+		$wpdb->insert( $tbl, $c );
+		$wpdb->update( $tbl, array( 'muted' => 1 ), array( 'id' => (int) $tk->id ) );
+		$wpdb->update( self::t(), array( 'updated_at' => current_time( 'mysql' ) ), array( 'id' => (int) $s->id ) );
+		return true;
 	}
 
 	/** A take goes with its file in the Media Library. */
@@ -1357,6 +1440,9 @@ class Songpress_Sessions {
 				}
 				$at  = (int) ( $in['at'] ?? 0 ) - (int) $tk->offset_ms; // ms into the region
 				$len = (int) $tk->duration_ms - (int) $tk->trim_in_ms - (int) $tk->trim_out_ms;
+				if ( (int) ( $tk->loop_ms ?? 0 ) > $len ) {
+					return array( 'ok' => false, 'error' => __( 'A looped region can\'t be split. Drag its loop back in first.', 'songpress' ) );
+				}
 				if ( $at < 50 || $at > $len - 50 ) {
 					return array( 'ok' => false, 'error' => __( 'Put the playhead inside the region to split it.', 'songpress' ) );
 				}
@@ -1365,10 +1451,44 @@ class Songpress_Sessions {
 				$copy['trim_in_ms'] = (int) $tk->trim_in_ms + $at;
 				$copy['offset_ms']  = (int) $tk->offset_ms + $at;
 				$copy['created_at'] = $now;
+				if ( array_key_exists( 'fade_in_ms', $copy ) ) { // the fade in stays on the first piece, the fade out goes with the second
+					$copy['fade_in_ms'] = 0;
+				}
 				$wpdb->insert( self::t( 'session_takes' ), $copy );
-				$nid = (int) $wpdb->insert_id;
-				$wpdb->update( self::t( 'session_takes' ), array( 'trim_out_ms' => (int) $tk->trim_out_ms + ( $len - $at ) ), array( 'id' => (int) $tk->id ) );
+				$nid  = (int) $wpdb->insert_id;
+				$left = array( 'trim_out_ms' => (int) $tk->trim_out_ms + ( $len - $at ) );
+				if ( property_exists( $tk, 'fade_out_ms' ) ) {
+					$left['fade_out_ms'] = 0;
+				}
+				$wpdb->update( self::t( 'session_takes' ), $left, array( 'id' => (int) $tk->id ) );
 				return array( 'ok' => true, 'takes' => array( self::take_out( self::take( (int) $tk->id ) ), self::take_out( self::take( $nid ) ) ) );
+
+			case 'comp': // Quick Swipe Comping: a stretch of one take goes into the track's comp
+				$r = self::comp( $s, absint( $in['take'] ?? 0 ), (int) ( $in['a'] ?? 0 ), (int) ( $in['b'] ?? 0 ) );
+				return is_string( $r ) ? array( 'ok' => false, 'error' => $r ) : array( 'ok' => true, 'takes' => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ) );
+
+			case 'comp_flatten': // the comp becomes plain regions; the takes go to the Pool
+			case 'comp_unpack': // every take onto a track of its own; the comp stays as plain regions
+				$tr = self::track( absint( $in['track'] ?? 0 ) );
+				if ( ! $tr || (int) $tr->session_id !== $id ) {
+					return array( 'ok' => false, 'error' => __( 'That track is gone.', 'songpress' ) );
+				}
+				$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_takes' ) . ' WHERE track_id = %d AND binned = 0 AND is_mix = 0 ORDER BY id', $tr->id ) ); // phpcs:ignore WordPress.DB
+				$comped = false;
+				foreach ( $rows as $x ) {
+					$comped = $comped || (int) $x->comp_of > 0;
+				}
+				foreach ( $rows as $x ) {
+					if ( (int) $x->comp_of > 0 ) {
+						$wpdb->update( self::t( 'session_takes' ), array( 'comp_of' => 0 ), array( 'id' => (int) $x->id ) );
+					} elseif ( 'comp_unpack' === $op ) {
+						$nt = self::add_track( $id, '' !== (string) $x->name ? (string) $x->name : (string) $x->author );
+						$wpdb->update( self::t( 'session_takes' ), array( 'track_id' => $nt, 'muted' => 0 ), array( 'id' => (int) $x->id ) );
+					} elseif ( $comped || (int) $x->muted ) { // a take not in use; with no comp, the takes that play stay
+						$wpdb->update( self::t( 'session_takes' ), array( 'binned' => 1 ), array( 'id' => (int) $x->id ) );
+					}
+				}
+				return array( 'ok' => true, 'tracks' => array_map( array( __CLASS__, 'track_out' ), self::tracks( $id ) ), 'takes' => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ) );
 
 			case 'take_copy': // the same audio again somewhere else: a new region over the same file
 			case 'take_back': // from the audio pool back onto a track
@@ -1841,6 +1961,25 @@ class Songpress_Sessions {
 				/* translators: %d: number of inputs */
 				'natchans' => __( 'The SongPress app records all %d inputs of this interface itself. Each track picks one of these, or a stereo pair.', 'songpress' ),
 				'fit' => __( 'Fit', 'songpress' ),
+				'fadein' => __( 'Fade in: drag right', 'songpress' ), 'fadeout' => __( 'Fade out: drag left', 'songpress' ),
+				'm_cut' => __( 'Cut', 'songpress' ), 'm_copy' => __( 'Copy', 'songpress' ), 'm_paste' => __( 'Paste here', 'songpress' ), 'm_dup' => __( 'Duplicate', 'songpress' ),
+				'm_split' => __( 'Split here', 'songpress' ), 'm_delete' => __( 'Delete (to the Pool)', 'songpress' ),
+				'm_fin1' => __( 'Fade in: 1 beat', 'songpress' ), 'm_fin2' => __( 'Fade in: 1 bar', 'songpress' ), 'm_fout1' => __( 'Fade out: 1 beat', 'songpress' ), 'm_fout2' => __( 'Fade out: 1 bar', 'songpress' ), 'm_nofade' => __( 'Remove fades', 'songpress' ),
+				'm_loop4' => __( 'Loop it 4 times', 'songpress' ), 'm_unloop' => __( 'Stop looping', 'songpress' ),
+				'm_use' => __( 'Use this take', 'songpress' ), 'm_mute' => __( 'Mute', 'songpress' ), 'm_unmute' => __( 'Unmute', 'songpress' ), 'm_rename' => __( 'Rename…', 'songpress' ),
+				'm_loopplay' => __( 'Loop playback over it', 'songpress' ), 'm_head' => __( 'Move the playhead here', 'songpress' ),
+				'm_addmark' => __( 'Add a marker here…', 'songpress' ), 'm_startph' => __( 'Start at the playhead', 'songpress' ), 'm_endph' => __( 'End at the playhead', 'songpress' ),
+				'm_loopsec' => __( 'Loop this section', 'songpress' ), 'm_playsec' => __( 'Play from here', 'songpress' ), 'm_delmark' => __( 'Delete the marker', 'songpress' ),
+				'm_markloop' => __( 'Make the loop a marker…', 'songpress' ), 'm_delall' => __( 'Delete all markers…', 'songpress' ), 'm_delallq' => __( 'Delete every marker in this session?', 'songpress' ),
+				'm_icon' => __( 'Change the icon…', 'songpress' ), 'm_arm' => __( 'Arm for recording', 'songpress' ), 'm_disarm' => __( 'Disarm', 'songpress' ),
+				/* translators: %s: take name */
+				'compin' => __( 'Swiped "%s" into the comp.', 'songpress' ), 'take' => __( 'Take', 'songpress' ),
+				'qscon' => __( 'Swipe: on', 'songpress' ), 'qscoff' => __( 'Swipe: off', 'songpress' ), 'qsctip' => __( 'Quick Swipe Comping: drag across a take to put that part in the comp; click a take to use all of it. Turn it off to select takes instead.', 'songpress' ),
+				'm_usewhole' => __( 'Use the whole take', 'songpress' ), 'm_deltake' => __( 'Delete the take (to the Pool)', 'songpress' ),
+				'm_qscon' => __( 'Turn on Quick Swipe Comping', 'songpress' ), 'm_qscoff' => __( 'Turn off Quick Swipe Comping', 'songpress' ),
+				'm_flatten' => __( 'Flatten (keep the comp)', 'songpress' ), 'm_flattenq' => __( 'Flatten the take folder? The comp stays as plain regions; the takes go to the Pool.', 'songpress' ),
+				'm_unpack' => __( 'Unpack the takes to new tracks', 'songpress' ), 'm_openf' => __( 'Open the take folder', 'songpress' ), 'm_closef' => __( 'Close the take folder', 'songpress' ), 'm_takelist' => __( 'Take list…', 'songpress' ),
+				'm_solo' => __( 'Solo', 'songpress' ), 'm_unsolo' => __( 'Unsolo', 'songpress' ), 'm_deltrack' => __( 'Delete the track…', 'songpress' ),
 			),
 		);
 	}
