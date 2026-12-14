@@ -7,7 +7,9 @@
   if (!C || !root) return;
   if (window.SPRD_DESTROY) { try { window.SPRD_DESTROY(); } catch (e) {} } // a Radio page opened in place of an earlier one: that one lets go first
   var alive = true;
-  var I = C.i, T = C.tracks, ST = C.st, L = C.lists;
+  var SPP = window.SPP; if (!SPP) return; // the player engine (player.js) plays; this page draws
+  SPP.cfg(C); SPP.add(C.tracks, C.st);
+  var I = C.i, T = SPP.T, ST = SPP.ST, L = C.lists, Q = SPP.Q;
   var IOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
   /* ---------- small helpers ---------- */
@@ -49,60 +51,20 @@
   function st(id) { return ST[id] || (ST[id] = { avg: 0, n: 0, mine: 0, fav: 0 }); }
   function count(l) { return l.ids.length === 1 ? I.song1 : l.ids.length + ' ' + I.songs; }
 
-  /* ---------- playback ---------- */
-  var au = window.SPAU; if (!au) { au = window.SPAU = new Audio(); au.preload = 'none'; } // never touch preload on an element that is already playing: iOS can stall it // one audio element for the whole app, so a song carries on across pages
-  var Q = { base: [], order: [], pos: -1, key: '', shuffle: false, repeat: 'off' };
-  function curId() { return Q.pos >= 0 ? Q.order[Q.pos] : 0; }
-  function build(first) {
-    Q.order = Q.base.slice();
-    if (Q.shuffle) {
-      for (var i = Q.order.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = Q.order[i]; Q.order[i] = Q.order[j]; Q.order[j] = t; }
-      if (first) { Q.order.splice(Q.order.indexOf(first), 1); Q.order.unshift(first); }
-      Q.pos = first ? 0 : Q.pos;
-    } else if (first) Q.pos = Q.order.indexOf(first);
-  }
-  function startList(l, firstId, shuf) {
-    Q.base = l.ids.filter(function (id) { return T[id] && T[id].s; }); Q.key = l.k; Q.shuffle = shuf;
-    if (!Q.base.length) return;
-    var f = firstId || (shuf ? Q.base[Math.floor(Math.random() * Q.base.length)] : Q.base[0]);
-    build(f); if (!Q.shuffle) Q.pos = Q.order.indexOf(f);
-    load(Q.pos);
-  }
-  function load(pos) {
-    var id = Q.order[pos]; if (!T[id]) return;
-    Q.pos = pos; claim(); au.src = T[id].s;
-    var p = au.play(); if (p && p.catch) p.catch(function () { toast(I.tap); });
-    logUse('play', id, 'radio');
-    meta(); ui(true);
-  }
-  function step(dir, auto) {
-    var n = Q.order.length; if (!n) return;
-    if (dir < 0 && au.currentTime > 4) { au.currentTime = 0; return; }
-    var np = Q.pos + dir;
-    if (np >= n) { if (Q.repeat === 'all' || !auto) np = 0; else { window.SPUSERPAUSE = Date.now(); au.pause(); au.currentTime = 0; ui(); return; } }
-    if (np < 0) np = n - 1;
-    load(np);
-  }
-  function toggle() { if (Q.pos < 0) return; if (au.paused) { var p = au.play(); if (p && p.catch) p.catch(function () {}); } else { window.SPUSERPAUSE = Date.now(); au.pause(); } }
-  function setShuffle(on) { Q.shuffle = on; var id = curId(); if (Q.pos >= 0) { if (on) build(id); else { Q.order = Q.base.slice(); Q.pos = Q.order.indexOf(id); } } ui(); }
-  function cycleRepeat() { Q.repeat = Q.repeat === 'off' ? 'all' : (Q.repeat === 'all' ? 'one' : 'off'); ui(); }
-  au.addEventListener('ended', function () { if (!alive || window.SPCTL !== 'radio') return; if (Q.repeat === 'one') { au.currentTime = 0; var p = au.play(); if (p && p.catch) p.catch(function () {}); } else step(1, true); });
-  au.addEventListener('error', function () { if (alive && window.SPCTL === 'radio' && Q.pos >= 0) { toast(I.skip); setTimeout(function () { step(1, true); }, 700); } });
-  ['play', 'pause'].forEach(function (n) { au.addEventListener(n, function () { if (!alive) return; if ('mediaSession' in navigator) navigator.mediaSession.playbackState = n === 'play' ? 'playing' : 'paused'; ui(); }); });
+  /* ---------- playback: the shared engine ---------- */
+  var au = SPP.au;
+  function curId() { return SPP.curId(); }
+  function startList(l, firstId, shuf) { SPP.start(l.k, l.ids, firstId, shuf, l.name); }
+  function load(pos) { SPP.load(pos); }
+  function step(dir) { SPP.step(dir); }
+  function toggle() { SPP.toggle(); }
+  function setShuffle(on) { SPP.setShuffle(on); }
+  function cycleRepeat() { SPP.cycleRepeat(); }
+  function meta() { SPP.meta(); }
+  function claim() { SPP.claim(); }
+  ['play', 'pause'].forEach(function (n) { au.addEventListener(n, function () { if (alive) ui(); }); });
   au.addEventListener('timeupdate', function () { if (alive) tick(); }); au.addEventListener('loadedmetadata', function () { if (alive) tick(); });
-  function meta() {
-    if (!('mediaSession' in navigator) || !window.MediaMetadata) return;
-    var t = T[curId()]; if (!t) return;
-    navigator.mediaSession.metadata = new MediaMetadata({ title: t.t, artist: t.b, artwork: t.a ? [{ src: t.a }] : [] });
-  }
-  function bindMS() {
-    if (!('mediaSession' in navigator)) return;
-    var ms = navigator.mediaSession;
-    [['play', toggle], ['pause', toggle], ['nexttrack', function () { step(1); }], ['previoustrack', function () { step(-1); }],
-     ['seekto', function (d) { if (d && d.seekTime != null) au.currentTime = d.seekTime; }]].forEach(function (a) { try { ms.setActionHandler(a[0], a[1]); } catch (e) {} });
-  }
-  bindMS();
-  function claim() { window.SPCTL = 'radio'; if (window.SPBAN) window.SPBAN.hide(); bindMS(); } // Radio is the one playing now: the Works bar steps aside
+  var unsub = SPP.on(function (kind) { if (!alive) return; if (kind === 'track') ui(true); else if (kind === 'fav') { ui(); } else ui(); });
 
   /* ---------- views ---------- */
   var view = { name: 'index', k: '', edit: false };
@@ -119,11 +81,11 @@
   var wasPlaying = null;
   root.appendChild(main); document.body.appendChild(mini); document.body.appendChild(pull); document.body.appendChild(np); // the mini player lives on the page, so it stays when you leave Radio
   window.SPRD_DESTROY = function () {
-    alive = false; window.SPRD_SNAP = Q.pos >= 0 ? { key: Q.key, base: Q.base, order: Q.order, pos: Q.pos, shuffle: Q.shuffle, repeat: Q.repeat } : null;
+    alive = false; unsub(); window.SPRD_SNAP = Q.pos >= 0 ? { key: Q.key } : null;
     clearTimeout(awayT); try { mini.remove(); pull.remove(); np.remove(); } catch (e) {} document.documentElement.classList.remove('sp-np-open', 'sp-rd-has-mini');
   };
   window.SPRD_OPEN = function () { if (!alive || Q.pos < 0) return false; openNP(); return true; }; // the up-caret on every phone screen opens this
-  window.SPRD_YIELD = function () { if (!alive) return; Q = { base: [], order: [], pos: -1, key: '', shuffle: false, repeat: 'off' }; neutral(); hideNP(); ui(); }; // a track was started on the Works list
+  window.SPRD_YIELD = function () { SPP.reset(); if (!alive) return; neutral(); hideNP(); ui(); }; // a track was started on the Works list
 
   function cover(ids, big) {
     var c = el('span', 'sp-rd-cover' + (big ? ' big' : '')); c.setAttribute('aria-hidden', 'true');
@@ -268,7 +230,7 @@
       var dl = el('button', 'sp-rd-danger', I.del); dl.type = 'button'; var armed = 0;
       dl.addEventListener('click', function () {
         if (!armed) { armed = 1; dl.textContent = I.delarm; setTimeout(function () { armed = 0; dl.textContent = I.del; }, 4000); return; }
-        radioPost({ op: 'delete', id: l.id }).then(function () { L.splice(L.indexOf(l), 1); if (Q.key === l.k) { window.SPUSERPAUSE = Date.now(); au.pause(); Q = { base: [], order: [], pos: -1, key: '', shuffle: false, repeat: Q.repeat }; ui(); } go({ name: 'index' }); }).catch(function (e) { toast(e.message); });
+        radioPost({ op: 'delete', id: l.id }).then(function () { L.splice(L.indexOf(l), 1); if (Q.key === l.k) { SPP.drop(l.k); ui(); } go({ name: 'index' }); }).catch(function (e) { toast(e.message); });
       });
       main.appendChild(dl);
     }
@@ -388,21 +350,13 @@
   nHeart.addEventListener('click', function () { var id = curId(); if (id) setFav(id, !st(id).fav); });
   nStar.addEventListener('click', function () { var id = curId(); if (id && window.SPRX) window.SPRX.open(mt(id), 'rate'); });
   nMore.addEventListener('click', function () { var id = curId(); if (id && window.SPRX) window.SPRX.open(mt(id), 'menu'); });
-  function setFav(id, on) {
-    st(id).fav = on ? 1 : 0; syncFav(id, on); ui();
-    post('songpress_react', { op: 'fav', song: id, on: on ? 1 : 0 }, C.rn).catch(function (e) { st(id).fav = on ? 0 : 1; syncFav(id, !on); ui(); toast(e.message); });
-  }
+  function setFav(id, on) { SPP.fav(id, on); }
+  SPP.on(function (kind, id) { if (alive && kind === 'fav' && id) syncFav(id, !!st(id).fav); });
   function syncFav(id, on) {
     var f = byK('fav'), i = f.ids.indexOf(id);
     if (on && i < 0) f.ids.unshift(id); else if (!on && i >= 0) f.ids.splice(i, 1);
     if (view.name === 'list' && view.k === 'fav') { var y = window.scrollY; draw(); window.scrollTo(0, y); } else if (view.name === 'index') draw();
   }
-  document.addEventListener('sprx:change', function (e) { if (!alive) return; // the sheet (rate, favorite) changed a work
-    var d = e.detail || {}, id = +d.id; if (!id || !T[id]) return;
-    var s = st(id), was = s.fav; s.avg = d.avg; s.n = d.n; s.mine = d.mine; s.fav = d.fav ? 1 : 0;
-    if (was !== s.fav) syncFav(id, !!s.fav);
-    ui();
-  });
   function drawQueue() {
     qBox.innerHTML = ''; var h = el('div', 'qh'); h.appendChild(el('b', '', I.queue)); var x = btn('sp-np-qx', I.close, 'down', 22); x.addEventListener('click', function () { qBox.hidden = true; }); h.appendChild(x); qBox.appendChild(h);
     Q.order.forEach(function (id, i) {
@@ -471,9 +425,9 @@
       try { sessionStorage.removeItem('sp_np'); } catch (e) {} // a live track beats the saved one: never restart it
       var lid = 0; Object.keys(T).forEach(function (k) { if (!lid && T[k].s && abs(T[k].s) === abs(cur)) lid = +k; });
       if (lid) {
-        if (snap && window.SPCTL === 'radio' && snap.order.indexOf(lid) > -1) { Q.base = snap.base; Q.order = snap.order; Q.pos = snap.order.indexOf(lid); Q.key = snap.key; Q.shuffle = snap.shuffle; Q.repeat = snap.repeat; }
-        else { var al = byK('all') || L[0]; if (al) { Q.base = al.ids.filter(function (x) { return T[x] && T[x].s; }); if (Q.base.indexOf(lid) < 0) Q.base.unshift(lid); Q.key = al.k; Q.shuffle = false; build(lid); Q.pos = Q.order.indexOf(lid); } }
-        if (Q.pos >= 0) { claim(); meta(); ui(true); if (!snap) openNP(); return; }
+        var mine = window.SPCTL === 'radio' && curId() === lid; // the engine is already playing this, as part of its queue
+        if (!mine) { var al = byK('all') || L[0]; if (al) SPP.adopt(al.k, al.ids, lid, al.name); }
+        if (Q.pos >= 0) { claim(); meta(); ui(true); if (!snap && !mine) openNP(); return; }
       }
       return; // a track that is not in Radio's lists keeps playing as it is
     }
@@ -483,7 +437,7 @@
     if (!id) Object.keys(T).forEach(function (k) { if (!id && T[k].s && abs(T[k].s) === abs(d.url)) id = +k; });
     if (!id) return;
     var l = byK('all') || L[0]; if (!l) return;
-    Q.base = l.ids.filter(function (x) { return T[x] && T[x].s; }); if (Q.base.indexOf(id) < 0) Q.base.unshift(id); Q.key = l.k; Q.shuffle = false; build(id); Q.pos = Q.order.indexOf(id);
+    SPP.adopt(l.k, l.ids, id, l.name);
     if (Q.pos < 0) return;
     var at = (d.t || 0) + (d.playing ? Math.min(20, (Date.now() - d.ts) / 1000) : 0);
     claim(); au.src = T[id].s;

@@ -42,6 +42,39 @@ class Songpress_Media {
 		return (string) $s->audio_url;
 	}
 
+	/**
+	 * Delete an audio file from the Media Library when nothing uses it any more: no work (any version, by id or by link),
+	 * no session take or chat, no profile, logo or page. Only audio files are ever deleted here. True when it was deleted.
+	 */
+	public static function delete_if_unused( $att_id ) {
+		global $wpdb;
+		$att_id = (int) $att_id;
+		$post   = $att_id > 0 && function_exists( 'get_post' ) ? get_post( $att_id ) : null;
+		if ( ! $post || 'attachment' !== $post->post_type || 0 !== strpos( (string) $post->post_mime_type, 'audio/' ) ) {
+			return false;
+		}
+		$url   = (string) wp_get_attachment_url( $att_id );
+		$songs = Songpress_Install::table( 'songs' );
+		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$songs} WHERE audio_id = %d OR art_id = %d OR ( %s <> '' AND audio_url = %s )", $att_id, $att_id, $url, $url ) ) ) { // phpcs:ignore WordPress.DB
+			return false;
+		}
+		$takes = Songpress_Install::table( 'session_takes' );
+		$chat  = Songpress_Install::table( 'session_chat' );
+		foreach ( array( array( $takes, "attachment_id = %d OR ( %s <> '' AND url = %s )", array( $att_id, $url, $url ) ), array( $chat, "%s <> '' AND audio_url = %s", array( $url, $url ) ) ) as $q ) {
+			if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $q[0] ) ) === $q[0] && (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$q[0]} WHERE {$q[1]}", $q[2] ) ) ) { // phpcs:ignore WordPress.DB
+				return false;
+			}
+		}
+		$prof  = Songpress_Install::table( 'profiles' );
+		$sheet = (array) get_option( 'songpress_sheet', array() );
+		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$prof} WHERE photo_id = %d", $att_id ) ) // phpcs:ignore WordPress.DB
+			|| in_array( $att_id, array( (int) ( $sheet['logo_id'] ?? 0 ), (int) get_option( 'site_icon' ), (int) get_theme_mod( 'custom_logo' ) ), true )
+			|| ( class_exists( 'Songpress_Library' ) && Songpress_Library::named_in_pages( (string) get_attached_file( $att_id ) ) ) ) {
+			return false;
+		}
+		return (bool) wp_delete_attachment( $att_id, true );
+	}
+
 	/** Which field a file belongs in, from its type: images are cover art, audio is the audio file. Anything else is refused. */
 	public static function field_for_mime( $mime ) {
 		$mime = strtolower( (string) $mime );

@@ -172,6 +172,51 @@ class Songpress_Registrations {
 		return $o;
 	}
 
+	/**
+	 * The Works list's Registered column: one labeled meter (MLC, ASC, BMI, CCL, ISW, CR, PRO for ChordPro, LNK for links),
+	 * green when done, amber in progress, dark when not yet; under it the work's status and what it still needs.
+	 */
+	public static function meter( $song ) {
+		$w = self::work_of( (int) $song->id );
+		if ( ! $w ) {
+			return self::strip( $song, false );
+		}
+		$now   = time();
+		$short = array( 'mlc' => 'MLC', 'ascap' => 'ASC', 'bmi' => 'BMI', 'ccli' => 'CCL', 'iswc' => 'ISW', 'copyright' => 'CR' );
+		$segs  = array();
+		foreach ( self::SOCIETIES as $k => $d ) {
+			$st     = self::status( $w, $k, $now );
+			$segs[] = array( $short[ $k ] ?? $d[0], $d[0] . ( '' !== $st['code'] ? ': ' . $st['code'] : '' ), $st['state'], $d[0] );
+		}
+		$segs[] = array( 'PRO', __( 'ChordPro chart', 'songpress' ), ! empty( $w->has_cp ) ? 'green' : 'red', 'ChordPro' );
+		$segs[] = array( 'LNK', __( 'Streaming, store or video links filled in on any version', 'songpress' ), ! empty( $w->has_links ) ? 'green' : 'red', __( 'Links', 'songpress' ) );
+		$done  = 0;
+		$needs = array();
+		$bar   = '';
+		foreach ( $segs as $g ) {
+			$done += 'green' === $g[2] ? 1 : 0;
+			if ( 'red' === $g[2] ) {
+				$needs[] = $g[3];
+			}
+			$bar .= '<i class="' . esc_attr( $g[2] ) . '" title="' . esc_attr( $g[1] ) . '">' . esc_html( $g[0] ) . '</i>';
+		}
+		$rel   = self::release_state( $song );
+		$stage = Songpress_Songs::effective_status( $song );
+		if ( isset( $song->version_no ) && 0 === (int) $song->version_no && 'released' === strtolower( trim( (string) $stage ) ) ) {
+			$stage = ''; // a work with versions never says Released itself
+		}
+		$line = '';
+		if ( '' !== $rel ) {
+			$line = '<b class="' . ( 'released' === $rel ? 'green' : 'gold' ) . '">' . esc_html( 'released' === $rel ? __( 'Released', 'songpress' ) : __( 'Scheduled', 'songpress' ) ) . '</b>';
+		} elseif ( '' !== trim( (string) $stage ) ) {
+			$line = '<b class="' . esc_attr( self::stage_color( $stage ) ) . '">' . esc_html( $stage ) . '</b>';
+		}
+		$n     = count( $segs );
+		$count = $done === $n ? '<span class="ok">&#10003; ' . esc_html__( 'Complete', 'songpress' ) . '</span>' : esc_html( sprintf( /* translators: 1: done, 2: all */ __( '%1$d of %2$d', 'songpress' ), $done, $n ) );
+		$line .= ( '' !== $line ? ' &middot; ' : '' ) . $count . ( $needs && $done < $n ? ' &middot; ' . esc_html( sprintf( /* translators: %s: what is missing */ __( 'needs %s', 'songpress' ), implode( ', ', $needs ) ) ) : '' );
+		return '<span class="spr-meter" role="img" aria-label="' . esc_attr( wp_strip_all_tags( str_replace( '&middot;', '-', $line ) ) ) . '">' . $bar . '</span><span class="spr-mline">' . $line . '</span>';
+	}
+
 	/** What a work looks like at one society: array(state, code, reference, days, note, started). Pure given a work. */
 	public static function status( $w, $key, $now ) {
 		$code = '';

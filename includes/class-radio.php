@@ -305,8 +305,8 @@ class Songpress_Radio {
 
 	/* ---------- the screen ---------- */
 
-	/** One page holds every list, so the music keeps playing while you move between lists and the player. */
-	public static function render() {
+	/** Everything a Radio screen needs: the tracks, the lists, and what the person thinks of each song. */
+	public static function data() {
 		$me     = get_current_user_id();
 		$tracks = array();
 		$add    = function ( $s ) use ( &$tracks ) {
@@ -317,6 +317,8 @@ class Songpress_Radio {
 					't'  => Songpress_Songs::display_title( $s ),
 					'n'  => (string) $s->serial,
 					'g'  => (string) $s->genre,
+					'al' => (string) $s->album,
+					'd'  => (string) $s->release_date,
 					'b'  => self::by( $s ),
 					'a'  => Songpress_Media::art_url( $s, 'medium' ),
 					's'  => Songpress_Media::audio_url( $s ),
@@ -369,6 +371,16 @@ class Songpress_Radio {
 				$add( $s );
 			}
 		}
+		$faces = array(); // a band's or a person's profile photo, for the desktop's Artists view
+		foreach ( $tracks as $t ) {
+			$nm = trim( (string) $t['b'] );
+			if ( '' === $nm || isset( $faces[ $nm ] ) ) {
+				continue;
+			}
+			$pf            = Songpress_Profiles::find( $nm, 'band' );
+			$pf            = $pf ? $pf : Songpress_Profiles::find( $nm, 'person' );
+			$faces[ $nm ]  = $pf ? Songpress_Profiles::photo_url( $pf ) : '';
+		}
 		$state = Songpress_Reactions::bulk( array_keys( $tracks ) );
 		$cfg   = array(
 			'ajax'   => admin_url( 'admin-ajax.php' ),
@@ -377,13 +389,45 @@ class Songpress_Radio {
 			'un'     => wp_create_nonce( 'songpress_use' ),
 			'rn'     => wp_create_nonce( 'songpress_react' ),
 			'tracks' => (object) $tracks,
+			'faces'  => (object) array_filter( $faces ),
 			'st'     => (object) $state,
 			'lists'  => $lists,
 			'open'   => $open,
 			'max'    => self::NAME_MAX,
 			'i'      => self::strings(),
 		);
-		return Songpress_Push::offline_tag() . '<div class="sp-rd" id="sp-rd"><noscript><p class="songpress-note">' . esc_html__( 'Radio needs JavaScript.', 'songpress' ) . '</p></noscript></div><script>window.SP_RADIO=' . wp_json_encode( $cfg ) . ';</script>' . Songpress_Reactions::boot() . Songpress_Reactions::banner() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/radio.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
+		return $cfg;
+	}
+
+	/** The player engine and its settings, for the desktop shell: the bar plays on every page. */
+	public static function player_tag() {
+		static $done = false;
+		if ( $done ) {
+			return '';
+		}
+		$done = true;
+		$cfg  = array(
+			'ajax'    => admin_url( 'admin-ajax.php' ),
+			'n'       => wp_create_nonce( 'songpress_radio' ),
+			'un'      => wp_create_nonce( 'songpress_use' ),
+			'rn'      => wp_create_nonce( 'songpress_react' ),
+			'persist' => 1,
+			'radio'   => self::url(),
+			'i'       => self::strings(),
+		);
+		return '<script>window.SP_PLAYER=' . wp_json_encode( $cfg ) . ';</script><script src="' . esc_url( SONGPRESS_URL . 'assets/player.js?v=' . SONGPRESS_VERSION ) . '"></script><script src="' . esc_url( SONGPRESS_URL . 'assets/pbar.js?v=' . SONGPRESS_VERSION ) . '"></script>';
+	}
+
+	/** Radio on the desktop: a music app of its own, laid out like a desktop music player (sidebar, song table, player on top). */
+	public static function render_desktop() {
+		$cfg = self::data();
+		return '<div class="sp-rdd" id="sp-rdd"><noscript><p class="songpress-note">' . esc_html__( 'Radio needs JavaScript.', 'songpress' ) . '</p></noscript></div><script>window.SP_RADIO=' . wp_json_encode( $cfg ) . ';</script>' . Songpress_Reactions::boot() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/player.js?v=' . SONGPRESS_VERSION ) . '" defer></script><script src="' . esc_url( SONGPRESS_URL . 'assets/radio-desk.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
+	}
+
+	/** One page holds every list, so the music keeps playing while you move between lists and the player. */
+	public static function render() {
+		$cfg = self::data();
+		return Songpress_Push::offline_tag() . '<div class="sp-rd" id="sp-rd"><noscript><p class="songpress-note">' . esc_html__( 'Radio needs JavaScript.', 'songpress' ) . '</p></noscript></div><script>window.SP_RADIO=' . wp_json_encode( $cfg ) . ';</script>' . Songpress_Reactions::boot() . Songpress_Reactions::banner() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/player.js?v=' . SONGPRESS_VERSION ) . '" defer></script><script src="' . esc_url( SONGPRESS_URL . 'assets/radio.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 	}
 
 	private static function strings() {
@@ -398,6 +442,13 @@ class Songpress_Radio {
 			'prev' => __( 'Previous', 'songpress' ), 'next' => __( 'Next', 'songpress' ), 'close' => __( 'Close player', 'songpress' ), 'open' => __( 'Open player', 'songpress' ),
 			'fav' => __( 'Favorite', 'songpress' ), 'unfav' => __( 'Remove favorite', 'songpress' ), 'rate' => __( 'Rate', 'songpress' ), 'more' => __( 'More', 'songpress' ), 'vol' => __( 'Volume', 'songpress' ), 'pos' => __( 'Position', 'songpress' ),
 			'shon' => __( 'Shuffle on', 'songpress' ), 'shoff' => __( 'Shuffle off', 'songpress' ), 'rpoff' => __( 'Repeat off', 'songpress' ), 'rpall' => __( 'Repeat all', 'songpress' ), 'rpone' => __( 'Repeat one', 'songpress' ), 'queue' => __( 'Up next', 'songpress' ), 'nothing' => __( 'Nothing playing', 'songpress' ),
+			'searchlib' => __( 'Search', 'songpress' ), 'library' => __( 'Library', 'songpress' ), 'artists' => __( 'Artists', 'songpress' ), 'albums' => __( 'Albums', 'songpress' ), 'allpl' => __( 'All playlists', 'songpress' ), 'playlist' => __( 'Playlist', 'songpress' ),
+			'rename' => __( 'Rename', 'songpress' ), 'delask' => __( 'Delete this playlist?', 'songpress' ), 'title' => __( 'Title', 'songpress' ), 'artist' => __( 'Artist', 'songpress' ), 'album' => __( 'Album', 'songpress' ), 'genre' => __( 'Genre', 'songpress' ), 'time' => __( 'Time', 'songpress' ),
+			'add' => __( 'Add', 'songpress' ), 'single' => __( 'Single', 'songpress' ), 'results' => __( 'Results for', 'songpress' ), 'songsh' => __( 'Songs', 'songpress' ), 'noresults' => __( 'Nothing matches that.', 'songpress' ),
+			'playnext' => __( 'Play next', 'songpress' ), 'playlater' => __( 'Play later', 'songpress' ), 'queued' => __( 'Added to Up next', 'songpress' ), 'addpl' => __( 'Add to playlist', 'songpress' ), 'goartist' => __( 'Go to artist', 'songpress' ), 'goalbum' => __( 'Go to album', 'songpress' ),
+			'openwork' => __( 'Open the work', 'songpress' ), 'sharesong' => __( 'Copy the song link', 'songpress' ), 'removefrom' => __( 'Remove from this playlist', 'songpress' ), 'already' => __( 'Already in', 'songpress' ), 'addedto' => __( 'Added to', 'songpress' ),
+			'from' => __( 'Playing from', 'songpress' ), 'hr' => __( 'hr', 'songpress' ), 'min' => __( 'min', 'songpress' ), 'player' => __( 'Player', 'songpress' ), 'openradio' => __( 'Open in Radio', 'songpress' ), 'stop' => __( 'Stop and close the player', 'songpress' ),
+			'leave' => __( 'Leave this page? Changes you made may not be saved.', 'songpress' ), 'works' => __( 'Works', 'songpress' ),
 			'err' => __( 'Could not save that.', 'songpress' ), 'skip' => __( 'Could not play that one. Skipping.', 'songpress' ), 'tap' => __( 'Tap play to start.', 'songpress' ), 'back' => __( 'Back', 'songpress' ),
 		);
 	}

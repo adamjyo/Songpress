@@ -146,6 +146,7 @@
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest && e.target.closest('.songpress-play[data-src]'); if (!b) return;
+    if (window.SPPD) return; // the desktop's player bar (pbar.js) plays these
     e.preventDefault();
     if (au && au !== own) { try { au.pause(); } catch (x) {} }
     au = ownAudio(); single = false;
@@ -195,9 +196,9 @@
       lastKey = location.pathname + location.search;
       [].forEach.call(ne.querySelectorAll('script'), function (o) {
         var src = o.getAttribute('src');
-        if (src && !/radio\.js/.test(src) && [].some.call(document.scripts, function (x) { return x.src && x.src.split('?')[0] === o.src.split('?')[0]; })) { o.remove(); return; }
+        if (src && !/(radio|player)\.js/.test(src) && [].some.call(document.scripts, function (x) { return x.src && x.src.split('?')[0] === o.src.split('?')[0]; })) { o.remove(); return; }
         var n = document.createElement('script');
-        if (src) { n.src = src; n.defer = true; } else { n.textContent = o.textContent; }
+        if (src) { n.src = src; n.async = false; } else { n.textContent = o.textContent; } // in order: Radio's page needs the player engine first
         o.parentNode.replaceChild(n, o);
       });
       if (push) window.scrollTo(0, 0);

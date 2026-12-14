@@ -2,6 +2,18 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.261
+
+* Radio on the desktop: a new Radio item in the rail opens a full-page player laid out like a music app, with a sidebar (library search, Recent releases, Artists, Albums, All releases, Favorites, your playlists), sortable song lists, album and artist pages, Up Next, and a right-click menu (play next, play later, add to playlist, favorite, rate, go to the artist or album).
+* Radio: drag songs into playlists. Drag one song or several picked ones (Cmd or Ctrl-click, Shift-click), an album, an artist, a playlist, a song in Up Next, or the song playing in the player bar onto a playlist in the sidebar or the playlists grid, or onto "+" to start a new playlist with them. Drag songs up and down to reorder your own playlists.
+* Player bar: while music plays, a full-width bar runs along the bottom of every desktop page, Radio included, with play controls, the playhead, volume, Up Next, a favorite heart, rating, and add to playlist. The music keeps playing when you change pages or reload, and stops only when a page plays its own audio (a video, a session).
+* Works: the play buttons in the Works list and on a work's page use the same player and bar, playing the list in order. The phone Radio uses the same player too.
+* Works list: the Registered column is one labeled meter (MLC, ASC, BMI, CCL, ISW, CR, PRO for ChordPro, LNK for links) with the work's status and what it still needs under it.
+* Works editor: when you replace a work's audio file, the old file is deleted from the Media Library, unless another work, a session, a profile or a page still uses it.
+* Rail: Pitch has an envelope icon, App is now App Usage, Transcriber is now ChordPRO with a chord-chart icon, and Search left the rail (/ and Ctrl+K still open it). Your picture at the top of the rail is your SongPress Profile photo.
+* Gravatar is no longer used anywhere: pictures come from SongPress Profiles.
+* Fixes: the Pitch page script failed to load; a date field error on some pages.
+
 ## 0.72.260
 
 * Lyrics: every saved change to the lyrics, chords and lyrics, or ChordPro is kept. "Earlier versions" in the editor shows each one with what changed, and "Bring this back" restores it.

@@ -599,6 +599,13 @@ class Songpress_Songs {
 			if ( isset( $data['status'] ) && 'released' === $data['status'] && 'released' !== $was->status ) {
 				Songpress_History::log( $id, 'released', array( 'date' => $new_date ) );
 			}
+			// The audio file was replaced with another one: the old file leaves the Media Library unless something else still uses it.
+			$old_aud = (int) ( $was->audio_id ?? 0 );
+			$new_aud = array_key_exists( 'audio_id', $data ) ? (int) $data['audio_id'] : $old_aud;
+			$new_url = array_key_exists( 'audio_url', $data ) ? trim( (string) $data['audio_url'] ) : '';
+			if ( $ok && $old_aud > 0 && $new_aud !== $old_aud && ( $new_aud > 0 || '' !== $new_url ) ) {
+				Songpress_Media::delete_if_unused( $old_aud );
+			}
 		}
 		return $ok;
 	}

@@ -393,8 +393,10 @@
     passes.push({ from: from, at: at, to: to });
   }
 
+  function quiet() { if (root.SPP) root.SPP.cancel(); } // the session makes its own sound: the app's player bar lets go
   function play(from) {
     if (busy) return Promise.resolve();
+    quiet();
     ensureAc();
     levels();
     return ac.resume().then(function () { return fetchAll(regions); }).then(function () {
@@ -1543,6 +1545,7 @@
   function start() {
     if (busy || recording) return;
     busy = true;
+    quiet();
     paintTransport();
     stopPlay();
     var ids0 = armedIds();
