@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.263
+
+* Sessions: in the new SongPress app for Mac, recording uses every input of your audio interface (all 16 on a Quantum HD8), not the 1 or 2 a browser passes. The app records the armed tracks' inputs itself; the page encodes and uploads the takes as before. In a browser nothing changes.
+* SongPress for Mac (apps/native): your site in its own window, with the native recorder. Built and published by GitHub as the mac-v… release; signed ad hoc, so the first open goes through System Settings > Privacy & Security > Open Anyway.
+
 ## 0.72.262
 
 * Sessions: markers. Press the flag button in the transport (or M) to drop a named marker at the playhead (Intro, Verse, Chorus…). Markers sit in their own strip under the bar numbers, with a dashed line down the lanes. Click one to jump there, drag it to move it (it snaps; Alt drags freely), double-click it to rename it or clear the name to remove it. , and . jump to the previous and next marker. Markers are shared with everyone in the session and save as you go.

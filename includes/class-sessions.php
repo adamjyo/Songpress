@@ -1832,6 +1832,8 @@ class Songpress_Sessions {
 				'chans' => __( '%d inputs', 'songpress' ), 'chan1' => __( '1 input', 'songpress' ),
 				/* translators: %d: number of inputs */
 				'chanstip' => __( 'Your browser passes %d inputs from this interface to the page. Chrome and Edge pass at most 2 from any interface; Firefox can pass more. Each track picks one of these, or a stereo pair.', 'songpress' ),
+				/* translators: %d: number of inputs */
+				'natchans' => __( 'The SongPress app records all %d inputs of this interface itself. Each track picks one of these, or a stereo pair.', 'songpress' ),
 				'fit' => __( 'Fit', 'songpress' ),
 			),
 		);
