@@ -640,6 +640,63 @@ class Songpress_Sessions {
 		return wp_json_encode( $out );
 	}
 
+	/**
+	 * Markers on the timeline, shared by everyone: a JSON list of { t: milliseconds from bar 1, n: name }, sorted by
+	 * time, at most 200, names up to 40 characters. Anything else is dropped. Returns '' when there are none.
+	 */
+	public static function clean_markers( $json ) {
+		$d = json_decode( (string) $json, true );
+		if ( ! is_array( $d ) ) {
+			return '';
+		}
+		$out = array();
+		foreach ( $d as $m ) {
+			if ( ! is_array( $m ) || ! isset( $m['t'] ) || ! is_numeric( $m['t'] ) ) {
+				continue;
+			}
+			$n     = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) ( $m['n'] ?? '' ) ) ) );
+			$out[] = array( 't' => max( 0, min( self::MAX_TAKE_MIN * 60000 * 4, (int) round( (float) $m['t'] ) ) ), 'n' => mb_substr( $n, 0, 40 ) );
+			if ( count( $out ) >= 200 ) {
+				break;
+			}
+		}
+		usort( $out, function ( $a, $b ) {
+			return $a['t'] - $b['t'];
+		} );
+		return $out ? wp_json_encode( $out ) : '';
+	}
+
+	/** A tempo written in a file name, such as "Night drive 92bpm.mp3", "beat_140_BPM.wav" or "BPM 85 - idea.mp3"; 0 when there is none. */
+	public static function bpm_in_name( $name ) {
+		if ( preg_match( '/(?<![0-9])([0-9]{2,3}(?:\.[0-9]+)?)\s*[-_ ]?\s*bpm/i', (string) $name, $m ) || preg_match( '/bpm\s*[-_ :=]?\s*([0-9]{2,3}(?:\.[0-9]+)?)(?![0-9])/i', (string) $name, $m ) ) {
+			$b = (int) round( (float) $m[1] );
+			return $b >= 30 && $b <= 300 ? $b : 0;
+		}
+		return 0;
+	}
+
+	/** The file name at the end of an address, decoded: "Night%20drive.mp3" becomes "Night drive.mp3". */
+	public static function file_name( $url ) {
+		$path = (string) ( function_exists( 'wp_parse_url' ) ? wp_parse_url( (string) $url, PHP_URL_PATH ) : parse_url( (string) $url, PHP_URL_PATH ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+		return sanitize_text_field( rawurldecode( basename( $path ) ) );
+	}
+
+	/**
+	 * The name the starter's region carries: the file's own name, with the tempo in it. A name that already says its
+	 * tempo is kept as it is; otherwise the tempo goes in before the extension: "Night drive (92 BPM).mp3".
+	 */
+	public static function starter_file_label( $url, $tempo ) {
+		$f = self::file_name( $url );
+		if ( '' === $f || self::bpm_in_name( $f ) || $tempo < 30 || $tempo > 300 ) {
+			return $f;
+		}
+		$dot = strrpos( $f, '.' );
+		$ext = false !== $dot && $dot > 0 ? substr( $f, $dot ) : '';
+		$at  = '' !== $ext ? substr( $f, 0, $dot ) : $f;
+		/* translators: 1: file name without its extension, 2: tempo in beats per minute, 3: the extension, such as .mp3 */
+		return sprintf( __( '%1$s (%2$d BPM)%3$s', 'songpress' ), $at, (int) $tempo, $ext );
+	}
+
 	public static function track_out( $t ) {
 		$t    = (object) $t;
 		$icon = (string) ( $t->icon ?? '' );
@@ -668,7 +725,10 @@ class Songpress_Sessions {
 		$rows = $wpdb->get_results( "SELECT id, serial, title, stage, status, tempo, time_signature, musical_key, audio_id, audio_url, updated_at FROM {$t} WHERE archived_at IS NULL AND ( LOWER(stage) = 'starter' OR ( stage = '' AND status = 'starter' ) ) ORDER BY updated_at DESC, id DESC LIMIT 300" ); // phpcs:ignore WordPress.DB
 		$out  = array();
 		foreach ( (array) $rows as $w ) {
-			$out[] = array( 'id' => (int) $w->id, 'serial' => (string) $w->serial, 'title' => '' !== trim( (string) $w->title ) ? (string) $w->title : __( 'Untitled', 'songpress' ), 'url' => self::starter_audio( $w ), 'tempo' => (int) $w->tempo, 'key' => (string) $w->musical_key );
+			$url   = self::starter_audio( $w );
+			$inf   = self::bpm_in_name( self::file_name( $url ) );
+			$tempo = $inf ? $inf : (int) $w->tempo; // the tempo in the file's name wins: it is the file's own tempo
+			$out[] = array( 'id' => (int) $w->id, 'serial' => (string) $w->serial, 'title' => '' !== trim( (string) $w->title ) ? (string) $w->title : __( 'Untitled', 'songpress' ), 'url' => $url, 'tempo' => $tempo, 'key' => (string) $w->musical_key, 'file' => '' !== $url ? self::starter_file_label( $url, $tempo ) : '' );
 		}
 		return $out;
 	}
@@ -682,7 +742,7 @@ class Songpress_Sessions {
 	/**
 	 * Put a starter work's audio on the session's starter track, at the top, replacing the starter it had: a
 	 * session has one starter. The region points at the work's own file, which deleting the region never removes.
-	 * A session with nothing recorded yet takes the work's tempo, time signature and key.
+	 * A session with nothing recorded yet takes the starter's tempo (the one in its file name first, then the work's), time signature and key.
 	 */
 	public static function set_starter( $s, $song_id ) {
 		global $wpdb;
@@ -720,7 +780,7 @@ class Songpress_Sessions {
 			$meta = wp_get_attachment_metadata( (int) $wr->audio_id );
 			$ms   = isset( $meta['length'] ) ? (int) round( (float) $meta['length'] * 1000 ) : 0;
 		}
-		self::add_take( $id, 0, $w['url'], $name, $ms, 0, $w['tempo'], array( 'track' => $tid ) );
+		self::add_take( $id, 0, $w['url'], '' !== $w['file'] ? $w['file'] : $name, $ms, 0, $w['tempo'], array( 'track' => $tid ) );
 		if ( $other <= 0 && $wr ) {
 			$row = array();
 			if ( $w['tempo'] >= 30 && $w['tempo'] <= 300 ) {
@@ -1172,6 +1232,8 @@ class Songpress_Sessions {
 					$row['musical_key'] = mb_substr( sanitize_text_field( $val ), 0, 12 );
 				} elseif ( 'drums' === $name ) {
 					$row['drums'] = self::clean_drums( $val );
+				} elseif ( 'markers' === $name ) {
+					$row['markers'] = self::clean_markers( $val );
 				} elseif ( $full && in_array( $name, array( 'title', 'location' ), true ) ) {
 					$row[ $name ] = sanitize_text_field( $val );
 				} elseif ( $full && 'session_date' === $name && preg_match( '/^\d{4}-\d{2}-\d{2}$/', $val ) ) {
@@ -1482,7 +1544,7 @@ class Songpress_Sessions {
 				'title' => (string) $s->title, 'notes' => (string) $s->notes, 'location' => (string) $s->location, 'session_date' => (string) $s->session_date,
 				'session_time' => (string) $s->session_time, 'audio_url' => (string) $s->audio_url, 'serial' => self::serial_of( $s ),
 				'tempo' => (string) (int) ( $s->tempo ?? 120 ), 'meter' => (string) ( $s->meter ?? '4/4' ), 'musical_key' => (string) ( $s->musical_key ?? '' ),
-				'drums' => (string) ( $s->drums ?? '' ),
+				'drums' => (string) ( $s->drums ?? '' ), 'markers' => (string) ( $s->markers ?? '' ),
 			),
 			'chat'   => array_map( array( __CLASS__, 'chat_out' ), $chat ),
 			'here'   => self::here_from( $here, $t, $uid ),
@@ -1624,6 +1686,7 @@ class Songpress_Sessions {
 			'loop'  => '<path d="M3 7.5V7a3 3 0 0 1 3-3h6.5M11 2l2 2-2 2M13 8.5V9a3 3 0 0 1-3 3H3.5M5 14l-2-2 2-2"/>',
 			'click' => '<path d="M6.3 2.5h3.4L12.8 13.5H3.2z"/><path d="M8 10.5l3.2-6"/>',
 			'side'  => '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M10 3v10"/>',
+			'mark'  => '<path d="M4 14V2.5h7.5l-1.8 2.8 1.8 2.8H4"/>',
 		);
 		return '<svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' . $p[ $n ] . '</svg>';
 	}
@@ -1636,7 +1699,7 @@ class Songpress_Sessions {
 	/** The transport bar: play, stop, record, loop, the counter, tempo, time signature, key, click, count-in, the interface, and the delay. */
 	private static function transport( $s ) {
 		$o  = '<div class="spd-trans">';
-		$o .= '<div class="spd-deck"><div class="spd-tgroup spd-btns">' . self::tb( 'spd-home', self::icon( 'home' ), __( 'Back to the start (Home)', 'songpress' ) ) . self::tb( 'spd-stop', self::icon( 'stop' ), __( 'Stop', 'songpress' ) ) . self::tb( 'spd-play', self::icon( 'play' ), __( 'Play (Space)', 'songpress' ), 'play' ) . self::tb( 'spd-rec', self::icon( 'rec' ), __( 'Record on the armed tracks (R)', 'songpress' ), 'rec' ) . self::tb( 'spd-loop', self::icon( 'loop' ), __( 'Loop (L). Drag along the ruler to set it.', 'songpress' ) ) . '</div>';
+		$o .= '<div class="spd-deck"><div class="spd-tgroup spd-btns">' . self::tb( 'spd-home', self::icon( 'home' ), __( 'Back to the start (Home)', 'songpress' ) ) . self::tb( 'spd-stop', self::icon( 'stop' ), __( 'Stop', 'songpress' ) ) . self::tb( 'spd-play', self::icon( 'play' ), __( 'Play (Space)', 'songpress' ), 'play' ) . self::tb( 'spd-rec', self::icon( 'rec' ), __( 'Record on the armed tracks (R)', 'songpress' ), 'rec' ) . self::tb( 'spd-loop', self::icon( 'loop' ), __( 'Loop (L). Drag along the ruler to set it.', 'songpress' ) ) . self::tb( 'spd-mark', self::icon( 'mark' ), __( 'Add a marker at the playhead (M). Click a marker to jump to it, drag it to move it, double-click it to rename or remove it. , and . jump to the previous and next marker.', 'songpress' ) ) . '</div>';
 		$o .= '<div class="spd-lcd" aria-live="off"><b id="spd-bb">1.1.1</b><small>' . esc_html__( 'Bar', 'songpress' ) . '</small><b id="spd-t">0:00.0</b><small>' . esc_html__( 'Time', 'songpress' ) . '</small></div></div>';
 		$o .= '<div class="spd-tgroup spd-timeg">';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Tempo (everyone)', 'songpress' ) . '"><input type="number" id="spd-tempo" data-f="tempo" min="30" max="300" inputmode="numeric" value="' . (int) ( $s->tempo ? $s->tempo : 120 ) . '" aria-label="' . esc_attr__( 'Tempo', 'songpress' ) . '"><span>' . esc_html__( 'BPM', 'songpress' ) . '</span></label>';
@@ -1759,6 +1822,17 @@ class Songpress_Sessions {
 				'bounced' => __( 'Bounced "%s". It is now the session\'s audio, and goes with it into the work.', 'songpress' ),
 				/* translators: %s: mix name */
 				'bouncedme' => __( 'Bounced "%s". It is on the Bounces track, muted. The person who started the session can make it the session\'s audio.', 'songpress' ),
+				/* translators: %s: file name */
+				'bouncedl' => __( 'Bounced. "%s" is saved to your computer (your Downloads folder).', 'songpress' ),
+				'marker' => __( 'Marker', 'songpress' ), 'markname' => __( 'Name the marker (Intro, Verse, Chorus…)', 'songpress' ),
+				'markedit' => __( 'Rename the marker. Clear the name to remove it.', 'songpress' ), 'markjump' => __( 'Click to jump here. Drag to move. Double-click to rename or remove.', 'songpress' ),
+				/* translators: %s: marker name */
+				'markgone' => __( 'Removed the marker "%s".', 'songpress' ),
+				/* translators: %d: number of inputs */
+				'chans' => __( '%d inputs', 'songpress' ), 'chan1' => __( '1 input', 'songpress' ),
+				/* translators: %d: number of inputs */
+				'chanstip' => __( 'Your browser passes %d inputs from this interface to the page. Chrome and Edge pass at most 2 from any interface; Firefox can pass more. Each track picks one of these, or a stereo pair.', 'songpress' ),
+				'fit' => __( 'Fit', 'songpress' ),
 			),
 		);
 	}
@@ -1789,7 +1863,7 @@ class Songpress_Sessions {
 		$o .= '<input id="spl-title" class="spd-title" value="' . esc_attr( $s->title ) . '" placeholder="' . esc_attr__( 'Untitled session', 'songpress' ) . '" aria-label="' . esc_attr__( 'Session name', 'songpress' ) . '"' . $ro . '>';
 		$o .= '<span id="spl-state" class="spl-state" role="status" aria-live="polite"></span><span class="spd-grow"></span>';
 		$o .= '<button type="button" class="spd-btn spd-ico" id="spd-sidebtn" aria-controls="spd-side" aria-pressed="true" title="' . esc_attr__( 'Show or hide lyrics and chat', 'songpress' ) . '">' . self::icon( 'side' ) . '<span>' . esc_html__( 'Lyrics and chat', 'songpress' ) . '</span></button>';
-		$o .= '<button type="button" class="spd-btn" id="spd-bounce" title="' . esc_attr__( 'Mix what you hear to one MP3', 'songpress' ) . '">' . esc_html__( 'Bounce', 'songpress' ) . '</button>';
+		$o .= '<button type="button" class="spd-btn" id="spd-bounce" title="' . esc_attr__( 'Mix what you hear to one MP3 and save it to your computer', 'songpress' ) . '">' . esc_html__( 'Bounce', 'songpress' ) . '</button>';
 		$o .= '<button type="button" class="spd-btn" id="spd-pool" title="' . esc_attr__( 'Audio taken off the timeline: put it back on any track', 'songpress' ) . '">' . esc_html__( 'Pool', 'songpress' ) . ' <span>0</span></button>';
 		$o .= '<button type="button" class="spd-btn" id="spd-use" title="' . esc_attr__( 'Use the selected take here: other takes on its track that overlap it are muted, not deleted (U)', 'songpress' ) . '">' . esc_html__( 'Use this take', 'songpress' ) . '</button>';
 		$o .= '<button type="button" class="spd-btn" id="spd-stems" title="' . esc_attr__( 'Download one WAV file per track, all starting at bar 1, for a producer or another program', 'songpress' ) . '">' . esc_html__( 'Stems', 'songpress' ) . '</button>';
@@ -1805,9 +1879,10 @@ class Songpress_Sessions {
 		$o .= self::transport( $s );
 
 		$o .= '<div class="spd-main"><div class="spd-arr">';
-		$o .= '<div class="spd-drumpad" id="spd-drumpad" hidden></div><input type="hidden" id="spd-drumsval" data-f="drums" value="' . esc_attr( (string) ( $s->drums ?? '' ) ) . '">';
+		$o .= '<div class="spd-drumpad" id="spd-drumpad" hidden></div><input type="hidden" id="spd-drumsval" data-f="drums" value="' . esc_attr( (string) ( $s->drums ?? '' ) ) . '"><input type="hidden" id="spd-marksval" data-f="markers" value="' . esc_attr( (string) ( $s->markers ?? '' ) ) . '">';
 		$o .= '<div class="spd-scroll" id="spd-scroll" tabindex="-1"></div>';
-		$o .= '<div class="spd-foot"><label class="spd-zl"><span>' . esc_html__( 'Zoom', 'songpress' ) . '</span><input type="range" id="spd-zoom" min="4" max="160" step="1" aria-label="' . esc_attr__( 'Zoom', 'songpress' ) . '"></label>';
+		$o .= '<div class="spd-foot"><label class="spd-zl"><span>' . esc_html__( 'Zoom', 'songpress' ) . '</span><input type="range" id="spd-zoom" min="0" max="1000" step="1" aria-label="' . esc_attr__( 'Zoom', 'songpress' ) . '"></label>';
+		$o .= '<button type="button" class="spd-fit" id="spd-fit" title="' . esc_attr__( 'Zoom out to show the whole song (Z)', 'songpress' ) . '">' . esc_html__( 'Fit', 'songpress' ) . '</button>';
 		$o .= '<label class="spd-zl"><span>' . esc_html__( 'Snap', 'songpress' ) . '</span><select id="spd-snap"><option value="beat">' . esc_html__( 'Beat', 'songpress' ) . '</option><option value="bar">' . esc_html__( 'Bar', 'songpress' ) . '</option><option value="off">' . esc_html__( 'Off', 'songpress' ) . '</option></select></label>';
 		$o .= '<p class="spr-say" id="spr-say" role="status" aria-live="polite"></p>';
 		$o .= '</div>';
