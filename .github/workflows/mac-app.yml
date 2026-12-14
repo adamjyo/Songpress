@@ -1,0 +1,39 @@
+name: Mac app
+# Builds the SongPress Mac app (apps/native) on GitHub's Macs. Every pull request that touches it gets the zip as a
+# build artifact; on main the zip is published as the release "mac-v<version>" (apps/native/VERSION), which anyone
+# can download. No Apple Developer account: the app is signed ad hoc.
+on:
+  pull_request:
+    paths: ['apps/native/**', '.github/workflows/mac-app.yml']
+  push:
+    branches: [main]
+    paths: ['apps/native/**', '.github/workflows/mac-app.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  mac-app:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        env:
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: apps/native/build-mac.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SongPress-mac
+          path: apps/native/build/SongPress-mac-*.zip
+      - name: Publish release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VER=$(tr -d '[:space:]' < apps/native/VERSION)
+          ZIP="apps/native/build/SongPress-mac-$VER.zip"
+          if gh release view "mac-v$VER" > /dev/null 2>&1; then
+            gh release upload "mac-v$VER" "$ZIP" --clobber
+          else
+            gh release create "mac-v$VER" "$ZIP" --target "$GITHUB_SHA" --title "SongPress for Mac $VER" --latest=false \
+              --notes "Download SongPress-mac-$VER.zip, unzip it and move SongPress to Applications. First open: see apps/native/README.md (Open Anyway in System Settings > Privacy & Security)."
+          fi

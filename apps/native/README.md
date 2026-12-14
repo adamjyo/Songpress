@@ -1,0 +1,56 @@
+# SongPress for Mac
+
+Your SongPress site in its own window, with one thing a browser can't do: Sessions records **every input of your
+audio interface** (all 16 on a PreSonus Quantum HD8). Browsers pass at most 2 (Chrome, Edge) or 1 (Safari). Everything
+else is your site's own pages, signed in as usual, saving to the same WordPress database. The plugin's web pages keep
+working in any browser for everyone else.
+
+## Get it
+
+Download `SongPress-mac-<version>.zip` from the repository's Releases (the `mac-v…` release), unzip it and drag
+**SongPress** to Applications.
+
+The app is signed "ad hoc", not with an Apple Developer ID, so macOS warns the first time:
+
+1. Open SongPress. macOS says it can't verify the app: click **Done** (or Cancel).
+2. Open **System Settings > Privacy & Security**, scroll down to "SongPress was blocked…" and click **Open Anyway**,
+   then confirm with your password.
+3. On older macOS (12 to 14) you can instead right-click the app, choose **Open**, and confirm.
+
+Alternatively, in Terminal: `xattr -dr com.apple.quarantine /Applications/SongPress.app`.
+
+The first time Sessions turns the input on, macOS asks for the microphone: allow it. To change your answer later:
+System Settings > Privacy & Security > Microphone.
+
+On first launch the app asks for your site's address (`https://…`). Change it any time with SongPress > Change Site….
+
+## Recording in Sessions
+
+Open a session and turn the input on. The input menu lists your interfaces with their input count ("Quantum HD8
+(16 inputs)"), and each track's input picker offers In 1 to In 16 and the stereo pairs. Arm the tracks and record:
+the app captures each armed track's input itself, then the page encodes the takes to MP3 and uploads them exactly as
+in a browser. Measure the headphone delay once in the app (the same Measure button); it is kept apart from your
+browser's.
+
+## Build it yourself
+
+On a Mac with Xcode or the command line tools: `apps/native/build-mac.sh`. It makes `build/SongPress.app` (Apple
+silicon and Intel) and the zip. GitHub builds the same zip on every pull request that touches `apps/native`
+(the "Mac app" check, zip under the run's artifacts) and publishes it as a release when it reaches main. Bump
+`apps/native/VERSION` for a new release.
+
+## iPhone and iPad (later)
+
+The recorder and the bridge (`Sources/Shared`) are written to run on iOS too. Without an Apple Developer account
+($99 a year) an iOS app can't be shared: it can only be installed from your own Xcode onto your own devices with a
+free personal team, and those installs stop opening after 7 days until you install again. A Mac app has no such limit.
+
+## How it fits together
+
+- `Sources/macOS/AppDelegate.swift`: the window (WKWebView), menus, downloads (Bounce, Stems), file pickers, page
+  dialogs. Links to other sites open in your browser.
+- `Sources/Shared/Bridge.swift`: gives the site's pages `window.SongPressNative`. Only pages from the site you set up
+  get answers. Commands: `devices`, `open`, `record`, `stop`, `read`, `discard`, `close`.
+- `Sources/Shared/Recorder.swift`: AVAudioEngine on the chosen interface (CoreAudio), levels for the meters, and one
+  raw 32-bit float file per recorded input in a temporary folder, removed after upload and when the app quits.
+- `assets/session-daw.js` (plugin): uses the bridge when it is there; the browser path is unchanged.

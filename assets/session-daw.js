@@ -4,7 +4,13 @@
 
    Everyone in the session shares the tracks, the regions and the mix: changes go to the server (op=track_*, take_*)
    and come back to the others with the next pull. Arming, solo, the playhead, zoom, snap and the loop are each
-   person's own. The maths is in session-recorder.js (SPRecMath), which tests/session-recorder.js checks. */
+   person's own. The maths is in session-recorder.js (SPRecMath), which tests/session-recorder.js checks.
+
+   In the SongPress app for Mac (apps/songpress-native), the page gets window.SongPressNative: the app records the
+   interface itself, every input it has, instead of the browser (which passes at most 2). The page asks it for the
+   devices, opens one, starts and stops a take, and fetches each recorded channel back as raw 32-bit floats; it then
+   encodes and uploads the take exactly as it does in a browser. Native capture times are epoch milliseconds, mapped
+   onto the page's audio clock with getOutputTimestamp (acOf). Everywhere else the browser path is unchanged. */
 (function (root) {
   'use strict';
   var C = root.SP_SS, X = root.SPRecMath;
@@ -23,6 +29,8 @@
   var rulerEl = $('spd-ruler'), scroll = $('spd-scroll'), heads = $('spd-heads'), lanesEl = $('spd-lanes'), phLine = $('spd-ph'), loopEl = $('spd-loopbar');
   var zoomIn = $('spd-zoom'), snapSel = $('spd-snap'), addBtn = $('spd-add'), mixer = $('spd-mixer'), mixBtn = $('spd-mixbtn'), bounceBtn = $('spd-bounce');
   var AC = root.AudioContext || root.webkitAudioContext;
+  var NAT = root.SongPressNative && root.SongPressNative.audio && root.SongPressNative.call ? root.SongPressNative : null;
+  var nat = { info: null, lv: [], chs: [], start: 0, natOut: '' };
 
   var ac = null, stream = null, src = null, split = null, an = null, cap = null, capMode = '', inAn = {}, tapNodes = [];
   var blocks = [], capStart = 0, capRate = 48000, wantCap = false, onBlock = null;
@@ -42,7 +50,7 @@
   try { var v0 = JSON.parse(load(key) || '{}'); Object.keys(v0).forEach(function (k) { view[k] = v0[k]; }); } catch (e) {}
   function keep() { store(key, JSON.stringify(view)); }
 
-  if (!AC || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+  if (!AC || (!NAT && (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia))) {
     box.classList.add('off');
     say(I.nomic, true);
     recBtn.disabled = true;
@@ -175,6 +183,7 @@
 
   function route() { return (inSel.value || 'default') + '|' + (outLabel || 'default'); }
   function guessLag() {
+    if (NAT) return nat.info && nat.info.latency ? nat.info.latency : 0; // acOf already counts the output delay
     var out = ac ? (ac.outputLatency || 0) + (ac.baseLatency || 0) : 0;
     var inl = 0;
     try { var st = stream && stream.getAudioTracks()[0].getSettings(); inl = st && st.latency ? st.latency : 0; } catch (e) {}
@@ -205,6 +214,7 @@
   /* ---------- the input ---------- */
 
   function listInputs() {
+    if (NAT) return natList();
     if (!navigator.mediaDevices.enumerateDevices) return Promise.resolve();
     return navigator.mediaDevices.enumerateDevices().then(function (ds) {
       var keep = inSel.value || saved.dev;
@@ -226,6 +236,7 @@
   }
 
   function channels() {
+    if (NAT) return Math.max(1, Math.min(64, (nat.info && nat.info.channels) || 1));
     var n = 1;
     try { var st = stream.getAudioTracks()[0].getSettings(); n = st.channelCount || 1; } catch (e) {}
     if (src && src.channelCount > n) n = src.channelCount;
@@ -260,6 +271,7 @@
   /* The interface, split into its channels. Each armed track gets a tap on its own input, for its meter; the transport
      meter follows the first armed track (or In 1). Rebuilt when the input, the arming or a track's input changes. */
   function graph() {
+    if (NAT) return natGraph();
     if (src) { try { src.disconnect(); } catch (e) {} }
     src = ac.createMediaStreamSource(stream);
     var n = channels();
@@ -279,6 +291,7 @@
   }
   function analyser(node) { var a = ac.createAnalyser(); a.fftSize = 1024; node.connect(a); return a; }
   function taps() {
+    if (NAT) { if (stream && !recording) natTaps(); return; }
     if (!stream || !split || recording) return;
     try { split.disconnect(); } catch (e) {}
     tapNodes.forEach(function (m) { try { m.disconnect(); } catch (e) {} });
@@ -294,6 +307,7 @@
   var workletCode = 'registerProcessor("sp-cap",class extends AudioWorkletProcessor{process(i){var c=i[0];if(c&&c.length){var d=[];for(var k=0;k<c.length;k++)d.push(c[k].slice(0));this.port.postMessage({t:currentTime,d:d})}return true}})';
   var workletReady = null, sink = null;
   function capture(chs) {
+    if (NAT) { nat.chs = chs.slice(); return Promise.resolve(); }
     if (cap) { try { cap.disconnect(); } catch (e) {} if (cap.port) cap.port.onmessage = null; else cap.onaudioprocess = null; cap = null; }
     var k = chs.length, feed = tapOf(chs);
     if (!sink) { sink = ac.createGain(); sink.gain.value = 0; sink.connect(ac.destination); }
@@ -332,6 +346,7 @@
     if (tag) { tag.textContent = same ? '' : I.listento.replace('%s', liveLabel); tag.title = t; } // only when the browser is not using the device shown
   }
   function openInput() {
+    if (NAT) return natOpen();
     ensureAc();
     var dev = inSel.value || saved.dev;
     var audio = { echoCancellation: false, noiseSuppression: false, autoGainControl: false, channelCount: { ideal: 32 } };
@@ -357,7 +372,12 @@
       if (saved.dev && Array.prototype.some.call(inSel.options, function (o) { return o.value === saved.dev; })) inSel.value = saved.dev;
       else if (inSel.selectedIndex < 0 && inSel.options.length) inSel.selectedIndex = 0;
       graph();
-    }).then(function () {
+    }).then(opened).catch(function (e) {
+      say((e && e.name === 'NotAllowedError') ? I.denied : (I.nomic + (e && e.message ? ' (' + e.message + ')' : '')), true);
+      throw e;
+    });
+  }
+  function opened() {
       box.classList.add('live');
       if (onBtn) onBtn.textContent = I.inputon;
       meter();
@@ -365,17 +385,108 @@
       paintLive();
       if (liveGone) say(I.ingone.replace('%1$s', liveGone).replace('%2$s', liveLabel), true);
       else if (!measured() && !recording) say(looksWireless(outLabel, ac.outputLatency) ? I.btwarn : I.ready);
+  }
+
+  /* ---------- the SongPress app's own recorder (see the top of this file) ---------- */
+
+  /* Epoch milliseconds (the app's clock for a captured sample) to this page's audio clock, at the moment that
+     time was heard: getOutputTimestamp pairs the context time now leaving the speakers with performance time. */
+  function acOf(ms) {
+    var ts = ac.getOutputTimestamp ? ac.getOutputTimestamp() : null;
+    if (!ts || !ts.performanceTime) ts = { contextTime: ac.currentTime, performanceTime: root.performance.now() };
+    var origin = root.performance.timeOrigin || (Date.now() - root.performance.now());
+    return ts.contextTime + (ms - (origin + ts.performanceTime)) / 1000;
+  }
+  function natList() {
+    return NAT.call('devices', {}).then(function (r) {
+      var keep = inSel.value || saved.dev;
+      inSel.textContent = '';
+      if (r && r.output) outLabel = r.output;
+      ((r && r.inputs) || []).forEach(function (d) {
+        var o = el('option', '', d.name + ' (' + (d.channels === 1 ? I.chan1 : I.chans.replace('%d', d.channels)) + ')');
+        o.value = d.id;
+        if (d.isDefault && !keep) keep = d.id;
+        inSel.appendChild(o);
+      });
+      if (!inSel.options.length) { var o = el('option', '', I.defmic); o.value = ''; inSel.appendChild(o); }
+      if (keep && Array.prototype.some.call(inSel.options, function (o) { return o.value === keep; })) inSel.value = keep;
+      paintLag();
+    }).catch(function () {});
+  }
+  function natOpen() {
+    ensureAc();
+    var dev = inSel.value || saved.dev;
+    return ac.resume().then(function () { return natList(); }).then(function () {
+      if (dev && Array.prototype.some.call(inSel.options, function (o) { return o.value === dev; })) inSel.value = dev;
+      return NAT.call('open', { id: inSel.value || '' });
+    }).then(function (info) {
+      nat.info = info;
+      stream = { native: true, getTracks: function () { return []; }, getAudioTracks: function () { return []; } };
+      if (info.id) { saved.dev = info.id; inSel.value = info.id; }
+      liveLabel = ''; // the menu shows the app's own device by name, so there is nothing else to say
+      liveGone = '';
+      capRate = info.rate || capRate;
+      graph();
+      opened();
     }).catch(function (e) {
-      say((e && e.name === 'NotAllowedError') ? I.denied : (I.nomic + (e && e.message ? ' (' + e.message + ')' : '')), true);
+      say(I.nomic + (e && e.message ? ' (' + e.message + ')' : (e ? ' (' + e + ')' : '')), true);
       throw e;
     });
+  }
+  function natGraph() {
+    var n = channels();
+    if (n !== nCh) { nCh = n; store('sp_rec_n', n); paintAll(); }
+    var tag = $('spd-chans');
+    if (!tag && inSel.parentNode) { tag = el('span', 'spd-chans'); tag.id = 'spd-chans'; inSel.parentNode.appendChild(tag); }
+    if (tag) { tag.textContent = n === 1 ? I.chan1 : I.chans.replace('%d', n); tag.title = (I.natchans || '%d').replace('%d', n); }
+    natTaps();
+  }
+  /* Meters read the app's levels (the loudest sample of each input, about 20 times a second) through the same
+     getFloatTimeDomainData an analyser has, so the meter code does not need to know. */
+  function natAn(chs) {
+    return { fftSize: 32, getFloatTimeDomainData: function (b) {
+      var p = 0;
+      chs.forEach(function (c) { p = Math.max(p, nat.lv[c] || 0); });
+      for (var i = 0; i < b.length; i++) b[i] = 0;
+      b[0] = p;
+    } };
+  }
+  function natTaps() {
+    inAn = {};
+    var ids = armedIds();
+    an = natAn(ids.length ? inputOf(trackOf(ids[0])) : [0]);
+    ids.forEach(function (id) { inAn[id] = natAn(inputOf(trackOf(id))); });
+  }
+  /* One recorded channel back from the app, from sample `from` on: k is its place in the channels asked for. It
+     comes in pieces of a million samples (32-bit floats, base64), so no single message is huge. */
+  function natChannel(take, k, from) {
+    from = Math.max(0, Math.min(from || 0, take.frames || 0));
+    var out = new Float32Array(Math.max(0, (take.frames || 0) - from)), at = 0, STEP = 1048576;
+    function next() {
+      if (at >= out.length) return Promise.resolve(out);
+      return NAT.call('read', { take: take.id, k: k, from: from + at, count: Math.min(STEP, out.length - at) }).then(function (b64) {
+        var bin = atob(b64 || ''), u8 = new Uint8Array(bin.length);
+        for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+        var got = new Float32Array(u8.buffer, 0, u8.length >> 2);
+        if (!got.length) return out.subarray(0, at);
+        out.set(got, at);
+        at += got.length;
+        return next();
+      });
+    }
+    return next();
+  }
+  if (NAT) {
+    NAT.onLevels = function (lv) { nat.lv = lv || []; };
+    NAT.onDevices = function () { listInputs(); };
   }
 
   inSel.addEventListener('change', function () { store('sp_rec_dev', inSel.value); saved.dev = inSel.value; if (stream && !recording) openInput().catch(function () {}); });
   if (onBtn) onBtn.addEventListener('click', function () { if (!stream) openInput().catch(function () {}); });
-  if (navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', function () { if (stream) listInputs(); });
-  // Chrome remembers the permission: list the inputs by name straight away
-  if (navigator.permissions && navigator.permissions.query) {
+  if (!NAT && navigator.mediaDevices && navigator.mediaDevices.addEventListener) navigator.mediaDevices.addEventListener('devicechange', function () { if (stream) listInputs(); });
+  // Chrome remembers the permission: list the inputs by name straight away. The app lists its own straight away too.
+  if (NAT) listInputs();
+  else if (navigator.permissions && navigator.permissions.query) {
     navigator.permissions.query({ name: 'microphone' }).then(function (p) { if (p.state === 'granted') listInputs(); }).catch(function () {});
   }
 
@@ -1340,6 +1451,7 @@
     busy = true;
     calGo.disabled = true;
     calRead.textContent = I.listening;
+    if (NAT) { natMeasure(); return; }
     (stream ? Promise.resolve() : openInput()).then(function () {
       var ids = armedIds();
       return capture([inputOf(trackOf(ids[0]))[0] || 0]);
@@ -1360,6 +1472,30 @@
       });
     }).catch(function () { calRead.textContent = I.denied; }).then(function () { busy = false; calGo.disabled = false; onBlock = null; });
   });
+  /* The same measurement with the app recording: it records the input for the clicks, then hands it back whole. */
+  function natMeasure() {
+    var gap = 0.75, clicks = [], t0 = 0, first = 0;
+    for (var k = 0; k < 8; k++) clicks.push(0.5 + k * gap);
+    (stream ? Promise.resolve() : openInput()).then(function () {
+      var ids = armedIds();
+      return NAT.call('record', { channels: [inputOf(trackOf(ids[0]))[0] || 0] });
+    }).then(function (r) {
+      first = acOf(r.start);
+      t0 = ac.currentTime + 0.4;
+      clicks.forEach(function (c, k) { tick(t0 + c, k === 0); });
+      return new Promise(function (done) { setTimeout(done, (0.5 + 8 * gap + 0.6) * 1000); });
+    }).then(function () { return NAT.call('stop', {}); }).then(function (take) {
+      return natChannel(take, 0, 0).then(function (data) {
+        NAT.call('discard', { take: take.id }).catch(function () {});
+        var off = t0 - first;
+        var lag = measureLag(data, take.rate, clicks.map(function (c) { return c + off; }), gap);
+        if (lag === null) { calRead.textContent = I.calfail; return; }
+        setMeasured(lag * 1000);
+        calRead.textContent = I.calok.replace('%s', Math.round(lag * 1000));
+        say('');
+      });
+    }).catch(function (e) { calRead.textContent = (e && e.message) || I.denied; }).then(function () { busy = false; calGo.disabled = false; });
+  }
 
 
   /* ---------- editing ---------- */
@@ -1678,6 +1814,8 @@
         recTracks = ids.map(function (id) { return { id: id, cols: inputOf(trackOf(id)).map(function (c) { return chs.indexOf(c); }) }; });
         return capture(chs);
       }).then(function () { return fetchAll(regions); }).then(function () {
+        if (NAT) return NAT.call('record', { channels: nat.chs }).then(function (r) { nat.start = r.start; capRate = r.rate || capRate; });
+      }).then(function () {
         beatLen = beat();
         var count = (parseInt(countSel.value, 10) || 0) * sig()[0];
         recLag = lagSec();
@@ -1689,6 +1827,7 @@
         startClicks(downbeat, count, downbeat - head, !!view.click);
         passes = []; playNodes = [];
         pass(head, downbeat, Infinity);
+        if (NAT) capStart = acOf(nat.start); // the app's first sample, on this page's clock
         recording = true;
         drumGo();
         busy = false;
@@ -1712,7 +1851,7 @@
           if (s > limit) stop();
         }, 60);
       });
-    }).catch(function () { busy = false; paintTransport(); });
+    }).catch(function (e) { busy = false; paintTransport(); if (NAT && e) say((e && e.message) || String(e), true); });
   }
 
   function dropLives() { lives.forEach(function (l) { l.el.remove(); }); lives = []; }
@@ -1729,10 +1868,28 @@
     holdAwake(false);
     var from = startIndex(capStart, downbeat, recLag, capRate), got = blocks;
     blocks = [];
+    if (NAT) {
+      busy = true;
+      paintTransport();
+      NAT.call('stop', {}).then(function (take) {
+        capRate = take.rate || capRate;
+        var len = Math.max(0, (take.frames || 0) - from);
+        // each channel is fetched only when its track is encoded, so a long take on many inputs is never all in memory
+        var cols = function (cs) { return Promise.all(cs.map(function (c) { return natChannel(take, c, from); })); };
+        saveTakes(len, cols, function () { NAT.call('discard', { take: take.id }).catch(function () {}); });
+      }).catch(function (e) { say((e && e.message) || I.encfail, true); busy = false; dropLives(); paintAll(); paintTransport(); });
+      return;
+    }
     var col = function (c) { return join(got.map(function (b) { return b[c] || b[0]; }), from); };
     var first = got.length ? col(0) : new Float32Array(0);
-    if (first.length < capRate * 0.3) { say(I.tooshort, true); dropLives(); paintAll(); paintTransport(); return; }
-    var ms = Math.round(first.length / capRate * 1000), lag = Math.round(recLag * 1000), off = Math.round(recAt * 1000), bp = view.click ? bpm() : 0;
+    saveTakes(first.length, function (cs) { return Promise.resolve(cs.map(col)); }, null);
+  }
+
+  /* Encode each armed track's channels to MP3 and upload them. len: samples in the take; cols(list) gives those
+     channels as Float32Arrays from where the take starts; done (optional) runs when every track is encoded. */
+  function saveTakes(len, cols, done) {
+    if (len < capRate * 0.3) { busy = false; say(I.tooshort, true); dropLives(); paintAll(); paintTransport(); if (done) done(); return; }
+    var ms = Math.round(len / capRate * 1000), lag = Math.round(recLag * 1000), off = Math.round(recAt * 1000), bp = view.click ? bpm() : 0;
     busy = true;
     paintTransport();
     say(I.encoding);
@@ -1740,12 +1897,13 @@
     recTracks.forEach(function (rt) {
       chain = chain.then(function () {
         var t = trackOf(rt.id);
-        return encode(rt.cols.map(col), capRate).then(function (mp3) {
+        return cols(rt.cols).then(function (cs) { return encode(cs.map(function (c) { return c.length > len ? c.subarray(0, len) : c; }), capRate); }).then(function (mp3) {
           var n = regions.filter(function (r) { return r.track === rt.id; }).length + 1;
           queue.push({ blob: mp3, ms: ms, lag: lag, bpm: bp, name: (t ? t.name + ' · ' : '') + I.take + ' ' + n, off: off, rate: fitRate(new Float32Array(0), capRate).rate, track: rt.id });
         });
       });
     });
+    if (done) chain = chain.then(function () { done(); }, function (e) { done(); throw e; });
     chain.then(sendAll).catch(function (e) { say((e && e.message) || I.encfail, true); busy = false; paintTransport(); });
   }
 

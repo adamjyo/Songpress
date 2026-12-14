@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.262
+Stable tag: 0.72.263
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.263 =
+* Sessions: in the new SongPress app for Mac, recording uses every input of your audio interface (all 16 on a Quantum HD8), not the 1 or 2 a browser passes. The app records the armed tracks' inputs itself; the page encodes and uploads the takes as before. In a browser nothing changes.
+* SongPress for Mac (apps/native): your site in its own window, with the native recorder. Built and published by GitHub as the mac-v… release; signed ad hoc, so the first open goes through System Settings > Privacy & Security > Open Anyway.
 
 = 0.72.262 =
 * Sessions: markers. Press the flag button in the transport (or M) to drop a named marker at the playhead (Intro, Verse, Chorus…). Markers sit in their own strip under the bar numbers, with a dashed line down the lanes. Click one to jump there, drag it to move it (it snaps; Alt drags freely), double-click it to rename it or clear the name to remove it. , and . jump to the previous and next marker. Markers are shared with everyone in the session and save as you go.
@@ -144,7 +148,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.244 =
 * Media tab: a "per page" drop-down (100, 200, 300, 500 or 1000 files; 100 to start), and up to 1000 files can be deleted in one go.
-
-= 0.72.243 =
-* New Settings > Media tab: browse the WordPress media folder as a grid (filter by type, by in use or not used, by file name, and sort), tick files and delete many at once. Files used by a work, a profile photo, the sheet logo, the site logo or a page are locked and can't be deleted there. A file name that appears in SongPress text (art projects, notes, pitches) also counts as in use. Deleting is permanent.
-
