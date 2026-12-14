@@ -641,7 +641,8 @@ class Songpress_Sessions {
 	}
 
 	/**
-	 * Markers on the timeline, shared by everyone: a JSON list of { t: milliseconds from bar 1, n: name }, sorted by
+	 * Markers on the timeline, shared by everyone: a JSON list of { t: start in milliseconds from bar 1, e: end (optional,
+	 * after t), n: name }, sorted by
 	 * time, at most 200, names up to 40 characters. Anything else is dropped. Returns '' when there are none.
 	 */
 	public static function clean_markers( $json ) {
@@ -655,7 +656,12 @@ class Songpress_Sessions {
 				continue;
 			}
 			$n     = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( (string) ( $m['n'] ?? '' ) ) ) );
-			$out[] = array( 't' => max( 0, min( self::MAX_TAKE_MIN * 60000 * 4, (int) round( (float) $m['t'] ) ) ), 'n' => mb_substr( $n, 0, 40 ) );
+			$t     = max( 0, min( self::MAX_TAKE_MIN * 60000 * 4, (int) round( (float) $m['t'] ) ) );
+			$one   = array( 't' => $t, 'n' => mb_substr( $n, 0, 40 ) );
+			if ( isset( $m['e'] ) && is_numeric( $m['e'] ) && (int) round( (float) $m['e'] ) > $t ) { // the section's end, when it has one
+				$one['e'] = min( self::MAX_TAKE_MIN * 60000 * 4, (int) round( (float) $m['e'] ) );
+			}
+			$out[] = $one;
 			if ( count( $out ) >= 200 ) {
 				break;
 			}
@@ -1699,7 +1705,7 @@ class Songpress_Sessions {
 	/** The transport bar: play, stop, record, loop, the counter, tempo, time signature, key, click, count-in, the interface, and the delay. */
 	private static function transport( $s ) {
 		$o  = '<div class="spd-trans">';
-		$o .= '<div class="spd-deck"><div class="spd-tgroup spd-btns">' . self::tb( 'spd-home', self::icon( 'home' ), __( 'Back to the start (Home)', 'songpress' ) ) . self::tb( 'spd-stop', self::icon( 'stop' ), __( 'Stop', 'songpress' ) ) . self::tb( 'spd-play', self::icon( 'play' ), __( 'Play (Space)', 'songpress' ), 'play' ) . self::tb( 'spd-rec', self::icon( 'rec' ), __( 'Record on the armed tracks (R)', 'songpress' ), 'rec' ) . self::tb( 'spd-loop', self::icon( 'loop' ), __( 'Loop (L). Drag along the ruler to set it.', 'songpress' ) ) . self::tb( 'spd-mark', self::icon( 'mark' ), __( 'Add a marker at the playhead (M). Click a marker to jump to it, drag it to move it, double-click it to rename or remove it. , and . jump to the previous and next marker.', 'songpress' ) ) . '</div>';
+		$o .= '<div class="spd-deck"><div class="spd-tgroup spd-btns">' . self::tb( 'spd-home', self::icon( 'home' ), __( 'Back to the start (Home)', 'songpress' ) ) . self::tb( 'spd-stop', self::icon( 'stop' ), __( 'Stop', 'songpress' ) ) . self::tb( 'spd-play', self::icon( 'play' ), __( 'Play (Space)', 'songpress' ), 'play' ) . self::tb( 'spd-rec', self::icon( 'rec' ), __( 'Record on the armed tracks (R)', 'songpress' ), 'rec' ) . self::tb( 'spd-loop', self::icon( 'loop' ), __( 'Loop (L). Drag along the ruler to set it.', 'songpress' ) ) . self::tb( 'spd-mark', self::icon( 'mark' ), __( 'Add a marker at the playhead (M). Click a marker to jump to it, drag it to move it, drag its edges to resize it, double-click it to rename or remove it. , and . jump to the previous and next marker.', 'songpress' ) ) . '</div>';
 		$o .= '<div class="spd-lcd" aria-live="off"><b id="spd-bb">1.1.1</b><small>' . esc_html__( 'Bar', 'songpress' ) . '</small><b id="spd-t">0:00.0</b><small>' . esc_html__( 'Time', 'songpress' ) . '</small></div></div>';
 		$o .= '<div class="spd-tgroup spd-timeg">';
 		$o .= '<label class="spd-pill" title="' . esc_attr__( 'Tempo (everyone)', 'songpress' ) . '"><input type="number" id="spd-tempo" data-f="tempo" min="30" max="300" inputmode="numeric" value="' . (int) ( $s->tempo ? $s->tempo : 120 ) . '" aria-label="' . esc_attr__( 'Tempo', 'songpress' ) . '"><span>' . esc_html__( 'BPM', 'songpress' ) . '</span></label>';
@@ -1825,7 +1831,7 @@ class Songpress_Sessions {
 				/* translators: %s: file name */
 				'bouncedl' => __( 'Bounced. "%s" is saved to your computer (your Downloads folder).', 'songpress' ),
 				'marker' => __( 'Marker', 'songpress' ), 'markname' => __( 'Name the marker (Intro, Verse, Chorus…)', 'songpress' ),
-				'markedit' => __( 'Rename the marker. Clear the name to remove it.', 'songpress' ), 'markjump' => __( 'Click to jump here. Drag to move. Double-click to rename or remove.', 'songpress' ),
+				'markedit' => __( 'Rename the marker. Clear the name to remove it.', 'songpress' ), 'markjump' => __( 'Click to jump here, Shift-click to loop it. Drag the middle to move it, drag an edge to resize it. Double-click to rename or remove.', 'songpress' ),
 				/* translators: %s: marker name */
 				'markgone' => __( 'Removed the marker "%s".', 'songpress' ),
 				/* translators: %d: number of inputs */

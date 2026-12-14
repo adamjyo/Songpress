@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.263
+Stable tag: 0.72.264
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.264 =
+* Sessions: markers are sections now. Each one runs from its start to its end, shown as a bar under the bar numbers and a faint band down the lanes. Drag either edge to resize it, drag the middle to move it (it snaps; Alt drags freely), click it to jump to its start, Shift-click it to loop it, and double-click it to rename or remove it. A new marker runs 8 bars, or up to the next marker. Older markers run up to the next marker until you resize them.
 
 = 0.72.263 =
 * Sessions: in the new SongPress app for Mac, recording uses every input of your audio interface (all 16 on a Quantum HD8), not the 1 or 2 a browser passes. The app records the armed tracks' inputs itself; the page encodes and uploads the takes as before. In a browser nothing changes.
@@ -146,5 +149,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.245 =
 * Media tab: featured images are no longer locked, so they can be deleted there. Still locked: the cover or audio of a work, profile photos, the sheet logo, the site logo and icon, and files named in SongPress text or in a page or post.
 
-= 0.72.244 =
-* Media tab: a "per page" drop-down (100, 200, 300, 500 or 1000 files; 100 to start), and up to 1000 files can be deleted in one go.

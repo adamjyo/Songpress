@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.264
+
+* Sessions: markers are sections now. Each one runs from its start to its end, shown as a bar under the bar numbers and a faint band down the lanes. Drag either edge to resize it, drag the middle to move it (it snaps; Alt drags freely), click it to jump to its start, Shift-click it to loop it, and double-click it to rename or remove it. A new marker runs 8 bars, or up to the next marker. Older markers run up to the next marker until you resize them.
+
 ## 0.72.263
 
 * Sessions: in the new SongPress app for Mac, recording uses every input of your audio interface (all 16 on a Quantum HD8), not the 1 or 2 a browser passes. The app records the armed tracks' inputs itself; the page encodes and uploads the takes as before. In a browser nothing changes.
