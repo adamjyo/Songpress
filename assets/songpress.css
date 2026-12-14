@@ -2348,9 +2348,9 @@ input.rdd-rename{background:#0f1012;border:1px solid var(--r-acc);border-radius:
 @media (max-width:1280px){.rdd-tr{grid-template-columns:40px minmax(160px,2.2fr) minmax(100px,1.2fr) minmax(100px,1.2fr) 50px 32px}.rdd-tbl .c-g{display:none}.rdd-head .rdd-mosaic{width:170px;height:170px}}
 /* Works list, Registered: one labeled meter and a status line under it */
 .songpress-regs.spr-m{display:flex;flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:5px;max-width:none;width:100%;min-width:0}
-.spr-meter{display:flex;gap:2px;width:100%;max-width:300px}
-.spr-meter i{flex:1;min-width:0;height:18px;border-radius:3px;font-style:normal;font-size:9px;font-weight:700;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;overflow:hidden}
-.spr-meter i:first-child{border-radius:6px 3px 3px 6px}.spr-meter i:last-child{border-radius:3px 6px 6px 3px}
+.spr-meter{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:2px;width:100%;max-width:220px}
+.spr-meter i{min-width:0;height:18px;border-radius:3px;font-style:normal;font-size:9px;font-weight:700;letter-spacing:.03em;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.spr-meter i:nth-child(1){border-top-left-radius:6px}.spr-meter i:nth-child(4){border-top-right-radius:6px}.spr-meter i:nth-child(5){border-bottom-left-radius:6px}.spr-meter i:nth-child(8){border-bottom-right-radius:6px}
 .spr-meter i.green{background:#5fd39a;color:#0d2a1a}.spr-meter i.gold{background:#f5a524;color:#2a1c00}.spr-meter i.red{background:#24262b;color:#6b7079}
 .spr-mline{font-size:11px;color:#a4a8b0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;min-width:0}
 .spr-mline b{font-weight:600}.spr-mline b.green,.spr-mline .ok{color:#5fd39a}.spr-mline b.gold{color:#f5c460}.spr-mline b.red{color:#ff8a8f}
