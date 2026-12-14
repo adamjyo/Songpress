@@ -1898,10 +1898,13 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .spd-ruler{position:relative;flex:none;height:48px;cursor:pointer;touch-action:none;background:linear-gradient(transparent 30px,var(--d-line) 30px,var(--d-line) 31px,transparent 31px)}
 .spd-ruler span{position:absolute;top:0;height:30px;border-left:1px solid var(--d-line2);font:500 11px var(--d-num);color:var(--d-mute);padding:4px 5px;pointer-events:none}
 .spd-ruler span.sub{top:24px;height:6px;border-color:var(--d-line)}
-.spd-mk{position:absolute;top:31px;height:17px;z-index:2;display:flex;align-items:center;max-width:160px;padding:0 6px 0 5px;border-left:2px solid #5ec8f0;background:rgba(94,200,240,.16);border-radius:0 4px 4px 0;font:600 11px/1 var(--d-ui,inherit);color:#bfe9f9;white-space:nowrap;cursor:grab;touch-action:none}
+.spd-mk{position:absolute;top:31px;height:17px;z-index:2;display:flex;align-items:center;min-width:10px;box-sizing:border-box;padding:0 7px;border-left:2px solid #5ec8f0;background:rgba(94,200,240,.16);border-radius:0 4px 4px 0;font:600 11px/1 var(--d-ui,inherit);color:#bfe9f9;white-space:nowrap;overflow:hidden;cursor:grab;touch-action:none}
+.spd-mk.drag{cursor:grabbing;background:rgba(94,200,240,.34)}
+.spd-mk-h{position:absolute;top:0;bottom:0;width:7px;cursor:ew-resize;z-index:1}.spd-mk-h.l{left:-2px}.spd-mk-h.r{right:0;border-right:2px solid rgba(94,200,240,.55)}
+.spd-mk-h:hover{background:rgba(94,200,240,.45)}.spss-phone .spd-mk-h{width:14px}
 .spd-mk span{position:static;height:auto;border:0;padding:0;overflow:hidden;text-overflow:ellipsis;font:inherit;color:inherit;pointer-events:none}
 .spd-mk:hover{background:rgba(94,200,240,.3)}
-.spd-mkl{position:absolute;top:48px;bottom:0;width:0;border-left:1px dashed rgba(94,200,240,.45);z-index:1;pointer-events:none}
+.spd-mkz{position:absolute;top:48px;bottom:0;z-index:1;pointer-events:none;border-left:1px dashed rgba(94,200,240,.45);background:rgba(94,200,240,.035)}.spd-mkz.odd{background:rgba(94,200,240,.065)}
 .spd-hd.big.hasfile{row-gap:2px;padding-top:2px;padding-bottom:2px}.spd-hd.hasfile .spd-file{min-height:14px}.spd-hd.big.hasfile .spd-ib{grid-row:1/5}.spd-hd.big .spd-file{grid-column:2}
 .spd-file{display:block;flex:none;line-height:14px;margin:0;font-size:11px;color:var(--d-mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .spd-chans{margin-left:6px;font-size:11px;color:var(--d-mute);white-space:nowrap;cursor:help}

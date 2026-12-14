@@ -89,7 +89,7 @@
   /* Zoomed all the way out, the whole song and a little after it fits the lanes, however long it is; a short or
      empty session can still zoom out to 16 bars. */
   function zoomMin() {
-    var len = Math.max(songEnd() + bar() * 4, bar() * 16, (marks.length ? marks[marks.length - 1].t / 1000 + bar() * 2 : 0));
+    var len = Math.max(songEnd() + bar() * 4, bar() * 16, (marks.length ? Math.max.apply(null, marks.map(markEnd)) / 1000 + bar() * 2 : 0));
     return Math.min(4, Math.max(0.02, laneView() / (len / beat())));
   }
   function zoomTo(ppb) { view.ppb = Math.max(zoomMin(), Math.min(ZOOM_MAX, ppb)); keep(); paintAll(); paintTransport(); }
@@ -126,8 +126,17 @@
     if (n === null) return;
     n = n.trim().slice(0, 40);
     if (have) { if (n) have.n = n; else marks = marks.filter(function (m) { return m !== have; }); }
-    else if (n) marks.push({ t: t, n: n });
+    else if (n) { // a new section runs 8 bars, or up to the next marker
+      var nx = marks.filter(function (m) { return m.t > t; })[0], e = t + Math.round(bar() * 8 * 1000);
+      marks.push({ t: t, e: nx && nx.t < e ? nx.t : e, n: n });
+    }
     saveMarks();
+  }
+  /* Where a marker's section ends: its own end when it has one, otherwise the next marker, otherwise 8 bars on. */
+  function markEnd(m) {
+    if (typeof m.e === 'number' && m.e > m.t) return m.e;
+    var nx = marks.filter(function (x) { return x.t > m.t; })[0];
+    return nx ? nx.t : m.t + Math.round(bar() * 8 * 1000);
   }
   function editMark(m) {
     var n = root.prompt(I.markedit, m.n);
@@ -142,34 +151,53 @@
     if (!list.length) { if (dir < 0) setHead(0); return; }
     setHead((dir > 0 ? list[0] : list[list.length - 1]).t / 1000);
   }
-  /* A marker on the ruler: click it to jump there, drag it to move it (snapped; Alt drags freely), double-click it to rename or remove it. */
-  function markEl(m) {
-    var f = el('b', 'spd-mk');
-    f.style.left = (m.t / 1000 * pps()) + 'px';
-    f.title = m.n + ' · ' + bbt(m.t / 1000) + '. ' + I.markjump;
+  /* A marker is a section on the ruler, from its start to its end. Drag the middle to move it, drag either edge to
+     resize it (snapped; Alt drags freely), click it to jump to its start, Shift-click it to loop it, double-click it to
+     rename or remove it. */
+  function markEl(m, k) {
+    var f = el('b', 'spd-mk'), ms = function (x) { return x / 1000 * pps(); };
+    var lh = el('i', 'spd-mk-h l'), rh = el('i', 'spd-mk-h r');
+    var place = function () {
+      var e = markEnd(m);
+      f.style.left = ms(m.t) + 'px';
+      f.style.width = Math.max(10, ms(e - m.t)) + 'px';
+      f.title = m.n + ' · ' + bbt(m.t / 1000) + ' – ' + bbt(e / 1000) + '. ' + I.markjump;
+      var z = inner && inner.querySelector('.spd-mkz[data-k="' + k + '"]');
+      if (z) { z.style.left = (HW + ms(m.t)) + 'px'; z.style.width = Math.max(1, ms(e - m.t)) + 'px'; }
+    };
+    f.setAttribute('data-k', k);
+    f.appendChild(lh);
     f.appendChild(el('span', '', m.n));
+    f.appendChild(rh);
+    place();
     var d0 = null;
     f.addEventListener('pointerdown', function (e) {
       e.stopPropagation();
       if (recording || e.button > 0) return;
-      d0 = { x: e.clientX, t: m.t, moved: false };
+      var mode = e.target === lh ? 'l' : (e.target === rh ? 'r' : 'move');
+      d0 = { x: e.clientX, t: m.t, e: markEnd(m), mode: mode, moved: false, shift: e.shiftKey };
       f.setPointerCapture(e.pointerId);
     });
     f.addEventListener('pointermove', function (e) {
       if (!d0) return;
-      var dx = e.clientX - d0.x;
+      var dx = e.clientX - d0.x, dt = dx / pps(), min = 50;
       if (!d0.moved && Math.abs(dx) < 4) return;
       d0.moved = true;
-      m.t = Math.round(snap(d0.t / 1000 + dx / pps(), e.altKey) * 1000);
-      f.style.left = (m.t / 1000 * pps()) + 'px';
-      var ln = inner && inner.querySelector('.spd-mkl[data-k="' + f.getAttribute('data-k') + '"]');
-      if (ln) ln.style.left = (HW + m.t / 1000 * pps()) + 'px';
+      f.classList.add('drag');
+      var sn = function (ms0) { return Math.round(snap(ms0 / 1000 + dt, e.altKey) * 1000); };
+      if (d0.mode === 'move') { m.t = sn(d0.t); m.e = m.t + (d0.e - d0.t); }
+      else if (d0.mode === 'l') { m.t = Math.min(sn(d0.t), d0.e - min); m.e = d0.e; }
+      else { m.e = Math.max(sn(d0.e), m.t + min); }
+      place();
     });
     var up = function () {
       if (!d0) return;
-      var moved = d0.moved;
+      var moved = d0.moved, shift = d0.shift;
       d0 = null;
-      if (moved) saveMarks(); else setHead(m.t / 1000);
+      f.classList.remove('drag');
+      if (moved) { saveMarks(); return; }
+      if (shift) { view.a = m.t / 1000; view.b = markEnd(m) / 1000; view.loop = true; keep(); paintAll(); paintTransport(); }
+      setHead(m.t / 1000);
     };
     f.addEventListener('pointerup', up);
     f.addEventListener('pointercancel', up);
@@ -949,12 +977,7 @@
       m.style.left = (n * b * pps()) + 'px';
       ru.appendChild(m);
     }
-    marks.forEach(function (mk, k) { // a marker's name runs up to the next marker, so names never cover each other
-      var f = markEl(mk), nx = marks[k + 1];
-      f.setAttribute('data-k', k);
-      if (nx) f.style.maxWidth = Math.max(10, Math.min(160, (nx.t - mk.t) / 1000 * pps() - 2)) + 'px';
-      ru.appendChild(f);
-    });
+    marks.forEach(function (mk, k) { ru.appendChild(markEl(mk, k)); });
     var lp = el('i', 'spd-loopbar' + (view.loop ? ' on' : ''));
     lp.style.left = (view.a * pps()) + 'px';
     lp.style.width = Math.max(0, (view.b - view.a) * pps()) + 'px';
@@ -976,7 +999,13 @@
     tracks.forEach(function (t) { rowsEl.appendChild(row(t, W)); });
     lives.forEach(function (l) { var ln = rowsEl.querySelector('.spd-row[data-track="' + l.id + '"] .spd-lane'); if (ln) ln.appendChild(l.el); });
     inner.appendChild(rowsEl);
-    marks.forEach(function (mk, k) { var l = el('i', 'spd-mkl'); l.setAttribute('data-k', k); l.style.left = (HW + mk.t / 1000 * pps()) + 'px'; inner.appendChild(l); });
+    marks.forEach(function (mk, k) { // each section, shaded faintly down the lanes
+      var z = el('i', 'spd-mkz' + (k % 2 ? ' odd' : ''));
+      z.setAttribute('data-k', k);
+      z.style.left = (HW + mk.t / 1000 * pps()) + 'px';
+      z.style.width = Math.max(1, (markEnd(mk) - mk.t) / 1000 * pps()) + 'px';
+      inner.appendChild(z);
+    });
     var ph = el('i', 'spd-ph');
     ph.id = 'spd-ph';
     inner.appendChild(ph);
