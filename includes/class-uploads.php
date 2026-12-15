@@ -210,13 +210,20 @@ class Songpress_Uploads {
 	 */
 	public static function apply( $src, array $lines ) {
 		global $wpdb;
-		$res = array( 'lines' => count( $lines ), 'songs' => 0, 'quarters' => array(), 'unmatched' => 0, 'unmatched_amount' => 0.0, 'people' => 0 );
+		$res = array( 'lines' => count( $lines ), 'songs' => 0, 'quarters' => array(), 'unmatched' => 0, 'unmatched_amount' => 0.0, 'people' => 0, 'misc' => 0.0 );
 		list( $isr, $tit ) = Songpress_Money::lookups();
 		$sum  = array();
 		$stat = array();
 		$miss = array();
 		foreach ( $lines as $l ) {
 			$id = ( '' !== $l['isrc'] && isset( $isr[ $l['isrc'] ] ) ) ? $isr[ $l['isrc'] ] : ( $tit[ Songpress_Money::norm_title( $l['title'] ) ] ?? 0 );
+			if ( $id && 'distrokid' !== $src && ! Songpress_Money::title_fits( Songpress_Songs::get( (int) $id ), $l['title'] ) ) {
+				// Adam: songwriter money for another song's title is not this work's. It is kept as Misc income (no work).
+				$k         = '0|' . $l['quarter'];
+				$sum[ $k ] = ( $sum[ $k ] ?? 0 ) + $l['amount'];
+				$res['misc'] = ( $res['misc'] ?? 0 ) + $l['amount'];
+				continue;
+			}
 			if ( ! $id ) {
 				++$res['unmatched'];
 				$res['unmatched_amount'] += $l['amount'];
@@ -520,7 +527,7 @@ class Songpress_Uploads {
 			/* translators: 1: lines read, 2: songs saved, 3: quarters, 4: lines with no matching song, 5: their total */
 			__( 'Read %1$d lines. Saved %2$d songs for %3$s. %4$d lines had no matching song (%5$s) and were left out.', 'songpress' ),
 			$r['lines'], $r['songs'], implode( ', ', $r['quarters'] ), $r['unmatched'], Songpress_Money::money( $r['unmatched_amount'] )
-		) ) );
+		) . ( $r['misc'] > 0 ? ' ' . sprintf( /* translators: %s: money */ __( '%s was for a song title that is not the work its ISRC points to, and went to Misc income.', 'songpress' ), Songpress_Money::money( $r['misc'] ) ) : '' ) ) );
 	}
 
 	public static function handle_download() {

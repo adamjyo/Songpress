@@ -74,6 +74,35 @@ class Songpress_Money {
 		return strtolower( preg_replace( '/[^a-z0-9]/i', '', (string) $t ) );
 	}
 
+	/**
+	 * Whether a statement's song title is this work's song: the same title or one of its Other titles, letting a statement
+	 * add or drop a tail like "(feat. ...)" or "[Acoustic]". An empty statement title fits.
+	 */
+	public static function title_fits( $song, $statement_title ) {
+		$t = self::norm_title( $statement_title );
+		if ( '' === $t || ! $song ) {
+			return true;
+		}
+		$names = array( (string) $song->title );
+		foreach ( preg_split( '/[\r\n;|]+/', (string) ( $song->alt_titles ?? '' ) ) as $a ) {
+			$names[] = $a;
+		}
+		foreach ( $names as $n ) {
+			$n = self::norm_title( $n );
+			if ( '' === $n ) {
+				continue;
+			}
+			if ( $n === $t || ( strlen( $n ) >= 4 && 0 === strpos( $t, $n ) ) || ( strlen( $t ) >= 4 && 0 === strpos( $n, $t ) ) ) {
+				return true;
+			}
+			$base = self::norm_title( preg_replace( '/\s*[\(\[].*$/', '', (string) $statement_title ) );
+			if ( '' !== $base && $base === $n ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	public static function money( $n, $dp = 2 ) {
 		return '$' . number_format( (float) $n, $dp );
 	}

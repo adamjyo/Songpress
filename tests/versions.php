@@ -1640,6 +1640,19 @@ check( 'unmatched: old catalog lines with no work are listed', $row[0][2] ?? 0, 
 Songpress_Songs::create( array( 'title' => 'Old Lost Song' ), 1 );
 Songpress_Isrc::unmatched();
 check( 'unmatched: once the song exists, its old lines are linked to it', (int) $W->get_var( "SELECT COUNT(*) FROM wp_songpress_person_earnings WHERE song_id = 0 AND work_title = 'Old Lost Song'" ), 0 );
+// ---- Misc income: songwriter money credited to a work with another song's title ----
+$ms = Songpress_Songs::create( array( 'title' => 'Real Song' ), 1 );
+Songpress_Songs::replace_credits( $ms, array( array( 'role' => 'writer', 'name' => 'Adam Page', 'share' => 100 ) ) );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $ms, 'quarter' => '2023-Q1', 'src' => 'mlc', 'amount' => 4.0 ) );
+$W->insert( 'wp_songpress_person_earnings', array( 'person' => 'Adam Page', 'person_key' => 'adampage', 'work_title' => 'REAL SONG (LIVE)', 'song_id' => $ms, 'quarter' => '2023-Q1', 'src' => 'mlc', 'amount' => 1.0 ) );
+$W->insert( 'wp_songpress_person_earnings', array( 'person' => 'Adam Page', 'person_key' => 'adampage', 'work_title' => 'SOMEBODY ELSES TUNE', 'song_id' => $ms, 'quarter' => '2023-Q1', 'src' => 'mlc', 'amount' => 3.0 ) );
+check( 'title fits: tails and Other titles, not another song', array( Songpress_Money::title_fits( Songpress_Songs::get( $ms ), 'REAL SONG (LIVE)' ), Songpress_Money::title_fits( Songpress_Songs::get( $ms ), 'Somebody Elses Tune' ), Songpress_Money::title_fits( Songpress_Songs::get( $ms ), '' ) ), array( true, false, true ) );
+$mv = Songpress_Isrc::misc_out();
+check( 'misc: the share for another title leaves the work and is Misc income', array( $mv, round( (float) $W->get_var( "SELECT amount FROM wp_songpress_earnings WHERE song_id = $ms AND quarter = '2023-Q1' AND src = 'mlc'" ), 2 ), round( (float) $W->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings WHERE song_id = 0 AND quarter = '2023-Q1' AND src = 'mlc'" ), 2 ) ), array( 3.0, 1.0, 3.0 ) );
+check( 'misc: running again moves nothing', Songpress_Isrc::misc_out(), 0.0 );
+$W->insert( 'wp_songpress_identifiers', array( 'song_id' => $ms, 'kind' => 'isrc', 'value' => 'QZREAL00001' ) );
+$ap2 = Songpress_Uploads::apply( 'ascap', array( array( 'title' => 'Other Writer Song', 'isrc' => 'QZREAL00001', 'amount' => 2.0, 'quarter' => '2023-Q2', 'month' => '', 'store' => '', 'units' => 0 ), array( 'title' => 'Real Song', 'isrc' => 'QZREAL00001', 'amount' => 1.0, 'quarter' => '2023-Q2', 'month' => '', 'store' => '', 'units' => 0 ) ) );
+check( 'misc: on upload, a line whose ISRC points to a work with another title goes to Misc', array( $ap2['misc'], round( (float) $W->get_var( "SELECT amount FROM wp_songpress_earnings WHERE song_id = $ms AND quarter = '2023-Q2' AND src = 'ascap'" ), 2 ), round( (float) $W->get_var( "SELECT amount FROM wp_songpress_earnings WHERE song_id = 0 AND quarter = '2023-Q2' AND src = 'ascap'" ), 2 ) ), array( 2.0, 1.0, 2.0 ) );
 check( 'catalog: marked done with totals', array( ! empty( $GLOBALS['opts']['songpress_roots_out']['done'] ), $GLOBALS['opts']['songpress_roots_out']['made'] >= 1 ), array( true, true ) );
 
 // ---- stats search ----
