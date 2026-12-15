@@ -383,6 +383,7 @@ class Songpress_Frontend {
 		$income = $inc ? Songpress_Money::work_income( wp_list_pluck( $res['rows'], 'id' ) ) : array();
 		Songpress_Songs::prime_credits( wp_list_pluck( $res['rows'], 'id' ) ); // one query for every row's writers
 		Songpress_Profiles::prime_photos();
+		Songpress_Registrations::prime( $res['rows'] ); // the Registered column reads only this page's works
 		foreach ( $res['rows'] as $s ) {
 			$link  = esc_url( add_query_arg( 'sp_song', (int) $s->id ) );
 			$audio = Songpress_Media::audio_url( $s );

@@ -1701,26 +1701,41 @@ class Songpress_Sessions {
 		$since = absint( $in['since'] ?? 0 );
 		$chat  = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_chat' ) . ' WHERE session_id = %d AND id > %d ORDER BY id LIMIT 300', $id, $since ) ); // phpcs:ignore WordPress.DB
 		$here  = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_here' ) . ' WHERE session_id = %d AND seen >= %d', $id, $t - self::HERE_FOR ) ); // phpcs:ignore WordPress.DB
-		$out   = array(
-			'ok'     => true,
-			'rev'    => (int) $s->lyrics_rev,
+		$state = array(
 			'fields' => array(
 				'title' => (string) $s->title, 'notes' => (string) $s->notes, 'location' => (string) $s->location, 'session_date' => (string) $s->session_date,
 				'session_time' => (string) $s->session_time, 'audio_url' => (string) $s->audio_url, 'serial' => self::serial_of( $s ),
 				'tempo' => (string) (int) ( $s->tempo ?? 120 ), 'meter' => (string) ( $s->meter ?? '4/4' ), 'musical_key' => (string) ( $s->musical_key ?? '' ),
 				'drums' => (string) ( $s->drums ?? '' ), 'markers' => (string) ( $s->markers ?? '' ),
 			),
-			'chat'   => array_map( array( __CLASS__, 'chat_out' ), $chat ),
-			'here'   => self::here_from( $here, $t, $uid ),
 			'people' => self::people_out( $id ),
 			'tracks' => array_map( array( __CLASS__, 'track_out' ), self::tracks( $id ) ),
 			'takes'  => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ),
 		);
+		$out = array(
+			'ok'   => true,
+			'rev'  => (int) $s->lyrics_rev,
+			'chat' => array_map( array( __CLASS__, 'chat_out' ), $chat ),
+			'here' => self::here_from( $here, $t, $uid ),
+		);
+		// The tracks, takes, people and fields are sent only when they changed since this page last had them (h).
+		// With many takes they are most of every reply, and most checks find nothing new.
+		$out['h'] = self::state_hash( $state );
+		if ( isset( $in['h'] ) && (string) $in['h'] === $out['h'] ) {
+			$out['same'] = true;
+		} else {
+			$out += $state;
+		}
 		if ( absint( $in['rev'] ?? 0 ) !== (int) $s->lyrics_rev ) {
 			$out['lyrics'] = (string) $s->lyrics;
 			$out['who']    = self::runs_out( $s );
 		}
 		return $out;
+	}
+
+	/** A short fingerprint of what a pull would send about the session (everything but chat, here and lyrics). Pure. */
+	public static function state_hash( array $state ) {
+		return substr( md5( (string) wp_json_encode( $state ) ), 0, 16 );
 	}
 
 	private static function runs_out( $s ) {

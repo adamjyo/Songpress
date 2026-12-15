@@ -41,12 +41,18 @@ class Songpress_Registrations {
 	 * One row per work family: its first song, every code any version has, the latest release date, and what is marked.
 	 * Returns objects with ->family_id ->id ->serial ->title ->release ->codes (kind => value) ->marks (society => row).
 	 */
-	public static function works() {
+	public static function works( $families = null ) {
 		global $wpdb;
 		$s  = Songpress_Install::table( 'songs' );
 		$i  = Songpress_Install::table( 'identifiers' );
 		$fam = array();
-		foreach ( $wpdb->get_results( "SELECT id, family_id, version_no, serial, title, release_date, archived_at, ( chordpro IS NOT NULL AND TRIM(chordpro) <> '' ) AS has_cp FROM {$s} ORDER BY family_id, version_no" ) as $r ) { // phpcs:ignore WordPress.DB
+		// Given family ids, only those works are read (the Works list needs just the rows on its page); otherwise all of them.
+		$only = null === $families ? '' : implode( ',', array_map( 'intval', (array) $families ) );
+		if ( null !== $families && '' === $only ) {
+			return array();
+		}
+		$fw = '' === $only ? '' : " WHERE family_id IN ({$only})";
+		foreach ( $wpdb->get_results( "SELECT id, family_id, version_no, serial, title, release_date, archived_at, ( chordpro IS NOT NULL AND TRIM(chordpro) <> '' ) AS has_cp FROM {$s}{$fw} ORDER BY family_id, version_no" ) as $r ) { // phpcs:ignore WordPress.DB
 			$f = (int) $r->family_id;
 			if ( ! isset( $fam[ $f ] ) ) {
 				$fam[ $f ] = (object) array( 'family_id' => $f, 'id' => 0, 'serial' => '', 'title' => '', 'release' => '', 'codes' => array(), 'marks' => array(), 'ids' => array(), 'has_cp' => false, 'has_links' => false );
@@ -75,20 +81,21 @@ class Songpress_Registrations {
 				$owner[ $sid ] = $f;
 			}
 		}
-		foreach ( $wpdb->get_results( "SELECT song_id, kind, value FROM {$i}" ) as $r ) { // phpcs:ignore WordPress.DB
+		$sw = '' === $only ? '' : ' WHERE song_id IN (' . ( $owner ? implode( ',', array_map( 'intval', array_keys( $owner ) ) ) : '0' ) . ')';
+		foreach ( $wpdb->get_results( "SELECT song_id, kind, value FROM {$i}{$sw}" ) as $r ) { // phpcs:ignore WordPress.DB
 			$f = $owner[ (int) $r->song_id ] ?? 0;
 			if ( $f && '' !== trim( (string) $r->value ) && ! isset( $fam[ $f ]->codes[ $r->kind ] ) ) {
 				$fam[ $f ]->codes[ $r->kind ] = trim( $r->value );
 			}
 		}
 		$lk = Songpress_Install::table( 'links' );
-		foreach ( $wpdb->get_col( "SELECT DISTINCT song_id FROM {$lk} WHERE TRIM(url) <> ''" ) as $sid ) { // phpcs:ignore WordPress.DB -- any version with a filled-in link
+		foreach ( $wpdb->get_col( "SELECT DISTINCT song_id FROM {$lk} WHERE TRIM(url) <> ''" . ( '' === $sw ? '' : ' AND' . substr( $sw, 6 ) ) ) as $sid ) { // phpcs:ignore WordPress.DB -- any version with a filled-in link
 			$f = $owner[ (int) $sid ] ?? 0;
 			if ( $f ) {
 				$fam[ $f ]->has_links = true;
 			}
 		}
-		foreach ( $wpdb->get_results( 'SELECT * FROM ' . self::t() ) as $r ) { // phpcs:ignore WordPress.DB
+		foreach ( $wpdb->get_results( 'SELECT * FROM ' . self::t() . $fw ) as $r ) { // phpcs:ignore WordPress.DB
 			if ( isset( $fam[ (int) $r->family_id ] ) ) {
 				$fam[ (int) $r->family_id ]->marks[ $r->society ] = $r;
 			}
@@ -106,27 +113,68 @@ class Songpress_Registrations {
 
 	/** The work (its whole family) that holds this song, for the Works list. Loaded once per request. */
 	/** True when this version itself has a filled-in link (each version has its own release, so its own links). One query per page. */
+	/** Read ahead by prime(): song id => work (null for a song known to have none), and song id => has its own links. */
+	private static $by = array();
+	private static $by_all = false;
+	private static $links = array();
+	private static $links_all = false;
+
 	public static function has_own_links( $song_id ) {
 		global $wpdb;
-		static $set = null;
-		if ( null === $set ) {
-			$lk  = Songpress_Install::table( 'links' );
-			$set = array_flip( array_map( 'intval', (array) $wpdb->get_col( "SELECT DISTINCT song_id FROM {$lk} WHERE TRIM(url) <> ''" ) ) ); // phpcs:ignore WordPress.DB
+		$song_id = (int) $song_id;
+		if ( ! array_key_exists( $song_id, self::$links ) && ! self::$links_all ) {
+			$lk = Songpress_Install::table( 'links' );
+			foreach ( (array) $wpdb->get_col( "SELECT DISTINCT song_id FROM {$lk} WHERE TRIM(url) <> ''" ) as $sid ) { // phpcs:ignore WordPress.DB
+				self::$links[ (int) $sid ] = true;
+			}
+			self::$links_all = true;
 		}
-		return isset( $set[ (int) $song_id ] );
+		return ! empty( self::$links[ $song_id ] );
 	}
 
 	public static function work_of( $song_id ) {
-		static $by = null;
-		if ( null === $by ) {
-			$by = array();
+		$song_id = (int) $song_id;
+		if ( ! array_key_exists( $song_id, self::$by ) && ! self::$by_all ) {
 			foreach ( self::works() as $w ) {
 				foreach ( array_keys( $w->ids ) as $sid ) {
-					$by[ $sid ] = $w;
+					self::$by[ $sid ] = $w;
 				}
 			}
+			self::$by_all = true;
 		}
-		return $by[ (int) $song_id ] ?? null;
+		return self::$by[ $song_id ] ?? null;
+	}
+
+	/** Read the works and links of just these songs (a page of the Works list), so the Registered column skips the rest of the catalog. */
+	public static function prime( array $rows ) {
+		global $wpdb;
+		$fams = array();
+		$ids  = array();
+		foreach ( $rows as $r ) {
+			$fams[ (int) $r->family_id ] = 1;
+			$ids[]                       = (int) $r->id;
+		}
+		if ( ! $ids || self::$by_all ) {
+			return;
+		}
+		$fams = array_keys( $fams );
+		foreach ( $wpdb->get_col( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE family_id IN (' . implode( ',', array_map( 'intval', $fams ) ) . ')' ) as $sid ) { // phpcs:ignore WordPress.DB
+			self::$by[ (int) $sid ] = null; // known: a song of these families with no live work stays without one
+		}
+		foreach ( self::works( $fams ) as $w ) {
+			foreach ( array_keys( $w->ids ) as $sid ) {
+				self::$by[ $sid ] = $w;
+			}
+		}
+		if ( ! self::$links_all ) {
+			foreach ( $ids as $id ) {
+				self::$links[ $id ] = false;
+			}
+			$lk = Songpress_Install::table( 'links' );
+			foreach ( (array) $wpdb->get_col( "SELECT DISTINCT song_id FROM {$lk} WHERE TRIM(url) <> '' AND song_id IN (" . implode( ',', $ids ) . ')' ) as $sid ) { // phpcs:ignore WordPress.DB
+				self::$links[ (int) $sid ] = true;
+			}
+		}
 	}
 
 	/** The chip color for a writing stage: finished or out is green, taken down is red, anything still being worked on is gold. */

@@ -583,6 +583,10 @@ check( 'tidy: rename when free, merge same person, leave different person and ad
 
 // Writing sessions
 if ( ! function_exists( 'get_users' ) ) { function get_users( $a = array() ) { return array(); } }
+$st = array( 'fields' => array( 'title' => 'A' ), 'people' => array(), 'tracks' => array( array( 'id' => 1 ) ), 'takes' => array() );
+check( 'session state fingerprint is steady', Songpress_Sessions::state_hash( $st ) === Songpress_Sessions::state_hash( $st ) && 16 === strlen( Songpress_Sessions::state_hash( $st ) ), true );
+$st2 = $st; $st2['tracks'][0]['id'] = 2;
+check( 'session state fingerprint changes with the tracks', Songpress_Sessions::state_hash( $st ) !== Songpress_Sessions::state_hash( $st2 ), true );
 check( 'people lines parse', Songpress_Sessions::parse_people( "Adam Page | 123 | 50\n\n  Bob\n" ), array( array( 'name' => 'Adam Page', 'ipi' => '123', 'share' => '50' ), array( 'name' => 'Bob', 'ipi' => '', 'share' => '' ) ) );
 check( 'lyric chat line reads plainly', array( Songpress_Sessions::chat_text( 'lyric', '{"from":"","to":"i love to sing"}' ), Songpress_Sessions::chat_text( 'lyric', '{"from":"a","to":"b"}' ), Songpress_Sessions::chat_text( 'text', 'hi' ) ), array( 'Lyric: i love to sing', 'Lyric changed: "a" to "b"', 'hi' ) );
 $sf = tempnam( sys_get_temp_dir(), 'ws' );
