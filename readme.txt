@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.273
+Stable tag: 0.72.274
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.274 =
+* Registered badges: rest the mouse on one to see what it stands for (MLC: The MLC Serial Number, ASC: ASCAP ID #, BMI: Broadcast Music, Inc. #, CCL: Christian Copyright Licensing International, ISW: International Standard Musical Work Code, CR: Copyright, PRO: ChordPro Format, LNK: Streaming Links), with the number when there is one. The "needs ..." list under the badges is gone; the dark badges show what is missing.
 
 = 0.72.273 =
 * Registered badges are back to their short names (MLC ASC BMI CCL / ISW CR PRO LNK) with no check marks; a done badge is just green.
@@ -151,9 +154,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.255 =
 * Session track icons are bigger: a large tile at the left of each track header.
 * Pan is a knob: drag up or down, scroll, or use the arrow keys; double-click centers it. The volume fader is longer and thicker, in the track's color.
-
-= 0.72.254 =
-* Session tracks have icons. Click the icon left of a track's name to pick one: 16 built-in icons (vocals, backing, electric, acoustic, bass, keys, synth, drums, percussion, strings, brass, winds, audio, loop, effects, monitor), a picture you upload, or a photo from a person or band profile. With no icon picked, one is chosen from the track's name.
-* Uploaded icons go into the Media Library and are offered again for every track in every session. Everyone in the session sees the same icons.
-* Database version 32 (adds the track icon).
 
