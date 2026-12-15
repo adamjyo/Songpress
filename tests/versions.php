@@ -82,7 +82,7 @@ class FakeWpdb {
 	}
 	function prepare( $sql, ...$a ) {
 		if ( 1 === count( $a ) && is_array( $a[0] ) ) { $a = $a[0]; }
-		$i = 0; return preg_replace_callback( '/%[ds]/', function ( $m ) use ( &$i, $a ) { $v = $a[ $i++ ]; return '%d' === $m[0] ? (int) $v : $this->pdo->quote( (string) $v ); }, $sql );
+		$i = 0; return preg_replace_callback( '/%[dsf]/', function ( $m ) use ( &$i, $a ) { $v = $a[ $i++ ]; return '%d' === $m[0] ? (int) $v : ( '%f' === $m[0] ? sprintf( '%F', (float) $v ) : $this->pdo->quote( (string) $v ) ); }, $sql );
 	}
 	function esc_like( $s ) { return $s; }
 	function get_var( $sql ) { if ( false !== strpos( $sql, 'GET_LOCK' ) ) { return 1; } if ( preg_match( "/^SHOW TABLES LIKE '(\\w+)'/", $sql, $m ) ) { return $this->pdo->query( "SELECT name FROM sqlite_master WHERE type = 'table' AND name = " . $this->pdo->quote( $m[1] ) )->fetchColumn() ?: null; } $r = $this->pdo->query( $sql )->fetchColumn(); return false === $r ? null : $r; }
@@ -137,6 +137,7 @@ require __DIR__ . '/../includes/class-art.php';
 require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
+require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-persons.php';
 require __DIR__ . '/../includes/class-sessions.php';
 
@@ -1575,6 +1576,54 @@ check( 'repair: the royalties are back on the original', array( round( (float) $
 check( 'repair: the original shows $30.63 + $0.20', round( Songpress_Money::work_income( array( $re ) )[ $re ], 2 ), 30.83 );
 check( 'repair: catalog A keeps its sales version', Songpress_Songs::get( $ra2 ) ? 'kept' : 'gone', 'kept' );
 check( 'repair: marked done', ! empty( $GLOBALS['opts']['songpress_roots_fix']['done'] ), true );
+// F: 0.72.285 made a version for an ISRC that an existing version's sales already carry: they are merged
+$rf_  = Songpress_Songs::create( array( 'title' => 'Twice Made' ), 1 );
+$rf1  = Songpress_Songs::create_version( $rf_, 1 );
+$rf2  = Songpress_Songs::create_version( $rf_, 1 );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 91, 'album' => '' ), array( 'id' => $rf1 ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'album' => 'Acoustic', 'release_date' => '2023-03-01', 'art_id' => 92, 'stage' => 'Released' ), array( 'id' => $rf2 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $rf2, 'kind' => 'isrc', 'value' => 'QZES72350896' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rf2, 'quarter' => '2025-Q1', 'src' => 'distrokid', 'amount' => 25.61 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rf1, 'quarter' => '2026-Q4', 'src' => 'distrokid', 'amount' => 0.20 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_stats', array( 'row_key' => 'f1', 'month' => '2026-09', 'store' => 'Tidal', 'title' => 'Twice Made [Acoustic]', 'isrc' => 'QZES72350896', 'song_id' => $rf1, 'units' => 29, 'earnings' => 0.2 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_stats', array( 'row_key' => 'f2', 'month' => '2024-01', 'store' => 'Spotify', 'title' => 'Twice Made [Acoustic]', 'isrc' => 'QZES72350896', 'song_id' => $rf2, 'units' => 900, 'earnings' => 3.0 ) );
+$f2s = Songpress_Songs::get( $rf2 )->serial;
+Songpress_History::log( $rf_, 'release_removed', array( 'removed' => array(), 'moved' => array( $f2s . ': new version for the release (fields, cover, ISRC, links)' ) ) );
+$GLOBALS['opts']['songpress_roots_dupes'] = array( 'backup' => '-' );
+$guard = 0;
+while ( ! Songpress_Songs::merge_made_dupes_batch( 2 ) && $guard++ < 200 ) {}
+$f1row = Songpress_Songs::get( $rf1 );
+check( 'dupes: the made version is merged into the one whose sales carry its ISRC', array( Songpress_Songs::get( $rf2 ) ? 'kept' : 'gone', round( Songpress_Money::work_income( array( $rf1 ) )[ $rf1 ], 2 ), (string) Songpress_Songs::identifiers( $rf1 )[0]->value, (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_stats WHERE song_id = $rf1" ) ), array( 'gone', 25.81, 'QZES72350896', 2 ) );
+check( 'dupes: blanks are filled, its own cover is kept', array( $f1row->album, $f1row->release_date, (int) $f1row->art_id ), array( 'Acoustic', '2023-03-01', 91 ) );
+check( 'dupes: catalog A has no sibling with its ISRC and stays', Songpress_Songs::get( $ra2 ) ? 'kept' : 'gone', 'kept' );
+// ---- ISRC check ----
+$W = $GLOBALS['wpdb'];
+$g  = Songpress_Songs::create( array( 'title' => 'Isrc Home' ), 1 );
+$g1 = Songpress_Songs::create_version( $g, 1 );
+$W->insert( 'wp_songpress_identifiers', array( 'song_id' => $g1, 'kind' => 'isrc', 'value' => 'QZ-HOME-00001' ) );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $g, 'quarter' => '2024-Q2', 'src' => 'distrokid', 'amount' => 4.0 ) );
+$W->insert( 'wp_songpress_stats', array( 'row_key' => 'g1', 'month' => '2024-05', 'store' => 'Spotify', 'title' => 'Isrc Home', 'isrc' => 'QZHOME00001', 'song_id' => $g, 'units' => 100, 'earnings' => 3.0 ) );
+$h  = Songpress_Songs::create( array( 'title' => 'Learn Me' ), 1 );
+$h1 = Songpress_Songs::create_version( $h, 1 );
+$W->insert( 'wp_songpress_stats', array( 'row_key' => 'h1', 'month' => '2024-05', 'store' => 'Spotify', 'title' => 'Learn Me', 'isrc' => 'QZLEARN0001', 'song_id' => $h1, 'units' => 10, 'earnings' => 1.0 ) );
+$i  = Songpress_Songs::create( array( 'title' => 'Root Line' ), 1 );
+$i1 = Songpress_Songs::create_version( $i, 1 );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $i, 'quarter' => '2024-Q3', 'src' => 'distrokid', 'amount' => 2.0 ) );
+$W->insert( 'wp_songpress_stats', array( 'row_key' => 'i1', 'month' => '2024-08', 'store' => 'Apple Music', 'title' => 'Root Line', 'isrc' => 'QZROOTL0001', 'song_id' => $i, 'units' => 10, 'earnings' => 2.0 ) );
+$W->insert( 'wp_songpress_stats', array( 'row_key' => 'j1', 'month' => '2024-08', 'store' => 'Tidal', 'title' => 'Nobody Has This', 'isrc' => 'QZNOBODY001', 'song_id' => 0, 'units' => 3, 'earnings' => 0.5 ) );
+$k1 = Songpress_Songs::create( array( 'title' => 'Twin A' ), 1 );
+$k2 = Songpress_Songs::create( array( 'title' => 'Twin B' ), 1 );
+$W->insert( 'wp_songpress_identifiers', array( 'song_id' => $k1, 'kind' => 'isrc', 'value' => 'QZTWIN00001' ) );
+$W->insert( 'wp_songpress_identifiers', array( 'song_id' => $k2, 'kind' => 'isrc', 'value' => 'QZTWIN00001' ) );
+$rep = Songpress_Isrc::fix_all();
+$amt = function ( $id, $q ) use ( $W ) { return round( (float) $W->get_var( "SELECT amount FROM wp_songpress_earnings WHERE song_id = $id AND quarter = '$q' AND src = 'distrokid'" ), 2 ); };
+check( 'isrc: a line on the original moves to the version holding its ISRC, with its money', array( (int) $W->get_var( "SELECT song_id FROM wp_songpress_stats WHERE row_key = 'g1'" ), $amt( $g, '2024-Q2' ), $amt( $g1, '2024-Q2' ) ), array( $g1, 1.0, 3.0 ) );
+check( 'isrc: a version with no ISRC learns the one on its sales', (string) Songpress_Songs::identifiers( $h1 )[0]->value, 'QZLEARN0001' );
+check( 'isrc: an original\'s line goes to its only version without an ISRC', array( (string) Songpress_Songs::identifiers( $i1 )[0]->value, $amt( $i, '2024-Q3' ), $amt( $i1, '2024-Q3' ) ), array( 'QZROOTL0001', 0.0, 2.0 ) );
+check( 'isrc: an ISRC no work holds is listed', array( isset( $rep['unplaced']['QZNOBODY001'] ), $rep['unplaced']['QZNOBODY001'][2] ?? 0 ), array( true, 0.5 ) );
+check( 'isrc: the same ISRC on two works is listed, not guessed', isset( $rep['several']['QZTWIN00001'] ), true );
+check( 'isrc: running it again changes nothing', array( Songpress_Isrc::fix_all()['moved_lines'], count( Songpress_Isrc::fix_all()['learned'] ) ), array( 0, 0 ) );
+check( 'isrc: month to quarter', array( Songpress_Isrc::quarter_of_month( '2024-05' ), Songpress_Isrc::quarter_of_month( '2024-12' ) ), array( '2024-Q2', '2024-Q4' ) );
 check( 'catalog: marked done with totals', array( ! empty( $GLOBALS['opts']['songpress_roots_out']['done'] ), $GLOBALS['opts']['songpress_roots_out']['made'] >= 1 ), array( true, true ) );
 
 // ---- stats search ----

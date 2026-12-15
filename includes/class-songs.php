@@ -1082,6 +1082,110 @@ class Songpress_Songs {
 	}
 
 	/**
+	 * Merge the duplicates 0.72.285 made (Adam, 2026-12-15: "Merge them, catalog-wide"). It made a new version for an
+	 * original's ISRC when no work had that ISRC entered, but a version of the song can already be that release: its
+	 * DistroKid lines carry the same ISRC (0013-02 and 0013-01). The made version is merged into that one: its money,
+	 * store figures, codes and links move over, release fields it lacks are filled, and the made version is deleted.
+	 * Runs in batches, backup first.
+	 */
+	public static function merge_made_dupes_batch( $limit = 100 ) {
+		global $wpdb;
+		$st = get_option( 'songpress_roots_dupes', array() );
+		$st = is_array( $st ) ? $st : array();
+		if ( ! empty( $st['done'] ) ) {
+			return true;
+		}
+		if ( empty( $st['backup'] ) && class_exists( 'Songpress_Backup' ) ) {
+			$st['backup'] = (string) Songpress_Backup::snapshot( 'before duplicate release versions were merged' );
+			$st['backup'] = '' === $st['backup'] ? '-' : $st['backup'];
+			update_option( 'songpress_roots_dupes', $st, false );
+		}
+		$t    = Songpress_Install::table( 'songs' );
+		$it   = Songpress_Install::table( 'identifiers' );
+		$lt   = Songpress_Install::table( 'links' );
+		$stt  = Songpress_Install::table( 'stats' );
+		$h    = Songpress_Install::table( 'history' );
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, song_id, detail FROM {$h} WHERE action = 'release_removed' AND id > %d ORDER BY id ASC LIMIT %d", (int) ( $st['last'] ?? 0 ), (int) $limit ) ); // phpcs:ignore WordPress.DB
+		foreach ( $rows as $r ) {
+			$st['last'] = (int) $r->id;
+			$d          = json_decode( (string) $r->detail, true );
+			$root       = self::get( (int) $r->song_id );
+			if ( ! $root || ! is_array( $d ) ) {
+				continue;
+			}
+			$made = (string) ( $d['made'] ?? '' );
+			foreach ( (array) ( $d['moved'] ?? array() ) as $m ) {
+				if ( '' === $made && preg_match( '/^(\d{4,}-\d{2,}): new version for the release/', (string) $m, $mm ) ) {
+					$made = $mm[1];
+				}
+			}
+			if ( '' === $made ) {
+				continue;
+			}
+			$v = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE serial = %s AND family_id = %d AND version_no > 0", $made, (int) $root->family_id ) ); // phpcs:ignore WordPress.DB
+			if ( ! $v || '' !== trim( (string) $v->audio_url ) || ! empty( $v->audio_id ) ) {
+				continue; // gone already, or someone has put a recording on it since: leave it
+			}
+			$codes = array_values( array_filter( array_map( function ( $x ) {
+				return strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $x ) );
+			}, (array) $wpdb->get_col( $wpdb->prepare( "SELECT value FROM {$it} WHERE song_id = %d AND kind = 'isrc'", (int) $v->id ) ) ) ) ); // phpcs:ignore WordPress.DB
+			if ( ! $codes ) {
+				continue;
+			}
+			$in     = implode( ',', array_map( function ( $c ) use ( $wpdb ) {
+				return $wpdb->prepare( '%s', $c );
+			}, $codes ) );
+			$target = (int) $wpdb->get_var( $wpdb->prepare( "SELECT s.id FROM {$t} s WHERE s.family_id = %d AND s.version_no > 0 AND s.id <> %d AND ( EXISTS (SELECT 1 FROM {$stt} x WHERE x.song_id = s.id AND UPPER(REPLACE(REPLACE(x.isrc, '-', ''), ' ', '')) IN ({$in})) OR EXISTS (SELECT 1 FROM {$it} i WHERE i.song_id = s.id AND i.kind = 'isrc' AND UPPER(REPLACE(REPLACE(i.value, '-', ''), ' ', '')) IN ({$in})) ) ORDER BY s.version_no ASC LIMIT 1", (int) $root->family_id, (int) $v->id ) ); // phpcs:ignore WordPress.DB
+			if ( ! $target ) {
+				continue; // no other version is this release: the made version is the only home for it
+			}
+			$to = self::get( $target );
+			self::move_money( (int) $v->id, $target, true );
+			self::move_money( (int) $v->id, $target, false );
+			$have = array();
+			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT kind, value FROM {$it} WHERE song_id = %d", $target ) ) as $x ) { // phpcs:ignore WordPress.DB
+				$have[ $x->kind . '|' . strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $x->value ) ) ] = true;
+			}
+			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, kind, value FROM {$it} WHERE song_id = %d", (int) $v->id ) ) as $x ) { // phpcs:ignore WordPress.DB
+				if ( ! isset( $have[ $x->kind . '|' . strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $x->value ) ) ] ) ) {
+					$wpdb->update( $it, array( 'song_id' => $target ), array( 'id' => (int) $x->id ) );
+				}
+			}
+			$urls = array_flip( (array) $wpdb->get_col( $wpdb->prepare( "SELECT url FROM {$lt} WHERE song_id = %d", $target ) ) ); // phpcs:ignore WordPress.DB
+			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, url FROM {$lt} WHERE song_id = %d", (int) $v->id ) ) as $x ) { // phpcs:ignore WordPress.DB
+				if ( ! isset( $urls[ $x->url ] ) ) {
+					$wpdb->update( $lt, array( 'song_id' => $target ), array( 'id' => (int) $x->id ) );
+				}
+			}
+			$set = array();
+			foreach ( self::HELD_RELEASE_FIELDS as $f ) {
+				if ( '' === trim( (string) $to->$f ) && '' !== trim( (string) $v->$f ) ) {
+					$set[ $f ] = (string) $v->$f;
+				}
+			}
+			if ( empty( $to->art_id ) && '' === trim( (string) $to->art_url ) && ( ! empty( $v->art_id ) || '' !== trim( (string) $v->art_url ) ) ) {
+				$set['art_id']  = (int) $v->art_id;
+				$set['art_url'] = (string) $v->art_url;
+			}
+			if ( $set ) {
+				$wpdb->update( $t, $set, array( 'id' => $target ) );
+			}
+			Songpress_History::log( $target, 'release_merged', array( 'from' => $v->serial, 'filled' => array_keys( $set ) ) );
+			Songpress_History::log( (int) $root->id, 'release_version_removed', array( 'serial' => $v->serial, 'merged_into' => $to->serial, 'album' => $v->album, 'release_date' => $v->release_date ) );
+			self::delete( (int) $v->id );
+			$st['merged'] = (int) ( $st['merged'] ?? 0 ) + 1;
+		}
+		if ( count( $rows ) < $limit ) {
+			$st['done'] = gmdate( 'Y-m-d H:i:s' );
+			if ( class_exists( 'Songpress_Audit' ) ) {
+				Songpress_Audit::log( 'songs', 'Merged duplicate release versions', '', array( 'merged' => (int) ( $st['merged'] ?? 0 ) ) );
+			}
+		}
+		update_option( 'songpress_roots_dupes', $st, false );
+		return ! empty( $st['done'] );
+	}
+
+	/**
 	 * Repair for 0.72.285 (Adam, 2026-12-15): it moved songwriter royalties (MLC, ASCAP, BMI, CCLI) off originals as if they were
 	 * a release's money, and made a version for money alone. Those royalties go back to the original; a version it made that is
 	 * left with no ISRC, no money and no edits is removed (what it held is in the original's history). Runs in batches.

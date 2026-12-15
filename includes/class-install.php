@@ -110,6 +110,23 @@ class Songpress_Install {
 			set_transient( 'songpress_roots_out_lock', 1, 120 );
 			Songpress_Songs::repair_publishing_batch( 100 );
 			delete_transient( 'songpress_roots_out_lock' );
+			$rf = get_option( 'songpress_roots_fix' );
+		}
+		// Versions 0.72.285 made for a release another version already is (same ISRC on its sales) are merged into it.
+		if ( ! empty( $rf['done'] ) && empty( get_option( 'songpress_roots_dupes' )['done'] ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 120 );
+			Songpress_Songs::merge_made_dupes_batch( 100 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
+		// Once, after that: every DistroKid line goes to the work holding its ISRC (Adam, 2026-12-15).
+		if ( ! empty( get_option( 'songpress_roots_dupes' )['done'] ) && ! get_option( 'songpress_isrc_once' ) && class_exists( 'Songpress_Isrc' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			update_option( 'songpress_isrc_once', 1, false );
+			if ( class_exists( 'Songpress_Backup' ) ) {
+				Songpress_Backup::snapshot( 'before ISRC check' );
+			}
+			Songpress_Isrc::fix_all();
+			delete_transient( 'songpress_roots_out_lock' );
 		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
