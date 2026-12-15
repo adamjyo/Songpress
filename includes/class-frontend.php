@@ -514,7 +514,20 @@ class Songpress_Frontend {
 		if ( ! $res['rows'] ) {
 			$out .= '<li class="songpress-empty">' . esc_html__( 'No songs found.', 'songpress' ) . '</li>';
 		}
-		return $out . '</ul>' . ( $bulk ? '</form>' : '' ) . Songpress_Reactions::boot() . Songpress_Reactions::banner() . wp_kses_post( songpress_public_donate_link() ) . self::tabs( 'catalog' ) . '</div>';
+		return $out . '</ul>' . ( $bulk ? '</form>' : '' ) . self::keep_place_js() . Songpress_Reactions::boot() . Songpress_Reactions::banner() . wp_kses_post( songpress_public_donate_link() ) . self::tabs( 'catalog' ) . '</div>';
+	}
+
+	/**
+	 * Coming back from a work (its page or the editor) puts the Works list where it was: the same scroll position, with the
+	 * work you opened briefly marked. The place is kept for this tab only (sessionStorage) and used once.
+	 */
+	private static function keep_place_js() {
+		return '<script>(function(){var K="sp_listpos",DROP=/^sp_(song|edit|saved|tab|err|deleted|noacct|shares|dropped|archived|bulk|bskip)$/;'
+			. 'function key(h){try{var u=new URL(h,location.href),q=[];u.searchParams.forEach(function(v,k){if(!DROP.test(k))q.push(k+"="+v)});q.sort();return u.pathname+"?"+q.join("&")}catch(e){return""}}'
+			. 'if(!window.__spPos){window.__spPos=1;document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a||!a.closest(".songpress-list"))return;var m=/[?&]sp_(?:song|edit)=(\\d+)/.exec(a.href);if(!m)return;try{sessionStorage.setItem(K,JSON.stringify({k:key(location.href),y:window.scrollY,id:m[1],t:Date.now()}))}catch(x){}},true)}'
+			. 'var s;try{s=JSON.parse(sessionStorage.getItem(K)||"null")}catch(x){}if(!s||s.k!==key(location.href)||Date.now()-s.t>864e5)return;try{sessionStorage.removeItem(K)}catch(x){}'
+			. 'function put(){window.scrollTo(0,s.y);var a=document.querySelector(".songpress-list a[href*=\\"sp_song="+s.id+"\\"],.songpress-list a[href*=\\"sp_edit="+s.id+"\\"]"),r=a&&a.closest("li");if(r){r.classList.add("sp-was");setTimeout(function(){r.classList.remove("sp-was")},2500)}}'
+			. 'put();requestAnimationFrame(put);setTimeout(put,150)})()</script>';
 	}
 
 	/**

@@ -140,7 +140,7 @@ class Songpress_Editor {
 		if ( $song && Songpress_Media::is_rollup( $song ) ) { // no release, so no cover: its versions carry the covers
 			$media .= '<div class="spe-field"><span>' . esc_html__( 'Cover art', 'songpress' ) . '</span><p class="spe-help">' . esc_html__( 'This work has no release of its own, so it has no cover. Each version has its own.', 'songpress' ) . '</p></div>';
 		} else {
-			$media .= self::media_box( 'art', __( 'Cover art', 'songpress' ), 'image/*', (int) self::f( $song, 'art_id' ), self::f( $song, 'art_url' ), ( $song && Songpress_Caps::can( 'upload' ) ) ? self::art_url( (int) $song->id ) : '' );
+			$media .= self::media_box( 'art', __( 'Cover art', 'songpress' ), 'image/*', (int) self::f( $song, 'art_id' ), self::f( $song, 'art_url' ), ( $song && Songpress_Caps::can( 'upload' ) ) ? self::art_url( (int) $song->id ) : '', $song ? Songpress_Media::borrowed_art( $song, 'medium' ) : array() );
 		}
 		$media .= '<div class="spe-audcol">' . self::stream_widget() . self::media_box( 'audio', __( 'Audio', 'songpress' ), 'audio/*', (int) self::f( $song, 'audio_id' ), self::f( $song, 'audio_url' ) ) . '</div>';
 		$media .= '</div></section>';
@@ -766,18 +766,22 @@ class Songpress_Editor {
 	 * One drop target. Cover art: drop an image on it or click it to pick one from the computer. Audio: a player; drop a file
 	 * on it or click it to choose from the WordPress Media Library. No upload buttons and no link boxes.
 	 */
-	private static function media_box( $field, $label, $accept, $id, $url, $tool_url = '' ) {
+	private static function media_box( $field, $label, $accept, $id, $url, $tool_url = '', $borrow = array() ) {
 		$is_img = 'art' === $field;
 		$src    = $id ? ( $is_img ? (string) wp_get_attachment_image_url( $id, 'medium' ) : (string) wp_get_attachment_url( $id ) ) : '';
 		if ( '' === $src && '' !== $url ) {
 			$src = $url;
+		}
+		$lent = ''; // no cover of its own: show the one the Works list shows for it, faded, and say where it comes from
+		if ( $is_img && '' === $src && ! empty( $borrow['url'] ) ) {
+			$lent = '<img class="spe-lent" src="' . esc_url( $borrow['url'] ) . '" alt=""><span class="spe-lentnote">' . esc_html( 'studio' === $borrow['from'] ? __( 'Showing the Art studio picture made for this work. Drop a picture to give it its own cover.', 'songpress' ) : sprintf( /* translators: %s: serial number such as 0007-01 */ __( 'No cover of its own: showing the cover of %s. Drop a picture to give it its own.', 'songpress' ), $borrow['from'] ) ) . '</span>';
 		}
 		$ph  = $is_img ? __( 'Drop cover art here, or click to choose an image', 'songpress' ) : __( 'Drop an audio file here, or click to choose from the Media Library', 'songpress' );
 		$o   = '<div class="spe-media" data-field="' . esc_attr( $field ) . '" role="group" aria-label="' . esc_attr( $label ) . '"><div class="spe-mhead">' . ( '' !== $tool_url ? '<a class="spe-toolico" href="' . esc_url( $tool_url ) . '" title="' . esc_attr__( 'Cover art tool', 'songpress' ) . '" aria-label="' . esc_attr__( 'Cover art tool', 'songpress' ) . '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.65-.75 1.65-1.7 0-.44-.18-.83-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 011.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/></svg></a>' : '' ) . '</div>';
 		$o  .= '<input type="hidden" name="' . esc_attr( $field ) . '_id" value="' . (int) $id . '"><input type="hidden" class="spe-clr" name="' . esc_attr( $field ) . '_clear" value="0"><input type="hidden" name="' . esc_attr( $field ) . '_url" value="' . esc_attr( $url ) . '">';
 		$rml = $is_img ? __( 'Remove the cover art', 'songpress' ) : __( 'Remove the audio', 'songpress' );
 		$o  .= '<div class="spe-mrow ' . ( $is_img ? 'art' : 'audio' ) . '"><button type="button" class="spe-rm spe-ib danger" title="' . esc_attr( $rml ) . '" aria-label="' . esc_attr( $rml ) . '"' . ( '' === $src ? ' hidden' : '' ) . '>' . self::ico( 'trash' ) . '</button>';
-		$o  .= '<div class="spe-prev' . ( $is_img ? ' spe-dz' : ' spe-player' ) . '" data-ph="' . esc_attr( $ph ) . '" title="' . esc_attr( ( ! $is_img && '' !== $src ) ? rawurldecode( wp_basename( (string) wp_parse_url( $src, PHP_URL_PATH ) ) ) : $ph ) . '" tabindex="0" role="button">' . ( '' !== $src ? ( $is_img ? '<img src="' . esc_url( $src ) . '" alt="">' : '<audio preload="metadata" src="' . esc_url( $src ) . '"></audio>' ) : '' ) . '</div></div>';
+		$o  .= '<div class="spe-prev' . ( $is_img ? ' spe-dz' : ' spe-player' ) . '" data-ph="' . esc_attr( $ph ) . '" title="' . esc_attr( ( ! $is_img && '' !== $src ) ? rawurldecode( wp_basename( (string) wp_parse_url( $src, PHP_URL_PATH ) ) ) : $ph ) . '" tabindex="0" role="button">' . ( '' !== $src ? ( $is_img ? '<img src="' . esc_url( $src ) . '" alt="">' : '<audio preload="metadata" src="' . esc_url( $src ) . '"></audio>' ) : $lent ) . '</div></div>';
 		$o  .= '<input type="file" class="spe-pick" accept="' . esc_attr( $accept ) . '" hidden></div>';
 		return $o;
 	}

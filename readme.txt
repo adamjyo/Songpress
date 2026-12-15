@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.281
+Stable tag: 0.72.282
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.282 =
+* Works list: coming back from a work (its page or the editor, by the Back button or the browser's back) puts the list where it was, scrolled to the same place, with the work you opened briefly outlined.
+* Song editor: a version with no cover of its own now shows, faded, the cover the Works list shows for it (another version's, or an Art studio picture), with a note saying where it comes from. Drop a picture to give it its own.
 
 = 0.72.281 =
 * Original works (NNNN) can have their release information removed: the editor's Release section lists what an original still holds from the old catalog (album, release date, cover, ISRC, links) with a Remove release info button (click twice). Afterwards the original shows no cover (the faded SongPress logo) and its Works list income is the total of its versions (-01, -02 ...). A version that was showing the original's cover keeps it, and when there is only one version, what it is missing moves onto it. Everything removed is written to the work's history.
@@ -120,10 +124,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.263 =
 * Sessions: in the new SongPress app for Mac, recording uses every input of your audio interface (all 16 on a Quantum HD8), not the 1 or 2 a browser passes. The app records the armed tracks' inputs itself; the page encodes and uploads the takes as before. In a browser nothing changes.
 * SongPress for Mac (apps/native): your site in its own window, with the native recorder. Built and published by GitHub as the mac-v… release; signed ad hoc, so the first open goes through System Settings > Privacy & Security > Open Anyway.
-
-= 0.72.262 =
-* Sessions: markers. Press the flag button in the transport (or M) to drop a named marker at the playhead (Intro, Verse, Chorus…). Markers sit in their own strip under the bar numbers, with a dashed line down the lanes. Click one to jump there, drag it to move it (it snaps; Alt drags freely), double-click it to rename it or clear the name to remove it. , and . jump to the previous and next marker. Markers are shared with everyone in the session and save as you go.
-* Sessions: a starter's tempo comes from its file name when the name has one ("Long Road 84bpm.wav", "beat_140_BPM.mp3"), ahead of the work's tempo field. Its region is named after the file, with the tempo added when the file name has none ("Night Drive (92 BPM).mp3"), and the file name shows under the starter track's name.
-* Sessions: Bounce mixes what you hear to one MP3 and saves it to your computer ("Session name mix 84 BPM.mp3"). It no longer adds a Bounces track.
-* Sessions: zoom goes out far enough to show the whole song, however long, and the new Fit button (or Z) does it in one step. The zoom slider moves evenly from the whole song to a few beats, and the grid thins out when zoomed far out.
-* Sessions: next to the Interface menu, a note says how many inputs your browser passes from the interface. Chrome and Edge pass at most 2 and Safari 1, whatever the interface has.
