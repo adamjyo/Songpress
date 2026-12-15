@@ -1382,7 +1382,7 @@
     d.appendChild(lb);
     var cv = el('canvas');
     d.appendChild(cv);
-    var drawIt = function () { wave(cv, g, Math.max(4, trackLen(g) * pps()), rowH - 26, t.color); };
+    var drawIt = function () { wave(cv, g, Math.max(4, trackLen(g) * pps()), rowH - 26, CLIPWAVE); };
     drawIt();
     if (!g.mix && len * pps() > 40) { // fade handles, just inside the top corners: drag in to fade
       ['fin', 'fout'].forEach(function (k) {
@@ -1415,6 +1415,7 @@
     return d;
   }
 
+  var CLIPWAVE = 'rgba(10,11,13,.6)'; // clips are filled with their track's color, so the waveform is drawn dark on top
   function wave(cv, g, w, h, color) {
     var dpr = root.devicePixelRatio || 1;
     w = Math.min(Math.round(w), 16000);
@@ -1720,7 +1721,7 @@
       }
       d.style.left = (g.off / 1000 * pps()) + 'px';
       d.style.width = Math.max(4, trackLen(g) * pps()) + 'px';
-      if (drag.mode !== 'move') { var cv2 = d.querySelector('canvas'), tt = trackOf(g.track); if (cv2) wave(cv2, g, Math.max(4, trackLen(g) * pps()), rowH - 26, tt && tt.color); }
+      if (drag.mode !== 'move') { var cv2 = d.querySelector('canvas'), tt = trackOf(g.track); if (cv2) wave(cv2, g, Math.max(4, trackLen(g) * pps()), rowH - 26, CLIPWAVE); }
     });
     var end = function () {
       if (!drag || drag.g !== g) return;

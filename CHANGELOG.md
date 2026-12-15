@@ -2,6 +2,15 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.271
+
+* Works list: a filter icon after the search bar shows All works or one Status (with how many), next to the Columns icon. Finished and Released are purple in the Registered column. Works with no cover art show the title's initials on a color instead of an empty box. The work number reads quieter than the title. The Registered badges stay as they are.
+* Song editor: a bigger title with its status beside it, a green "Saved" check that stays after each save, and tabs (Basics, Release, Publishing, People and splits, Notation, Links, Story and notes, Versions) in place of one long page. The last tab you used opens next time. Fields are a little taller.
+* Settings: Look and reading (Text size and Appearance) comes first, on/off choices are switches, and Save Changes stays in reach at the bottom right as you scroll.
+* Sessions: bigger bar and time numbers, clips filled with their track's color and a dark waveform, and the back arrow no longer shows a stray "Sessions" word.
+* The Pre-production status is now called Demo. Every work that had it is moved to Demo on update, and imports that say Pre-production become Demo.
+* Light mode: a warm white page, whiter cards and a darker amber so amber text stays easy to read. Cover initials, the logo and clips keep their colors.
+
 ## 0.72.270
 
 * Easier to read: a Text size choice (Normal, Large, Extra large) and Appearance (Dark, Light, Match my device) at the top of the Profile page, kept on your account so they follow you to every device and the Mac app. Field labels and help text are bigger and brighter.

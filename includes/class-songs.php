@@ -15,7 +15,7 @@ class Songpress_Songs {
 		'scrapped'        => 'Scrapped',
 		'scratch'         => 'Scratch',
 		'studio_demo'     => 'Studio Demo',
-		'pre_production'  => 'Pre Production',
+		'demo'            => 'Demo', // was Pre Production (Adam, 0.72.271)
 		'production'      => 'Production',
 		'post_production' => 'Post Production',
 		'taken_down'      => 'Taken Down',
@@ -38,7 +38,7 @@ class Songpress_Songs {
 	const VERSION_FIELDS = array( 'work_type', 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'musical_key', 'tempo', 'time_signature', 'format', 'production_date', 'audio_url', 'audio_id', 'art_id', 'art_url', 'stage', 'style', 'ai_prompt', 'art_prompt', 'notes' );
 
 	/** The writing stages offered in the editor. Any other stage a work already carries is kept in the list. */
-	const STAGES = array( 'Idea', 'Starter', 'Pre-production', 'Production', 'Post-production', 'Finished', 'Released', 'Taken down' );
+	const STAGES = array( 'Idea', 'Starter', 'Demo', 'Production', 'Post-production', 'Finished', 'Released', 'Taken down' );
 
 	/** Statuses and genres found on works, read once per request. */
 	private static $in_use = null;
@@ -122,11 +122,19 @@ class Songpress_Songs {
 		return $all;
 	}
 
+	/** Pre-production was renamed Demo. Any old spelling of it, from an import or an old work, counts as Demo. */
+	public static function is_old_demo( $label ) {
+		return in_array( preg_replace( '/[\s_-]+/', '', strtolower( trim( (string) $label ) ) ), array( 'preproduction', 'preprod' ), true );
+	}
+
 	/** The status key a Status choice stands for ('' when it matches none; the old status is then kept). */
 	public static function status_key_for( $label ) {
 		$l = strtolower( trim( (string) $label ) );
 		if ( 'taken down' === $l ) {
 			return 'retired';
+		}
+		if ( self::is_old_demo( $l ) ) {
+			return 'demo';
 		}
 		foreach ( self::statuses() as $k => $name ) {
 			if ( $l === strtolower( $k ) || $l === strtolower( $name ) ) {
@@ -328,6 +336,11 @@ class Songpress_Songs {
 			$where[] = 's.status = %s';
 			$vals[]  = $args['status'];
 		}
+		if ( ! empty( $args['stage'] ) ) { // the Status a work shows: its writing stage, or the older status when it has no stage
+			$where[] = "(LOWER(TRIM(s.stage)) = %s OR (TRIM(s.stage) = '' AND s.status = %s))";
+			$vals[]  = strtolower( trim( (string) $args['stage'] ) );
+			$vals[]  = '' !== self::status_key_for( $args['stage'] ) ? self::status_key_for( $args['stage'] ) : '-none-';
+		}
 		if ( ! empty( $args['artist_id'] ) ) {
 			$where[] = 's.artist_id = %d';
 			$vals[]  = (int) $args['artist_id'];
@@ -425,6 +438,9 @@ class Songpress_Songs {
 				$out[ $f ] = absint( $v );
 			} elseif ( in_array( $f, array( 'art_id', 'audio_id' ), true ) ) {
 				$out[ $f ] = absint( $v ) ?: null;
+			} elseif ( 'stage' === $f ) {
+				$v         = sanitize_text_field( $v );
+				$out[ $f ] = self::is_old_demo( $v ) ? 'Demo' : $v;
 			} elseif ( 'status' === $f ) {
 				$out[ $f ] = ( '' === trim( (string) $v ) || isset( self::statuses()[ $v ] ) ) ? trim( (string) $v ) : 'idea'; // blank clears the status
 			} else {

@@ -252,6 +252,7 @@ class Songpress_Export {
 		$uid    = get_current_user_id();
 		$q      = isset( $_GET['sp_q'] ) ? sanitize_text_field( wp_unslash( $_GET['sp_q'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$status = isset( $_GET['sp_status'] ) ? sanitize_key( wp_unslash( $_GET['sp_status'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
+		$stage  = isset( $_GET['sp_stage'] ) ? sanitize_text_field( wp_unslash( $_GET['sp_stage'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$status = isset( Songpress_Songs::statuses()[ $status ] ) ? $status : '';
 		list( $order, $dir ) = Songpress_Steps::sort();
 		$ids = array();
@@ -279,7 +280,7 @@ class Songpress_Export {
 			} ) );
 			$total = count( $rows );
 		} else {
-			$res   = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'per_page' => self::LIMIT, 'order' => $order, 'dir' => $dir, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : $uid ) );
+			$res   = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'stage' => $stage, 'per_page' => self::LIMIT, 'order' => $order, 'dir' => $dir, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : $uid ) );
 			$rows  = $res['rows'];
 			$total = (int) $res['total'];
 		}
