@@ -1624,6 +1624,22 @@ check( 'isrc: an ISRC no work holds is listed', array( isset( $rep['unplaced']['
 check( 'isrc: the same ISRC on two works is listed, not guessed', isset( $rep['several']['QZTWIN00001'] ), true );
 check( 'isrc: running it again changes nothing', array( Songpress_Isrc::fix_all()['moved_lines'], count( Songpress_Isrc::fix_all()['learned'] ) ), array( 0, 0 ) );
 check( 'isrc: month to quarter', array( Songpress_Isrc::quarter_of_month( '2024-05' ), Songpress_Isrc::quarter_of_month( '2024-12' ) ), array( '2024-Q2', '2024-Q4' ) );
+// ---- songs on statements that SongPress does not have ----
+$GLOBALS['opts']['songpress_unmatched'] = array();
+$ml = array( array( 'title' => 'Stranger Song', 'isrc' => '', 'amount' => 1.25, 'quarter' => '2025-Q1', 'month' => '', 'store' => '', 'units' => 0 ), array( 'title' => 'Stranger Song', 'isrc' => '', 'amount' => 0.75, 'quarter' => '2025-Q2', 'month' => '', 'store' => '', 'units' => 0 ) );
+Songpress_Uploads::apply( 'mlc', $ml );
+$um = Songpress_Isrc::unmatched();
+$row = array_values( array_filter( $um['mlc'] ?? array(), function ( $x ) { return 'Stranger Song' === $x[0]; } ) );
+check( 'unmatched: an MLC song SongPress lacks is listed with its money and quarters', array( count( $row ), $row[0][2] ?? 0, $row[0][3] ?? 0 ), array( 1, 2.0, 2 ) );
+Songpress_Uploads::apply( 'mlc', array( $ml[0] ) + array() );
+$row = array_values( array_filter( Songpress_Isrc::unmatched()['mlc'] ?? array(), function ( $x ) { return 'Stranger Song' === $x[0]; } ) );
+check( 'unmatched: uploading a quarter again replaces that quarter only', array( $row[0][2] ?? 0, $row[0][3] ?? 0 ), array( 2.0, 2 ) );
+$W->insert( 'wp_songpress_person_earnings', array( 'person' => 'Adam Page', 'person_key' => 'adampage', 'work_title' => 'Old Lost Song', 'song_id' => 0, 'quarter' => '2020-Q1', 'src' => 'mlc', 'amount' => 3.5 ) );
+$row = array_values( array_filter( Songpress_Isrc::unmatched()['mlc'] ?? array(), function ( $x ) { return 'Old Lost Song' === $x[0]; } ) );
+check( 'unmatched: old catalog lines with no work are listed', $row[0][2] ?? 0, 3.5 );
+Songpress_Songs::create( array( 'title' => 'Old Lost Song' ), 1 );
+Songpress_Isrc::unmatched();
+check( 'unmatched: once the song exists, its old lines are linked to it', (int) $W->get_var( "SELECT COUNT(*) FROM wp_songpress_person_earnings WHERE song_id = 0 AND work_title = 'Old Lost Song'" ), 0 );
 check( 'catalog: marked done with totals', array( ! empty( $GLOBALS['opts']['songpress_roots_out']['done'] ), $GLOBALS['opts']['songpress_roots_out']['made'] >= 1 ), array( true, true ) );
 
 // ---- stats search ----

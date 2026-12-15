@@ -128,9 +128,17 @@ class Songpress_Money {
 			$isr[ strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $r->value ) ) ] = (int) $r->song_id;
 		}
 		$tit = array();
-		foreach ( $wpdb->get_results( "SELECT id, title FROM {$s} ORDER BY id DESC" ) as $r ) { // phpcs:ignore WordPress.DB
+		$alt = array();
+		foreach ( $wpdb->get_results( "SELECT id, title, alt_titles FROM {$s} ORDER BY id DESC" ) as $r ) { // phpcs:ignore WordPress.DB
 			$tit[ self::norm_title( $r->title ) ] = (int) $r->id;
+			foreach ( preg_split( '/[\r\n;|]+/', (string) $r->alt_titles ) as $a ) { // Other titles, one per line: a statement's spelling of the song
+				if ( '' !== self::norm_title( $a ) ) {
+					$alt[ self::norm_title( $a ) ] = (int) $r->id;
+				}
+			}
 		}
+		$tit = $tit + $alt; // a real title wins over another work's other title
+		unset( $tit[''] );
 		return array( $isr, $tit );
 	}
 
