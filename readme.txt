@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.276
+Stable tag: 0.72.277
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.277 =
+* Release WAV tools sit beside the Release heading of a version: Upload .wav (drop or click), Update, then Download .wav and Download .mp3. Update puts the version's details and cover into the WAV in your browser (it is never uploaded or kept in WordPress) and writes them into the version's own MP3 right away.
 
 = 0.72.276 =
 * Works write their details into their audio. A minute after a save, the version's MP3 in the Media Library gets ID3 tags: title, performer, band, album, writers, publishers, genre, tempo, key, year, ISRC, ISWC, UPC, the SongPress number, the lyrics and the cover art. Anything already in the file that the work has nothing for (Suno lyrics, comments, links) is kept, and the sound itself is untouched. Every download carries the tags.
@@ -149,7 +152,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.258 =
 * Every pull request and every change to main now runs all of SongPress's tests on GitHub (PHP and JavaScript, including the Transcriber test), so a broken change shows up before it reaches your site.
-
-= 0.72.257 =
-* Sessions: the Interface menu names the system default plainly ("System default (AirPods)") so it is not mistaken for a separate device. If the browser cannot open the device you picked (unplugged, or in use by another app), Sessions now says so and names the device it is using instead, rather than quietly switching to the default mic. When the browser is listening to a different device than the menu shows, its name appears next to the menu.
 

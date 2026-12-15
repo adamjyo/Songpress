@@ -221,7 +221,7 @@ class Songpress_Editor {
 
 		/* Release: everything that belongs to one recording or release, so only versions have it. */
 		$legacy = $song && 0 === $version && ( '' !== self::f( $song, 'artist' ) . self::f( $song, 'album' ) . self::f( $song, 'release_title' ) . self::f( $song, 'release_date' ) );
-		$rel    = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="release"><h3 class="spe-relh">' . esc_html__( 'Release', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'create' ) ) ? ' <button type="submit" form="spe-nv-form" class="spe-nvbtn" title="' . esc_attr__( 'Create a new version of this work', 'songpress' ) . '">+ ' . esc_html__( 'Create a version', 'songpress' ) . '</button>' : '' ) . '</h3>';
+		$rel    = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="release"><h3 class="spe-relh">' . esc_html__( 'Release', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'create' ) ) ? ' <button type="submit" form="spe-nv-form" class="spe-nvbtn" title="' . esc_attr__( 'Create a new version of this work', 'songpress' ) . '">+ ' . esc_html__( 'Create a version', 'songpress' ) . '</button>' : '' ) . ( ( $song && $version > 0 ) ? self::wav_tools() : '' ) . '</h3>';
 		if ( $song && $version > 0 ) {
 			$rel .= '<p class="spe-help">' . esc_html__( 'These belong to this version only: a new version gets its own release name, band, key, tempo and genre. The ISRC, DistroKid and UPC numbers are here.', 'songpress' ) . '</p>';
 			if ( $legacy ) {
@@ -235,9 +235,6 @@ class Songpress_Editor {
 			}
 			$rel .= '</datalist>';
 			$rel .= self::input( 'musical_key', __( 'Key', 'songpress' ), $song ) . self::input( 'tempo', __( 'Tempo (BPM)', 'songpress' ), $song ) . self::time_select( $song ) . self::input( 'format', __( 'Format', 'songpress' ), $song ) . self::input( 'production_date', __( 'Produced on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) . self::isrc_fields( $song ? Songpress_Songs::identifiers( $id ) : array() ) . '</div>';
-			if ( $song ) { // the release WAV: tagged in the browser and saved to the computer, never uploaded
-				$rel .= '<div class="spe-wav" tabindex="0" role="button"><input type="file" class="spe-wavin" accept=".wav,audio/wav,audio/x-wav" hidden><b>' . esc_html__( 'Release WAV', 'songpress' ) . '</b><span>' . esc_html__( 'Drop the release WAV here, or click to choose it. A copy with this version\'s details and cover art is saved to your Downloads folder. The WAV is not uploaded or kept in WordPress.', 'songpress' ) . '</span><em class="spe-wavmsg" aria-live="polite"></em></div>';
-			}
 		} else {
 			$rel .= self::released_list( $song );
 		}
@@ -885,6 +882,16 @@ class Songpress_Editor {
 			. '})()</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON and a fixed script.
 	}
 
+	/** Beside the Release heading: the release WAV (drop or choose), Update, then Download .wav and Download .mp3. The WAV stays in the browser. */
+	private static function wav_tools() {
+		$tip = __( 'Drop the release WAV here, or click to choose it. It is not uploaded or kept in WordPress.', 'songpress' );
+		return '<span class="spe-relwav"><label class="spe-wavbtn" tabindex="0" title="' . esc_attr( $tip ) . '"><input type="file" class="spe-wavin" accept=".wav,audio/wav,audio/x-wav" hidden><span>' . esc_html__( 'Upload .wav', 'songpress' ) . '</span></label>'
+			. '<button type="button" class="spe-wavup" disabled title="' . esc_attr__( 'Put this version\'s details and cover art into the WAV and into its MP3', 'songpress' ) . '">' . esc_html__( 'Update', 'songpress' ) . '</button>'
+			. '<button type="button" class="spe-wavdl" data-kind="wav" hidden>' . esc_html__( 'Download .wav', 'songpress' ) . '</button>'
+			. '<button type="button" class="spe-wavdl" data-kind="mp3" hidden>' . esc_html__( 'Download .mp3', 'songpress' ) . '</button>'
+			. '<em class="spe-wavmsg" aria-live="polite"></em></span>';
+	}
+
 	/** The audio player: play and pause, a playhead you can drag, and the length. Built from the plain audio element so it looks the same in every browser. */
 	private static function player_script() {
 		$cfg = wp_json_encode( array( 'play' => __( 'Play', 'songpress' ), 'pause' => __( 'Pause', 'songpress' ), 'head' => __( 'Playhead', 'songpress' ) ) );
@@ -927,26 +934,30 @@ function lib(b){if(!window.wp||!wp.media){b.querySelector(".spe-pick").click();r
 root.addEventListener("click",function(e){var pv=e.target.closest(".spe-prev");if(pv){var b=pv.closest(".spe-media");if(!b)return;if(b.getAttribute("data-field")==="art"){b.querySelector(".spe-pick").click();}else{var au=pv.querySelector("audio");if(!au||au.classList.contains("spe-empty")){e.preventDefault();lib(b);}}return;}var c=e.target.closest(".spe-change");if(c){lib(c.closest(".spe-media"));}});
 function send(file){var fd=new FormData();fd.append("action","songpress_upload");fd.append("nonce",CFG.nonce);fd.append("file",file);msg("Uploading "+file.name+"...");return fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(j&&j.success){show(j.data);}else{msg((j&&j.data&&j.data.message)||"That file could not be added.");}}).catch(function(){msg("Upload failed.");});}
 root.addEventListener("change",function(e){var i=e.target;if(i.classList.contains("spe-wavin"))return;if(i.type==="file"&&i.files&&i.files[0]){send(i.files[0]);i.value="";}});
-/* Release WAV: the file stays on this computer. The page asks for the tag, puts it in the WAV (LIST INFO and "id3 " chunks, replacing old ones) and saves the copy. */
-(function(){var box=root.querySelector(".spe-wav");if(!box)return;var inp=box.querySelector(".spe-wavin"),out=box.querySelector(".spe-wavmsg");
+/* Release WAV, beside the Release heading: the file stays on this computer. Update asks for this version's tag, puts it in the WAV (LIST INFO and "id3 " chunks, replacing old ones), and the server writes the same details into the version's own MP3 at once; then both can be downloaded. */
+(function(){var bar=root.querySelector(".spe-relwav");if(!bar)return;var lab=bar.querySelector(".spe-wavbtn"),inp=bar.querySelector(".spe-wavin"),up=bar.querySelector(".spe-wavup"),dls=[].slice.call(bar.querySelectorAll(".spe-wavdl")),out=bar.querySelector(".spe-wavmsg"),file=null,made={};
 function say(t){out.textContent=t;}
+function reset(){dls.forEach(function(b){b.hidden=true;});Object.keys(made).forEach(function(k){if(made[k].blob)URL.revokeObjectURL(made[k].url);});made={};}
+function pick(f){if(!f)return;if(!/\.wav$/i.test(f.name)&&!/wav/.test(f.type)){say("That is not a WAV file.");return;}file=f;reset();lab.querySelector("span").textContent=f.name;lab.classList.add("has");up.disabled=false;say("Press Update.");}
 function chunk(id,bytes){var pad=bytes.length&1,b=new Uint8Array(8+bytes.length+pad),v=new DataView(b.buffer);for(var i=0;i<4;i++)b[i]=id.charCodeAt(i);v.setUint32(4,bytes.length,true);b.set(bytes,8);return b;}
-function info(o){var enc=new TextEncoder(),parts=[],n=4;Object.keys(o).forEach(function(k){var t=enc.encode(o[k]+"\u0000");var c=chunk(k,t);parts.push(c);n+=c.length;});var b=new Uint8Array(n);b.set([73,78,70,79],0);var p=4;parts.forEach(function(c){b.set(c,p);p+=c.length;});return chunk("LIST",b);}
-function go(f){if(!/\.wav$/i.test(f.name)&&!/wav/.test(f.type)){say("That is not a WAV file.");return;}var sid=(root.querySelector("input[name=song_id]")||{}).value;say("Adding the details to "+f.name+"...");
+function info(o){var enc=new TextEncoder(),parts=[],n=4;Object.keys(o).forEach(function(k){var c=chunk(k,enc.encode(o[k]+"\u0000"));parts.push(c);n+=c.length;});var b=new Uint8Array(n);b.set([73,78,70,79],0);var p=4;parts.forEach(function(c){b.set(c,p);p+=c.length;});return chunk("LIST",b);}
+function update(){if(!file)return;var sid=(root.querySelector("input[name=song_id]")||{}).value;up.disabled=true;reset();say("Adding this version's details...");
 var fd=new FormData();fd.append("action","songpress_wav_tag");fd.append("nonce",CFG.nonce);fd.append("id",sid);
-Promise.all([fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}),f.arrayBuffer()]).then(function(a){var j=a[0],buf=a[1];if(!j||!j.success)throw new Error((j&&j.data&&j.data.message)||"The details could not be read.");
+Promise.all([fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}),file.arrayBuffer()]).then(function(a){var j=a[0],buf=a[1];if(!j||!j.success)throw new Error((j&&j.data&&j.data.message)||"The details could not be read.");
 var u=new Uint8Array(buf),v=new DataView(buf);function id(p){return String.fromCharCode(u[p],u[p+1],u[p+2],u[p+3]);}
 if(u.length<12||id(0)!=="RIFF"||id(8)!=="WAVE")throw new Error("That WAV could not be read (it is not a RIFF WAVE file).");
 var keep=[],p=12,total=4;while(p+8<=u.length){var cid=id(p),len=v.getUint32(p+4,true),end=Math.min(u.length,p+8+len+(len&1));var drop=cid==="id3 "||cid==="ID3 "||(cid==="LIST"&&p+12<=u.length&&id(p+8)==="INFO");if(!drop){keep.push(u.subarray(p,end));total+=end-p;}p=end;}
 var raw=atob(j.data.tag),tag=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)tag[i]=raw.charCodeAt(i);
 var add=[info(j.data.info),chunk("id3 ",tag)];add.forEach(function(c){total+=c.length;});
 var head=new Uint8Array(12),hv=new DataView(head.buffer);head.set([82,73,70,70],0);hv.setUint32(4,total,true);head.set([87,65,86,69],8);
-var blob=new Blob([head].concat(keep,add),{type:"audio/wav"}),a2=document.createElement("a");a2.href=URL.createObjectURL(blob);a2.download=f.name;document.body.appendChild(a2);a2.click();a2.remove();setTimeout(function(){URL.revokeObjectURL(a2.href);},60000);
-say("Saved "+f.name+" with this version's details to your Downloads folder.");}).catch(function(e){say(e.message||"That did not work.");});}
-box.addEventListener("click",function(e){if(e.target!==inp)inp.click();});box.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click();}});
-inp.addEventListener("change",function(){if(inp.files&&inp.files[0])go(inp.files[0]);inp.value="";});
-box.addEventListener("dragover",function(e){e.preventDefault();e.stopPropagation();box.classList.add("on");});box.addEventListener("dragleave",function(){box.classList.remove("on");});
-box.addEventListener("drop",function(e){e.preventDefault();e.stopPropagation();box.classList.remove("on");n=0;root.classList.remove("dropping");var f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)go(f);});})();
+var base=file.name.replace(/\.wav$/i,"");made.wav={url:URL.createObjectURL(new Blob([head].concat(keep,add),{type:"audio/wav"})),name:base+".wav",blob:1};dls[0].hidden=false;
+if(j.data.mp3){made.mp3={url:j.data.mp3+(j.data.mp3.indexOf("?")<0?"?":"&")+"t="+Date.now(),name:j.data.mp3name};dls[1].hidden=false;}say(j.data.mp3?"Updated. Download either file.":"Updated. This version has no MP3 in Art and audio.");}).catch(function(e){say(e.message||"That did not work.");}).then(function(){up.disabled=false;});}
+dls.forEach(function(b){b.addEventListener("click",function(){var m=made[b.getAttribute("data-kind")];if(!m)return;var a=document.createElement("a");a.href=m.url;a.download=m.name;document.body.appendChild(a);a.click();a.remove();});});
+up.addEventListener("click",update);
+lab.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click();}});
+inp.addEventListener("change",function(){if(inp.files&&inp.files[0])pick(inp.files[0]);inp.value="";});
+lab.addEventListener("dragover",function(e){e.preventDefault();e.stopPropagation();lab.classList.add("on");});lab.addEventListener("dragleave",function(){lab.classList.remove("on");});
+lab.addEventListener("drop",function(e){e.preventDefault();e.stopPropagation();lab.classList.remove("on");n=0;root.classList.remove("dropping");pick(e.dataTransfer.files&&e.dataTransfer.files[0]);});})();
 var n=0;function files(e){return e.dataTransfer&&e.dataTransfer.types&&[].indexOf.call(e.dataTransfer.types,"Files")>-1;}
 root.addEventListener("dragenter",function(e){if(files(e)){n++;root.classList.add("dropping");}});
 root.addEventListener("dragleave",function(e){if(files(e)){n=Math.max(0,n-1);if(!n)root.classList.remove("dropping");}});

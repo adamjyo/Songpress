@@ -286,7 +286,11 @@ class Songpress_Tags {
 			wp_send_json_error( array( 'message' => __( 'Not allowed.', 'songpress' ) ), 403 );
 		}
 		list( $f, $cover ) = self::data_for( $s );
+		self::write_song( $id ); // the version's own MP3 gets the same details now, for Download .mp3
+		$mp3 = (int) $s->audio_id && preg_match( '/\.mp3$/i', (string) get_attached_file( (int) $s->audio_id ) ) ? (string) wp_get_attachment_url( (int) $s->audio_id ) : '';
 		wp_send_json_success( array(
+			'mp3'     => $mp3,
+			'mp3name' => '' !== $mp3 ? rawurldecode( wp_basename( (string) wp_parse_url( $mp3, PHP_URL_PATH ) ) ) : '',
 			'tag'  => base64_encode( self::build( $f, $cover ? $cover[0] : '', $cover ? $cover[1] : 'image/jpeg' ) ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 			'info' => array_filter( array(
 				'INAM' => $f['TIT2'] ?? '', 'IART' => $f['TPE1'] ?? '', 'IPRD' => $f['TALB'] ?? '', 'IGNR' => $f['TCON'] ?? '',
