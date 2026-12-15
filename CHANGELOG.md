@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.283
+
+* Covers are no longer borrowed: a work shows only its own cover (no more showing another version's cover or an Art studio picture), so only releases have covers. Released versions (a release date, Released status, or an ISRC) that were showing their original work's cover get that cover saved on them once, so they keep it. Removing release info from an original gives its cover only to released versions. The editor's borrowed-cover note from 0.72.282 is gone.
+
 ## 0.72.282
 
 * Works list: coming back from a work (its page or the editor, by the Back button or the browser's back) puts the list where it was, scrolled to the same place, with the work you opened briefly outlined.

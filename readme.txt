@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.282
+Stable tag: 0.72.283
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.283 =
+* Covers are no longer borrowed: a work shows only its own cover (no more showing another version's cover or an Art studio picture), so only releases have covers. Released versions (a release date, Released status, or an ISRC) that were showing their original work's cover get that cover saved on them once, so they keep it. Removing release info from an original gives its cover only to released versions. The editor's borrowed-cover note from 0.72.282 is gone.
 
 = 0.72.282 =
 * Works list: coming back from a work (its page or the editor, by the Back button or the browser's back) puts the list where it was, scrolled to the same place, with the work you opened briefly outlined.
@@ -120,7 +123,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.264 =
 * Sessions: markers are sections now. Each one runs from its start to its end, shown as a bar under the bar numbers and a faint band down the lanes. Drag either edge to resize it, drag the middle to move it (it snaps; Alt drags freely), click it to jump to its start, Shift-click it to loop it, and double-click it to rename or remove it. A new marker runs 8 bars, or up to the next marker. Older markers run up to the next marker until you resize them.
-
-= 0.72.263 =
-* Sessions: in the new SongPress app for Mac, recording uses every input of your audio interface (all 16 on a Quantum HD8), not the 1 or 2 a browser passes. The app records the armed tracks' inputs itself; the page encodes and uploads the takes as before. In a browser nothing changes.
-* SongPress for Mac (apps/native): your site in its own window, with the native recorder. Built and published by GitHub as the mac-v… release; signed ad hoc, so the first open goes through System Settings > Privacy & Security > Open Anyway.

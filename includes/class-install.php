@@ -157,6 +157,11 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_rollup_col', '1' );
 		}
+		// Covers are no longer borrowed: released versions that were showing their original's cover get it saved on them, once.
+		if ( '1' !== get_option( 'songpress_release_covers' ) ) {
+			Songpress_Songs::give_releases_covers();
+			update_option( 'songpress_release_covers', '1' );
+		}
 		// The Scheduled box beside the release date: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_sched_col' ) ) {
 			global $wpdb;
