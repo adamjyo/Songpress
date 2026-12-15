@@ -231,6 +231,31 @@ CREATE TABLE {prefix}songpress_streams (
   UNIQUE KEY day_service (day,service)
 ) {charset};
 
+-- Every statement line ever loaded, whole (row_data = all its columns), so money can be rebuilt without the files.
+CREATE TABLE {prefix}songpress_statement_lines (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  src varchar(20) NOT NULL,
+  quarter char(7) NOT NULL,
+  month char(7) NOT NULL DEFAULT '',
+  file_name varchar(190) NOT NULL DEFAULT '',
+  line_no int(10) unsigned NOT NULL DEFAULT 0,
+  title varchar(255) NOT NULL DEFAULT '',
+  isrc varchar(24) NOT NULL DEFAULT '',
+  iswc varchar(24) NOT NULL DEFAULT '',
+  code varchar(40) NOT NULL DEFAULT '',
+  store varchar(64) NOT NULL DEFAULT '',
+  units bigint(20) NOT NULL DEFAULT 0,
+  amount decimal(18,8) NOT NULL DEFAULT 0,
+  song_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  row_data longtext NOT NULL,
+  loaded_at datetime NOT NULL,
+  PRIMARY KEY  (id),
+  KEY src_quarter (src,quarter),
+  KEY isrc (isrc),
+  KEY code (code),
+  KEY song_id (song_id)
+) {charset};
+
 CREATE TABLE {prefix}songpress_stats (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   row_key char(32) NOT NULL,
