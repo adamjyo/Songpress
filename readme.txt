@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.285
+Stable tag: 0.72.286
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.286 =
+* Songwriter royalties (MLC, ASCAP, BMI, CCLI) stay on the original work. They are the song's own money, matched by title, not a release's. 0.72.285 had moved them onto versions as if they were sales, and made a new version for money alone (like 0013-02). On update, once (backup first): those royalties go back to their original, and a version 0.72.285 made that is then left with no ISRC, no money and no edits is removed (what it held is kept in the original's history). Only DistroKid sales money now counts as a release's money. An original with its release info removed shows its versions' income plus its own royalties.
 
 = 0.72.285 =
 * Original works (NNNN) no longer hold release information or money. On update, once for the whole catalog (a backup is taken first, then it works through the catalog a batch at a time): an original's own ISRC that no other work has becomes a new version holding that release (album, dates, cover, ISRC, UPC, DistroKid, links, marked Released), and the money recorded on the original moves to it. An ISRC another work already has is not duplicated; it is only taken off the original, and the original's money goes to the version in the family with that ISRC. Then the original is cleared: no cover, and its income is the total of its versions. The Remove release info button does the same for one work, and its list now shows any money recorded on the original. Totals are in the Activity log.
@@ -117,7 +120,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.267 =
 * Works list: the LNK tag on the Registered meter turns green only when that version has its own streaming, store or video links. Before, one version with links lit LNK on every version of the work.
 
-= 0.72.266 =
-* Sessions work offline. Changes made with no connection (chat, notes and markers, people, a track's or region's settings, renaming, deleting to the pool) and new takes wait on your device and are sent, in order, when the connection is back. Unsent lyrics are kept too and merged with any newer lyrics on your next visit. A session you opened before opens offline with its tracks, and its takes play.
-* Sessions: when someone else changed the same take or track while you were offline, your change is not made over theirs: a note says who changed what, with Use mine (or Delete anyway) and Keep theirs. Tracks and takes now count their changes (DB 38).
-* SongPress for Mac 0.2.0: pages you opened open again with no connection, from a copy kept on the Mac.

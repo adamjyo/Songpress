@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.286
+
+* Songwriter royalties (MLC, ASCAP, BMI, CCLI) stay on the original work. They are the song's own money, matched by title, not a release's. 0.72.285 had moved them onto versions as if they were sales, and made a new version for money alone (like 0013-02). On update, once (backup first): those royalties go back to their original, and a version 0.72.285 made that is then left with no ISRC, no money and no edits is removed (what it held is kept in the original's history). Only DistroKid sales money now counts as a release's money. An original with its release info removed shows its versions' income plus its own royalties.
+
 ## 0.72.285
 
 * Original works (NNNN) no longer hold release information or money. On update, once for the whole catalog (a backup is taken first, then it works through the catalog a batch at a time): an original's own ISRC that no other work has becomes a new version holding that release (album, dates, cover, ISRC, UPC, DistroKid, links, marked Released), and the money recorded on the original moves to it. An ISRC another work already has is not duplicated; it is only taken off the original, and the original's money goes to the version in the family with that ISRC. Then the original is cleared: no cover, and its income is the total of its versions. The Remove release info button does the same for one work, and its list now shows any money recorded on the original. Totals are in the Activity log.

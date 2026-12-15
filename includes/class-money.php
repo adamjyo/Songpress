@@ -1720,10 +1720,10 @@ class Songpress_Money {
 			$own[ (int) $r->song_id ] = (float) $r->t;
 		}
 		$tot = array(); // the whole family, the original included
-		$ver = array(); // the versions only (-01, -02 ...)
+		$ver = array(); // the versions (-01, -02 ...) plus the original's own songwriter royalties
 		if ( $fam ) {
 			$fl = implode( ',', array_map( 'intval', $fam ) );
-			foreach ( (array) $wpdb->get_results( "SELECT s.family_id, SUM(e.amount) AS t, SUM(CASE WHEN s.version_no > 0 THEN e.amount ELSE 0 END) AS v FROM {$e} e JOIN {$s} s ON s.id = e.song_id WHERE s.family_id IN ({$fl}) GROUP BY s.family_id" ) as $r ) { // phpcs:ignore WordPress.DB
+			foreach ( (array) $wpdb->get_results( "SELECT s.family_id, SUM(e.amount) AS t, SUM(CASE WHEN s.version_no > 0 OR e.src <> 'distrokid' THEN e.amount ELSE 0 END) AS v FROM {$e} e JOIN {$s} s ON s.id = e.song_id WHERE s.family_id IN ({$fl}) GROUP BY s.family_id" ) as $r ) { // phpcs:ignore WordPress.DB
 				$tot[ (int) $r->family_id ] = (float) $r->t;
 				$ver[ (int) $r->family_id ] = (float) $r->v;
 			}

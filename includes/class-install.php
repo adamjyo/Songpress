@@ -102,6 +102,14 @@ class Songpress_Install {
 			set_transient( 'songpress_roots_out_lock', 1, 120 ); // one request at a time
 			Songpress_Songs::release_out_batch( 100 );
 			delete_transient( 'songpress_roots_out_lock' );
+			$ro = get_option( 'songpress_roots_out' );
+		}
+		// 0.72.285 moved songwriter royalties off originals too: they go back, and versions made only for them are removed.
+		$rf = get_option( 'songpress_roots_fix' );
+		if ( ! empty( $ro['done'] ) && empty( $rf['done'] ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 120 );
+			Songpress_Songs::repair_publishing_batch( 100 );
+			delete_transient( 'songpress_roots_out_lock' );
 		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
