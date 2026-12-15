@@ -32,7 +32,7 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.272 =
 * Works with no cover of their own show one SongPress already has for them: the newest picture made for that work in the Art studio, or else the cover of the original work or another version of the same song. Nothing is saved; set a cover to change it.
-* A work with no cover at all shows a dim album icon instead of the colored initials.
+* A work with no cover at all shows a faded SongPress logo.
 
 = 0.72.271 =
 * Works list: a filter icon after the search bar shows All works or one Status (with how many), next to the Columns icon. Finished and Released are purple in the Registered column. Works with no cover art show the title's initials on a color instead of an empty box. The work number reads quieter than the title. The Registered badges stay as they are.

@@ -5,7 +5,7 @@ Every version, newest first. readme.txt keeps only the latest twenty.
 ## 0.72.272
 
 * Works with no cover of their own show one SongPress already has for them: the newest picture made for that work in the Art studio, or else the cover of the original work or another version of the same song. Nothing is saved; set a cover to change it.
-* A work with no cover at all shows a dim album icon instead of the colored initials.
+* A work with no cover at all shows a faded SongPress logo.
 
 ## 0.72.271
 
