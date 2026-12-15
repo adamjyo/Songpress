@@ -1465,24 +1465,26 @@ $GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $ro, '
 $GLOBALS['wpdb']->insert( 'wp_songpress_links', array( 'song_id' => $ro, 'kind' => 'spotify', 'url' => 'https://open.spotify.com/x' ) );
 $GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $ro, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 0.5 ) );
 $GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rv1, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 1.0 ) );
-check( 'held release: the original lists what it holds', array_keys( Songpress_Songs::held_release( Songpress_Songs::get( $ro ) ) ), array( 'Album', 'Release date', 'Cover art', 'ISRC', 'Links' ) );
+check( 'held release: the original lists what it holds', array_keys( Songpress_Songs::held_release( Songpress_Songs::get( $ro ) ) ), array( 'Album', 'Release date', 'Cover art', 'ISRC', 'Links', 'Earnings' ) );
 check( 'before: the original shows its whole family', Songpress_Money::work_income( array( $ro ) )[ $ro ], 1.5 );
 check( 'covers are not borrowed: a version with none shows none', Songpress_Media::art_url( Songpress_Songs::get( $rv1 ) ), '' );
 $rr = Songpress_Songs::clear_release( $ro, 1 );
 $ro_row = Songpress_Songs::get( $ro );
 $rv_row = Songpress_Songs::get( $rv1 );
+$rn     = (int) $GLOBALS['wpdb']->get_var( "SELECT id FROM wp_songpress_songs WHERE family_id = {$ro_row->family_id} ORDER BY version_no DESC LIMIT 1" ); // its own ISRC was used nowhere else: a new version holds that release
+$rn_row = Songpress_Songs::get( $rn );
 check( 'cleared: marked to add up its versions', (int) $ro_row->rollup, 1 );
 check( 'cleared: no cover on the original', Songpress_Media::art_url( $ro_row ), '' );
-check( 'cleared: the released version gets the cover', Songpress_Media::art_url( $rv_row ), 'https://site.test/uploads/art-55-medium.jpg' );
+check( 'cleared: the new release version has the cover, the other none', array( Songpress_Media::art_url( $rn_row ), Songpress_Media::art_url( $rv_row ) ), array( 'https://site.test/uploads/art-55-medium.jpg', '' ) );
 check( 'cleared: the release fields are gone from the original', array( $ro_row->album, $ro_row->release_date ), array( '', '' ) );
-check( 'cleared: one version gets what it lacked', array( $rv_row->album, $rv_row->release_date ), array( 'Old Album', '2020-01-01' ) );
-check( 'cleared: the ISRC and links moved to the version', array( count( Songpress_Songs::identifiers( $ro ) ), (string) Songpress_Songs::identifiers( $rv1 )[0]->value, count( Songpress_Songs::links( $rv1 ) ) ), array( 1, 'USX000000777', 1 ) );
+check( 'cleared: the new version holds the release fields', array( $rn !== $rv1, $rn_row->album, $rn_row->release_date, $rv_row->album ), array( true, 'Old Album', '2020-01-01', '' ) );
+check( 'cleared: the ISRC, links and money moved to the new version', array( count( Songpress_Songs::identifiers( $ro ) ), (string) Songpress_Songs::identifiers( $rn )[0]->value, count( Songpress_Songs::links( $rn ) ), Songpress_Money::work_income( array( $rn ) )[ $rn ] ), array( 1, 'USX000000777', 1, 0.5 ) );
 check( 'cleared: work-level codes stay', (string) Songpress_Songs::identifiers( $ro )[0]->kind, 'bmi' );
 $rv2 = Songpress_Songs::create_version( $rv1, 1 );
 $GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rv2, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 1.0 ) );
 $wi = Songpress_Money::work_income( array( $ro, $rv1, $rv2 ) );
-check( 'cleared: the original is the total of its versions ($1 + $1)', array( $wi[ $ro ], $wi[ $rv1 ], $wi[ $rv2 ] ), array( 2.0, 1.0, 1.0 ) );
-$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 0 ), array( 'id' => $rv1 ) );
+check( 'cleared: the original is the total of its versions ($1 + $0.50 + $1)', array( $wi[ $ro ], $wi[ $rv1 ], $wi[ $rv2 ] ), array( 2.5, 1.0, 1.0 ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 0, 'release_date' => '2020-01-01' ), array( 'id' => $rv1 ) );
 $GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 56 ), array( 'id' => $ro ) );
 check( 'release covers: only the released version gets its original cover', array( Songpress_Songs::give_releases_covers(), (int) Songpress_Songs::get( $rv1 )->art_id, (int) Songpress_Songs::get( $rv2 )->art_id ), array( 1, 56, 0 ) );
 check( 'clearing a version is refused', is_wp_error( Songpress_Songs::clear_release( $rv1, 1 ) ), true );
@@ -1509,6 +1511,41 @@ check( 'own writers: a duplicate keeps them as its own', array( (int) Songpress_
 Songpress_Songs::set_own_writers( $wv2, false );
 check( 'own writers off: it takes the shared writers again', $names( $wv2 ), 'Adam Page,Josh G' );
 check( 'own writers: never on an original work', Songpress_Songs::set_own_writers( $wo, true ), false );
+
+// ---- the whole catalog: release information and money move off originals ----
+$ids_of = function ( $fam ) { return array_map( 'intval', $GLOBALS['wpdb']->get_col( 'SELECT id FROM wp_songpress_songs WHERE family_id = ' . (int) $fam . ' ORDER BY version_no' ) ); };
+// A: the original has its own ISRC (unused anywhere), money, an album and a cover; its one version is a different release
+$ra  = Songpress_Songs::create( array( 'title' => 'Roaming' ), 1 );
+$ra1 = Songpress_Songs::create_version( $ra, 1 );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'album' => 'Old Roads', 'release_date' => '2019-05-01', 'art_id' => 81 ), array( 'id' => $ra ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'release_date' => '2024-01-01' ), array( 'id' => $ra1 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $ra, 'kind' => 'isrc', 'value' => 'QZROOT0000A1' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $ra1, 'kind' => 'isrc', 'value' => 'QZVERS0000A1' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $ra, 'quarter' => '2025-Q1', 'src' => 'distrokid', 'amount' => 30.63 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $ra1, 'quarter' => '2025-Q1', 'src' => 'distrokid', 'amount' => 0.20 ) );
+// B: the original's ISRC is the same as its version's; its money belongs to that version
+$rb  = Songpress_Songs::create( array( 'title' => 'Same Code' ), 1 );
+$rb1 = Songpress_Songs::create_version( $rb, 1 );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $rb, 'kind' => 'isrc', 'value' => 'QZSAME0000B1' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $rb1, 'kind' => 'isrc', 'value' => 'QZSAME0000B1' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rb, 'quarter' => '2025-Q2', 'src' => 'distrokid', 'amount' => 2.0 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rb1, 'quarter' => '2025-Q2', 'src' => 'distrokid', 'amount' => 1.0 ) );
+// C: an original with nothing of a release is left alone
+$rc = Songpress_Songs::create( array( 'title' => 'Plain' ), 1 );
+$picked = Songpress_Songs::roots_holding_release( 0, 1000 );
+check( 'catalog: the originals holding a release are found, a plain one is not', array( in_array( $ra, $picked, true ), in_array( $rb, $picked, true ), in_array( $rc, $picked, true ) ), array( true, true, false ) );
+$GLOBALS['opts']['songpress_roots_out'] = array( 'backup' => '-' );
+$guard = 0;
+while ( ! Songpress_Songs::release_out_batch( 3 ) && $guard++ < 100 ) {}
+$fa = $ids_of( Songpress_Songs::get( $ra )->family_id );
+$ra2 = end( $fa );
+$r2 = Songpress_Songs::get( $ra2 );
+check( 'catalog A: a new version holds the old release', array( count( $fa ), $r2->album, $r2->release_date, (int) $r2->art_id, $r2->stage, (string) Songpress_Songs::identifiers( $ra2 )[0]->value ), array( 3, 'Old Roads', '2019-05-01', 81, 'Released', 'QZROOT0000A1' ) );
+check( 'catalog A: the other release does not get the old cover', (int) Songpress_Songs::get( $ra1 )->art_id, 0 );
+check( 'catalog A: the money moved with it and the original adds up its versions', array( Songpress_Money::work_income( array( $ra ) )[ $ra ], Songpress_Money::work_income( array( $ra2 ) )[ $ra2 ], (int) Songpress_Songs::get( $ra )->rollup, Songpress_Songs::get( $ra )->album, (int) Songpress_Songs::get( $ra )->art_id ), array( 30.83, 30.63, 1, '', 0 ) );
+check( 'catalog B: no duplicate version, the ISRC is off the original, the money is on the version', array( count( $ids_of( Songpress_Songs::get( $rb )->family_id ) ), count( Songpress_Songs::identifiers( $rb ) ), round( Songpress_Money::work_income( array( $rb1 ) )[ $rb1 ], 2 ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_earnings WHERE song_id = $rb" ) ), array( 2, 0, 3.0, 0 ) );
+check( 'catalog C: a plain original is untouched', (int) Songpress_Songs::get( $rc )->rollup, 0 );
+check( 'catalog: marked done with totals', array( ! empty( $GLOBALS['opts']['songpress_roots_out']['done'] ), $GLOBALS['opts']['songpress_roots_out']['made'] >= 1 ), array( true, true ) );
 
 // ---- stats search ----
 require_once __DIR__ . '/../includes/class-statsearch.php';

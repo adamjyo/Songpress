@@ -826,7 +826,7 @@ class Songpress_Editor {
 		} else {
 			$o .= '<p class="spe-help">' . esc_html__( 'This work holds no release information, but it still shows a cover and its income includes anything reported on it directly.', 'songpress' ) . '</p>';
 		}
-		$o .= '<p class="spe-help">' . esc_html__( 'Remove it to show no cover here and make this work\'s income the total of its versions. A version that was showing this cover keeps it, and with only one version, what that version is missing moves onto it.', 'songpress' ) . '</p>';
+		$o .= '<p class="spe-help">' . esc_html__( 'Remove it to show no cover here and make this work\'s income the total of its versions. An ISRC that no version has, or money recorded here, gets a new version that holds that release. Otherwise a released version without a cover gets this one, and with only one version, what that version is missing moves onto it.', 'songpress' ) . '</p>';
 		$lab = __( 'Remove release info', 'songpress' );
 		// The button sits inside the editor's form, so it submits a separate form placed after it (spe-cr-form), like Create a version.
 		$o  .= '<button type="submit" form="spe-cr-form" class="spe-btn danger" data-lab="' . esc_attr( $lab ) . '" data-ask="' . esc_attr__( 'Click again to remove', 'songpress' ) . '" onclick="' . esc_attr( "var b=this;if(b.dataset.armed==='1')return true;b.dataset.armed='1';b.textContent=b.dataset.ask;setTimeout(function(){b.dataset.armed='';b.textContent=b.dataset.lab},4000);return false" ) . '">' . esc_html( $lab ) . '</button></div>';
