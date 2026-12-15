@@ -16,6 +16,7 @@ class Songpress_Health {
 	public static function init() {
 		self::$t0 = microtime( true );
 		add_action( 'admin_post_songpress_health_clear', array( __CLASS__, 'handle_clear' ) );
+		add_action( 'admin_post_songpress_isrc_check', array( __CLASS__, 'handle_isrc' ) );
 		register_shutdown_function( array( __CLASS__, 'on_shutdown' ) );
 		// Warnings raised inside this plugin's own files are written down too (PHP still handles them as usual).
 		set_error_handler( array( __CLASS__, 'on_warning' ), E_WARNING | E_USER_WARNING | E_DEPRECATED ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
@@ -118,6 +119,20 @@ class Songpress_Health {
 		}
 		array_unshift( $log, $row );
 		update_option( 'songpress_errors', array_slice( $log, 0, self::MAX_ERRORS ), false );
+	}
+
+	/** Run the ISRC check now (Health screen button). A backup is taken first. */
+	public static function handle_isrc() {
+		check_admin_referer( 'songpress_isrc_check' );
+		if ( ! Songpress_Caps::can( 'settings' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		if ( class_exists( 'Songpress_Backup' ) ) {
+			Songpress_Backup::snapshot( 'before ISRC check' );
+		}
+		Songpress_Isrc::fix_all();
+		wp_safe_redirect( add_query_arg( 'sp_page', 'health', Songpress_Editor::list_url() ) . '#sp-isrc' );
+		exit;
 	}
 
 	public static function handle_clear() {
@@ -229,6 +244,7 @@ class Songpress_Health {
 			$o .= '<li class="sph-' . esc_attr( $c[2] ) . '"><span class="sph-dot" aria-hidden="true"></span><b>' . esc_html( $c[1] ) . '</b> <span class="sph-d">' . esc_html( $c[3] ) . '</span></li>';
 		}
 		$o   .= '</ul>';
+		$o   .= '<div id="sp-isrc">' . ( class_exists( 'Songpress_Isrc' ) ? Songpress_Isrc::report_html() : '' ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_isrc_check', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_isrc_check"><button class="spe-btn" type="submit">' . esc_html__( 'Check ISRCs now', 'songpress' ) . '</button></form></div>';
 		$errs = get_option( 'songpress_errors', array() );
 		if ( ! empty( $errs ) ) {
 			$o .= '<h3>' . esc_html__( 'Recent plugin errors', 'songpress' ) . '</h3><ul class="spa-list">';

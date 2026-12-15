@@ -257,6 +257,9 @@ class Songpress_Uploads {
 		sort( $res['quarters'] );
 		if ( $stat ) {
 			Songpress_Money::batch( Songpress_Install::table( 'stats' ), array( 'row_key', 'month', 'store', 'title', 'isrc', 'song_id', 'units', 'earnings' ), array_values( $stat ) );
+			if ( class_exists( 'Songpress_Isrc' ) ) {
+				Songpress_Isrc::fix_all(); // lines matched by title move to the work holding their ISRC
+			}
 		}
 		return $res;
 	}
