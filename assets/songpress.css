@@ -2547,3 +2547,4 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spe-stpill.purple{background:rgba(167,123,255,.18);color:#c9a7ff;border-color:transparent}.spe-stpill.gold{background:rgba(245,196,96,.14);color:#f5c460;border-color:transparent}.spe-stpill.red{background:rgba(255,138,143,.14);color:#ff8a8f;border-color:transparent}
 .songpress-list li.sp-was{outline:2px solid var(--sp-accent,#f5a524);outline-offset:-2px;border-radius:14px;transition:outline-color .6s}
 
+.spe-ownw{display:flex;align-items:center;gap:8px;margin:12px 0 4px;cursor:pointer}.spe-ownw input{width:20px;height:20px}

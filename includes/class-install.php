@@ -162,6 +162,15 @@ class Songpress_Install {
 			Songpress_Songs::give_releases_covers();
 			update_option( 'songpress_release_covers', '1' );
 		}
+		// A version with writers of its own (a cover of an outside song): add its column to existing sites, once.
+		if ( '1' !== get_option( 'songpress_ownw_col' ) ) {
+			global $wpdb;
+			$tb = self::table( 'songs' );
+			if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE 'own_writers'" ) ) { // phpcs:ignore WordPress.DB
+				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN own_writers tinyint(1) unsigned NOT NULL DEFAULT 0 AFTER rollup" ); // phpcs:ignore WordPress.DB
+			}
+			update_option( 'songpress_ownw_col', '1' );
+		}
 		// The Scheduled box beside the release date: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_sched_col' ) ) {
 			global $wpdb;

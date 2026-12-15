@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.284
+
+* Song editor: a version can have writers of its own (rare: a cover of an outside song). Under Writers in a version's People and splits, tick "This version has its own writers": its writers and publishers stop following the other versions, so you can change them there alone, and changes on other versions no longer reach it. Lyrics, label and everything else stay shared. Untick to take the work's shared writers again. A duplicate of such a version keeps its own writers.
+
 ## 0.72.283
 
 * Covers are no longer borrowed: a work shows only its own cover (no more showing another version's cover or an Art studio picture), so only releases have covers. Released versions (a release date, Released status, or an ISRC) that were showing their original work's cover get that cover saved on them once, so they keep it. Removing release info from an original gives its cover only to released versions. The editor's borrowed-cover note from 0.72.282 is gone.

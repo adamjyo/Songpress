@@ -42,7 +42,7 @@ class FakeWpdb {
 	function __construct() {
 		$this->pdo = new PDO( 'sqlite::memory:' ); $this->pdo->setAttribute( PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_families (id INTEGER PRIMARY KEY AUTOINCREMENT, family_no INT UNIQUE, created_at TEXT)' );
-		$cols = 'family_id INT, version_no INT, rollup INT DEFAULT 0, revision INT DEFAULT 0, serial TEXT UNIQUE, legacy_id INT, title TEXT, alt_titles TEXT, status TEXT, stage TEXT, work_type TEXT, writing_date TEXT, musical_key TEXT, tempo TEXT, time_signature TEXT, genre TEXT, artist TEXT, album TEXT, release_title TEXT, release_date TEXT, scheduled_at TEXT, copyright_date TEXT, production_date TEXT, format TEXT, style TEXT, themes TEXT, ai_prompt TEXT, art_prompt TEXT, lyrics TEXT, chords_lyrics TEXT, chordpro TEXT, story TEXT, notes TEXT, audio_url TEXT, art_id INT, audio_id INT, art_url TEXT, owner_id INT, artist_id INT DEFAULT 0, archived_at TEXT, share_token TEXT UNIQUE, created_at TEXT, updated_at TEXT';
+		$cols = 'family_id INT, version_no INT, rollup INT DEFAULT 0, own_writers INT DEFAULT 0, revision INT DEFAULT 0, serial TEXT UNIQUE, legacy_id INT, title TEXT, alt_titles TEXT, status TEXT, stage TEXT, work_type TEXT, writing_date TEXT, musical_key TEXT, tempo TEXT, time_signature TEXT, genre TEXT, artist TEXT, album TEXT, release_title TEXT, release_date TEXT, scheduled_at TEXT, copyright_date TEXT, production_date TEXT, format TEXT, style TEXT, themes TEXT, ai_prompt TEXT, art_prompt TEXT, lyrics TEXT, chords_lyrics TEXT, chordpro TEXT, story TEXT, notes TEXT, audio_url TEXT, art_id INT, audio_id INT, art_url TEXT, owner_id INT, artist_id INT DEFAULT 0, archived_at TEXT, share_token TEXT UNIQUE, created_at TEXT, updated_at TEXT';
 		$this->pdo->exec( "CREATE TABLE wp_songpress_songs (id INTEGER PRIMARY KEY AUTOINCREMENT, $cols)" );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, role TEXT, name TEXT, ipi TEXT, share REAL, user_id INT, position INT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_identifiers (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, kind TEXT, value TEXT)' );
@@ -1487,6 +1487,28 @@ $GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 56 ), array( 
 check( 'release covers: only the released version gets its original cover', array( Songpress_Songs::give_releases_covers(), (int) Songpress_Songs::get( $rv1 )->art_id, (int) Songpress_Songs::get( $rv2 )->art_id ), array( 1, 56, 0 ) );
 check( 'clearing a version is refused', is_wp_error( Songpress_Songs::clear_release( $rv1, 1 ) ), true );
 check( 'held release: nothing for a version', Songpress_Songs::held_release( $rv_row ), array() );
+
+// ---- a version with its own writers (a cover of an outside song) ----
+$wo  = Songpress_Songs::create( array( 'title' => 'Cover Family' ), 1 );
+Songpress_Songs::replace_credits( $wo, array( array( 'role' => 'writer', 'name' => 'Adam Page', 'share' => 100 ), array( 'role' => 'label', 'name' => 'Red Beard', 'share' => '' ) ) );
+$wv1 = Songpress_Songs::create_version( $wo, 1 );
+$wv2 = Songpress_Songs::create_version( $wo, 1 );
+$names = function ( $id, $role = 'writer' ) { return implode( ',', array_map( function ( $c ) { return $c->name; }, array_values( array_filter( Songpress_Songs::credits( $id ), function ( $c ) use ( $role ) { return $role === $c->role; } ) ) ) ); };
+check( 'own writers: versions start with the shared writers', array( $names( $wv1 ), $names( $wv2 ) ), array( 'Adam Page', 'Adam Page' ) );
+Songpress_Songs::set_own_writers( $wv2, true );
+Songpress_Songs::replace_credits( $wv2, array( array( 'role' => 'writer', 'name' => 'Outside Writer', 'share' => 100 ), array( 'role' => 'label', 'name' => 'Red Beard', 'share' => '' ) ) );
+Songpress_Songs::sync_shared( $wv2 );
+check( 'own writers: its writers do not reach the others', array( $names( $wo ), $names( $wv1 ), $names( $wv2 ) ), array( 'Adam Page', 'Adam Page', 'Outside Writer' ) );
+Songpress_Songs::replace_credits( $wv1, array( array( 'role' => 'writer', 'name' => 'Adam Page', 'share' => 50 ), array( 'role' => 'writer', 'name' => 'Josh G', 'share' => 50 ), array( 'role' => 'label', 'name' => 'Red Beard', 'share' => '' ) ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'lyrics' => 'new words' ), array( 'id' => $wv1 ) );
+Songpress_Songs::sync_shared( $wv1 );
+check( 'own writers: the others\' writers do not reach it, but shared fields still do', array( $names( $wo ), $names( $wv2 ), Songpress_Songs::get( $wv2 )->lyrics ), array( 'Adam Page,Josh G', 'Outside Writer', 'new words' ) );
+check( 'own writers: the label is still shared', $names( $wv2, 'label' ), 'Red Beard' );
+$wv3 = Songpress_Songs::duplicate_version( $wv2, 1 );
+check( 'own writers: a duplicate keeps them as its own', array( (int) Songpress_Songs::get( $wv3 )->own_writers, $names( $wv3 ) ), array( 1, 'Outside Writer' ) );
+Songpress_Songs::set_own_writers( $wv2, false );
+check( 'own writers off: it takes the shared writers again', $names( $wv2 ), 'Adam Page,Josh G' );
+check( 'own writers: never on an original work', Songpress_Songs::set_own_writers( $wo, true ), false );
 
 // ---- stats search ----
 require_once __DIR__ . '/../includes/class-statsearch.php';
