@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.280
+Stable tag: 0.72.281
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.281 =
+* Original works (NNNN) can have their release information removed: the editor's Release section lists what an original still holds from the old catalog (album, release date, cover, ISRC, links) with a Remove release info button (click twice). Afterwards the original shows no cover (the faded SongPress logo) and its Works list income is the total of its versions (-01, -02 ...). A version that was showing the original's cover keeps it, and when there is only one version, what it is missing moves onto it. Everything removed is written to the work's history.
 
 = 0.72.280 =
 * Sessions: "+ Track" is now "+", with a Duplicate track button beside it (copies the track you last clicked, or the selected region's track: its look, level and every region, over the same files). Duplicate track is also in the track's right-click menu.
@@ -124,15 +127,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Sessions: Bounce mixes what you hear to one MP3 and saves it to your computer ("Session name mix 84 BPM.mp3"). It no longer adds a Bounces track.
 * Sessions: zoom goes out far enough to show the whole song, however long, and the new Fit button (or Z) does it in one step. The zoom slider moves evenly from the whole song to a few beats, and the grid thins out when zoomed far out.
 * Sessions: next to the Interface menu, a note says how many inputs your browser passes from the interface. Chrome and Edge pass at most 2 and Safari 1, whatever the interface has.
-
-= 0.72.261 =
-* Radio on the desktop: a new Radio item in the rail opens a full-page player laid out like a music app, with a sidebar (library search, Recent releases, Artists, Albums, All releases, Favorites, your playlists), sortable song lists, album and artist pages, Up Next, and a right-click menu (play next, play later, add to playlist, favorite, rate, go to the artist or album).
-* Radio: drag songs into playlists. Drag one song or several picked ones (Cmd or Ctrl-click, Shift-click), an album, an artist, a playlist, a song in Up Next, or the song playing in the player bar onto a playlist in the sidebar or the playlists grid, or onto "+" to start a new playlist with them. Drag songs up and down to reorder your own playlists.
-* Player bar: while music plays, a full-width bar runs along the bottom of every desktop page, Radio included, with play controls, the playhead, volume, Up Next, a favorite heart, rating, and add to playlist. The music keeps playing when you change pages or reload, and stops only when a page plays its own audio (a video, a session).
-* Works: the play buttons in the Works list and on a work's page use the same player and bar, playing the list in order. The phone Radio uses the same player too.
-* Works list: the Registered column is a labeled meter in two rows (MLC, ASC, BMI, CCL; ISW, CR, PRO for ChordPro, LNK for links) with the work's status and what it still needs on a third row.
-* Works editor: when you replace a work's audio file, the old file is deleted from the Media Library, unless another work, a session, a profile or a page still uses it.
-* Rail: Pitch has an envelope icon, App is now App Usage, Transcriber is now ChordPRO with a chord-chart icon, and Search left the rail (/ and Ctrl+K still open it). Your picture at the top of the rail is your SongPress Profile photo.
-* Gravatar is no longer used anywhere: pictures come from SongPress Profiles.
-* Fixes: the Pitch page script failed to load; a date field error on some pages.
-

@@ -137,7 +137,11 @@ class Songpress_Editor {
 		$root = 0 === $version; // a work of its own always looks like one; release details belong to versions
 		// Cover art and an audio player sit beside Basics on every work, the original included.
 		$media  = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="media"><h3>' . esc_html__( 'Art and audio', 'songpress' ) . '</h3><p class="spe-drop" id="spe-msg" aria-live="polite"></p><div class="spe-grid">';
-		$media .= self::media_box( 'art', __( 'Cover art', 'songpress' ), 'image/*', (int) self::f( $song, 'art_id' ), self::f( $song, 'art_url' ), ( $song && Songpress_Caps::can( 'upload' ) ) ? self::art_url( (int) $song->id ) : '' );
+		if ( $song && Songpress_Media::is_rollup( $song ) ) { // no release, so no cover: its versions carry the covers
+			$media .= '<div class="spe-field"><span>' . esc_html__( 'Cover art', 'songpress' ) . '</span><p class="spe-help">' . esc_html__( 'This work has no release of its own, so it has no cover. Each version has its own.', 'songpress' ) . '</p></div>';
+		} else {
+			$media .= self::media_box( 'art', __( 'Cover art', 'songpress' ), 'image/*', (int) self::f( $song, 'art_id' ), self::f( $song, 'art_url' ), ( $song && Songpress_Caps::can( 'upload' ) ) ? self::art_url( (int) $song->id ) : '' );
+		}
 		$media .= '<div class="spe-audcol">' . self::stream_widget() . self::media_box( 'audio', __( 'Audio', 'songpress' ), 'audio/*', (int) self::f( $song, 'audio_id' ), self::f( $song, 'audio_url' ) ) . '</div>';
 		$media .= '</div></section>';
 		$o .= '<div class="spe-hero">' . $media;
@@ -236,7 +240,7 @@ class Songpress_Editor {
 			$rel .= '</datalist>';
 			$rel .= self::input( 'musical_key', __( 'Key', 'songpress' ), $song ) . self::input( 'tempo', __( 'Tempo (BPM)', 'songpress' ), $song ) . self::time_select( $song ) . self::input( 'format', __( 'Format', 'songpress' ), $song ) . self::input( 'production_date', __( 'Produced on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) . self::isrc_fields( $song ? Songpress_Songs::identifiers( $id ) : array() ) . '</div>';
 		} else {
-			$rel .= self::released_list( $song );
+			$rel .= self::held_release_box( $song ) . self::released_list( $song );
 		}
 		$rel .= '</section>';
 
@@ -280,6 +284,9 @@ class Songpress_Editor {
 		$o .= '</section>';
 
 		$o .= '</form>';
+		if ( $song && 0 === (int) $song->version_no && ! Songpress_Media::is_rollup( $song ) && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the Remove release info button submits this
+			$o .= '<form method="post" id="spe-cr-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_clear_release', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_clear_release"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
+		}
 		if ( $song && Songpress_Caps::can( 'create' ) ) { // the Create a version button in the Release heading submits this separate form
 			$o .= '<form method="post" id="spe-nv-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_new_version', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_new_version"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
 			$o .= '<form method="post" id="spe-dup-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_dup_version', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_dup_version"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
@@ -784,6 +791,38 @@ class Songpress_Editor {
 			$o .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
 		}
 		return $o . '<button type="submit" class="' . esc_attr( $class ) . '">' . esc_html( $button ) . '</button></form>';
+	}
+
+	/**
+	 * On the original work (NNNN): the release information it still holds (old catalogs put it there), and a button that
+	 * removes it. Once removed, the work shows no cover and its income is the total of its versions. Click twice to confirm.
+	 */
+	private static function held_release_box( $song ) {
+		if ( ! $song || 0 !== (int) $song->version_no ) {
+			return '';
+		}
+		if ( Songpress_Media::is_rollup( $song ) ) {
+			return '<p class="spe-help spe-rollup">' . esc_html__( 'This work has no release of its own. Its income is the total of its versions.', 'songpress' ) . '</p>';
+		}
+		if ( ! Songpress_Caps::can_edit_song( (int) $song->id ) ) {
+			return '';
+		}
+		$held = Songpress_Songs::held_release( $song );
+		$o    = '<div class="spe-held"><h4>' . esc_html__( 'Release information on this work', 'songpress' ) . '</h4>';
+		if ( $held ) {
+			$li = '';
+			foreach ( $held as $k => $v ) {
+				$li .= '<li><b>' . esc_html( $k ) . '</b> ' . esc_html( $v ) . '</li>';
+			}
+			$o .= '<p class="spe-help">' . esc_html__( 'The original work should not hold release information: that belongs to its versions. This came from the old catalog:', 'songpress' ) . '</p><ul class="spe-heldlist">' . $li . '</ul>';
+		} else {
+			$o .= '<p class="spe-help">' . esc_html__( 'This work holds no release information, but it still shows a cover and its income includes anything reported on it directly.', 'songpress' ) . '</p>';
+		}
+		$o .= '<p class="spe-help">' . esc_html__( 'Remove it to show no cover here and make this work\'s income the total of its versions. A version that was showing this cover keeps it, and with only one version, what that version is missing moves onto it.', 'songpress' ) . '</p>';
+		$lab = __( 'Remove release info', 'songpress' );
+		// The button sits inside the editor's form, so it submits a separate form placed after it (spe-cr-form), like Create a version.
+		$o  .= '<button type="submit" form="spe-cr-form" class="spe-btn danger" data-lab="' . esc_attr( $lab ) . '" data-ask="' . esc_attr__( 'Click again to remove', 'songpress' ) . '" onclick="' . esc_attr( "var b=this;if(b.dataset.armed==='1')return true;b.dataset.armed='1';b.textContent=b.dataset.ask;setTimeout(function(){b.dataset.armed='';b.textContent=b.dataset.lab},4000);return false" ) . '">' . esc_html( $lab ) . '</button></div>';
+		return $o;
 	}
 
 	/** On the original work: the versions that have been released, each linked, with a short line of what it is. */

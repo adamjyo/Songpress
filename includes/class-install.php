@@ -148,6 +148,15 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_plsh_col', '1' );
 		}
+		// An original work whose release information was removed adds up its versions' income: add its column to existing sites, once.
+		if ( '1' !== get_option( 'songpress_rollup_col' ) ) {
+			global $wpdb;
+			$tb = self::table( 'songs' );
+			if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE 'rollup'" ) ) { // phpcs:ignore WordPress.DB
+				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN rollup tinyint(1) unsigned NOT NULL DEFAULT 0 AFTER version_no" ); // phpcs:ignore WordPress.DB
+			}
+			update_option( 'songpress_rollup_col', '1' );
+		}
 		// The Scheduled box beside the release date: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_sched_col' ) ) {
 			global $wpdb;

@@ -42,7 +42,7 @@ class FakeWpdb {
 	function __construct() {
 		$this->pdo = new PDO( 'sqlite::memory:' ); $this->pdo->setAttribute( PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_families (id INTEGER PRIMARY KEY AUTOINCREMENT, family_no INT UNIQUE, created_at TEXT)' );
-		$cols = 'family_id INT, version_no INT, revision INT DEFAULT 0, serial TEXT UNIQUE, legacy_id INT, title TEXT, alt_titles TEXT, status TEXT, stage TEXT, work_type TEXT, writing_date TEXT, musical_key TEXT, tempo TEXT, time_signature TEXT, genre TEXT, artist TEXT, album TEXT, release_title TEXT, release_date TEXT, scheduled_at TEXT, copyright_date TEXT, production_date TEXT, format TEXT, style TEXT, themes TEXT, ai_prompt TEXT, art_prompt TEXT, lyrics TEXT, chords_lyrics TEXT, chordpro TEXT, story TEXT, notes TEXT, audio_url TEXT, art_id INT, audio_id INT, art_url TEXT, owner_id INT, artist_id INT DEFAULT 0, archived_at TEXT, share_token TEXT UNIQUE, created_at TEXT, updated_at TEXT';
+		$cols = 'family_id INT, version_no INT, rollup INT DEFAULT 0, revision INT DEFAULT 0, serial TEXT UNIQUE, legacy_id INT, title TEXT, alt_titles TEXT, status TEXT, stage TEXT, work_type TEXT, writing_date TEXT, musical_key TEXT, tempo TEXT, time_signature TEXT, genre TEXT, artist TEXT, album TEXT, release_title TEXT, release_date TEXT, scheduled_at TEXT, copyright_date TEXT, production_date TEXT, format TEXT, style TEXT, themes TEXT, ai_prompt TEXT, art_prompt TEXT, lyrics TEXT, chords_lyrics TEXT, chordpro TEXT, story TEXT, notes TEXT, audio_url TEXT, art_id INT, audio_id INT, art_url TEXT, owner_id INT, artist_id INT DEFAULT 0, archived_at TEXT, share_token TEXT UNIQUE, created_at TEXT, updated_at TEXT';
 		$this->pdo->exec( "CREATE TABLE wp_songpress_songs (id INTEGER PRIMARY KEY AUTOINCREMENT, $cols)" );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, role TEXT, name TEXT, ipi TEXT, share REAL, user_id INT, position INT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_identifiers (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, kind TEXT, value TEXT)' );
@@ -85,7 +85,7 @@ class FakeWpdb {
 		$i = 0; return preg_replace_callback( '/%[ds]/', function ( $m ) use ( &$i, $a ) { $v = $a[ $i++ ]; return '%d' === $m[0] ? (int) $v : $this->pdo->quote( (string) $v ); }, $sql );
 	}
 	function esc_like( $s ) { return $s; }
-	function get_var( $sql ) { if ( false !== strpos( $sql, 'GET_LOCK' ) ) { return 1; } $r = $this->pdo->query( $sql )->fetchColumn(); return false === $r ? null : $r; }
+	function get_var( $sql ) { if ( false !== strpos( $sql, 'GET_LOCK' ) ) { return 1; } if ( preg_match( "/^SHOW TABLES LIKE '(\\w+)'/", $sql, $m ) ) { return $this->pdo->query( "SELECT name FROM sqlite_master WHERE type = 'table' AND name = " . $this->pdo->quote( $m[1] ) )->fetchColumn() ?: null; } $r = $this->pdo->query( $sql )->fetchColumn(); return false === $r ? null : $r; }
 	function get_row( $sql, $out = 'OBJECT' ) { return $this->pdo->query( $sql )->fetch( 'ARRAY_A' === $out ? PDO::FETCH_ASSOC : PDO::FETCH_OBJ ) ?: null; }
 	public $last_error = '';
 	function flush() {}
@@ -1453,6 +1453,38 @@ foreach ( $rowsx as $ex ) {
 $dec = json_decode( '[' . implode( ',', $partsx ) . ']', true );
 check( 'notes page data is valid JSON with daily logs', is_array( $dec ) && count( $dec ) === count( $rowsx ) && count( $dec ) > 0, true );
 
+
+// ---- an original work's release information removed: no cover, income = its versions ----
+$GLOBALS['wpdb']->query( "DELETE FROM wp_songpress_earnings" );
+$ro  = Songpress_Songs::create( array( 'title' => 'You Alone' ), 1 );
+$rv1 = Songpress_Songs::create_version( $ro, 1 );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 55, 'album' => 'Old Album', 'release_date' => '2020-01-01' ), array( 'id' => $ro ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 0, 'art_url' => '' ), array( 'id' => $rv1 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $ro, 'kind' => 'isrc', 'value' => 'USX000000777' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $ro, 'kind' => 'bmi', 'value' => '123' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_links', array( 'song_id' => $ro, 'kind' => 'spotify', 'url' => 'https://open.spotify.com/x' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $ro, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 0.5 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rv1, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 1.0 ) );
+Songpress_Media::forget();
+check( 'held release: the original lists what it holds', array_keys( Songpress_Songs::held_release( Songpress_Songs::get( $ro ) ) ), array( 'Album', 'Release date', 'Cover art', 'ISRC', 'Links' ) );
+check( 'before: the original shows its whole family', Songpress_Money::work_income( array( $ro ) )[ $ro ], 1.5 );
+check( 'before: the version borrows the original cover', Songpress_Media::art_url( Songpress_Songs::get( $rv1 ) ), 'https://site.test/uploads/art-55-medium.jpg' );
+$rr = Songpress_Songs::clear_release( $ro, 1 );
+$ro_row = Songpress_Songs::get( $ro );
+$rv_row = Songpress_Songs::get( $rv1 );
+check( 'cleared: marked to add up its versions', (int) $ro_row->rollup, 1 );
+check( 'cleared: no cover on the original', Songpress_Media::art_url( $ro_row ), '' );
+check( 'cleared: the version keeps the cover it was showing', Songpress_Media::art_url( $rv_row ), 'https://site.test/uploads/art-55-medium.jpg' );
+check( 'cleared: the release fields are gone from the original', array( $ro_row->album, $ro_row->release_date ), array( '', '' ) );
+check( 'cleared: one version gets what it lacked', array( $rv_row->album, $rv_row->release_date ), array( 'Old Album', '2020-01-01' ) );
+check( 'cleared: the ISRC and links moved to the version', array( count( Songpress_Songs::identifiers( $ro ) ), (string) Songpress_Songs::identifiers( $rv1 )[0]->value, count( Songpress_Songs::links( $rv1 ) ) ), array( 1, 'USX000000777', 1 ) );
+check( 'cleared: work-level codes stay', (string) Songpress_Songs::identifiers( $ro )[0]->kind, 'bmi' );
+$rv2 = Songpress_Songs::create_version( $rv1, 1 );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rv2, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 1.0 ) );
+$wi = Songpress_Money::work_income( array( $ro, $rv1, $rv2 ) );
+check( 'cleared: the original is the total of its versions ($1 + $1)', array( $wi[ $ro ], $wi[ $rv1 ], $wi[ $rv2 ] ), array( 2.0, 1.0, 1.0 ) );
+check( 'clearing a version is refused', is_wp_error( Songpress_Songs::clear_release( $rv1, 1 ) ), true );
+check( 'held release: nothing for a version', Songpress_Songs::held_release( $rv_row ), array() );
 
 // ---- stats search ----
 require_once __DIR__ . '/../includes/class-statsearch.php';

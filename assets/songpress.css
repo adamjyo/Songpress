@@ -576,6 +576,7 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
 .spp-badge.paid{background:#c0392b;color:#fff}
 .sp-side .sp-badge{background:var(--sp-accent,#f5a524);color:#111;border-radius:9px;padding:0 7px;font-size:11px;font-weight:700;margin-left:auto}
 .spe-released small{display:block;margin:2px 0 8px 0}
+.spe-held{margin:0 0 18px;padding:14px 16px;border:1px solid var(--sp-line,rgba(255,255,255,.14));border-radius:10px}.spe-held h4{margin:0 0 6px}.spe-heldlist{margin:6px 0 10px;padding:0 0 0 18px}.spe-heldlist li{margin:2px 0}.spe-heldlist b{margin-right:6px}.spe-held .spe-btn{margin-top:4px}
 
 /* writers: two to a row, name and share on one line, IPI under it */
 .spe-group.spe-two .spe-nohead{display:none}

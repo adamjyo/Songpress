@@ -23,6 +23,9 @@ class Songpress_Media {
 	}
 
 	public static function art_url( $s, $size = 'medium' ) {
+		if ( self::is_rollup( $s ) ) {
+			return ''; // an original work whose release information was removed has no release, so no cover: the faded logo shows
+		}
 		$u = self::own_art( $s, $size );
 		if ( '' === $u && ! empty( $s->id ) ) {
 			$u = self::fallback_art( $s, $size );
@@ -44,6 +47,17 @@ class Songpress_Media {
 		return (string) ( $s->art_url ?? '' );
 	}
 
+	/** An original work (NNNN) whose release information was removed: no cover, and its income is the total of its versions. */
+	public static function is_rollup( $s ) {
+		return $s && ! empty( $s->rollup ) && 0 === (int) ( $s->version_no ?? 0 );
+	}
+
+	/** Drop what was read ahead for this request (after covers move between works). */
+	public static function forget() {
+		self::$fam_art = null;
+		self::$studio  = null;
+	}
+
 	/** Per request: the newest Art studio picture made for each work, and a cover from each family. */
 	private static $fam_art = null;
 	private static $studio  = null;
@@ -63,7 +77,7 @@ class Songpress_Media {
 					self::$studio[ (int) $r->song_id ] = $r; // newest last, so it wins
 				}
 			}
-			foreach ( (array) $wpdb->get_results( 'SELECT id, family_id, version_no, art_id, art_url FROM ' . Songpress_Install::table( 'songs' ) . " WHERE art_id > 0 OR art_url <> '' ORDER BY version_no ASC, id ASC" ) as $r ) { // phpcs:ignore WordPress.DB
+			foreach ( (array) $wpdb->get_results( 'SELECT id, family_id, version_no, art_id, art_url FROM ' . Songpress_Install::table( 'songs' ) . " WHERE (art_id > 0 OR art_url <> '') ORDER BY version_no ASC, id ASC" ) as $r ) { // phpcs:ignore WordPress.DB
 				if ( (int) $r->family_id && ! isset( self::$fam_art[ (int) $r->family_id ] ) ) {
 					self::$fam_art[ (int) $r->family_id ] = $r; // the original first, then the oldest version
 				}

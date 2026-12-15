@@ -22,6 +22,7 @@ CREATE TABLE {prefix}songpress_songs (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   family_id bigint(20) unsigned NOT NULL,
   version_no smallint(5) unsigned NOT NULL DEFAULT 0,
+  rollup tinyint(1) unsigned NOT NULL DEFAULT 0,
   serial varchar(16) NOT NULL,
   title varchar(255) NOT NULL DEFAULT '',
   alt_titles text NULL,
