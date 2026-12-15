@@ -31,6 +31,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 == Changelog ==
 
 = 0.72.268 =
+* Sessions: a check that finds nothing written to any session since the page last had it now stops after the chat and "who is here" (3 small queries instead of 7).
+* The work editor reads the works list for Previous / Next once per page instead of up to three times, and no longer reloads every profile after checking bands.
+* Works editor: the original work (NNNN) now has Performers too, since it has a recording. They belong to that work only and are not copied to its versions. Producers already on an original work are kept.
 * Sessions: each check sends the tracks, takes, people and session details only when something changed. With 40 takes a check that found nothing new was about 24 KB; it is now about 125 bytes. Any change you make, and every 20th check, still brings the whole session.
 * Works list: the Registered column reads the registrations, codes and links of the works on the page instead of the whole catalog.
 * Faster Works list: each page used to ask the database about 300 separate questions (one per row for the writers, the cover art and the audio file). It now asks about 35. The phone list and Radio went the same way (Radio from about 200 to about 30).

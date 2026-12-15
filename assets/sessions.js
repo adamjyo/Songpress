@@ -99,9 +99,9 @@
   var draftKey = 'sp_ss_draft:' + C.id;
   function keepDraft() { store(draftKey, ta.value !== base ? JSON.stringify({ base: base, rev: rev, text: ta.value }) : null); }
 
-  var stateH = '', opSeq = 0, pulls = 0; // what the site last sent about tracks, takes, people and fields
+  var stateH = '', stateSt = '', opSeq = 0, pulls = 0; // what the site last sent about tracks, takes, people and fields
   function post(data) {
-    if (data.op !== 'pull') { opSeq++; stateH = ''; } // after any change, the next check brings everything
+    if (data.op !== 'pull') { opSeq++; stateH = ''; stateSt = ''; } // after any change, the next check brings everything
     var body = new URLSearchParams();
     body.set('action', 'songpress_session_live');
     body.set('n', C.n);
@@ -444,15 +444,15 @@
     var now = Date.now();
     var doing = window.SPRec && window.SPRec.busy() ? 'recording' : (now - typedAt < 3000 ? 'lyrics' : (now - chatAt < 3000 ? 'chat' : ''));
     var seq = opSeq, full = !(++pulls % 20); // every 20th check brings everything anyway
-    post({ op: 'pull', since: since, rev: rev, doing: doing, h: full ? '' : stateH }).then(function (j) {
+    post({ op: 'pull', since: since, rev: rev, doing: doing, h: full ? '' : stateH, st: full ? '' : stateSt }).then(function (j) {
       pulling = false;
       if (!j.ok) return;
       apply(j);
       loaded = true;
-      if (j.h && seq === opSeq) stateH = j.h;
+      if (j.h && seq === opSeq) { stateH = j.h; stateSt = j.st || ''; }
       if (j.same) return; // nothing new about the session: the copy kept for offline is still right
       var keep = {}; // the session as it was, for opening it offline: everything but the chat, which comes in pieces
-      Object.keys(j).forEach(function (k) { if (k !== 'chat' && k !== 'here' && k !== 'h') keep[k] = j[k]; });
+      Object.keys(j).forEach(function (k) { if (k !== 'chat' && k !== 'here' && k !== 'h' && k !== 'st') keep[k] = j[k]; });
       store(lastKey, JSON.stringify(keep));
     }).catch(function () {
       pulling = false;

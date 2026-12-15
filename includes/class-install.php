@@ -193,7 +193,7 @@ class Songpress_Install {
 			update_option( 'songpress_titles', '47' );
 		}
 		// Read on every request: stored with autoload so it never costs a query of its own.
-		foreach ( array( 'songpress_github_updates' => '1', 'songpress_tr_page_tried' => '0' ) as $k => $v ) {
+		foreach ( array( 'songpress_github_updates' => '1', 'songpress_tr_page_tried' => '0', 'songpress_live_stamp' => '0' ) as $k => $v ) {
 			if ( false === get_option( $k ) ) {
 				add_option( $k, $v, '', true );
 			}

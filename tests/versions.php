@@ -587,6 +587,15 @@ $st = array( 'fields' => array( 'title' => 'A' ), 'people' => array(), 'tracks' 
 check( 'session state fingerprint is steady', Songpress_Sessions::state_hash( $st ) === Songpress_Sessions::state_hash( $st ) && 16 === strlen( Songpress_Sessions::state_hash( $st ) ), true );
 $st2 = $st; $st2['tracks'][0]['id'] = 2;
 check( 'session state fingerprint changes with the tracks', Songpress_Sessions::state_hash( $st ) !== Songpress_Sessions::state_hash( $st2 ), true );
+check( 'session writes renew the live stamp', array(
+	Songpress_Sessions::is_session_write( "UPDATE `wp_songpress_session_takes` SET `gain` = 90 WHERE `id` = 3", 'wp_' ),
+	Songpress_Sessions::is_session_write( "INSERT INTO `wp_songpress_session_tracks` (`name`) VALUES ('x')", 'wp_' ),
+	Songpress_Sessions::is_session_write( "UPDATE `wp_songpress_sessions` SET `title` = 'a' WHERE `id` = 1", 'wp_' ),
+	Songpress_Sessions::is_session_write( "UPDATE `wp_songpress_session_here` SET `seen` = 5 WHERE `id` = 1", 'wp_' ),
+	Songpress_Sessions::is_session_write( "INSERT INTO `wp_songpress_session_chat` (`body`) VALUES ('hi')", 'wp_' ),
+	Songpress_Sessions::is_session_write( "SELECT * FROM wp_songpress_session_takes", 'wp_' ),
+	Songpress_Sessions::is_session_write( "UPDATE wp_songpress_songs SET title = 'session'", 'wp_' ),
+), array( true, true, true, false, false, false, false ) );
 check( 'people lines parse', Songpress_Sessions::parse_people( "Adam Page | 123 | 50\n\n  Bob\n" ), array( array( 'name' => 'Adam Page', 'ipi' => '123', 'share' => '50' ), array( 'name' => 'Bob', 'ipi' => '', 'share' => '' ) ) );
 check( 'lyric chat line reads plainly', array( Songpress_Sessions::chat_text( 'lyric', '{"from":"","to":"i love to sing"}' ), Songpress_Sessions::chat_text( 'lyric', '{"from":"a","to":"b"}' ), Songpress_Sessions::chat_text( 'text', 'hi' ) ), array( 'Lyric: i love to sing', 'Lyric changed: "a" to "b"', 'hi' ) );
 $sf = tempnam( sys_get_temp_dir(), 'ws' );

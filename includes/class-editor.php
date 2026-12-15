@@ -197,6 +197,8 @@ class Songpress_Editor {
 		if ( ! $root ) {
 			$o .= '<div class="spe-own">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false );
 			$o .= self::credit_group( 'producer', __( 'Producers', 'songpress' ), __( 'Add producer', 'songpress' ), $by_role['producer'], 1, false, true, false ) . '</div>';
+		} else { // the original work has a recording too, so who performs on it can be set here (it is not copied to versions)
+			$o .= '<div class="spe-rootperf"><input type="hidden" name="credit_roles[]" value="performer">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false ) . '</div>';
 		}
 		$o .= '</section>';
 		$people = $o;

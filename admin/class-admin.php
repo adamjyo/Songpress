@@ -723,12 +723,13 @@ class Songpress_Admin {
 				);
 			}
 		}
-		// The original work is not shown performers, producers or links, so keep any it already has.
+		// The original work shows performers but not producers: keep the per-recording people of any role the form did not send.
 		$cur      = Songpress_Songs::get( $id );
-		$keep_own = $cur && 0 === (int) $cur->version_no && ! isset( $posted['performer'] ) && ! isset( $posted['producer'] );
+		$keep_own = $cur && 0 === (int) $cur->version_no;
+		$shown    = isset( $_POST['credit_roles'] ) && is_array( $_POST['credit_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['credit_roles'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- keys only.
 		if ( $keep_own ) {
 			foreach ( Songpress_Songs::credits( $id ) as $c ) {
-				if ( ! in_array( $c->role, Songpress_Songs::SHARED_ROLES, true ) ) {
+				if ( ! in_array( $c->role, Songpress_Songs::SHARED_ROLES, true ) && ! isset( $posted[ $c->role ] ) && ! in_array( $c->role, $shown, true ) ) {
 					$rows[] = array( 'role' => $c->role, 'name' => $c->name, 'ipi' => $c->ipi, 'share' => $c->share, 'user_id' => (int) $c->user_id );
 				}
 			}

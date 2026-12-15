@@ -60,20 +60,25 @@ class Songpress_Artists {
 		foreach ( (array) $wpdb->get_results( "SELECT name, name_key FROM {$pt} WHERE kind = 'band'" ) as $b ) { // phpcs:ignore WordPress.DB
 			$band[ (string) $b->name_key ] = (string) $b->name;
 		}
-		$have = array();
+		$have    = array();
+		$changed = false;
 		foreach ( (array) $wpdb->get_results( "SELECT id, name FROM {$at}" ) as $a ) { // phpcs:ignore WordPress.DB
 			$k            = Songpress_Profiles::key( $a->name );
 			$have[ $k ]   = true;
 			if ( '' !== $k && ! isset( $band[ $k ] ) ) {
 				Songpress_Profiles::upsert( 'band', (string) $a->name, array() );
+				$changed = true;
 			}
 		}
 		foreach ( $band as $k => $n ) {
 			if ( '' !== $k && ! isset( $have[ $k ] ) ) {
 				self::save( 0, $n, array() );
+				$changed = true;
 			}
 		}
-		Songpress_Profiles::reset_cache();
+		if ( $changed ) { // the profiles read so far are still right when nothing was added
+			Songpress_Profiles::reset_cache();
+		}
 	}
 
 	/** Runs the band/artist matching again (after something was added behind its back). */
