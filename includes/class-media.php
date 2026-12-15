@@ -187,6 +187,7 @@ class Songpress_Media {
 			'thumb' => 'art' === $field ? (string) wp_get_attachment_image_url( $id, 'thumbnail' ) : '',
 			'url'   => (string) wp_get_attachment_url( $id ),
 			'name'  => wp_basename( (string) wp_get_attachment_url( $id ) ),
+			'info'  => 'audio' === $field ? self::audio_info_for( (int) $id ) : null,
 		) );
 	}
 
@@ -227,5 +228,102 @@ class Songpress_Media {
 			. 'var form=document.querySelector(".songpress-wrap form");'
 			. 'if(form){var n=0;form.addEventListener("dragenter",function(e){if(e.dataTransfer&&e.dataTransfer.types&&[].indexOf.call(e.dataTransfer.types,"Files")>-1){n++;form.classList.add("sp-dropping");}});form.addEventListener("dragleave",function(){n=Math.max(0,n-1);if(!n){form.classList.remove("sp-dropping");}});form.addEventListener("dragover",function(e){if(e.dataTransfer&&e.dataTransfer.types&&[].indexOf.call(e.dataTransfer.types,"Files")>-1){e.preventDefault();}});form.addEventListener("drop",function(e){if(!e.dataTransfer||!e.dataTransfer.files.length){return;}e.preventDefault();n=0;form.classList.remove("sp-dropping");var d=form.querySelector("details.sp-media-section");if(d){d.open=true;}var q=Promise.resolve();[].forEach.call(e.dataTransfer.files,function(f){q=q.then(function(){return send(f);});});});}'
 			. 'document.addEventListener("click",function(e){var bx=e.target.closest(".sp-media");if(!bx){return;}var id=bx.querySelector("input[type=hidden]"),prev=bx.querySelector(".sp-media-preview"),clr=bx.querySelector(".sp-media-clear");if(e.target.closest(".sp-media-clear")){id.value="";bx.querySelector(".sp-media-clearflag").value="1";prev.innerHTML="";clr.hidden=true;return;}if(e.target.closest(".sp-media-pick")){if(!window.wp||!wp.media){return;}var t=bx.getAttribute("data-type");var fr=wp.media({title:t==="image"?"Choose cover art":"Choose audio",library:{type:t==="image"?"image":"audio"},multiple:false});fr.on("select",function(){var a=fr.state().get("selection").first().toJSON();show(bx,{id:a.id,thumb:t==="image"?(a.sizes&&a.sizes.thumbnail?a.sizes.thumbnail.url:a.url):"",name:a.filename||a.title});});fr.open();}});})();</script>';
+	}
+
+	/* ---------- what an audio file's name says about the song ---------- */
+
+	/**
+	 * Performer, tempo, key and genre written in an audio file's name or title, the way Adam names his files:
+	 * "0005-02 The Mystery Is Me [2008] Suno | 106bpm | G (Punk)" gives Suno, 106, G and Punk. The performer is
+	 * what stands between the year and the tempo (none when there is no year), the key comes right after
+	 * the tempo, and everything after the key is the genre, with any brackets taken off. Missing parts are ''.
+	 */
+	public static function audio_info( $text ) {
+		$out = array( 'performer' => '', 'tempo' => 0, 'key' => '', 'genre' => '' );
+		$s   = trim( preg_replace( '/\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|webm|aif|aiff)$/i', '', (string) $text ) );
+		$s   = str_replace( '_', ' ', $s );
+		if ( false === strpos( $s, ' ' ) ) { // a saved file name: "0005-02-The-Mystery-Is-Me-2008-Suno-106bpm-G-Punk"
+			$s = str_replace( '-', ' ', $s );
+		}
+		$tok = array_values( array_filter( preg_split( '/[\s|]+/u', $s ), 'strlen' ) );
+		$bare = function ( $t ) {
+			return trim( (string) $t, " \t()[]{}|,;:-" );
+		};
+		$at = -1;
+		$n  = count( $tok );
+		for ( $i = 0; $i < $n; $i++ ) {
+			if ( preg_match( '/^(\d{2,3}(?:\.\d+)?)\s*bpm$/i', $bare( $tok[ $i ] ), $m ) ) {
+				$at = $i;
+				$len = 1;
+				break;
+			}
+			if ( $i + 1 < $n && preg_match( '/^\d{2,3}(?:\.\d+)?$/', $bare( $tok[ $i ] ), $m ) && 'bpm' === strtolower( $bare( $tok[ $i + 1 ] ) ) ) {
+				$m[1] = $m[0];
+				$at   = $i;
+				$len  = 2;
+				break;
+			}
+		}
+		if ( $at < 0 ) {
+			return $out;
+		}
+		$b = (int) round( (float) $m[1] );
+		$out['tempo'] = $b >= 30 && $b <= 300 ? $b : 0;
+		// the performer: after the year, or the one word just before the tempo
+		$year = -1;
+		for ( $i = 1; $i < $at; $i++ ) {
+			if ( preg_match( '/^(19|20)\d\d$/', $bare( $tok[ $i ] ) ) ) {
+				$year = $i;
+			}
+		}
+		$who  = $year >= 0 ? trim( implode( ' ', array_map( $bare, array_slice( $tok, $year + 1, $at - $year - 1 ) ) ) ) : ''; // with no year there is no telling where the title ends
+		$out['performer'] = ( '' !== $who && ! preg_match( '/^[\d\s.-]+$/', $who ) ) ? sanitize_text_field( $who ) : '';
+		// the key, right after the tempo
+		$j = $at + $len;
+		if ( $j < $n && preg_match( '/^([A-Ga-g])(#|b|♯|♭|sharp|flat)?(m|min|minor|maj|major)?$/u', $bare( $tok[ $j ] ), $k ) ) {
+			$acc  = isset( $k[2] ) ? $k[2] : '';
+			$acc  = in_array( $acc, array( '#', '♯', 'sharp' ), true ) ? '#' : ( in_array( $acc, array( 'b', '♭', 'flat' ), true ) ? 'b' : '' );
+			$mode = isset( $k[3] ) ? strtolower( $k[3] ) : '';
+			++$j;
+			if ( '' === $mode && $j < $n && in_array( strtolower( $bare( $tok[ $j ] ) ), array( 'minor', 'min', 'major', 'maj' ), true ) ) {
+				$mode = strtolower( $bare( $tok[ $j ] ) );
+				++$j;
+			}
+			$out['key'] = strtoupper( $k[1] ) . $acc . ( in_array( $mode, array( 'm', 'min', 'minor' ), true ) ? 'm' : '' );
+		}
+		$genre = trim( preg_replace( '/\s+/', ' ', str_replace( array( '(', ')', '[', ']', '{', '}' ), ' ', implode( ' ', array_slice( $tok, $j ) ) ) ) );
+		$out['genre'] = sanitize_text_field( trim( $genre, " |,;:-" ) );
+		return $out;
+	}
+
+	/** audio_info for a Media Library file: its title (the file's own tag, or the name it was uploaded with) first, then the saved file name. */
+	public static function audio_info_for( $att_id, $url = '' ) {
+		$tries = array();
+		if ( (int) $att_id && function_exists( 'get_the_title' ) ) {
+			$tries[] = (string) get_the_title( (int) $att_id );
+			if ( function_exists( 'wp_get_attachment_url' ) && '' === (string) $url ) {
+				$url = (string) wp_get_attachment_url( (int) $att_id );
+			}
+		}
+		if ( '' !== (string) $url ) {
+			$path    = (string) ( function_exists( 'wp_parse_url' ) ? wp_parse_url( (string) $url, PHP_URL_PATH ) : parse_url( (string) $url, PHP_URL_PATH ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.parse_url_parse_url
+			$tries[] = rawurldecode( basename( $path ) );
+		}
+		foreach ( $tries as $t ) {
+			$i = self::audio_info( html_entity_decode( $t, ENT_QUOTES ) );
+			if ( $i['tempo'] ) {
+				return $i;
+			}
+		}
+		return array( 'performer' => '', 'tempo' => 0, 'key' => '', 'genre' => '' );
+	}
+
+	/** Ajax: what a chosen Media Library audio file's name says, so the song editor can fill its fields. */
+	public static function ajax_audio_info() {
+		check_ajax_referer( 'songpress_upload', 'nonce' );
+		if ( ! Songpress_Caps::can_view() ) {
+			wp_send_json_error( array(), 403 );
+		}
+		wp_send_json_success( self::audio_info_for( absint( $_POST['id'] ?? 0 ) ) );
 	}
 }

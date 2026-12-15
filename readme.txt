@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.274
+Stable tag: 0.72.275
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.275 =
+* Audio file names fill in the work: a name or tag like "0005 The Mystery Is Me [2008] Suno | 106bpm | G (Punk)" gives performer Suno, tempo 106, key G and genre Punk (brackets ignored). Adding audio in the song editor fills Tempo, Key, Genre and a Performer; a Sessions starter takes its tempo and key from its file. Bounce in Sessions now asks for the file's name and where to save it (Chrome and Edge show the Save window; the Mac app 0.6.0 asks for every download; other browsers ask for the name and use their download folder).
 
 = 0.72.274 =
 * Registered badges: rest the mouse on one to see what it stands for (MLC: The MLC Serial Number, ASC: ASCAP ID #, BMI: Broadcast Music, Inc. #, CCL: Christian Copyright Licensing International, ISW: International Standard Musical Work Code, CR: Copyright, PRO: ChordPro Format, LNK: Streaming Links), with the number when there is one. The "needs ..." list under the badges is gone; the dark badges show what is missing.
@@ -150,8 +153,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Sessions have a Starter button next to + Track. It lists the works whose status is Starter; pick one and its audio comes in on a starter track at the top, to write and record over. A session has one starter: picking another replaces it. A session with nothing recorded yet also takes the starter's tempo, time signature and key.
 * The starter plays the work's own file. Deleting the starter track never removes that file from the Media Library.
 * Database version 33 (marks the starter track).
-
-= 0.72.255 =
-* Session track icons are bigger: a large tile at the left of each track header.
-* Pan is a knob: drag up or down, scroll, or use the arrow keys; double-click centers it. The volume fader is longer and thicker, in the track's color.
 
