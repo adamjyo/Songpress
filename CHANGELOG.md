@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.275
+
+* Audio file names fill in the work: a name or tag like "0005 The Mystery Is Me [2008] Suno | 106bpm | G (Punk)" gives performer Suno, tempo 106, key G and genre Punk (brackets ignored). Adding audio in the song editor fills Tempo, Key, Genre and a Performer; a Sessions starter takes its tempo and key from its file. Bounce in Sessions now asks for the file's name and where to save it (Chrome and Edge show the Save window; the Mac app 0.6.0 asks for every download; other browsers ask for the name and use their download folder).
+
 ## 0.72.274
 
 * Registered badges: rest the mouse on one to see what it stands for (MLC: The MLC Serial Number, ASC: ASCAP ID #, BMI: Broadcast Music, Inc. #, CCL: Christian Copyright Licensing International, ISW: International Standard Musical Work Code, CR: Copyright, PRO: ChordPro Format, LNK: Streaming Links), with the number when there is one. The "needs ..." list under the badges is gone; the dark badges show what is missing.

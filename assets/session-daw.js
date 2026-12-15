@@ -2340,11 +2340,18 @@
     if (recording || busy) return;
     var heard = regions.filter(function (r) { var t = trackOf(r.track); return t && audible(t) && !r.mix; });
     if (!heard.length) { say(I.nothing, true); return; }
+    var title0 = ((document.getElementById('spl-title') || {}).value || '').replace(/[^A-Za-z0-9 _-]+/g, '').trim() || 'Session';
+    var target = saveTarget(title0 + ' mix ' + bpm() + ' BPM.mp3'); // asked first, while the click still counts
+    if (!target) return;
     stopPlay();
     busy = true; paintTransport(); bounceBtn.disabled = true;
     say(I.mixing);
     var rate = 44100, OAC = root.OfflineAudioContext || root.webkitOfflineAudioContext;
-    Promise.all([fetchAll(regions), drums.on ? loadKit() : null]).then(function () {
+    target.then(function (tg) {
+      if (!tg) throw { quiet: true }; // the Save window was closed
+      target = tg;
+      return Promise.all([fetchAll(regions), drums.on ? loadKit() : null]);
+    }).then(function () {
       var end = heard.reduce(function (m, r) { return Math.max(m, (r.off || 0) / 1000 + trackLen(r)); }, 0);
       var oc = new OAC(2, Math.max(1, Math.ceil((end + 0.1) * rate)), rate), outs = {};
       var mg = oc.createGain(); mg.gain.value = view.master == null ? 1 : view.master; mg.connect(oc.destination);
@@ -2368,14 +2375,37 @@
       for (i = 0; i < L.length; i++) pk = Math.max(pk, Math.abs(L[i]), Math.abs(Rr[i]));
       if (pk > 0.98) for (i = 0; i < L.length; i++) { L[i] *= 0.98 / pk; Rr[i] *= 0.98 / pk; }
       return encode([L, Rr], rate).then(function (mp3) {
-        var title = ((document.getElementById('spl-title') || {}).value || '').replace(/[^A-Za-z0-9 _-]+/g, '').trim() || 'Session';
-        var name = title + ' mix ' + bpm() + ' BPM.mp3', a = document.createElement('a');
-        a.href = URL.createObjectURL(mp3); a.download = name;
+        if (target.handle) { // Chrome and Edge: written straight into the file picked in the Save window
+          return target.handle.createWritable().then(function (w) { return w.write(mp3).then(function () { return w.close(); }); }).then(function () { say(I.bouncedto.replace('%s', target.handle.name)); });
+        }
+        var a = document.createElement('a');
+        a.href = URL.createObjectURL(mp3); a.download = target.name;
         document.body.appendChild(a); a.click(); a.remove();
         setTimeout(function () { URL.revokeObjectURL(a.href); }, 60000);
-        say(I.bouncedl.replace('%s', name));
+        say((root.SongPressNative ? I.bouncedto : I.bouncedl).replace('%s', target.name));
       });
-    }).catch(function (e) { say((e && e.message) || I.encfail, true); }).then(function () { busy = false; paintTransport(); bounceBtn.disabled = false; });
+    }).catch(function (e) { if (e && e.quiet) return; say((e && e.message) || I.encfail, true); }).then(function () { busy = false; paintTransport(); bounceBtn.disabled = false; });
+  }
+
+  /* Where a bounce goes, with its name: a Promise of {handle} or {name}, null when it is cancelled. Chrome and Edge
+     open the computer's own Save window (name and folder); the Mac app asks the same when the file arrives; other
+     browsers ask for the name here and save to the folder their own settings name. */
+  function saveTarget(name) {
+    if (root.showSaveFilePicker && !root.SongPressNative) {
+      try {
+        return root.showSaveFilePicker({ suggestedName: name, types: [{ description: 'MP3 audio', accept: { 'audio/mpeg': ['.mp3'] } }] })
+          .then(function (h) { return { handle: h }; }, function (e) { if (e && e.name === 'AbortError') return null; return askName(name); });
+      } catch (e) { /* not allowed here (an embedded page): ask for the name instead */ }
+    }
+    if (root.SongPressNative) return Promise.resolve({ name: name });
+    var n = askName(name);
+    return n ? Promise.resolve(n) : null;
+  }
+  function askName(name) {
+    var n = root.prompt(I.bouncename, name.replace(/\.mp3$/i, ''));
+    if (n == null) return null;
+    n = n.replace(/[\\/:*?"<>|]+/g, '').trim() || name.replace(/\.mp3$/i, '');
+    return { name: /\.mp3$/i.test(n) ? n : n + '.mp3' };
   }
 
   /* Stems: one WAV per track (each take at its clip level, no track volume or pan), all from bar 1 to the end of the

@@ -801,6 +801,13 @@ $mk = json_decode( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ),
 check( 'markers save for everyone, tidied and in time order', $mk, array( array( 't' => 0, 'n' => 'Intro' ), array( 't' => 9000, 'n' => 'Chorus big' ) ) );
 check( 'a marker keeps its end when it is after its start, and drops it otherwise', json_decode( Songpress_Sessions::clean_markers( '[{"t":1000,"e":9000,"n":"Verse"},{"t":20000,"e":15000,"n":"Chorus"},{"t":30000,"e":"x","n":"Bridge"}]' ), true ), array( array( 't' => 1000, 'n' => 'Verse', 'e' => 9000 ), array( 't' => 20000, 'n' => 'Chorus' ), array( 't' => 30000, 'n' => 'Bridge' ) ) );
 check( 'markers that are not JSON are dropped', array( Songpress_Sessions::clean_markers( 'nope' ), Songpress_Sessions::clean_markers( '[]' ) ), array( '', '' ) );
+$ai = function ( $t ) { return array_values( Songpress_Media::audio_info( $t ) ); };
+check( 'audio name: tagged title', $ai( '0005 The Mystery is Me [2008] Suno | 106bpm | G (Punk)' ), array( 'Suno', 106, 'G', 'Punk' ) );
+check( 'audio name: saved file name', $ai( '0005-02-The-Mystery-Is-Me-2008-Suno-106bpm-G-Punk.mp3' ), array( 'Suno', 106, 'G', 'Punk' ) );
+check( 'audio name: underscores, genre without brackets', $ai( '0005-02_The_Mystery_Is_Me_2008_Suno__106bpm__G_Punk.mp3' ), array( 'Suno', 106, 'G', 'Punk' ) );
+check( 'audio name: two-word performer, minor key, two-word genre', $ai( '0007 Song [2010] The Band | 120 BPM | F# minor (Alt Rock)' ), array( 'The Band', 120, 'F#m', 'Alt Rock' ) );
+check( 'audio name: no year, no performer', $ai( 'Night drive 92bpm.mp3' ), array( '', 92, '', '' ) );
+check( 'audio name: no tempo, nothing', $ai( 'Golden Hour.mp3' ), array( '', 0, '', '' ) );
 check( 'a tempo is read from a file name', array( Songpress_Sessions::bpm_in_name( 'Night drive 92bpm.mp3' ), Songpress_Sessions::bpm_in_name( 'beat_140_BPM.wav' ), Songpress_Sessions::bpm_in_name( 'BPM 85 - idea.mp3' ), Songpress_Sessions::bpm_in_name( 'Take 2024.mp3' ), Songpress_Sessions::bpm_in_name( '999bpm.mp3' ) ), array( 92, 140, 85, 0, 0 ) );
 check( 'a starter file name carries its tempo', array( Songpress_Sessions::starter_file_label( 'https://x.test/a/Night%20Drive.mp3', 92 ), Songpress_Sessions::starter_file_label( 'https://x.test/Long%20Road%2084bpm.wav', 80 ), Songpress_Sessions::starter_file_label( 'https://x.test/idea.mp3', 0 ) ), array( 'Night Drive (92 BPM).mp3', 'Long Road 84bpm.wav', 'idea.mp3' ) );
 check( 'a take reads as text in the chat', Songpress_Sessions::chat_text( 'take', 'Verse' ), 'Recorded a take: Verse' );

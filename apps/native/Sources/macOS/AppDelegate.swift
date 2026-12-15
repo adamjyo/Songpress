@@ -207,15 +207,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func webView(_ wv: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
     func webView(_ wv: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
 
+    /// Every download (a Sessions bounce, a stems zip, an export) asks where it goes and lets you rename it, like a Save window.
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-        let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first ?? FileManager.default.temporaryDirectory
-        let name = suggestedFilename.isEmpty ? "download" : suggestedFilename
-        let base = (name as NSString).deletingPathExtension, ext = (name as NSString).pathExtension
-        var url = dir.appendingPathComponent(name), k = 2
-        while FileManager.default.fileExists(atPath: url.path) {
-            url = dir.appendingPathComponent(ext.isEmpty ? "\(base) \(k)" : "\(base) \(k).\(ext)"); k += 1
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = suggestedFilename.isEmpty ? "download" : suggestedFilename
+        panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+        panel.canCreateDirectories = true
+        panel.isExtensionHidden = false
+        let done: (NSApplication.ModalResponse) -> Void = { r in
+            guard r == .OK, let url = panel.url else { completionHandler(nil); return }
+            if FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.removeItem(at: url) } // the panel already asked to replace it
+            completionHandler(url)
         }
-        completionHandler(url)
+        if let w = window { panel.beginSheetModal(for: w, completionHandler: done) } else { done(panel.runModal()) }
     }
 
     func downloadDidFinish(_ download: WKDownload) { NSSound(named: "Glass")?.play() }

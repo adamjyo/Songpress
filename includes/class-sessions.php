@@ -792,9 +792,11 @@ class Songpress_Sessions {
 		$out  = array();
 		foreach ( (array) $rows as $w ) {
 			$url   = self::starter_audio( $w );
-			$inf   = self::bpm_in_name( self::file_name( $url ) );
-			$tempo = $inf ? $inf : (int) $w->tempo; // the tempo in the file's name wins: it is the file's own tempo
-			$out[] = array( 'id' => (int) $w->id, 'serial' => (string) $w->serial, 'title' => '' !== trim( (string) $w->title ) ? (string) $w->title : __( 'Untitled', 'songpress' ), 'url' => $url, 'tempo' => $tempo, 'key' => (string) $w->musical_key, 'file' => '' !== $url ? self::starter_file_label( $url, $tempo ) : '' );
+			$info  = '' !== $url ? Songpress_Media::audio_info_for( (int) $w->audio_id, $url ) : array( 'tempo' => 0, 'key' => '' ); // "... Suno | 106bpm | G (Punk)"
+			$inf   = $info['tempo'] ? $info['tempo'] : self::bpm_in_name( self::file_name( $url ) );
+			$tempo = $inf ? $inf : (int) $w->tempo; // the tempo in the file's name or title wins: it is the file's own tempo
+			$key   = '' !== $info['key'] ? $info['key'] : (string) $w->musical_key; // so does its key
+			$out[] = array( 'id' => (int) $w->id, 'serial' => (string) $w->serial, 'title' => '' !== trim( (string) $w->title ) ? (string) $w->title : __( 'Untitled', 'songpress' ), 'url' => $url, 'tempo' => $tempo, 'key' => $key, 'file' => '' !== $url ? self::starter_file_label( $url, $tempo ) : '' );
 		}
 		return $out;
 	}
@@ -808,7 +810,7 @@ class Songpress_Sessions {
 	/**
 	 * Put a starter work's audio on the session's starter track, at the top, replacing the starter it had: a
 	 * session has one starter. The region points at the work's own file, which deleting the region never removes.
-	 * A session with nothing recorded yet takes the starter's tempo (the one in its file name first, then the work's), time signature and key.
+	 * A session with nothing recorded yet takes the starter's tempo and key (the ones in its file's name or title first, then the work's) and time signature.
 	 */
 	public static function set_starter( $s, $song_id ) {
 		global $wpdb;
@@ -855,8 +857,8 @@ class Songpress_Sessions {
 			if ( preg_match( '/^(\d{1,2})\/(2|4|8|16)$/', trim( (string) $wr->time_signature ) ) ) {
 				$row['meter'] = trim( (string) $wr->time_signature );
 			}
-			if ( '' !== trim( (string) $wr->musical_key ) ) {
-				$row['musical_key'] = mb_substr( trim( (string) $wr->musical_key ), 0, 12 );
+			if ( '' !== trim( (string) $w['key'] ) ) {
+				$row['musical_key'] = mb_substr( trim( (string) $w['key'] ), 0, 12 );
 			}
 			if ( $row ) {
 				$wpdb->update( self::t(), $row, array( 'id' => $id ) );
@@ -2044,6 +2046,8 @@ class Songpress_Sessions {
 				'bouncedme' => __( 'Bounced "%s". It is on the Bounces track, muted. The person who started the session can make it the session\'s audio.', 'songpress' ),
 				/* translators: %s: file name */
 				'bouncedl' => __( 'Bounced. "%s" is saved to your computer (your Downloads folder).', 'songpress' ),
+				'bouncedto' => __( 'Bounced. Saved as "%s".', 'songpress' ),
+				'bouncename' => __( 'Name the bounced MP3:', 'songpress' ),
 				'marker' => __( 'Marker', 'songpress' ), 'markname' => __( 'Name the marker (Intro, Verse, Chorus…)', 'songpress' ),
 				'markedit' => __( 'Rename the marker. Clear the name to remove it.', 'songpress' ), 'markjump' => __( 'Click to jump here, Shift-click to loop it. Drag the middle to move it, drag an edge to resize it. Double-click to rename or remove.', 'songpress' ),
 				/* translators: %s: marker name */
