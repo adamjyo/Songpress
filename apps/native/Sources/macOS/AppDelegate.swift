@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var bridge: Bridge!
     let pages = PageStore()
     let updater = Updater()
+    var signIn: SignIn!
     var offlineURL: URL? // the page on screen is the kept copy of this address
     let siteKey = "siteURL", lastKey = "lastURL"
 
@@ -26,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         config.applicationNameForUserAgent = "SongPressApp/\(Bridge.appVersion) Safari/605.1.15"
         config.preferences.javaScriptCanOpenWindowsAutomatically = true
         Bridge.install(on: config, bridge: bridge)
+        signIn = SignIn(siteHost: { [weak self] in self?.siteURL?.host })
+        signIn.install(on: config)
 
         webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = self
@@ -34,6 +37,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         webView.allowsMagnification = true
         if #available(macOS 13.3, *) { webView.isInspectable = true } // Safari > Develop can inspect the page
         bridge.webView = webView
+        signIn.webView = webView
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
         window.title = "SongPress"
@@ -44,12 +48,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
-        if let start = UserDefaults.standard.string(forKey: lastKey).flatMap(URL.init(string:)), siteURL != nil, isSite(start) {
-            webView.load(URLRequest(url: start))
-        } else if let site = siteURL {
-            webView.load(URLRequest(url: site))
+        // Every time the app opens it asks which site, with the sites you have signed in to in a drop-down.
+        DispatchQueue.main.async { self.askForSite(first: true) }
+    }
+
+    /// Open a site: the page you were last on when it is the same site, otherwise its front page.
+    func open(_ typed: URL) {
+        // Just the site's name (redbeardandcompany.com): SongPress is at /songpress there. A full address is used as typed.
+        var u = typed
+        if u.path.isEmpty || u.path == "/", var c = URLComponents(url: u, resolvingAgainstBaseURL: false) {
+            c.path = "/songpress/"
+            u = c.url ?? u
+        }
+        if !Bridge.sameSite(u.host, siteURL?.host) { pages.clear(); UserDefaults.standard.removeObject(forKey: lastKey) }
+        siteURL = u
+        if let last = UserDefaults.standard.string(forKey: lastKey).flatMap(URL.init(string:)), isSite(last) {
+            webView.load(URLRequest(url: last))
         } else {
-            DispatchQueue.main.async { self.askForSite(first: true) }
+            webView.load(URLRequest(url: u))
         }
     }
 
@@ -62,24 +78,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     @objc func checkUpdates(_ s: Any?) { updater.check(manual: true) }
 
     func askForSite(first: Bool) {
+        let saved = SavedSites.all
         let a = NSAlert()
         a.messageText = "Your SongPress site"
-        a.informativeText = "Type the address of the WordPress site that runs SongPress, for example https://songs.example.com. You sign in there as usual."
-        let f = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 24))
+        a.informativeText = saved.isEmpty
+            ? "Type the address of the WordPress site that runs SongPress, for example redbeardandcompany.com (SongPress opens at /songpress). You sign in there as usual, and the app offers to keep the password for Touch ID."
+            : "Pick a site you have used, or type another address."
+        let f = NSComboBox(frame: NSRect(x: 0, y: 0, width: 380, height: 26))
         f.placeholderString = "https://"
-        f.stringValue = siteURL?.absoluteString ?? ""
+        f.completes = true
+        f.numberOfVisibleItems = 10
+        f.addItems(withObjectValues: saved)
+        f.stringValue = siteURL?.absoluteString ?? saved.first ?? ""
+        if let cur = siteURL.flatMap({ u in saved.first { Bridge.sameSite(URL(string: $0)?.host, u.host) } }) { f.stringValue = cur }
         a.accessoryView = f
         a.addButton(withTitle: "Open")
         a.addButton(withTitle: first ? "Quit" : "Cancel")
+        if !saved.isEmpty { a.addButton(withTitle: "Forget This Site") }
         a.window.initialFirstResponder = f
-        guard a.runModal() == .alertFirstButtonReturn else { if first { NSApp.terminate(nil) }; return }
+        let r = a.runModal()
         var text = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        if r == .alertThirdButtonReturn { // out of the list, and its saved password out of the Keychain
+            if let host = URL(string: text.lowercased().hasPrefix("http") ? text : "https://" + text)?.host { Keychain.delete(host: host) }
+            SavedSites.remove(text)
+            askForSite(first: first); return
+        }
+        guard r == .alertFirstButtonReturn else { if first { NSApp.terminate(nil) }; return }
         if !text.lowercased().hasPrefix("http") { text = "https://" + text }
         guard let u = URL(string: text), u.host != nil else { askForSite(first: first); return }
-        if !Bridge.sameSite(u.host, siteURL?.host) { pages.clear() }
-        siteURL = u
-        UserDefaults.standard.removeObject(forKey: lastKey)
-        webView.load(URLRequest(url: u))
+        open(u)
+    }
+
+    @objc func forgetPassword(_ s: Any?) {
+        guard let host = siteURL?.host else { return }
+        Keychain.delete(host: host)
+        let a = NSAlert(); a.messageText = "Saved password removed"; a.informativeText = "The next time you sign in to \(host), the app will save the new password."; a.runModal()
     }
 
     /// The site's own pages: the same host, with or without "www." (a site typed as example.com that sends you to
@@ -117,6 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             offlineURL = nil
             window.title = t
             if isSite(wv.url) { pages.save(wv) }
+            if isSite(wv.url), let u = wv.url { signIn.pageLoaded(u) }
         }
     }
 
@@ -235,6 +269,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             item("Check for Updates…", #selector(checkUpdates(_:)), target: self),
             .separator(),
             item("Change Site…", #selector(changeSite(_:)), ",", target: self),
+            item("Forget Saved Password", #selector(forgetPassword(_:)), target: self),
             .separator(),
             item("Hide SongPress", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

@@ -32,6 +32,17 @@ the app captures each armed track's input itself, then the page encodes the take
 in a browser. Measure the headphone delay once in the app (the same Measure button); it is kept apart from your
 browser's.
 
+## Sites and signing in
+
+Each time the app opens it asks which site to open. Type just the site's name (like redbeardandcompany.com): the app opens SongPress at /songpress there. Sites you have signed in to are in the drop-down (newest first);
+**Forget This Site** takes one out of the list along with its saved password.
+
+When you sign in on the site's sign-in form and it works, the app keeps the user name and password in this Mac's
+Keychain (as "SongPress (your site)"). The next time that form shows, Touch ID (or your Mac password) unlocks it and
+the form is filled in and sent for you. If that sign-in fails, type it as usual and the new password is kept.
+**SongPress > Forget Saved Password** removes it. The first time, macOS may ask to let SongPress use the Keychain: choose
+Always Allow.
+
 ## Updates
 
 From 0.3.0 the app updates itself: shortly after it opens, and every few hours, it checks the repository's
