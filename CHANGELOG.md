@@ -2,9 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.272
+
+* Works with no cover of their own show one SongPress already has for them: the newest picture made for that work in the Art studio, or else the cover of the original work or another version of the same song. Nothing is saved; set a cover to change it.
+* A work with no cover at all shows a dim album icon instead of the colored initials.
+
 ## 0.72.271
 
-* Works list: a filter icon after the search bar shows All works or one Status (with how many), next to the Columns icon. Finished and Released are purple in the Registered column. Works with no cover art show the title's initials on a color instead of an empty box. The work number reads quieter than the title. The Registered badges stay as they are.
+* Works list: a filter icon after the search bar shows All works or one Status (with how many), next to the Columns icon. Finished and Released are purple in the Registered column. Works with no cover art no longer show an empty box. The work number reads quieter than the title. The Registered badges stay as they are.
 * Song editor: a bigger title with its status beside it, a green "Saved" check that stays after each save, and tabs (Basics, Release, Publishing, People and splits, Notation, Links, Story and notes, Versions) in place of one long page. The last tab you used opens next time. Fields are a little taller.
 * Settings: Look and reading (Text size and Appearance) comes first, on/off choices are switches, and Save Changes stays in reach at the bottom right as you scroll.
 * Sessions: bigger bar and time numbers, clips filled with their track's color and a dark waveform, and the back arrow no longer shows a stray "Sessions" word.
