@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.287
+Stable tag: 0.72.288
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.288 =
+* Song editor: a new Money tab (for people who may see money) shows where a work's money came from: totals by source and by quarter, the song titles the statements used, and each DistroKid store line with its ISRC. A DistroKid line whose ISRC no version of the song has is marked in red: it was matched by title alone.
 
 = 0.72.287 =
 * Works list: a work whose status is Taken Down shows Taken Down in red, even when it has a release date or an ISRC. Before, its release date made it show Released.
@@ -107,16 +110,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * One address for every device: /songpress shows the phone view on phones and tablets and the desktop view on computers. The old /app and /desktop addresses (and phone Home Screen icons made from them) now go to /songpress, keeping the rest of the link.
 * SongPress now lives at one fixed address, /songpress (for example yoursite.com/songpress). On update the main SongPress page moves there; if a page already holds that address and shows SongPress, it becomes the main page. Links always go there, no longer to whichever page SongPress was last opened on. /desktop and /app still open the app.
 * SongPress for Mac 0.4.0: type just the site's name and the app opens /songpress there. Sites you have signed in to are offered in a drop-down when the app opens, and the password is kept in the Mac's Keychain and filled in with Touch ID.
-
-= 0.72.268 =
-* Sessions: a check that finds nothing written to any session since the page last had it now stops after the chat and "who is here" (3 small queries instead of 7).
-* The work editor reads the works list for Previous / Next once per page instead of up to three times, and no longer reloads every profile after checking bands.
-* Works editor: the original work (NNNN) now has Performers too, since it has a recording. They belong to that work only and are not copied to its versions. Producers already on an original work are kept.
-* Sessions: each check sends the tracks, takes, people and session details only when something changed. With 40 takes a check that found nothing new was about 24 KB; it is now about 125 bytes. Any change you make, and every 20th check, still brings the whole session.
-* Works list: the Registered column reads the registrations, codes and links of the works on the page instead of the whole catalog.
-* Faster Works list: each page used to ask the database about 300 separate questions (one per row for the writers, the cover art and the audio file). It now asks about 35. The phone list and Radio went the same way (Radio from about 200 to about 30).
-* Every request to the site (each page, each Sessions check, each notification check) no longer runs SongPress's upkeep: the one-time fixes run once after an update, and the "works with no band" fix-up, which wrote to the songs table on every single request, runs once an hour.
-* People and Profile pages work out band earnings once per page instead of once per person.
-* The hourly update check asks GitHub only for the version number; WordPress's full update check (all plugins) and the auto-updater run only when main really has a newer SongPress.
-* The notification badge checks every 60 seconds instead of every 30 (still at once when you come back to the tab).
 

@@ -277,6 +277,11 @@ class Songpress_Editor {
 			$o .= self::dk_paste() . '</section>';
 		}
 
+		/* Where this work's money came from (people who may see money). */
+		if ( $song && Songpress_Caps::can( 'money' ) ) {
+			$o .= self::money_box( $song );
+		}
+
 		/* Story and notes */
 		$o .= '<section class="spe-panel adv" data-panel="story"><h3>' . esc_html__( 'Story and notes', 'songpress' ) . '</h3>';
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'The story behind the song', 'songpress' ) . '</span><textarea name="story" rows="8">' . esc_textarea( self::f( $song, 'story' ) ) . '</textarea></label>';
@@ -805,6 +810,49 @@ class Songpress_Editor {
 	 * On the original work (NNNN): the release information it still holds (old catalogs put it there), and a button that
 	 * removes it. Once removed, the work shows no cover and its income is the total of its versions. Click twice to confirm.
 	 */
+	private static function money_box( $song ) {
+		$w   = Songpress_Money::where_from( $song );
+		$src = function ( $k ) {
+			return Songpress_Money::SOURCES[ $k ] ?? strtoupper( (string) $k );
+		};
+		$o = '<section class="spe-panel adv" data-panel="money"><h3>' . esc_html__( 'Money', 'songpress' ) . '</h3>';
+		if ( ! $w['rows'] ) {
+			return $o . '<p class="spe-help">' . esc_html__( 'No money is recorded on this work.', 'songpress' ) . '</p></section>';
+		}
+		$by  = array();
+		$tot = 0.0;
+		foreach ( $w['rows'] as $r ) {
+			$by[ $r[1] ] = ( $by[ $r[1] ] ?? 0 ) + $r[2];
+			$tot        += $r[2];
+		}
+		$o .= '<p class="spe-help">' . esc_html__( 'Where the money on this work came from. A statement line finds its work by ISRC. When it has no ISRC, or one no work has, it is matched by song title, and the oldest work with that title gets it.', 'songpress' ) . '</p>';
+		$o .= '<table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Source', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Total', 'songpress' ) . '</th></tr></thead><tbody>';
+		foreach ( $by as $k => $v ) {
+			$o .= '<tr><td>' . esc_html( $src( $k ) ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $v ) ) . '</td></tr>';
+		}
+		$o .= '<tr class="t"><td>' . esc_html__( 'All', 'songpress' ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $tot ) ) . '</td></tr></tbody></table>';
+		$o .= '<details class="spe-moneyd"><summary>' . esc_html__( 'By quarter', 'songpress' ) . '</summary><table class="spe-moneyt"><tbody>';
+		foreach ( $w['rows'] as $r ) {
+			$o .= '<tr><td>' . esc_html( $r[0] ) . '</td><td>' . esc_html( $src( $r[1] ) ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $r[2] ) ) . '</td></tr>';
+		}
+		$o .= '</tbody></table></details>';
+		if ( $w['titles'] ) {
+			$o .= '<h4>' . esc_html__( 'Song titles on the statements', 'songpress' ) . '</h4><ul class="spe-heldlist">';
+			foreach ( $w['titles'] as $t ) {
+				$o .= '<li><b>' . esc_html( $src( $t[0] ) ) . '</b> ' . esc_html( '' !== $t[1] ? $t[1] : __( '(no title)', 'songpress' ) ) . ' <small>' . esc_html( sprintf( /* translators: %d: quarters */ _n( '%d quarter', '%d quarters', $t[2], 'songpress' ), $t[2] ) ) . '</small></li>';
+			}
+			$o .= '</ul>';
+		}
+		if ( $w['lines'] ) {
+			$o .= '<h4>' . esc_html__( 'DistroKid lines', 'songpress' ) . '</h4><table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Title on statement', 'songpress' ) . '</th><th>ISRC</th><th>' . esc_html__( 'Store', 'songpress' ) . '</th><th>' . esc_html__( 'Months', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Units', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Earned', 'songpress' ) . '</th></tr></thead><tbody>';
+			foreach ( $w['lines'] as $l ) {
+				$o .= '<tr' . ( $l[7] ? '' : ' class="bad"' ) . '><td>' . esc_html( $l[0] ) . '</td><td>' . esc_html( $l[1] ) . ( $l[7] ? '' : ' <small>' . esc_html__( 'not on this song: matched by title', 'songpress' ) . '</small>' ) . '</td><td>' . esc_html( $l[2] ) . '</td><td>' . esc_html( $l[3] . ( $l[4] !== $l[3] ? ' to ' . $l[4] : '' ) ) . '</td><td class="r">' . esc_html( number_format_i18n( $l[5] ) ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $l[6] ) ) . '</td></tr>';
+			}
+			$o .= '</tbody></table>';
+		}
+		return $o . '</section>';
+	}
+
 	private static function held_release_box( $song ) {
 		if ( ! $song || 0 !== (int) $song->version_no ) {
 			return '';
