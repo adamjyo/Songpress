@@ -990,22 +990,23 @@ class Songpress_Songs {
 			$out[ __( 'Links', 'songpress' ) ] = (string) $n;
 		}
 		global $wpdb;
-		$money = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(amount) FROM ' . Songpress_Install::table( 'earnings' ) . ' WHERE song_id = %d', (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		$money = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(amount) FROM ' . Songpress_Install::table( 'earnings' ) . ' WHERE song_id = %d AND src = \'distrokid\'', (int) $song->id ) ); // phpcs:ignore WordPress.DB
 		if ( null !== $money ) {
-			$out[ __( 'Earnings', 'songpress' ) ] = '$' . number_format( (float) $money, 2 );
+			$out[ __( 'Sales earnings', 'songpress' ) ] = '$' . number_format( (float) $money, 2 );
 		}
 		return $out;
 	}
 
 	/**
-	 * Move a work's money (earnings, people's earnings, sales and streams lines) onto another work. A quarter and source the
-	 * other work already has are added together. Returns a short line for the history.
+	 * Move a work's sales money (DistroKid earnings, people's shares of it, store figures) onto another work; with $sales false,
+	 * its songwriter royalties (every other source) instead. A quarter and source the other work already has are added together.
+	 * Returns a short line for the history.
 	 */
-	public static function move_money( $from, $to ) {
+	public static function move_money( $from, $to, $sales = true ) {
 		global $wpdb;
 		$et  = Songpress_Install::table( 'earnings' );
 		$sum = 0.0;
-		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, quarter, src, amount FROM {$et} WHERE song_id = %d", (int) $from ) ) as $r ) { // phpcs:ignore WordPress.DB
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, quarter, src, amount FROM {$et} WHERE song_id = %d AND src " . ( $sales ? '=' : '<>' ) . " 'distrokid'", (int) $from ) ) as $r ) { // phpcs:ignore WordPress.DB
 			$sum  += (float) $r->amount;
 			$there = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$et} WHERE song_id = %d AND quarter = %s AND src = %s", (int) $to, $r->quarter, $r->src ) ); // phpcs:ignore WordPress.DB
 			if ( $there ) {
@@ -1015,8 +1016,9 @@ class Songpress_Songs {
 				$wpdb->update( $et, array( 'song_id' => (int) $to ), array( 'id' => (int) $r->id ) );
 			}
 		}
-		foreach ( array( 'person_earnings', 'stats' ) as $tb ) {
-			$wpdb->query( $wpdb->prepare( 'UPDATE ' . Songpress_Install::table( $tb ) . ' SET song_id = %d WHERE song_id = %d', (int) $to, (int) $from ) ); // phpcs:ignore WordPress.DB
+		$wpdb->query( $wpdb->prepare( 'UPDATE ' . Songpress_Install::table( 'person_earnings' ) . " SET song_id = %d WHERE song_id = %d AND src " . ( $sales ? '=' : '<>' ) . " 'distrokid'", (int) $to, (int) $from ) ); // phpcs:ignore WordPress.DB
+		if ( $sales ) { // store figures are DistroKid's
+			$wpdb->query( $wpdb->prepare( 'UPDATE ' . Songpress_Install::table( 'stats' ) . ' SET song_id = %d WHERE song_id = %d', (int) $to, (int) $from ) ); // phpcs:ignore WordPress.DB
 		}
 		$row = self::get( (int) $to );
 		return ( $row ? $row->serial : '#' . (int) $to ) . ': ' . sprintf( /* translators: %s: amount */ __( 'earnings %s', 'songpress' ), number_format( $sum, 2 ) );
@@ -1033,7 +1035,7 @@ class Songpress_Songs {
 			. "s.artist <> '' OR s.album <> '' OR s.release_title <> '' OR s.release_date <> '' OR s.scheduled_at <> '' OR s.production_date <> '' OR s.format <> '' OR COALESCE(s.art_id, 0) > 0 OR COALESCE(s.art_url, '') <> ''"
 			. " OR EXISTS (SELECT 1 FROM {$it} i WHERE i.song_id = s.id AND i.kind IN ('isrc','upc','distrokid') AND TRIM(i.value) <> '')"
 			. " OR EXISTS (SELECT 1 FROM {$lt} l WHERE l.song_id = s.id)"
-			. " OR EXISTS (SELECT 1 FROM {$et} e WHERE e.song_id = s.id)"
+			. " OR EXISTS (SELECT 1 FROM {$et} e WHERE e.song_id = s.id AND e.src = 'distrokid')"
 			. ') ORDER BY s.id ASC LIMIT %d', (int) $after, (int) $limit ) ) ); // phpcs:ignore WordPress.DB
 	}
 
@@ -1071,6 +1073,73 @@ class Songpress_Songs {
 			return true;
 		}
 		return false;
+	}
+
+	/**
+	 * Repair for 0.72.285 (Adam, 2026-12-15): it moved songwriter royalties (MLC, ASCAP, BMI, CCLI) off originals as if they were
+	 * a release's money, and made a version for money alone. Those royalties go back to the original; a version it made that is
+	 * left with no ISRC, no money and no edits is removed (what it held is in the original's history). Runs in batches.
+	 */
+	public static function repair_publishing_batch( $limit = 100 ) {
+		global $wpdb;
+		$st = get_option( 'songpress_roots_fix', array() );
+		$st = is_array( $st ) ? $st : array();
+		if ( ! empty( $st['done'] ) ) {
+			return true;
+		}
+		if ( empty( $st['backup'] ) && class_exists( 'Songpress_Backup' ) ) {
+			$st['backup'] = (string) Songpress_Backup::snapshot( 'before songwriter royalties went back to originals' );
+			$st['backup'] = '' === $st['backup'] ? '-' : $st['backup'];
+			update_option( 'songpress_roots_fix', $st, false );
+		}
+		$h    = Songpress_Install::table( 'history' );
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, song_id, detail FROM {$h} WHERE action = 'release_removed' AND id > %d ORDER BY id ASC LIMIT %d", (int) ( $st['last'] ?? 0 ), (int) $limit ) ); // phpcs:ignore WordPress.DB
+		$t    = Songpress_Install::table( 'songs' );
+		foreach ( $rows as $r ) {
+			$st['last'] = (int) $r->id;
+			$d          = json_decode( (string) $r->detail, true );
+			$root       = self::get( (int) $r->song_id );
+			if ( ! $root || ! is_array( $d ) ) {
+				continue;
+			}
+			$made    = (string) ( $d['made'] ?? '' );
+			$serials = $made ? array( $made ) : array();
+			foreach ( (array) ( $d['moved'] ?? array() ) as $m ) {
+				if ( preg_match( '/^(\d{4,}-\d{2,}): (.*)$/', (string) $m, $mm ) ) {
+					$serials[] = $mm[1];
+					if ( '' === $made && false !== strpos( $mm[2], 'new version for the release' ) ) {
+						$made = $mm[1];
+					}
+				}
+			}
+			foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND version_no > 0", (int) $root->family_id ) ) as $vid ) { // phpcs:ignore WordPress.DB
+				$back = (float) $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(amount) FROM ' . Songpress_Install::table( 'earnings' ) . " WHERE song_id = %d AND src <> 'distrokid'", (int) $vid ) ); // phpcs:ignore WordPress.DB
+				$v    = self::get( (int) $vid );
+				if ( ! $v || ! in_array( (string) $v->serial, $serials, true ) ) {
+					continue; // only versions this clean-up touched: royalties a version got any other way stay put
+				}
+				if ( $back ) {
+					self::move_money( (int) $vid, (int) $root->id, false );
+					$st['moved'] = (int) ( $st['moved'] ?? 0 ) + 1;
+				}
+				$isrc  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'identifiers' ) . " WHERE song_id = %d AND kind = 'isrc' AND TRIM(value) <> ''", (int) $vid ) ); // phpcs:ignore WordPress.DB
+				$money = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'earnings' ) . ' WHERE song_id = %d', (int) $vid ) ); // phpcs:ignore WordPress.DB
+				$stats = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'stats' ) . ' WHERE song_id = %d', (int) $vid ) ); // phpcs:ignore WordPress.DB
+				if ( (string) $v->serial === $made && ! $isrc && ! $money && ! $stats && 0 === (int) $v->revision && '' === trim( (string) $v->audio_url ) && empty( $v->audio_id ) ) {
+					Songpress_History::log( (int) $root->id, 'release_version_removed', array( 'serial' => $v->serial, 'album' => $v->album, 'release_date' => $v->release_date, 'art_id' => (int) $v->art_id ) );
+					self::delete( (int) $vid );
+					$st['removed'] = (int) ( $st['removed'] ?? 0 ) + 1;
+				}
+			}
+		}
+		if ( count( $rows ) < $limit ) {
+			$st['done'] = gmdate( 'Y-m-d H:i:s' );
+			if ( class_exists( 'Songpress_Audit' ) ) {
+				Songpress_Audit::log( 'songs', 'Put songwriter royalties back on originals', '', array( 'versions with royalties put back' => (int) ( $st['moved'] ?? 0 ), 'empty versions removed' => (int) ( $st['removed'] ?? 0 ) ) );
+			}
+		}
+		update_option( 'songpress_roots_fix', $st, false );
+		return ! empty( $st['done'] );
 	}
 
 	/**
@@ -1115,8 +1184,10 @@ class Songpress_Songs {
 			}
 		}
 		$et   = Songpress_Install::table( 'earnings' );
-		$earn = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$et} WHERE song_id = %d", (int) $song->id ) ); // phpcs:ignore WordPress.DB
-		$new  = 0;
+		// Only sales money (DistroKid) belongs to a release. Songwriter royalties (MLC, ASCAP, BMI, CCLI) are the song's own and stay on the original.
+		$earn = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$et} WHERE song_id = %d AND src = 'distrokid'", (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		$new      = 0;
+		$made_ser = '';
 		if ( $unheld || ( $earn && ! $holder ) ) {
 			$new = self::create_version( (int) $song->id, $user_id ? (int) $user_id : (int) $song->owner_id );
 			if ( is_wp_error( $new ) ) {
@@ -1133,8 +1204,9 @@ class Songpress_Songs {
 				$wpdb->query( $wpdb->prepare( "UPDATE {$it0} SET song_id = %d WHERE song_id = %d AND kind = 'isrc' AND TRIM(value) = %s", $new, (int) $song->id, $code ) ); // phpcs:ignore WordPress.DB
 			}
 			$wpdb->query( $wpdb->prepare( 'UPDATE ' . Songpress_Install::table( 'links' ) . ' SET song_id = %d WHERE song_id = %d', $new, (int) $song->id ) ); // phpcs:ignore WordPress.DB
-			$made    = self::get( $new );
-			$moved[] = ( $made ? $made->serial : '#' . $new ) . ': ' . __( 'new version for the release (fields, cover, ISRC, links)', 'songpress' );
+			$made     = self::get( $new );
+			$made_ser = $made ? (string) $made->serial : '';
+			$moved[]  = ( $made ? $made->serial : '#' . $new ) . ': ' . __( 'new version for the release (fields, cover, ISRC, links)', 'songpress' );
 		}
 		$to = $new ? $new : $holder;
 		if ( $earn && $to ) {
@@ -1183,7 +1255,7 @@ class Songpress_Songs {
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$it} WHERE song_id = %d AND kind IN ({$in})", (int) $song->id ) ); // phpcs:ignore WordPress.DB
 		$wpdb->query( $wpdb->prepare( "DELETE FROM {$lt} WHERE song_id = %d", (int) $song->id ) ); // phpcs:ignore WordPress.DB
 		if ( class_exists( 'Songpress_History' ) ) {
-			Songpress_History::log( (int) $song->id, 'release_removed', array( 'removed' => $held, 'moved' => $moved ) );
+			Songpress_History::log( (int) $song->id, 'release_removed', array( 'removed' => $held, 'moved' => $moved, 'made' => $made_ser ) );
 		}
 		if ( class_exists( 'Songpress_Audit' ) ) {
 			Songpress_Audit::log( 'songs', 'Removed release info from an original work', (string) $song->serial, array( 'removed' => $held, 'moved to versions' => $moved ), $user_id ? (int) $user_id : null );

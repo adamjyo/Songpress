@@ -1465,7 +1465,7 @@ $GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $ro, '
 $GLOBALS['wpdb']->insert( 'wp_songpress_links', array( 'song_id' => $ro, 'kind' => 'spotify', 'url' => 'https://open.spotify.com/x' ) );
 $GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $ro, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 0.5 ) );
 $GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rv1, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 1.0 ) );
-check( 'held release: the original lists what it holds', array_keys( Songpress_Songs::held_release( Songpress_Songs::get( $ro ) ) ), array( 'Album', 'Release date', 'Cover art', 'ISRC', 'Links', 'Earnings' ) );
+check( 'held release: the original lists what it holds', array_keys( Songpress_Songs::held_release( Songpress_Songs::get( $ro ) ) ), array( 'Album', 'Release date', 'Cover art', 'ISRC', 'Links', 'Sales earnings' ) );
 check( 'before: the original shows its whole family', Songpress_Money::work_income( array( $ro ) )[ $ro ], 1.5 );
 check( 'covers are not borrowed: a version with none shows none', Songpress_Media::art_url( Songpress_Songs::get( $rv1 ) ), '' );
 $rr = Songpress_Songs::clear_release( $ro, 1 );
@@ -1545,6 +1545,35 @@ check( 'catalog A: the other release does not get the old cover', (int) Songpres
 check( 'catalog A: the money moved with it and the original adds up its versions', array( Songpress_Money::work_income( array( $ra ) )[ $ra ], Songpress_Money::work_income( array( $ra2 ) )[ $ra2 ], (int) Songpress_Songs::get( $ra )->rollup, Songpress_Songs::get( $ra )->album, (int) Songpress_Songs::get( $ra )->art_id ), array( 30.83, 30.63, 1, '', 0 ) );
 check( 'catalog B: no duplicate version, the ISRC is off the original, the money is on the version', array( count( $ids_of( Songpress_Songs::get( $rb )->family_id ) ), count( Songpress_Songs::identifiers( $rb ) ), round( Songpress_Money::work_income( array( $rb1 ) )[ $rb1 ], 2 ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_earnings WHERE song_id = $rb" ) ), array( 2, 0, 3.0, 0 ) );
 check( 'catalog C: a plain original is untouched', (int) Songpress_Songs::get( $rc )->rollup, 0 );
+// D: an original whose only money is songwriter royalties (MLC by title) keeps it and gets no new version
+$rd = Songpress_Songs::create( array( 'title' => 'Royalty Only' ), 1 );
+$rd1 = Songpress_Songs::create_version( $rd, 1 );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rd, 'quarter' => '2025-Q1', 'src' => 'mlc', 'amount' => 30.0 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rd1, 'quarter' => '2025-Q1', 'src' => 'distrokid', 'amount' => 0.2 ) );
+check( 'catalog D: royalties alone are not a release', in_array( $rd, Songpress_Songs::roots_holding_release( 0, 1000 ), true ), false );
+Songpress_Songs::clear_release( $rd, 1 );
+check( 'catalog D: cleared by hand, the royalties stay on the original and no version is made', array( count( $ids_of( Songpress_Songs::get( $rd )->family_id ) ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_earnings WHERE song_id = $rd" ) ), array( 2, 1 ) );
+check( 'catalog D: the original shows its versions plus its own royalties', round( Songpress_Money::work_income( array( $rd ) )[ $rd ], 2 ), 30.2 );
+// E: what 0.72.285 did to such a work: royalties moved onto a version made for them; the repair puts them back and removes it
+$re  = Songpress_Songs::create( array( 'title' => 'Fixed Up' ), 1 );
+$re1 = Songpress_Songs::create_version( $re, 1 );
+$re2 = Songpress_Songs::create_version( $re, 1 );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'rollup' => 1 ), array( 'id' => $re ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'stage' => 'Released', 'status' => 'released' ), array( 'id' => $re2 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $re1, 'quarter' => '2025-Q1', 'src' => 'distrokid', 'amount' => 0.2 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $re2, 'quarter' => '2025-Q1', 'src' => 'mlc', 'amount' => 25.0 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $re2, 'quarter' => '2025-Q2', 'src' => 'ascap', 'amount' => 5.63 ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_person_earnings', array( 'song_id' => $re2, 'quarter' => '2025-Q1', 'src' => 'mlc', 'amount' => 25.0 ) );
+$s2 = Songpress_Songs::get( $re2 )->serial;
+Songpress_History::log( $re, 'release_removed', array( 'removed' => array(), 'moved' => array( $s2 . ': new version for the release (fields, cover, ISRC, links)', $s2 . ': earnings 30.63' ) ) );
+$GLOBALS['opts']['songpress_roots_fix'] = array( 'backup' => '-' );
+$guard = 0;
+while ( ! Songpress_Songs::repair_publishing_batch( 2 ) && $guard++ < 200 ) {}
+check( 'repair: the version made for royalties is gone, the other stays', array( Songpress_Songs::get( $re2 ) ? 'kept' : 'gone', Songpress_Songs::get( $re1 ) ? 'kept' : 'gone' ), array( 'gone', 'kept' ) );
+check( 'repair: the royalties are back on the original', array( round( (float) $GLOBALS['wpdb']->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings WHERE song_id = $re" ), 2 ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_person_earnings WHERE song_id = $re" ) ), array( 30.63, 1 ) );
+check( 'repair: the original shows $30.63 + $0.20', round( Songpress_Money::work_income( array( $re ) )[ $re ], 2 ), 30.83 );
+check( 'repair: catalog A keeps its sales version', Songpress_Songs::get( $ra2 ) ? 'kept' : 'gone', 'kept' );
+check( 'repair: marked done', ! empty( $GLOBALS['opts']['songpress_roots_fix']['done'] ), true );
 check( 'catalog: marked done with totals', array( ! empty( $GLOBALS['opts']['songpress_roots_out']['done'] ), $GLOBALS['opts']['songpress_roots_out']['made'] >= 1 ), array( true, true ) );
 
 // ---- stats search ----
