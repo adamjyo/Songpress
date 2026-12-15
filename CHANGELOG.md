@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.282
+
+* Works list: coming back from a work (its page or the editor, by the Back button or the browser's back) puts the list where it was, scrolled to the same place, with the work you opened briefly outlined.
+
 ## 0.72.281
 
 * Original works (NNNN) can have their release information removed: the editor's Release section lists what an original still holds from the old catalog (album, release date, cover, ISRC, links) with a Remove release info button (click twice). Afterwards the original shows no cover (the faded SongPress logo) and its Works list income is the total of its versions (-01, -02 ...). A version that was showing the original's cover keeps it, and when there is only one version, what it is missing moves onto it. Everything removed is written to the work's history.

@@ -2545,3 +2545,4 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spd-hd .spd-name,.spd-row .spd-name{font-size:16px}
 .spr-mline b.purple{color:#c9a7ff}.spr-chip.purple{background:#2a1d45;color:#c9a7ff}
 .spe-stpill.purple{background:rgba(167,123,255,.18);color:#c9a7ff;border-color:transparent}.spe-stpill.gold{background:rgba(245,196,96,.14);color:#f5c460;border-color:transparent}.spe-stpill.red{background:rgba(255,138,143,.14);color:#ff8a8f;border-color:transparent}
+.songpress-list li.sp-was{outline:2px solid var(--sp-accent,#f5a524);outline-offset:-2px;border-radius:14px;transition:outline-color .6s}
