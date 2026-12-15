@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.279
+Stable tag: 0.72.280
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.280 =
+* Sessions: "+ Track" is now "+", with a Duplicate track button beside it (copies the track you last clicked, or the selected region's track: its look, level and every region, over the same files). Duplicate track is also in the track's right-click menu.
+* A starter's track is named after its audio file's full name (e.g. "0005-02 The Mystery Is Me 2008 Suno (106bpm) G (Punk)"); hover a track name to read all of it.
 
 = 0.72.279 =
 * Release heading: the Create a version button is now a plain "+" (its name shows on hover).
@@ -131,17 +135,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Rail: Pitch has an envelope icon, App is now App Usage, Transcriber is now ChordPRO with a chord-chart icon, and Search left the rail (/ and Ctrl+K still open it). Your picture at the top of the rail is your SongPress Profile photo.
 * Gravatar is no longer used anywhere: pictures come from SongPress Profiles.
 * Fixes: the Pitch page script failed to load; a date field error on some pages.
-
-= 0.72.260 =
-* Lyrics: every saved change to the lyrics, chords and lyrics, or ChordPro is kept. "Earlier versions" in the editor shows each one with what changed, and "Bring this back" restores it.
-* Writing help: under the lyrics, each line shows its syllable count, and Rhymes suggests rhymes for the word you pick.
-* Search: press / or Ctrl+K (Cmd+K on a Mac), or tap Search, to find works, notes, sessions and people you can see.
-* Share links: when someone plays a work from its share link, its writers get a notification (at most once an hour per work).
-* Sessions: "Split sheet" makes the split agreement from the session's writers and gives each one their signing link.
-* Sessions: Stems downloads one WAV per track, all starting at bar 1, in a zip.
-* Sessions: cut, copy and paste regions (Ctrl or Cmd + X, C, V). Paste goes at the playhead, on the selected or armed track.
-* Sessions: take folders. A track with several takes shows a count; open it to pick which take plays. A new pass over the same spot plays and the takes it covers stay in the folder, muted. Split at the phrases (S) to use the best piece of each.
-* Sessions: editing is non-destructive. Deleting or cutting a region, or deleting a track, puts the audio in the session's Pool, where you can put it back on any track. Only "Delete for good" in the Pool removes a file.
-* Profile: writers see where their money comes from, by source, and what has been paid to them.
-* Phone: the app works offline. Pages you open (lyrics, charts, works) are kept on the device, and "Save offline" on a Radio playlist keeps its songs and their pages. A bar says when you are offline.
 

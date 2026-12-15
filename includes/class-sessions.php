@@ -801,6 +801,17 @@ class Songpress_Sessions {
 		return $out;
 	}
 
+	/** A starter track's name: its audio file's full name (the name it was uploaded with, else the saved file name), without the extension. */
+	public static function starter_track_name( $w ) {
+		$wr  = Songpress_Songs::get( (int) $w['id'] );
+		$att = $wr ? (int) $wr->audio_id : 0;
+		$n   = $att && function_exists( 'get_the_title' ) ? trim( html_entity_decode( (string) get_the_title( $att ), ENT_QUOTES ) ) : '';
+		if ( '' === $n ) {
+			$n = trim( preg_replace( '/\.[a-z0-9]{2,4}$/i', '', self::file_name( (string) $w['url'] ) ) );
+		}
+		return '' !== $n ? $n : sprintf( /* translators: %s: work title */ __( 'Starter: %s', 'songpress' ), $w['title'] );
+	}
+
 	/** The session's starter track, if it has one. */
 	public static function starter_track( $sid ) {
 		global $wpdb;
@@ -827,7 +838,7 @@ class Songpress_Sessions {
 		if ( '' === $w['url'] ) {
 			return __( 'That starter has no audio. Add an MP3 to the work first.', 'songpress' );
 		}
-		$name  = sprintf( /* translators: %s: work title */ __( 'Starter: %s', 'songpress' ), $w['title'] );
+		$name  = self::starter_track_name( $w ); // the audio file's full name, as Adam names his files
 		$other = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . self::t( 'session_takes' ) . ' WHERE session_id = %d', $id ) ); // phpcs:ignore WordPress.DB
 		$tr    = self::starter_track( $id );
 		if ( $tr ) {
@@ -1589,6 +1600,31 @@ class Songpress_Sessions {
 				$tid = self::add_track( $id, (string) ( $in['name'] ?? '' ) );
 				return array( 'ok' => true, 'track' => self::track_out( self::track( $tid ) ) );
 
+			case 'track_dup': // a copy of a track just below it: its look and level, and every region on it (over the same files)
+				$tr = self::track( absint( $in['track'] ?? 0 ) );
+				if ( ! $tr || (int) $tr->session_id !== $id ) {
+					return array( 'ok' => false, 'error' => __( 'That track is gone.', 'songpress' ) );
+				}
+				$tt  = self::t( 'session_tracks' );
+				$wpdb->query( $wpdb->prepare( "UPDATE {$tt} SET position = position + 1 WHERE session_id = %d AND position > %d", $id, (int) $tr->position ) ); // phpcs:ignore WordPress.DB
+				/* translators: %s: the name of the track being copied */
+				$tid = self::add_track( $id, mb_substr( sprintf( __( '%s copy', 'songpress' ), preg_replace( '/^Starter:\s*/', '', (string) $tr->name ) ), 0, 190 ), (string) $tr->color, (int) $tr->muted );
+				$wpdb->update( $tt, array( 'gain' => (int) $tr->gain, 'pan' => (int) $tr->pan, 'icon' => (string) ( $tr->icon ?? '' ), 'position' => (int) $tr->position + 1 ), array( 'id' => $tid ) );
+				$map = array();
+				foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_takes' ) . ' WHERE track_id = %d AND binned = 0 ORDER BY id', (int) $tr->id ) ) as $tk ) { // phpcs:ignore WordPress.DB
+					$copy = (array) $tk;
+					unset( $copy['id'] );
+					$copy['track_id']   = $tid;
+					$copy['user_id']    = get_current_user_id();
+					$copy['created_at'] = $now;
+					$wpdb->insert( self::t( 'session_takes' ), $copy );
+					$map[ (int) $tk->id ] = (int) $wpdb->insert_id;
+				}
+				foreach ( $map as $from => $to ) { // comp pieces point at the copies of their takes
+					$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::t( 'session_takes' ) . ' SET comp_of = %d WHERE track_id = %d AND comp_of = %d', $to, $tid, $from ) ); // phpcs:ignore WordPress.DB
+				}
+				return array( 'ok' => true, 'track' => $tid, 'tracks' => array_map( array( __CLASS__, 'track_out' ), self::tracks( $id ) ), 'takes' => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ) );
+
 			case 'icons':
 				return array( 'ok' => true ) + self::icon_choices();
 
@@ -1998,7 +2034,7 @@ class Songpress_Sessions {
 				'lagged' => __( 'moved %s ms', 'songpress' ),
 				'mute' => __( 'Mute for everyone', 'songpress' ), 'solo' => __( 'Solo (just for you)', 'songpress' ), 'arm' => __( 'Arm for recording (just for you)', 'songpress' ),
 				'volume' => __( 'Volume', 'songpress' ), 'pan' => __( 'Pan', 'songpress' ), 'master' => __( 'Master', 'songpress' ),
-				'track' => __( 'Track', 'songpress' ), 'addtrack' => __( 'Add a track', 'songpress' ), 'onetrack' => __( 'track', 'songpress' ), 'tracks' => __( 'tracks', 'songpress' ),
+				'track' => __( 'Track', 'songpress' ), 'addtrack' => __( 'Add a track', 'songpress' ), 'duptrack' => __( 'Duplicate a track: the one you last clicked, or the one with the selected region', 'songpress' ), 'm_duptrack' => __( 'Duplicate track', 'songpress' ), 'onetrack' => __( 'track', 'songpress' ), 'tracks' => __( 'tracks', 'songpress' ),
 				'notracks' => __( 'No tracks yet. Add one, arm it (R) and press record. Or just press record: a track is made for you.', 'songpress' ),
 				/* translators: %s: track name */
 				'iconfor' => __( 'Icon for %s', 'songpress' ), 'close' => __( 'Close', 'songpress' ),

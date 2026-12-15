@@ -752,13 +752,17 @@ $tempo0 = Songpress_Sessions::get( $lid )->tempo;
 $r1 = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starter', array( 'song' => $s1 ) );
 $stt = array_values( array_filter( $r1['tracks'], function ( $t ) { return $t['song']; } ) );
 $stk = array_values( array_filter( $r1['takes'], function ( $t ) use ( $r1 ) { return $t['track'] === $r1['track']; } ) );
-check( 'a starter comes in on its own track at the top, with the work\'s audio and length', array( count( $stt ), $stt[0]['name'], $r1['tracks'][0]['id'] === $r1['track'], count( $stk ), $stk[0]['url'], $stk[0]['ms'] ), array( 1, 'Starter: River demo', true, 1, 'https://site.test/uploads/audio-77.mp3', 61500 ) );
+check( 'a starter comes in on its own track at the top, named after its audio file, with the work\'s audio and length', array( count( $stt ), $stt[0]['name'], $r1['tracks'][0]['id'] === $r1['track'], count( $stk ), $stk[0]['url'], $stk[0]['ms'] ), array( 1, 'Pic 77', true, 1, 'https://site.test/uploads/audio-77.mp3', 61500 ) );
 check( 'a session with takes keeps its own tempo', Songpress_Sessions::get( $lid )->tempo, $tempo0 );
 $GLOBALS['sp_deleted'] = array();
 $r2 = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starter', array( 'song' => $s2 ) );
 $stt2 = array_values( array_filter( $r2['tracks'], function ( $t ) { return $t['song']; } ) );
 $stk2 = array_values( array_filter( $r2['takes'], function ( $t ) use ( $r2 ) { return $t['track'] === $r2['track']; } ) );
-check( 'one starter per session: a second replaces the first, on the same track, and the work\'s file is never deleted', array( count( $stt2 ), $r2['track'] === $r1['track'], $stt2[0]['name'], count( $stk2 ), $stk2[0]['url'], $stk2[0]['ms'], $GLOBALS['sp_deleted'] ), array( 1, true, 'Starter: Old status', 1, 'https://cdn.test/old.mp3', 0, array() ) );
+check( 'one starter per session: a second replaces the first, on the same track, and the work\'s file is never deleted', array( count( $stt2 ), $r2['track'] === $r1['track'], $stt2[0]['name'], count( $stk2 ), $stk2[0]['url'], $stk2[0]['ms'], $GLOBALS['sp_deleted'] ), array( 1, true, 'old', 1, 'https://cdn.test/old.mp3', 0, array() ) );
+$rd  = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'track_dup', array( 'track' => $r2['track'] ) );
+$dt  = array_values( array_filter( $rd['tracks'], function ( $t ) use ( $rd ) { return $t['id'] === $rd['track']; } ) );
+$dk  = array_values( array_filter( $rd['takes'], function ( $t ) use ( $rd ) { return $t['track'] === $rd['track']; } ) );
+check( 'duplicate track: a copy with the same regions over the same files, not a second starter', array( $dt[0]['name'], $dt[0]['song'], count( $dk ), $dk[0]['url'] ), array( 'old copy', 0, 1, 'https://cdn.test/old.mp3' ) );
 $up = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_set', array( 'take' => $stk2[0]['id'], 'ms' => '42000' ) )['take']['ms'];
 check( 'the page can fill in a starter\'s unknown length, once', array( $up, Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'take_set', array( 'take' => $stk2[0]['id'], 'ms' => '5' ) )['take']['ms'] ), array( 42000, 42000 ) );
 check( 'a starter with no audio, or a work that is not a starter, is refused', array( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starter', array( 'song' => $s3 ) )['ok'], Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'starter', array( 'song' => $s1 + 4 ) )['ok'] ), array( false, false ) );
@@ -779,7 +783,7 @@ Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'n
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'musical_key', 'value' => 'G maj' ) );
 $bad = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'meter', 'value' => '7/5' ) )['ok'];
 $pf  = Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'pull', array( 'rev' => 0, 'since' => 0 ) );
-check( 'tempo, time signature and key save for everyone, and come back', array( $pf['fields']['tempo'], $pf['fields']['meter'], $pf['fields']['musical_key'], $bad, count( $pf['tracks'] ) ), array( '300', '6/8', 'G maj', false, 3 ) );
+check( 'tempo, time signature and key save for everyone, and come back', array( $pf['fields']['tempo'], $pf['fields']['meter'], $pf['fields']['musical_key'], $bad, count( $pf['tracks'] ) ), array( '300', '6/8', 'G maj', false, 4 ) ); // 4: the starter's copy from the duplicate-track check
 Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'field', array( 'name' => 'drums', 'value' => '{"on":true,"vol":900,"k":"1000100010001000x","s":"00001000<b>","h":"1010","z":"1"}' ) );
 $dr = json_decode( Songpress_Sessions::live_op( Songpress_Sessions::get( $lid ), 'pull', array( 'rev' => 0, 'since' => 0 ) )['fields']['drums'], true );
 check( 'the drum loop saves for everyone, tidied', $dr, array( 'on' => 1, 'vol' => 150, 'k' => '1000100010001000', 's' => '00001000', 'x' => '', 'h' => '1010', 'o' => '', 'r' => '', 'c' => '', 't' => '', 'f' => '' ) );

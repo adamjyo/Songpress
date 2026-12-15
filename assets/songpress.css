@@ -1895,7 +1895,7 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .spd-corner{position:sticky;left:0;z-index:5;width:var(--hw);flex:none;display:flex;align-items:center;gap:8px;padding:0 10px;background:var(--d-panel);border-right:1px solid var(--d-line)}
 .spd-corner small{color:var(--d-dim);font-size:11px;white-space:nowrap}
 .spd-addt{height:22px;padding:0 9px;border-radius:6px;background:transparent;border:1px solid var(--d-line2);color:var(--d-text);font-size:12px;cursor:pointer;white-space:nowrap}
-.spd-addt:hover{background:var(--d-raise)}
+.spd-addt:hover{background:var(--d-raise)}.spd-addt.spd-ico{width:26px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:16px;line-height:1}.spd-addt[disabled]{opacity:.4;cursor:default}.spd-hd.picked{box-shadow:inset 3px 0 0 var(--c,#7eb6ff)}
 .spd-ruler{position:relative;flex:none;height:48px;cursor:pointer;touch-action:none;background:linear-gradient(transparent 30px,var(--d-line) 30px,var(--d-line) 31px,transparent 31px)}
 .spd-ruler span{position:absolute;top:0;height:30px;border-left:1px solid var(--d-line2);font:500 11px var(--d-num);color:var(--d-mute);padding:4px 5px;pointer-events:none}
 .spd-ruler span.sub{top:24px;height:6px;border-color:var(--d-line)}
