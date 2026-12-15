@@ -464,6 +464,20 @@ class Songpress_Money {
 	 * Returns key => array( name, payee, rows => quarter => array( gross, performers, net ) ). Bands are matched by name or alias.
 	 */
 	public static function band_detail() {
+		// A page that only shows money (People lists every person) asks for this once per person: work it out once per page.
+		static $memo = null;
+		$read_only = isset( $_SERVER['REQUEST_METHOD'] ) && 'GET' === $_SERVER['REQUEST_METHOD'];
+		if ( $read_only && null !== $memo ) {
+			return $memo;
+		}
+		$out = self::band_detail_fresh();
+		if ( $read_only ) {
+			$memo = $out;
+		}
+		return $out;
+	}
+
+	private static function band_detail_fresh() {
 		global $wpdb;
 		self::$cuts = array();
 		$pt   = self::t( 'profiles' );

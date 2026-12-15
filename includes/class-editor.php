@@ -81,6 +81,7 @@ class Songpress_Editor {
 
 	public static function render( $id ) {
 		$id   = (int) $id;
+		Songpress_Profiles::prime_photos(); // the credit faces come from one query
 		$song = $id ? Songpress_Songs::get( $id ) : null;
 		if ( $id && ! $song ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'That song was not found.', 'songpress' ) . '</p></div>';

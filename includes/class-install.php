@@ -50,6 +50,26 @@ class Songpress_Install {
 			Songpress_Caps::migrate_class_names();
 			update_option( 'songpress_db_version', SONGPRESS_DB_VERSION );
 		}
+		// Everything below is a one-time catch-up. Once this version has run them all, the rest of its requests skip straight past.
+		if ( SONGPRESS_VERSION !== get_option( 'songpress_caught_up' ) ) {
+			self::catch_up();
+			self::ensure_artist();
+			update_option( 'songpress_artist_fixed', time(), true );
+			update_option( 'songpress_caught_up', SONGPRESS_VERSION, true );
+		} elseif ( (int) get_option( 'songpress_artist_fixed', 0 ) < time() - HOUR_IN_SECONDS ) {
+			// Works that somehow have no band get the default one. Used to run on every request; once an hour is plenty.
+			update_option( 'songpress_artist_fixed', time(), true );
+			self::ensure_artist();
+		}
+		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
+			self::create_pages();
+			update_option( 'songpress_pages_v2', '1' );
+		}
+		self::move_main_page();
+	}
+
+	/** The one-time fixes and column additions, each remembered by its own option. Run after every update, and only then. */
+	private static function catch_up() {
 		// One-time catch-ups for songs that already exist. They run on update, not only on activation.
 		if ( '43' !== get_option( 'songpress_version_rules' ) ) {
 			Songpress_Songs::apply_version_rules();
@@ -172,12 +192,12 @@ class Songpress_Install {
 			Songpress_Songs::unify_titles();
 			update_option( 'songpress_titles', '47' );
 		}
-		self::ensure_artist();
-		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
-			self::create_pages();
-			update_option( 'songpress_pages_v2', '1' );
+		// Read on every request: stored with autoload so it never costs a query of its own.
+		foreach ( array( 'songpress_github_updates' => '1', 'songpress_tr_page_tried' => '0' ) as $k => $v ) {
+			if ( false === get_option( $k ) ) {
+				add_option( $k, $v, '', true );
+			}
 		}
-		self::move_main_page();
 	}
 
 	/** The two front-end pages. Only created when missing, never overwritten, and only by someone who may publish pages. */
@@ -193,7 +213,7 @@ class Songpress_Install {
 	/** The main page used to be made at /catalog. Move it to /desktop once, unless that address is taken or the owner already renamed it. */
 	public static function move_main_page() {
 		$id = (int) get_option( 'songpress_page_catalog' );
-		if ( ! current_user_can( 'edit_pages' ) || ! self::page_ok( $id ) || '1' === get_option( 'songpress_main_moved' ) ) {
+		if ( '1' === get_option( 'songpress_main_moved' ) || ! current_user_can( 'edit_pages' ) || ! self::page_ok( $id ) ) {
 			return;
 		}
 		update_option( 'songpress_main_moved', '1' );

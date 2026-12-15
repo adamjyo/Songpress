@@ -269,6 +269,24 @@ class Songpress_Profiles {
 		return $map;
 	}
 
+	/** Load every profile photo from the Media Library in one go, for a page about to show many faces. */
+	public static function prime_photos() {
+		static $done = false;
+		if ( $done || ! function_exists( '_prime_post_caches' ) ) {
+			return;
+		}
+		$done = true;
+		$ids  = array();
+		foreach ( self::map() as $p ) {
+			if ( (int) $p->photo_id ) {
+				$ids[ (int) $p->photo_id ] = 1;
+			}
+		}
+		if ( $ids ) {
+			_prime_post_caches( array_keys( $ids ), false, true );
+		}
+	}
+
 	public static function reset_cache() {
 		self::$cache = null;
 	}

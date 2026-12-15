@@ -2,6 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.268
+
+* Faster Works list: each page used to ask the database about 300 separate questions (one per row for the writers, the cover art and the audio file). It now asks about 35. The phone list and Radio went the same way (Radio from about 200 to about 30).
+* Every request to the site (each page, each Sessions check, each notification check) no longer runs SongPress's upkeep: the one-time fixes run once after an update, and the "works with no band" fix-up, which wrote to the songs table on every single request, runs once an hour.
+* People and Profile pages work out band earnings once per page instead of once per person.
+* The hourly update check asks GitHub only for the version number; WordPress's full update check (all plugins) and the auto-updater run only when main really has a newer SongPress.
+* The notification badge checks every 60 seconds instead of every 30 (still at once when you come back to the tab).
+
 ## 0.72.267
 
 * Works list: the LNK tag on the Registered meter turns green only when that version has its own streaming, store or video links. Before, one version with links lit LNK on every version of the work.

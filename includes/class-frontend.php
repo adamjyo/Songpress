@@ -381,6 +381,8 @@ class Songpress_Frontend {
 		}
 		$out .= '<ul class="songpress-list' . ( $inc ? ' songpress-inc' : '' ) . '">';
 		$income = $inc ? Songpress_Money::work_income( wp_list_pluck( $res['rows'], 'id' ) ) : array();
+		Songpress_Songs::prime_credits( wp_list_pluck( $res['rows'], 'id' ) ); // one query for every row's writers
+		Songpress_Profiles::prime_photos();
 		foreach ( $res['rows'] as $s ) {
 			$link  = esc_url( add_query_arg( 'sp_song', (int) $s->id ) );
 			$audio = Songpress_Media::audio_url( $s );
@@ -593,6 +595,7 @@ class Songpress_Frontend {
 	}
 
 	private static function song_view( $id, $uid ) {
+		Songpress_Profiles::prime_photos(); // the credit faces come from one query
 		if ( ! Songpress_Caps::can_see_song( $id ) ) {
 			return '<p class="songpress-note">' . esc_html__( 'That song is not available to you.', 'songpress' ) . '</p>';
 		}

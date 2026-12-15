@@ -497,6 +497,7 @@ class Songpress_Persons {
 		if ( ! Songpress_Caps::can( 'members' ) ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can see people.', 'songpress' ) . '</p></div>';
 		}
+		Songpress_Profiles::prime_photos(); // every face on the page from one query
 		$one = isset( $_GET['person'] ) ? Songpress_Profiles::key( sanitize_text_field( wp_unslash( $_GET['person'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$all = self::rows();
 		return ( '' !== $one && isset( $all[ $one ] ) ? self::render_one( $all[ $one ] ) : self::render_list( $all ) ) . self::del_form();
