@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.292
+Stable tag: 0.72.293
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.293 =
+* Leftover versions are cleaned up once on update (backup first): a version with money but no ISRC, no store lines, no audio and no edits, in a song where exactly one other version is the release, is merged into that release (0013-02 into 0013-01): its money moves over and it is deleted.
 
 = 0.72.292 =
 * Statement uploads keep the song title each statement used on people's lines, so the Money tab's "Song titles on the statements" and the Misc income check see the real statement titles from now on (before, they saved the work's own title).
@@ -89,7 +92,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.274 =
 * Registered badges: rest the mouse on one to see what it stands for (MLC: The MLC Serial Number, ASC: ASCAP ID #, BMI: Broadcast Music, Inc. #, CCL: Christian Copyright Licensing International, ISW: International Standard Musical Work Code, CR: Copyright, PRO: ChordPro Format, LNK: Streaming Links), with the number when there is one. The "needs ..." list under the badges is gone; the dark badges show what is missing.
-
-= 0.72.273 =
-* Registered badges are back to their short names (MLC ASC BMI CCL / ISW CR PRO LNK) with no check marks; a done badge is just green.
 

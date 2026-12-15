@@ -1082,6 +1082,96 @@ class Songpress_Songs {
 	}
 
 	/**
+	 * Merge one version into another version of the same song: its money (all sources), store figures, codes and links
+	 * move over (a code or link the other already has is not doubled), release fields and cover the other lacks are
+	 * filled, and this version is deleted. Both keep a history line. Returns the target's id, or a WP_Error.
+	 */
+	public static function merge_into( $from, $to ) {
+		global $wpdb;
+		$v  = self::get( (int) $from );
+		$tg = self::get( (int) $to );
+		if ( ! $v || ! $tg || (int) $v->id === (int) $tg->id || (int) $v->family_id !== (int) $tg->family_id || 0 === (int) $v->version_no || 0 === (int) $tg->version_no ) {
+			return new WP_Error( 'songpress_merge', __( 'A version can only be merged into another version of the same song.', 'songpress' ) );
+		}
+		$t      = Songpress_Install::table( 'songs' );
+		$it     = Songpress_Install::table( 'identifiers' );
+		$lt     = Songpress_Install::table( 'links' );
+		$target = (int) $tg->id;
+		$to     = $tg;
+		$root   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND version_no = 0", (int) $v->family_id ) ); // phpcs:ignore WordPress.DB
+		$to = self::get( $target );
+		self::move_money( (int) $v->id, $target, true );
+		self::move_money( (int) $v->id, $target, false );
+		$have = array();
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT kind, value FROM {$it} WHERE song_id = %d", $target ) ) as $x ) { // phpcs:ignore WordPress.DB
+			$have[ $x->kind . '|' . strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $x->value ) ) ] = true;
+		}
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, kind, value FROM {$it} WHERE song_id = %d", (int) $v->id ) ) as $x ) { // phpcs:ignore WordPress.DB
+			if ( ! isset( $have[ $x->kind . '|' . strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $x->value ) ) ] ) ) {
+				$wpdb->update( $it, array( 'song_id' => $target ), array( 'id' => (int) $x->id ) );
+			}
+		}
+		$urls = array_flip( (array) $wpdb->get_col( $wpdb->prepare( "SELECT url FROM {$lt} WHERE song_id = %d", $target ) ) ); // phpcs:ignore WordPress.DB
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, url FROM {$lt} WHERE song_id = %d", (int) $v->id ) ) as $x ) { // phpcs:ignore WordPress.DB
+			if ( ! isset( $urls[ $x->url ] ) ) {
+				$wpdb->update( $lt, array( 'song_id' => $target ), array( 'id' => (int) $x->id ) );
+			}
+		}
+		$set = array();
+		foreach ( self::HELD_RELEASE_FIELDS as $f ) {
+			if ( '' === trim( (string) $to->$f ) && '' !== trim( (string) $v->$f ) ) {
+				$set[ $f ] = (string) $v->$f;
+			}
+		}
+		if ( empty( $to->art_id ) && '' === trim( (string) $to->art_url ) && ( ! empty( $v->art_id ) || '' !== trim( (string) $v->art_url ) ) ) {
+			$set['art_id']  = (int) $v->art_id;
+			$set['art_url'] = (string) $v->art_url;
+		}
+		if ( $set ) {
+			$wpdb->update( $t, $set, array( 'id' => $target ) );
+		}
+		Songpress_History::log( $target, 'release_merged', array( 'from' => $v->serial, 'filled' => array_keys( $set ) ) );
+		Songpress_History::log( $root ? $root : $target, 'release_version_removed', array( 'serial' => $v->serial, 'merged_into' => $to->serial, 'album' => $v->album, 'release_date' => $v->release_date ) );
+		self::delete( (int) $v->id );
+		return $target;
+	}
+
+	/**
+	 * Leftover versions (Adam, 2026-12-15, 0013-02): a version with money but no ISRC, no store lines, no audio and never
+	 * edited, in a song where exactly one other version is a release (holds an ISRC or has store lines), is merged into
+	 * that release. Returns how many were merged. Backup first.
+	 */
+	public static function merge_leftovers() {
+		global $wpdb;
+		$t  = Songpress_Install::table( 'songs' );
+		$it = Songpress_Install::table( 'identifiers' );
+		$st = Songpress_Install::table( 'stats' );
+		$e  = Songpress_Install::table( 'earnings' );
+		$ids = array_map( 'intval', (array) $wpdb->get_col( "SELECT s.id FROM {$t} s WHERE s.version_no > 0 AND s.revision = 0 AND (s.audio_id IS NULL OR s.audio_id = 0) AND (s.audio_url IS NULL OR s.audio_url = '') AND EXISTS (SELECT 1 FROM {$e} x WHERE x.song_id = s.id) AND NOT EXISTS (SELECT 1 FROM {$it} i WHERE i.song_id = s.id AND i.kind = 'isrc' AND TRIM(i.value) <> '') AND NOT EXISTS (SELECT 1 FROM {$st} y WHERE y.song_id = s.id)" ) ); // phpcs:ignore WordPress.DB
+		if ( ! $ids ) {
+			return 0;
+		}
+		if ( class_exists( 'Songpress_Backup' ) ) {
+			Songpress_Backup::snapshot( 'before leftover versions were merged' );
+		}
+		$n = 0;
+		foreach ( $ids as $id ) {
+			$v = self::get( $id );
+			if ( ! $v ) {
+				continue;
+			}
+			$rel = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT s.id FROM {$t} s WHERE s.family_id = %d AND s.version_no > 0 AND s.id <> %d AND ( EXISTS (SELECT 1 FROM {$it} i WHERE i.song_id = s.id AND i.kind = 'isrc' AND TRIM(i.value) <> '') OR EXISTS (SELECT 1 FROM {$st} y WHERE y.song_id = s.id) )", (int) $v->family_id, $id ) ) ); // phpcs:ignore WordPress.DB
+			if ( 1 === count( $rel ) && ! is_wp_error( self::merge_into( $id, $rel[0] ) ) ) {
+				++$n;
+			}
+		}
+		if ( $n && class_exists( 'Songpress_Audit' ) ) {
+			Songpress_Audit::log( 'songs', 'Merged leftover versions', '', array( 'merged' => $n ) );
+		}
+		return $n;
+	}
+
+	/**
 	 * Merge the duplicates 0.72.285 made (Adam, 2026-12-15: "Merge them, catalog-wide"). It made a new version for an
 	 * original's ISRC when no work had that ISRC entered, but a version of the song can already be that release: its
 	 * DistroKid lines carry the same ISRC (0013-02 and 0013-01). The made version is merged into that one: its money,
@@ -1139,40 +1229,7 @@ class Songpress_Songs {
 			if ( ! $target ) {
 				continue; // no other version is this release: the made version is the only home for it
 			}
-			$to = self::get( $target );
-			self::move_money( (int) $v->id, $target, true );
-			self::move_money( (int) $v->id, $target, false );
-			$have = array();
-			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT kind, value FROM {$it} WHERE song_id = %d", $target ) ) as $x ) { // phpcs:ignore WordPress.DB
-				$have[ $x->kind . '|' . strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $x->value ) ) ] = true;
-			}
-			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, kind, value FROM {$it} WHERE song_id = %d", (int) $v->id ) ) as $x ) { // phpcs:ignore WordPress.DB
-				if ( ! isset( $have[ $x->kind . '|' . strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $x->value ) ) ] ) ) {
-					$wpdb->update( $it, array( 'song_id' => $target ), array( 'id' => (int) $x->id ) );
-				}
-			}
-			$urls = array_flip( (array) $wpdb->get_col( $wpdb->prepare( "SELECT url FROM {$lt} WHERE song_id = %d", $target ) ) ); // phpcs:ignore WordPress.DB
-			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, url FROM {$lt} WHERE song_id = %d", (int) $v->id ) ) as $x ) { // phpcs:ignore WordPress.DB
-				if ( ! isset( $urls[ $x->url ] ) ) {
-					$wpdb->update( $lt, array( 'song_id' => $target ), array( 'id' => (int) $x->id ) );
-				}
-			}
-			$set = array();
-			foreach ( self::HELD_RELEASE_FIELDS as $f ) {
-				if ( '' === trim( (string) $to->$f ) && '' !== trim( (string) $v->$f ) ) {
-					$set[ $f ] = (string) $v->$f;
-				}
-			}
-			if ( empty( $to->art_id ) && '' === trim( (string) $to->art_url ) && ( ! empty( $v->art_id ) || '' !== trim( (string) $v->art_url ) ) ) {
-				$set['art_id']  = (int) $v->art_id;
-				$set['art_url'] = (string) $v->art_url;
-			}
-			if ( $set ) {
-				$wpdb->update( $t, $set, array( 'id' => $target ) );
-			}
-			Songpress_History::log( $target, 'release_merged', array( 'from' => $v->serial, 'filled' => array_keys( $set ) ) );
-			Songpress_History::log( (int) $root->id, 'release_version_removed', array( 'serial' => $v->serial, 'merged_into' => $to->serial, 'album' => $v->album, 'release_date' => $v->release_date ) );
-			self::delete( (int) $v->id );
+			self::merge_into( (int) $v->id, $target );
 			$st['merged'] = (int) ( $st['merged'] ?? 0 ) + 1;
 		}
 		if ( count( $rows ) < $limit ) {

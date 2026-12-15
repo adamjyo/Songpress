@@ -138,6 +138,13 @@ class Songpress_Install {
 			Songpress_Isrc::misc_out();
 			delete_transient( 'songpress_roots_out_lock' );
 		}
+		// Once: leftover versions (money, no ISRC, no store lines, never edited) join their song's one release (Adam, 2026-12-15).
+		if ( get_option( 'songpress_misc_once' ) && ! get_option( 'songpress_leftovers_once' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			update_option( 'songpress_leftovers_once', 1, false );
+			Songpress_Songs::merge_leftovers();
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
 			update_option( 'songpress_pages_v2', '1' );

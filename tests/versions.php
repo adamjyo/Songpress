@@ -1654,6 +1654,24 @@ $W->insert( 'wp_songpress_identifiers', array( 'song_id' => $ms, 'kind' => 'isrc
 $ap2 = Songpress_Uploads::apply( 'ascap', array( array( 'title' => 'Other Writer Song', 'isrc' => 'QZREAL00001', 'amount' => 2.0, 'quarter' => '2023-Q2', 'month' => '', 'store' => '', 'units' => 0 ), array( 'title' => 'Real Song', 'isrc' => 'QZREAL00001', 'amount' => 1.0, 'quarter' => '2023-Q2', 'month' => '', 'store' => '', 'units' => 0 ) ) );
 check( 'misc: on upload, a line whose ISRC points to a work with another title goes to Misc', array( $ap2['misc'], round( (float) $W->get_var( "SELECT amount FROM wp_songpress_earnings WHERE song_id = $ms AND quarter = '2023-Q2' AND src = 'ascap'" ), 2 ), round( (float) $W->get_var( "SELECT amount FROM wp_songpress_earnings WHERE song_id = 0 AND quarter = '2023-Q2' AND src = 'ascap'" ), 2 ) ), array( 2.0, 1.0, 2.0 ) );
 check( 'upload: people\'s lines keep the title the statement used', (string) $W->get_var( "SELECT work_title FROM wp_songpress_person_earnings WHERE song_id = $ms AND quarter = '2023-Q2' AND src = 'ascap' LIMIT 1" ), 'Real Song' );
+$mg  = Songpress_Songs::create( array( 'title' => 'Merge By Hand' ), 1 );
+$mg1 = Songpress_Songs::create_version( $mg, 1 );
+$mg2 = Songpress_Songs::create_version( $mg, 1 );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $mg1, 'quarter' => '2026-Q3', 'src' => 'distrokid', 'amount' => 0.25 ) );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $mg2, 'quarter' => '2026-Q3', 'src' => 'distrokid', 'amount' => 0.20 ) );
+check( 'merge by hand: only into another version of the same song', array( is_wp_error( Songpress_Songs::merge_into( $mg2, $mg ) ), is_wp_error( Songpress_Songs::merge_into( $mg2, $ms ) ) ), array( true, true ) );
+check( 'merge by hand: the money is added together and the version is gone', array( Songpress_Songs::merge_into( $mg2, $mg1 ), round( Songpress_Money::work_income( array( $mg1 ) )[ $mg1 ], 2 ), Songpress_Songs::get( $mg2 ) ? 'kept' : 'gone' ), array( $mg1, 0.45, 'gone' ) );
+$lo  = Songpress_Songs::create( array( 'title' => 'Leftover Song' ), 1 );
+$lo1 = Songpress_Songs::create_version( $lo, 1 );
+$lo2 = Songpress_Songs::create_version( $lo, 1 );
+$lo3 = Songpress_Songs::create_version( $lo, 1 );
+$W->insert( 'wp_songpress_identifiers', array( 'song_id' => $lo1, 'kind' => 'isrc', 'value' => 'QZLEFT00001' ) );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $lo1, 'quarter' => '2026-Q3', 'src' => 'distrokid', 'amount' => 0.25 ) );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $lo2, 'quarter' => '2026-Q3', 'src' => 'distrokid', 'amount' => 0.20 ) );
+$W->update( 'wp_songpress_songs', array( 'revision' => 3 ), array( 'id' => $lo3 ) );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $lo3, 'quarter' => '2026-Q3', 'src' => 'distrokid', 'amount' => 0.10 ) );
+Songpress_Songs::merge_leftovers();
+check( 'leftovers: an untouched version with money and no ISRC joins the one release; an edited one stays', array( Songpress_Songs::get( $lo2 ) ? 'kept' : 'gone', Songpress_Songs::get( $lo3 ) ? 'kept' : 'gone', round( Songpress_Money::work_income( array( $lo1 ) )[ $lo1 ], 2 ) ), array( 'gone', 'kept', 0.45 ) );
 check( 'catalog: marked done with totals', array( ! empty( $GLOBALS['opts']['songpress_roots_out']['done'] ), $GLOBALS['opts']['songpress_roots_out']['made'] >= 1 ), array( true, true ) );
 
 // ---- stats search ----
