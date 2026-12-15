@@ -33,7 +33,7 @@ check( 'parse -00 is original', Songpress_Serial::parse( '0012-00' ), array( 'fa
 define( 'ABSPATH', '/x/' );
 require __DIR__ . '/../includes/class-install.php';
 $st = Songpress_Install::statements( file_get_contents( __DIR__ . '/../SongPress.SQL' ), 'wp_', 'DEFAULT CHARSET=utf8mb4' );
-check( 'sql statements', count( $st ), 37 );
+check( 'sql statements', count( $st ), 38 );
 check( 'sql prefix', strpos( $st[2], 'CREATE TABLE wp_songpress_credits' ) === 0, true );
 check( 'sql no placeholder', strpos( implode( '', $st ), '{' ), false );
 

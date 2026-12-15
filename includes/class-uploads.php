@@ -95,8 +95,13 @@ class Songpress_Uploads {
 			}
 			$row = array();
 			foreach ( $keys as $i => $k ) {
-				if ( '' !== $k && ! isset( $row[ $k ] ) ) {
-					$row[ $k ] = isset( $cells[ $i ] ) ? trim( $cells[ $i ] ) : '';
+				$k = '' === $k ? 'col_' . ( $i + 1 ) : $k;
+				$k = isset( $row[ $k ] ) ? $k . '_' . ( $i + 1 ) : $k; // a repeated header is kept too, under its own name
+				$row[ $k ] = isset( $cells[ $i ] ) ? trim( $cells[ $i ] ) : '';
+			}
+			foreach ( $cells as $i => $c ) { // cells past the header row are kept as well
+				if ( $i >= count( $keys ) && '' !== trim( $c ) ) {
+					$row[ 'col_' . ( $i + 1 ) ] = trim( $c );
 				}
 			}
 			$rows[] = $row;
@@ -199,6 +204,7 @@ class Songpress_Uploads {
 			$out[] = array(
 				'title' => $title, 'isrc' => $isrc, 'amount' => self::amount( $val ), 'quarter' => $q,
 				'month' => self::month_of( $when ), 'store' => self::pick( $r, self::COLS['store'] ), 'units' => (int) self::amount( self::pick( $r, self::COLS['units'] ) ),
+				'raw' => $r,
 				'iswc' => strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', self::pick( $r, self::COLS['iswc'] ) ) ), 'code' => strtoupper( trim( self::pick( $r, self::COLS['code'] ) ) ),
 			);
 		}
@@ -280,7 +286,7 @@ class Songpress_Uploads {
 		sort( $res['quarters'] );
 		if ( $stat ) {
 			Songpress_Money::batch( Songpress_Install::table( 'stats' ), array( 'row_key', 'month', 'store', 'title', 'isrc', 'song_id', 'units', 'earnings' ), array_values( $stat ) );
-			if ( class_exists( 'Songpress_Isrc' ) ) {
+			if ( ! self::$quiet && class_exists( 'Songpress_Isrc' ) ) {
 				Songpress_Isrc::fix_all(); // lines matched by title move to the work holding their ISRC
 			}
 		}
@@ -527,7 +533,14 @@ class Songpress_Uploads {
 				$skip[] = $f['name'] . ': ' . __( 'no statement lines found', 'songpress' );
 				continue;
 			}
+			foreach ( $got as $i => $g ) {
+				$got[ $i ]['file'] = $f['name'];
+				$got[ $i ]['line'] = $i + 1;
+			}
 			$lines = array_merge( $lines, $got );
+			if ( class_exists( 'Songpress_Statements' ) ) {
+				Songpress_Statements::keep_file( $src, $f['name'], $f['path'] );
+			}
 		}
 		if ( ! $lines ) {
 			self::back( $args + array( 'm_err' => __( 'No statement lines were found. The file needs a song title (or ISRC), an amount, and a date or a chosen quarter.', 'songpress' ) . ( $skip ? ' ' . implode( '; ', $skip ) : '' ) ) );
@@ -537,6 +550,9 @@ class Songpress_Uploads {
 		}
 		try {
 			$r = self::apply( $src, $lines );
+			if ( class_exists( 'Songpress_Statements' ) ) {
+				Songpress_Statements::keep( $src, $lines ); // every line, whole, so the money can be rebuilt without the files
+			}
 		} catch ( \Throwable $e ) {
 			update_option( 'songpress_last_fatal', array( 'what' => 'statement upload', 'when' => gmdate( 'Y-m-d H:i:s' ), 'msg' => mb_substr( $e->getMessage(), 0, 400 ), 'file' => basename( $e->getFile() ), 'line' => (int) $e->getLine(), 'mem' => ini_get( 'memory_limit' ), 'time' => ini_get( 'max_execution_time' ), 'post' => ini_get( 'post_max_size' ), 'upload' => ini_get( 'upload_max_filesize' ) ), false );
 			self::back( $args + array( 'm_err' => sprintf( /* translators: 1: error text, 2: file and line */ __( 'The statement could not be saved: %1$s (%2$s)', 'songpress' ), $e->getMessage(), basename( $e->getFile() ) . ':' . $e->getLine() ) ) );
@@ -571,7 +587,7 @@ class Songpress_Uploads {
 			$text  = (string) shell_exec( escapeshellarg( $bin ) . ' -layout ' . escapeshellarg( $path ) . ' - 2>/dev/null' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 			$lines = array();
 			foreach ( self::pdf_lines( $text ) as $l ) {
-				$lines[] = array( 'title' => $l['title'], 'isrc' => '', 'amount' => $l['amount'], 'quarter' => $q, 'month' => '', 'store' => '', 'units' => 0 );
+				$lines[] = array( 'title' => $l['title'], 'isrc' => '', 'amount' => $l['amount'], 'quarter' => $q, 'month' => '', 'store' => '', 'units' => 0, 'raw' => $l );
 			}
 			return $lines;
 		}
@@ -665,6 +681,9 @@ class Songpress_Uploads {
 
 	/** True when a step runs through admin-ajax.php: the answer is JSON, not a redirect. Some sites block /wp-admin/admin-post.php for people who log in on the front end. */
 	private static $ajax = false;
+
+	/** True while stored statements are applied again in a row (Reconcile runs the ISRC check once at the end). */
+	public static $quiet = false;
 
 	/** If PHP dies in the middle of an import (a blank page), remember why, so the Notes upload panel can show it next time. */
 	public static function watch( $what ) {

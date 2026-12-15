@@ -17,6 +17,7 @@ class Songpress_Reconcile {
 
 	public static function init() {
 		add_action( 'admin_post_songpress_reconcile', array( __CLASS__, 'handle' ) );
+		add_action( 'admin_post_songpress_rebuild', array( __CLASS__, 'handle_rebuild' ) );
 	}
 
 	/** Run every check. Returns what each one did. */
@@ -51,6 +52,24 @@ class Songpress_Reconcile {
 		}
 		@set_time_limit( 600 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		wp_raise_memory_limit( 'admin' );
+		self::run();
+		wp_safe_redirect( add_query_arg( array( 'sp_page' => 'reconcile', 'rc_done' => 1 ), Songpress_Editor::list_url() ) . '#sp-rc-result' );
+		exit;
+	}
+
+	/** Rebuild the money from every stored statement line, then reconcile. Backup first. */
+	public static function handle_rebuild() {
+		check_admin_referer( 'songpress_rebuild' );
+		if ( ! Songpress_Caps::can( 'money' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		@set_time_limit( 900 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		wp_raise_memory_limit( 'admin' );
+		if ( class_exists( 'Songpress_Backup' ) ) {
+			Songpress_Backup::snapshot( 'before rebuilding money from stored statements' );
+		}
+		$r = Songpress_Statements::rebuild();
+		update_option( 'songpress_rebuild_last', array( 'at' => gmdate( 'Y-m-d H:i:s' ), 'by' => $r ), false );
 		self::run();
 		wp_safe_redirect( add_query_arg( array( 'sp_page' => 'reconcile', 'rc_done' => 1 ), Songpress_Editor::list_url() ) . '#sp-rc-result' );
 		exit;
@@ -285,12 +304,14 @@ class Songpress_Reconcile {
 		// Step 1
 		$have = self::loaded();
 		$o   .= '<h3>' . esc_html__( '1. Load statements', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Pick the source, then choose all of its files at once (hold Shift or Command). Each quarter in the files replaces what that source held for it, so loading everything again is safe. Do one source at a time.', 'songpress' ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>';
-		$o   .= '<table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Source', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Quarters loaded', 'songpress' ) . '</th><th>' . esc_html__( 'From', 'songpress' ) . '</th><th>' . esc_html__( 'To', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Total', 'songpress' ) . '</th></tr></thead><tbody>';
+		$o   .= '<table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Source', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Quarters loaded', 'songpress' ) . '</th><th>' . esc_html__( 'From', 'songpress' ) . '</th><th>' . esc_html__( 'To', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Total', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Statement lines kept', 'songpress' ) . '</th></tr></thead><tbody>';
+		$kept = Songpress_Statements::summary();
 		foreach ( Songpress_Uploads::STATEMENTS as $k => $s ) {
 			$x  = $have[ $k ] ?? null;
-			$o .= '<tr><td>' . esc_html( $s[0] ) . '</td><td class="r">' . ( $x ? (int) $x->n : 0 ) . '</td><td>' . esc_html( $x ? $x->lo : '' ) . '</td><td>' . esc_html( $x ? $x->hi : '' ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $x ? (float) $x->a : 0 ) ) . '</td></tr>';
+			$y  = $kept[ $k ] ?? null;
+			$o .= '<tr><td>' . esc_html( $s[0] ) . '</td><td class="r">' . ( $x ? (int) $x->n : 0 ) . '</td><td>' . esc_html( $x ? $x->lo : '' ) . '</td><td>' . esc_html( $x ? $x->hi : '' ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $x ? (float) $x->a : 0 ) ) . '</td><td class="r">' . ( $y ? esc_html( number_format_i18n( (int) $y->n ) . ' (' . (int) $y->qn . ' ' . _n( 'quarter', 'quarters', (int) $y->qn, 'songpress' ) . ')' ) : '0' ) . '</td></tr>';
 		}
-		$o .= '</tbody></table>';
+		$o .= '</tbody></table><p class="spe-help">' . esc_html__( 'Every line of every statement you load is kept whole, with all its columns, and the files are kept in SongPress\'s private folder. Once your statements are loaded here, you will not need to load them again: "Rebuild from kept statements" below redoes the money from them.', 'songpress' ) . '</p>';
 		$o .= '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="sp-rc-load">' . wp_nonce_field( 'songpress_statement', '_wpnonce', true, false )
 			. '<input type="hidden" name="action" value="songpress_statement"><input type="hidden" name="sp_return" value="' . $me . '"><input type="hidden" name="sp_back" value="reconcile">'
 			. '<label>' . esc_html__( 'Source', 'songpress' ) . ' <select name="src" required><option value="">' . esc_html__( 'Choose…', 'songpress' ) . '</option>';
@@ -304,6 +325,9 @@ class Songpress_Reconcile {
 		$last = get_option( self::LAST );
 		$o   .= '<h3 id="sp-rc-result">' . esc_html__( '2. Reconcile the whole catalog', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Takes a backup, then: moves every DistroKid line to the work that holds its ISRC, gives versions the ISRCs their sales carry, moves songwriter money paid for another song\'s title to Misc income, and merges leftover versions into their song\'s release. Nothing is deleted that a person typed.', 'songpress' ) . '</p>';
 		$o   .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_reconcile', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_reconcile"><button class="spe-save" type="submit">' . esc_html__( 'Reconcile everything', 'songpress' ) . '</button></form>';
+		if ( $kept ) {
+			$o .= '<p class="spe-help">' . esc_html__( 'Or redo the money from the kept statement lines first (as if every statement were loaded again), then reconcile. Use this after fixing titles, ISRCs or Other titles on works.', 'songpress' ) . '</p><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_rebuild', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_rebuild"><button class="spe-btn" type="submit">' . esc_html__( 'Rebuild from kept statements', 'songpress' ) . '</button></form>';
+		}
 		if ( is_array( $last ) ) {
 			$o .= '<div class="notice notice-' . ( isset( $_GET['rc_done'] ) ? 'success' : 'info' ) . '"><p>' . esc_html( sprintf( /* translators: 1: time, 2: lines, 3: money, 4: codes, 5: misc money, 6: versions */ __( 'Last reconcile %1$s UTC: %2$d sales lines moved to their ISRC\'s work (%3$s), %4$d ISRCs added to versions, %5$s moved to Misc income, %6$d leftover versions merged.', 'songpress' ), $last['at'], (int) $last['moved'], Songpress_Money::money( (float) $last['moved_amt'] ), (int) $last['learned'], Songpress_Money::money( (float) $last['misc'] ), (int) $last['merged'] ) ) . '</p></div>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}

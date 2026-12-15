@@ -56,6 +56,7 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_payments (id INTEGER PRIMARY KEY AUTOINCREMENT, pay_year INT, pay_quarter INT, kind TEXT, party TEXT, party_key TEXT, amount REAL, paid INT, paid_on TEXT, notes TEXT, updated_at TEXT, UNIQUE(pay_year,pay_quarter,kind,party_key))' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_streams (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, service TEXT, streams INT, UNIQUE(day,service))' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_stats (id INTEGER PRIMARY KEY AUTOINCREMENT, row_key TEXT UNIQUE, month TEXT, store TEXT, title TEXT, isrc TEXT, song_id INT, units INT, earnings REAL)' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_statement_lines (id INTEGER PRIMARY KEY AUTOINCREMENT, src TEXT, quarter TEXT, month TEXT, file_name TEXT, line_no INT, title TEXT, isrc TEXT, iswc TEXT, code TEXT, store TEXT, units INT, amount REAL, song_id INT, row_data TEXT, loaded_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_legacy_rows (id INTEGER PRIMARY KEY AUTOINCREMENT, source_table TEXT, row_key TEXT, row_data TEXT, imported_at TEXT, UNIQUE(source_table,row_key))' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_expenses (id INTEGER PRIMARY KEY AUTOINCREMENT, spent_on TEXT, payee TEXT, category TEXT, amount REAL, song_id INT, person TEXT, notes TEXT, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_journal (id INTEGER PRIMARY KEY AUTOINCREMENT, log_date TEXT, kind TEXT, title TEXT, notes TEXT, place TEXT, song_id INT DEFAULT 0, pinned INT DEFAULT 0, archived INT DEFAULT 0, song_key TEXT DEFAULT \'\', tempo TEXT DEFAULT \'\', authors TEXT DEFAULT \'\', latitude TEXT DEFAULT \'\', longitude TEXT DEFAULT \'\', source_key TEXT UNIQUE, user_id INT, created_at TEXT)' );
@@ -138,6 +139,7 @@ require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
+require __DIR__ . '/../includes/class-statements.php';
 require __DIR__ . '/../includes/class-persons.php';
 require __DIR__ . '/../includes/class-sessions.php';
 
@@ -1537,6 +1539,22 @@ check( 'two codes sharing an ISWC: keep the one paid most', $byk['LT0001'] ?? nu
 check( 'a code with another ISWC than the work is listed to fix', array_map( function ( $f ) { return array( $f['code'], $f['want'], $f['has'] ); }, $mi['fix'] ), array( array( 'WC0001', 'T5555555555', 'T6666666666' ) ) );
 $msg = Songpress_Reconcile::mlc_message( $mi );
 check( 'message names what to keep, merge and correct', array( strpos( $msg, 'Keep:  DH0002' ) !== false, strpos( $msg, 'Merge: DH0001' ) !== false, strpos( $msg, 'T-555.555.555-5' ) !== false ), array( true, true, true ) );
+
+// Statements are kept whole: every column of every line, replaced per quarter, and the money can be rebuilt from them
+$kx = "Work Title\tMLC Song Code\tISWC\tISRC\tDistributed Amount\tDistribution Date\tDSP\tExtra Note\t\n"
+	. "Dupe Hunt Song\tDH0001\tT1234567890\t\t4.00\t2026-08-20\tSpotify\tkeep me\tlast\n";
+$kl = Songpress_Uploads::statement( 'mlc', Songpress_Uploads::table( $kx ) );
+$kl[0]['file'] = 'mlc-q3.tsv';
+$kl[0]['line'] = 1;
+check( 'kept lines count', Songpress_Statements::keep( 'mlc', $kl ), 1 );
+$kr = $GLOBALS['wpdb']->get_row( "SELECT * FROM wp_songpress_statement_lines WHERE src = 'mlc' AND quarter = '2026-Q3'" );
+$kd = json_decode( $kr->row_data, true );
+check( 'every column is kept, also ones SongPress does not use and cells past the header', array( $kd['dsp'], $kd['extra_note'], $kd['col_9'], $kr->file_name, (int) $kr->song_id === (int) $dsA ), array( 'Spotify', 'keep me', 'last', 'mlc-q3.tsv', true ) );
+Songpress_Statements::keep( 'mlc', $kl );
+check( 'loading a quarter again replaces its lines', (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_statement_lines WHERE quarter = '2026-Q3'" ), 1 );
+$GLOBALS['wpdb']->query( "DELETE FROM wp_songpress_earnings WHERE quarter = '2026-Q3' AND src = 'mlc'" );
+$rb = Songpress_Statements::rebuild();
+check( 'rebuild puts the money back from the kept lines', array( $rb['mlc']['quarters'] ?? 0, round( (float) $GLOBALS['wpdb']->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings WHERE quarter = '2026-Q3' AND src = 'mlc'" ), 2 ) ), array( 1, 4.0 ) );
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
