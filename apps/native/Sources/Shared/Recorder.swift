@@ -169,6 +169,9 @@ final class Recorder {
 
     // MARK: recording
 
+    /// A take is being recorded (the app does not update itself then).
+    var isRecording: Bool { lock.lock(); defer { lock.unlock() }; return take != nil }
+
     /// Starts a take of these inputs (0-based). Answers once the first sample is in, with its time in epoch
     /// milliseconds, so the page can put it on its own clock.
     func record(chans: [Int], done: @escaping (Result<[String: Any], Error>) -> Void) {

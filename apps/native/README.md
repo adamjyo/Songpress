@@ -32,6 +32,17 @@ the app captures each armed track's input itself, then the page encodes the take
 in a browser. Measure the headphone delay once in the app (the same Measure button); it is kept apart from your
 browser's.
 
+## Updates
+
+From 0.3.0 the app updates itself: shortly after it opens, and every few hours, it checks the repository's
+`mac-v…` releases, and when there is a newer one it offers **Update Now** (or Later, or Skip This Version). It
+downloads the zip, checks it is a validly signed SongPress with the same bundle id, swaps it in and reopens. No
+"Open Anyway" step, because the app downloads the update itself. It never updates while recording. SongPress > Check
+for Updates… checks at once. Keep the app in Applications (or another folder you can write to) so it can replace
+itself. Because the app is signed ad hoc, macOS may ask for the microphone again after an update.
+
+The pages themselves never need an app update: they come from your site, so plugin updates show up at once.
+
 ## Offline
 
 Every SongPress page that finishes loading in the app is kept on the Mac (the newest 120, in
