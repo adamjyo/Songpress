@@ -1085,7 +1085,8 @@ $oh = Songpress_Songs::export_header(); $or = Songpress_Songs::export_row( Songp
 check( 'export has the extra fields', array( $or[ array_search( 'themes', $oh ) ], $or[ array_search( 'copyright_date', $oh ) ], count( $or ) === count( $oh ) ), array( 'home', '2019-05-05', true ) );
 
 // Statuses and genres come from the built-in options and from what works carry. There is no Lists screen.
-check( 'statuses are the built-in list with the old editor options', array_keys( Songpress_Songs::statuses() ), array( 'idea', 'writing', 'finished', 'recorded', 'released', 'retired', 'starter', 'scrapped', 'scratch', 'studio_demo', 'pre_production', 'production', 'post_production', 'taken_down', 'outside' ) );
+check( 'statuses are the built-in list with the old editor options', array_keys( Songpress_Songs::statuses() ), array( 'idea', 'writing', 'finished', 'recorded', 'released', 'retired', 'starter', 'scrapped', 'scratch', 'studio_demo', 'demo', 'production', 'post_production', 'taken_down', 'outside' ) );
+check( 'Pre-production is called Demo now, in any old spelling', array( Songpress_Songs::status_key_for( 'Pre-production' ), Songpress_Songs::status_key_for( 'Pre Production' ), Songpress_Songs::sanitize( array( 'stage' => 'pre-production' ) )['stage'], in_array( 'Demo', Songpress_Songs::STAGES, true ) ), array( 'demo', 'demo', 'Demo', true ) );
 $cs  = Songpress_Songs::sanitize( array( 'status' => 'writing' ) );
 $cs2 = Songpress_Songs::sanitize( array( 'status' => 'nonsense' ) );
 check( 'an unknown status falls back to idea on save, a known one stays', array( $cs['status'], $cs2['status'] ), array( 'writing', 'idea' ) );

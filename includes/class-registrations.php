@@ -181,7 +181,7 @@ class Songpress_Registrations {
 	public static function stage_color( $stage ) {
 		$k = strtolower( trim( (string) $stage ) );
 		if ( in_array( $k, array( 'finished', 'released' ), true ) ) {
-			return 'green';
+			return 'purple'; // Adam's choice: Finished and Released are purple
 		}
 		return 'taken down' === $k ? 'red' : 'gold';
 	}
@@ -268,7 +268,7 @@ class Songpress_Registrations {
 		}
 		$line = '';
 		if ( '' !== $rel ) {
-			$line = '<b class="' . ( 'released' === $rel ? 'green' : 'gold' ) . '">' . esc_html( 'released' === $rel ? __( 'Released', 'songpress' ) : __( 'Scheduled', 'songpress' ) ) . '</b>';
+			$line = '<b class="' . ( 'released' === $rel ? 'purple' : 'gold' ) . '">' . esc_html( 'released' === $rel ? __( 'Released', 'songpress' ) : __( 'Scheduled', 'songpress' ) ) . '</b>';
 		} elseif ( '' !== trim( (string) $stage ) ) {
 			$line = '<b class="' . esc_attr( self::stage_color( $stage ) ) . '">' . esc_html( $stage ) . '</b>';
 		}

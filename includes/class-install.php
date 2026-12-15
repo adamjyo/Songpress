@@ -105,10 +105,18 @@ class Songpress_Install {
 
 	/** The one-time fixes and column additions, each remembered by its own option. Run after every update, and only then. */
 	private static function catch_up() {
+		global $wpdb;
 		// One site's old band payout fix-up data used to ship inside the plugin. It now lives only on that site, as an option.
 		// Sites that already have works are set up; the welcome questions are only for brand-new sites.
 		if ( 'done' !== get_option( 'songpress_setup' ) && self::has_songs() ) {
 			update_option( 'songpress_setup', 'done', true );
+		}
+		if ( '1' !== get_option( 'songpress_demo_stage' ) ) { // Pre-production is now called Demo, on every work
+			$t = self::table( 'songs' );
+			$wpdb->query( "UPDATE {$t} SET stage = 'Demo' WHERE LOWER(REPLACE(REPLACE(REPLACE(TRIM(stage), '-', ''), ' ', ''), '_', '')) IN ('preproduction', 'preprod')" ); // phpcs:ignore WordPress.DB
+			$wpdb->query( "UPDATE {$t} SET status = 'demo' WHERE status = 'pre_production'" ); // phpcs:ignore WordPress.DB
+			Songpress_Songs::reset_lists();
+			update_option( 'songpress_demo_stage', '1', true );
 		}
 		if ( '1' !== get_option( 'songpress_band_keep_moved' ) ) {
 			self::move_band_keep();

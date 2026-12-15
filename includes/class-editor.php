@@ -65,6 +65,15 @@ class Songpress_Editor {
 		return '<span class="spe-schedtick" title="' . esc_attr( $t ) . '"><input type="checkbox" name="scheduled_box" value="1" aria-label="' . esc_attr__( 'Scheduled', 'songpress' ) . '" ' . checked( '' !== $at, true, false ) . ' onchange="' . esc_attr( $js ) . '"><input type="hidden" name="scheduled_at" value="' . esc_attr( $at ) . '"></span>';
 	}
 
+	/** The work's status beside its title, as a small tag in the same color as in the Works list. */
+	private static function status_pill( $song ) {
+		$st = trim( (string) Songpress_Songs::effective_status( $song ) );
+		if ( '' === $st ) {
+			return '';
+		}
+		return '<span class="spe-stpill ' . esc_attr( Songpress_Registrations::stage_color( $st ) ) . '">' . esc_html( $st ) . '</span>';
+	}
+
 	/** Small line icons for the editor's top bar. */
 	private static function ico( $name ) {
 		$d = array(
@@ -102,8 +111,8 @@ class Songpress_Editor {
 				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
 				. '<button type="submit" class="spe-ib danger" title="' . esc_attr( $lab ) . '" aria-label="' . esc_attr( $lab ) . '">' . self::ico( 'trash' ) . '<span class="spe-delt" hidden>' . esc_html( __( 'Click again to delete', 'songpress' ) ) . '</span></button></form>';
 		}
-		$o       .= '<div class="spe-top"><a class="spe-back spe-ib" href="' . esc_url( self::list_url() ) . '" title="' . esc_attr__( 'Back to Works', 'songpress' ) . '">' . self::ico( 'back' ) . '<span>' . esc_html__( 'Works', 'songpress' ) . '</span></a>' . Songpress_Steps::nav( $id, self::list_url() ) . '<h2>' . ( $song ? '<span class="songpress-serial">' . esc_html( $song->serial ) . '</span> ' . ( Songpress_Caps::can( 'create' ) ? '<button type="submit" form="spe-nv-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'New version', 'songpress' ) . '" aria-label="' . esc_attr__( 'New version', 'songpress' ) . '">' . self::ico( 'plus' ) . '</button> <button type="submit" form="spe-dup-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '" aria-label="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '">' . self::ico( 'copy' ) . '</button> ' : '' ) . esc_html( $title ) : esc_html__( 'Add a song', 'songpress' ) ) . '</h2><span class="sp-total" aria-live="polite"></span>' . ( $song ? self::share_popup( $song ) : '' ) . $del
-			. '<span id="spe-updated" class="spe-updated" role="status" aria-live="polite" hidden></span></div>';
+		$o       .= '<div class="spe-top"><a class="spe-back spe-ib" href="' . esc_url( self::list_url() ) . '" title="' . esc_attr__( 'Back to Works', 'songpress' ) . '">' . self::ico( 'back' ) . '<span>' . esc_html__( 'Works', 'songpress' ) . '</span></a>' . Songpress_Steps::nav( $id, self::list_url() ) . '<h2>' . ( $song ? '<span class="songpress-serial">' . esc_html( $song->serial ) . '</span> ' . ( Songpress_Caps::can( 'create' ) ? '<button type="submit" form="spe-nv-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'New version', 'songpress' ) . '" aria-label="' . esc_attr__( 'New version', 'songpress' ) . '">' . self::ico( 'plus' ) . '</button> <button type="submit" form="spe-dup-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '" aria-label="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '">' . self::ico( 'copy' ) . '</button> ' : '' ) . esc_html( $title ) . self::status_pill( $song ) : esc_html__( 'Add a song', 'songpress' ) ) . '</h2><span class="sp-total" aria-live="polite"></span>' . ( $song ? self::share_popup( $song ) : '' ) . $del
+			. '<span id="spe-updated" class="spe-updated' . ( $song ? ' spe-saved' : '' ) . '" role="status" aria-live="polite"' . ( $song ? '' : ' hidden' ) . '>' . ( $song ? '&#10003; ' . esc_html__( 'Saved', 'songpress' ) : '' ) . '</span></div>';
 		$o       .= self::notices();
 		if ( Songpress_Songs::ARCHIVING && $song && $song->archived_at ) {
 			$o .= '<p class="spe-note warn">' . esc_html__( 'This song is archived. It is hidden from the catalog and from public pages, and its serial number stays reserved. Restore it from the Versions and sharing section.', 'songpress' ) . '</p>';
@@ -853,14 +862,14 @@ class Songpress_Editor {
 	private static function autosave_script() {
 		$cfg = wp_json_encode( array(
 			'ajax'    => admin_url( 'admin-ajax.php' ),
-			'updated' => __( 'Updated', 'songpress' ),
+			'updated' => __( 'Saved', 'songpress' ),
 			'saving'  => __( 'Saving…', 'songpress' ),
 			'failed'  => __( 'Not saved:', 'songpress' ),
 		) );
 		return '<script>(function(){var C=' . $cfg . ',f=document.getElementById("spe-form"),u=document.getElementById("spe-updated");if(!f||!u||!window.fetch||!window.FormData)return;var btn=document.querySelector(".spe-topsave");if(btn)btn.hidden=true;'
 			. 'function snap(){var p=[];new FormData(f).forEach(function(v,k){if(typeof v==="string"&&k!=="revision"&&k!=="song_id"&&k!=="_wpnonce"&&k!=="action"&&k!=="sp_return")p.push(k+"="+v)});return p.join("&")}'
 			. 'var last=snap(),bad=null,busy=false,again=false,t=null,hide=null;'
-			. 'function show(txt,bad){u.hidden=false;u.className="spe-updated"+(bad?" bad":"");u.textContent=txt;clearTimeout(hide);if(!bad&&txt===C.updated){hide=setTimeout(function(){u.hidden=true},3000)}}'
+			. 'function show(txt,bad){u.hidden=false;clearTimeout(hide);var ok=!bad&&txt===C.updated;u.className="spe-updated"+(bad?" bad":"")+(ok?" spe-saved":"");u.textContent=ok?"\u2713 "+txt:txt}'
 			. 'function put(n,v){var e=f.elements[n];if(e)e.value=v}'
 			. 'window.addEventListener("pageshow",function(e){if(e.persisted){location.reload()}});function swapTop(){fetch(location.href,{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){var d=new DOMParser().parseFromString(h,"text/html"),nt=d.querySelector(".spe-top"),ot=document.querySelector(".spe-top");if(!nt||!ot)return;ot.replaceWith(nt);nt.querySelectorAll("script").forEach(function(x){var n=document.createElement("script");n.text=x.text;x.replaceWith(n)});["spe-nv-form","spe-dup-form"].forEach(function(id){var n=d.getElementById(id),o=document.getElementById(id);if(n){if(o){o.replaceWith(n)}else{f.parentNode.appendChild(n)}}})}).catch(function(){})}'
 			. 'function save(){if(busy){again=true;return}var now=snap();if(now===last)return;busy=true;show(C.saving,false);var d=new FormData(f);d.set("action","songpress_autosave");'
@@ -915,6 +924,21 @@ root.addEventListener("dragleave",function(e){if(files(e)){n=Math.max(0,n-1);if(
 root.addEventListener("dragover",function(e){if(files(e))e.preventDefault();});
 root.addEventListener("drop",function(e){if(!files(e))return;e.preventDefault();n=0;root.classList.remove("dropping");var l=[].slice.call(e.dataTransfer.files),p=Promise.resolve();l.forEach(function(f){p=p.then(function(){return send(f);});});});
 total();
+/* Tabs: one button per section, in page order; only the picked section shows. Every field stays in the one form, so saving is unchanged. */
+(function(){
+var list=[].slice.call(root.querySelectorAll(".spe-panels .spe-panel[data-panel]"));if(list.length<3)return;
+var names={media:"basics"},groups=[],seen={};
+list.forEach(function(p){var k=names[p.getAttribute("data-panel")]||p.getAttribute("data-panel");p.setAttribute("data-tab",k);if(!seen[k]){seen[k]=1;var h=p.querySelector("h3"),t=h?(h.childNodes[0]&&h.childNodes[0].nodeType===3?h.childNodes[0].textContent:h.textContent):k;groups.push({k:k,t:String(t).trim()});}});
+var basics=list.filter(function(p){return p.getAttribute("data-panel")==="basics"})[0];if(basics){groups.forEach(function(g){if(g.k==="basics"){var h=basics.querySelector("h3");if(h&&h.childNodes[0])g.t=String(h.childNodes[0].textContent).trim();}});}
+var bar=document.createElement("div");bar.className="spe-tabbar";bar.setAttribute("role","tablist");
+groups.forEach(function(g){var b=document.createElement("button");b.type="button";b.setAttribute("role","tab");b.setAttribute("data-k",g.k);b.textContent=g.t;bar.appendChild(b);});
+panels.parentNode.insertBefore(bar,panels);root.classList.add("spe-tabbed");
+var key="spe-tab",pick=function(k,keep){if(!seen[k])k=groups[0].k;list.forEach(function(p){p.classList.toggle("spe-off",p.getAttribute("data-tab")!==k);p.classList.remove("closed");});[].forEach.call(bar.children,function(b){b.setAttribute("aria-selected",b.getAttribute("data-k")===k?"true":"false");b.tabIndex=b.getAttribute("data-k")===k?0:-1;});if(keep!==false){try{sessionStorage.setItem(key,k)}catch(e){}}};
+bar.addEventListener("click",function(e){var b=e.target.closest("button[data-k]");if(b)pick(b.getAttribute("data-k"));});
+bar.addEventListener("keydown",function(e){if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;var bs=[].slice.call(bar.children),i=bs.indexOf(document.activeElement);if(i<0)return;var n=bs[(i+(e.key==="ArrowRight"?1:bs.length-1))%bs.length];n.focus();n.click();e.preventDefault();});
+var start=want&&want!=="basics"?want:"";try{start=start||sessionStorage.getItem(key)||""}catch(e){}
+pick(names[start]||start||groups[0].k,false);
+})();
 })();
 JS;
 		return '<script>var CFG=' . $cfg . ';' . $js . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON from wp_json_encode and a fixed script.

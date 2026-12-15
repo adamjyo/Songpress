@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.270
+Stable tag: 0.72.271
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,14 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.271 =
+* Works list: a filter icon after the search bar shows All works or one Status (with how many), next to the Columns icon. Finished and Released are purple in the Registered column. Works with no cover art show the title's initials on a color instead of an empty box. The work number reads quieter than the title. The Registered badges stay as they are.
+* Song editor: a bigger title with its status beside it, a green "Saved" check that stays after each save, and tabs (Basics, Release, Publishing, People and splits, Notation, Links, Story and notes, Versions) in place of one long page. The last tab you used opens next time. Fields are a little taller.
+* Settings: Look and reading (Text size and Appearance) comes first, on/off choices are switches, and Save Changes stays in reach at the bottom right as you scroll.
+* Sessions: bigger bar and time numbers, clips filled with their track's color and a dark waveform, and the back arrow no longer shows a stray "Sessions" word.
+* The Pre-production status is now called Demo. Every work that had it is moved to Demo on update, and imports that say Pre-production become Demo.
+* Light mode: a warm white page, whiter cards and a darker amber so amber text stays easy to read. Cover initials, the logo and clips keep their colors.
 
 = 0.72.270 =
 * Easier to read: a Text size choice (Normal, Large, Extra large) and Appearance (Dark, Light, Match my device) at the top of the Profile page, kept on your account so they follow you to every device and the Mac app. Field labels and help text are bigger and brighter.
@@ -155,7 +163,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Tap tempo: press Tap (or T) and the whole screen becomes a tap pad. Tap in time with a mouse, trackpad or finger, and the tempo follows. Press any key when you're done.
 * Drum loop: press Drums (or D) for a one-bar beat grid with real recorded drums (kick, snare, side stick, hi-hat, open hat, ride, crash, tom, floor tom: GMRockKit from the Hydrogen drum machine, GPL), with harder hits on the beats and the open hat cut by the closed hat. Pick a pattern (Rock, Rock on the ride, Four on the floor, Half-time, Hip-hop, Ballad, Waltz, 6/8) or make your own. It plays with the tracks and while you record, everyone in the session hears the same loop, and it goes into a bounce.
 * Low latency: the browser's echo cancellation, noise suppression and auto gain stay off. The delay measurement now covers interfaces too (with a cable from an output to an input), and the screen suggests your interface's direct monitoring, so you hear yourself with no delay.
-
-= 0.72.251 =
-* Sessions: Make it a work. One button turns a session into a new work in the Works list: its title, lyrics (and a chord chart when the lyrics carry [chords]), the session's audio (a bounce, for example), the writing date, the notes, and the people in it as writers with their IPI and shares. The session stays, linked to the work. Once linked, the button updates that work instead: lyrics and audio are replaced, writers are replaced with the people in the session, and publishers and labels are kept. The chat says when it happened.
 

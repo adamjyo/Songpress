@@ -269,12 +269,58 @@ class Songpress_Frontend {
 		return '';
 	}
 
+	/** No cover art yet: the title's initials on a color picked from the title, so every work has a face and the list has no empty boxes. */
+	public static function initials_art( $title, $class ) {
+		$title = trim( (string) $title );
+		$words = preg_split( '/[^\p{L}\p{N}]+/u', $title, -1, PREG_SPLIT_NO_EMPTY );
+		$ini   = '';
+		foreach ( array_slice( (array) $words, 0, 2 ) as $w ) {
+			$ini .= function_exists( 'mb_substr' ) ? mb_strtoupper( mb_substr( $w, 0, 1 ) ) : strtoupper( substr( $w, 0, 1 ) );
+		}
+		$hues = array( '#d97706', '#7c3aed', '#db2777', '#4f46e5', '#0891b2', '#16a34a', '#dc2626', '#0d9488', '#9333ea', '#ca8a04' );
+		$bg   = $hues[ abs( crc32( strtolower( $title ) ) ) % count( $hues ) ];
+		return '<span class="' . esc_attr( $class ) . ' songpress-noart songpress-ini" style="background:' . esc_attr( $bg ) . '" aria-hidden="true">' . ( '' !== $ini ? esc_html( $ini ) : '&#9835;' ) . '</span>';
+	}
+
 	private static function art( $s, $class ) {
 		$src = Songpress_Media::art_url( $s, 'medium' );
 		if ( '' === $src ) {
 			return '<span class="' . esc_attr( $class ) . ' songpress-noart" aria-hidden="true">&#9835;</span>';
 		}
 		return '<img class="' . esc_attr( $class ) . '" src="' . esc_url( $src ) . '" alt="" loading="lazy">';
+	}
+
+	/** The filter icon beside the search bar: a short list of All works, or one Status (each with how many). Picking one filters the list. */
+	private static function status_filter( $stage, $uid ) {
+		global $wpdb;
+		$own   = Songpress_Caps::can( 'view_all' ) ? '' : $wpdb->prepare( ' AND id IN (SELECT song_id FROM ' . Songpress_Install::table( 'credits' ) . ' WHERE user_id = %d)', $uid ); // phpcs:ignore WordPress.DB
+		$arch  = Songpress_Songs::ARCHIVING ? ' AND archived_at IS NULL' : '';
+		$rows  = (array) $wpdb->get_results( 'SELECT stage, status, COUNT(*) AS n FROM ' . Songpress_Install::table( 'songs' ) . " WHERE 1=1{$arch}{$own} GROUP BY stage, status" ); // phpcs:ignore WordPress.DB
+		$count = array(); // the Status each work shows, as the editor and the list show it
+		foreach ( $rows as $r ) {
+			$st = trim( (string) Songpress_Songs::effective_status( $r ) );
+			if ( '' !== $st ) {
+				$k           = strtolower( $st );
+				$count[ $k ] = array( $count[ $k ][0] ?? $st, ( $count[ $k ][1] ?? 0 ) + (int) $r->n );
+			}
+		}
+		$opts = array();
+		foreach ( Songpress_Songs::stages() as $st ) { // the Status choices in their usual order, then any other a work carries
+			if ( isset( $count[ strtolower( $st ) ] ) ) {
+				$opts[ strtolower( $st ) ] = $count[ strtolower( $st ) ];
+			}
+		}
+		$opts += $count;
+		$base = remove_query_arg( array( 'sp_stage', 'sp_status', 'sp_pg' ) );
+		$on   = strtolower( $stage );
+		$tip  = '' !== $stage ? sprintf( /* translators: %s: a status */ __( 'Showing: %s', 'songpress' ), $stage ) : __( 'Filter by status', 'songpress' );
+		$o    = '<span class="sp-filt"><button type="button" class="sp-colbtn sp-filtbtn' . ( '' !== $stage ? ' on' : '' ) . '" aria-expanded="false" aria-haspopup="true" aria-label="' . esc_attr( $tip ) . '" title="' . esc_attr( $tip ) . '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg></button>';
+		$o   .= '<div class="sp-colmenu sp-filtmenu" hidden><b>' . esc_html__( 'Show', 'songpress' ) . '</b><a href="' . esc_url( $base ) . '"' . ( '' === $on ? ' class="on" aria-current="true"' : '' ) . '>' . esc_html__( 'All works', 'songpress' ) . '</a>';
+		foreach ( $opts as $k => $c ) {
+			$o .= '<a href="' . esc_url( add_query_arg( 'sp_stage', $c[0], $base ) ) . '"' . ( $k === $on ? ' class="on" aria-current="true"' : '' ) . '>' . esc_html( $c[0] ) . ' <small>' . esc_html( number_format_i18n( $c[1] ) ) . '</small></a>';
+		}
+		$o   .= '</div></span><script>(function(){var w=document.currentScript.previousElementSibling,b=w.querySelector("button"),m=w.querySelector(".sp-filtmenu");function set(v){m.hidden=!v;b.setAttribute("aria-expanded",v?"true":"false")}b.addEventListener("click",function(e){e.stopPropagation();set(m.hidden);if(!m.hidden){var a=m.querySelector("a.on")||m.querySelector("a");if(a)a.focus()}});document.addEventListener("click",function(e){if(!w.contains(e.target))set(false)});document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!m.hidden){set(false);b.focus()}})})()</script>';
+		return $o;
 	}
 
 	public static function catalog( $atts = array() ) {
@@ -331,11 +377,12 @@ class Songpress_Frontend {
 		$q      = isset( $_GET['sp_q'] ) ? sanitize_text_field( wp_unslash( $_GET['sp_q'] ) ) : '';
 		$status = isset( $_GET['sp_status'] ) ? sanitize_key( wp_unslash( $_GET['sp_status'] ) ) : '';
 		$status = isset( Songpress_Songs::statuses()[ $status ] ) ? $status : '';
+		$stage  = isset( $_GET['sp_stage'] ) ? sanitize_text_field( wp_unslash( $_GET['sp_stage'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- the Status filter
 		list( $order, $dir ) = Songpress_Steps::sort(); // the heading last clicked is remembered
 		$len    = isset( $_GET['sp_n'] ) ? absint( $_GET['sp_n'] ) : 100;
 		$len    = ( $len >= 100 && $len <= 1000 && 0 === $len % 100 ) ? $len : 100;
 		$pg     = isset( $_GET['sp_pg'] ) ? max( 1, absint( $_GET['sp_pg'] ) ) : 1; // phpcs:ignore WordPress.Security.NonceVerification
-		$res    = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'per_page' => $len, 'page' => $pg, 'order' => $order, 'dir' => $dir, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : $uid ) );
+		$res    = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'stage' => $stage, 'per_page' => $len, 'page' => $pg, 'order' => $order, 'dir' => $dir, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : $uid ) );
 		$out    = '<div class="songpress sp-app">' . ( $desktop ? self::tabs( 'catalog', 'top' ) : self::userbar( 'catalog' ) );
 		if ( $desktop && isset( $_GET['sp_deleted'] ) ) {
 			$out .= '<p class="songpress-toast" role="status">' . esc_html( sprintf( /* translators: %d: number of songs */ _n( 'Deleted %d song.', 'Deleted %d songs.', absint( $_GET['sp_deleted'] ), 'songpress' ), absint( $_GET['sp_deleted'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
@@ -356,7 +403,7 @@ class Songpress_Frontend {
 			}
 			$all = Songpress_Songs::query( array( 'per_page' => 1, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : $uid ) );
 			$ov .= '</select> <span class="songpress-lencount">' . esc_html( sprintf( /* translators: %s: number of works in the system */ __( 'of %s', 'songpress' ), number_format_i18n( (int) $all['total'] ) ) ) . '</span></label>';
-			foreach ( array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => $dir ) as $k => $v ) {
+			foreach ( array( 'sp_q' => $q, 'sp_status' => $status, 'sp_stage' => $stage, 'sp_sort' => $order, 'sp_dir' => $dir ) as $k => $v ) {
 				if ( '' !== $v ) {
 					$ov .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
 				}
@@ -364,7 +411,7 @@ class Songpress_Frontend {
 			$ov .= '</form>';
 			$lenbox = $ov;
 		}
-		$exp    = $desktop ? '<a class="songpress-export" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'list', array_filter( array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => $dir ), 'strlen' ) ) ) . '" title="' . esc_attr__( 'Export this list as a PDF', 'songpress' ) . '">' . esc_html__( 'Export catalog', 'songpress' ) . '</a>' : '';
+		$exp    = $desktop ? '<a class="songpress-export" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'list', array_filter( array( 'sp_q' => $q, 'sp_status' => $status, 'sp_stage' => $stage, 'sp_sort' => $order, 'sp_dir' => $dir ), 'strlen' ) ) ) . '" title="' . esc_attr__( 'Export this list as a PDF', 'songpress' ) . '">' . esc_html__( 'Export catalog', 'songpress' ) . '</a>' : '';
 		$add    = ( $desktop && Songpress_Caps::can( 'create' ) ) ? '<a class="songpress-add" href="' . esc_url( Songpress_Editor::edit_url( 0 ) ) . '" aria-label="' . esc_attr__( 'Add a song', 'songpress' ) . '" title="' . esc_attr__( 'Add a song', 'songpress' ) . '">+</a>' : '';
 		$pager  = '';
 		if ( $desktop ) { // previous and next, under the search bar (always shown, dimmed when there is nowhere to go)
@@ -378,7 +425,7 @@ class Songpress_Frontend {
 			$range = sprintf( __( '%1$s–%2$s of %3$s', 'songpress' ), number_format_i18n( $from ), number_format_i18n( $to ), number_format_i18n( (int) $res['total'] ) );
 			$pager = '<nav class="songpress-pager" aria-label="' . esc_attr__( 'Pages', 'songpress' ) . '">' . $prev . '<span class="songpress-pgn">' . esc_html( $range ) . '</span>' . $next . $exp . '</nav>';
 		}
-		$out   .= ( $desktop ? '<div class="songpress-lockhead">' : '' ) . '<div class="songpress-searchbar' . ( $desktop ? ' spe-top' : '' ) . '">' . ( $desktop ? '<h2>' . esc_html__( 'Works', 'songpress' ) . '</h2>' : '' ) . $lenbox . ( $desktop ? '<div class="songpress-addcol">' . $add . '</div>' : '' ) . '<form method="get" class="songpress-search">' . ( $desktop && 100 !== $len ? '<input type="hidden" name="sp_n" value="' . (int) $len . '">' : '' ) . '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search songs, people, lyrics, style', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '">' . '' . '</form></div>' . $pager . ( $desktop ? '</div>' : '' ); // desktop: the search bar and the page row stay locked together at the top
+		$out   .= ( $desktop ? '<div class="songpress-lockhead">' : '' ) . '<div class="songpress-searchbar' . ( $desktop ? ' spe-top' : '' ) . '">' . ( $desktop ? '<h2>' . esc_html__( 'Works', 'songpress' ) . '</h2>' : '' ) . $lenbox . ( $desktop ? '<div class="songpress-addcol">' . $add . '</div>' : '' ) . '<form method="get" class="songpress-search">' . ( $desktop && 100 !== $len ? '<input type="hidden" name="sp_n" value="' . (int) $len . '">' : '' ) . '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search songs, people, lyrics, style', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '">' . '' . '</form>' . ( $desktop ? self::status_filter( $stage, $uid ) . self::columns_ui() : '' ) . '</div>' . $pager . ( $desktop ? '</div>' : '' ); // desktop: the search bar and the page row stay locked together at the top
 		{ // the list follows the search box as you type, on phones and the desktop alike (no Search button, no Return)
 			$out .= '<script>(function(){if(window.__spLive)return;window.__spLive=1;var t=0,seq=0;document.addEventListener("input",function(e){var i=e.target;if(!i||i.name!=="sp_q"||!i.closest||!i.closest(".songpress-search"))return;clearTimeout(t);t=setTimeout(function(){run(i)},260)});'
 				. 'function run(i){var u=new URL(location.href),n=++seq,q=i.value.trim();if(q)u.searchParams.set("sp_q",q);else u.searchParams.delete("sp_q");u.searchParams.delete("sp_song");fetch(u.href,{credentials:"same-origin"}).then(function(r){return r.ok?r.text():Promise.reject()}).then(function(h){if(n!==seq)return;var d=new DOMParser().parseFromString(h,"text/html"),nl=d.querySelector(".songpress-list"),ol=document.querySelector(".songpress-list");if(!nl||!ol)return;ol.parentNode.replaceChild(nl,ol);var np=d.querySelector(".songpress-pager"),op=document.querySelector(".songpress-pager");if(np&&op)op.parentNode.replaceChild(np,op);try{history.replaceState(history.state,"",u.href)}catch(x){}if(window.SPRX&&SPRX.rescan)SPRX.rescan();document.dispatchEvent(new Event("sp:swapped"))}).catch(function(){})}'
@@ -387,8 +434,6 @@ class Songpress_Frontend {
 		$bulk = $desktop && ( Songpress_Caps::can( 'edit_any' ) || Songpress_Caps::can( 'edit_own' ) );
 		if ( $bulk ) {
 			$out .= self::bulk_open();
-		} elseif ( $desktop ) {
-			$out .= '<div class="sp-colbar">' . self::columns_ui() . '</div>';
 		}
 		$inc = $desktop && Songpress_Caps::can( 'money' ); // a thin Income column after Genre, for those who see the money
 		if ( $desktop ) { // phones show the list with no column headings
@@ -428,7 +473,7 @@ class Songpress_Frontend {
 			$link  = esc_url( add_query_arg( 'sp_song', (int) $s->id ) );
 			$audio = Songpress_Media::audio_url( $s );
 			$src   = Songpress_Media::art_url( $s, 'medium' );
-			$art   = '' !== $src ? '<img class="songpress-thumb" src="' . esc_url( $src ) . '" alt="" loading="lazy">' : '<span class="songpress-thumb songpress-noart" aria-hidden="true">&#9835;</span>';
+			$art   = '' !== $src ? '<img class="songpress-thumb" src="' . esc_url( $src ) . '" alt="" loading="lazy">' : self::initials_art( Songpress_Songs::display_title( $s ), 'songpress-thumb' );
 			if ( '' !== $audio ) {
 				$art = '<button type="button" class="songpress-play" data-src="' . esc_url( $audio ) . '" data-by="' . esc_attr( Songpress_Radio::by( $s ) ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: song title */ __( 'Play %s', 'songpress' ), $s->title ) ) . '">' . $art . '<span class="songpress-playicon" aria-hidden="true"></span></button>';
 			} else {
@@ -569,7 +614,7 @@ class Songpress_Frontend {
 	/** The form around the list and its bar of bulk actions, which shows when something is ticked. */
 	private static function bulk_open() {
 		$o  = '<form method="post" id="songpress-bulk" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_bulk', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_bulk"><input type="hidden" name="sp_return" value="' . esc_url( Songpress_Editor::list_url() ) . '">';
-		$o .= '<button type="button" class="songpress-bulktoggle" aria-pressed="false">' . esc_html__( 'Bulk edit', 'songpress' ) . '</button>' . self::columns_ui();
+		$o .= '<button type="button" class="songpress-bulktoggle" aria-pressed="false">' . esc_html__( 'Bulk edit', 'songpress' ) . '</button>';
 		$o .= '<div class="songpress-bulkbar" hidden><b class="songpress-bulkcount"></b> ';
 		$o .= '<select name="field" class="songpress-bulkfield"><option value="status">' . esc_html__( 'Status', 'songpress' ) . '</option><option value="genre">' . esc_html__( 'Genre', 'songpress' ) . '</option><option value="style">' . esc_html__( 'Style', 'songpress' ) . '</option><option value="artist">' . esc_html__( 'Band', 'songpress' ) . '</option><option value="themes">' . esc_html__( 'Themes', 'songpress' ) . '</option></select> ';
 		$o .= '<select name="value_status" class="songpress-bulkstatus">';
