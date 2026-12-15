@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.278
+Stable tag: 0.72.279
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.279 =
+* Release heading: the Create a version button is now a plain "+" (its name shows on hover).
 
 = 0.72.278 =
 * Release WAV buttons: the "Press Update" and "Updated..." notes are gone; the buttons say it.
@@ -141,15 +144,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Sessions: editing is non-destructive. Deleting or cutting a region, or deleting a track, puts the audio in the session's Pool, where you can put it back on any track. Only "Delete for good" in the Pool removes a file.
 * Profile: writers see where their money comes from, by source, and what has been paid to them.
 * Phone: the app works offline. Pages you open (lyrics, charts, works) are kept on the device, and "Save offline" on a Radio playlist keeps its songs and their pages. A bar says when you are offline.
-
-= 0.72.259 =
-* Phone: Writers and above get "Edit lyrics and notes" on a work they can edit. It opens a full-screen editor for the lyrics, chords and lyrics, ChordPro and notes, with Save and Cancel. If someone else saved the same part meanwhile, your text is kept and you choose.
-* Sessions: Delete is now Archive. An archived session leaves the list and its link stops working; Managers find it under Archived sessions to bring it back or delete it for good.
-* Sessions ask the server less often when you are alone and idle (every 5 seconds instead of every 1.2), and "who is here" is written every 8 seconds instead of on every check. The MP3 encoder loads the first time something is saved, not with the page.
-* Health > Activity log: choose how long the activity and usage logs are kept (forever by default).
-* Deleting the plugin with "Delete all SongPress data" on now removes every SongPress table and setting (Media Library files and backups stay).
-* Updates come only from the main branch; the update popup lists what changed since your version.
-* The WordPress admin menu is one SongPress entry; old admin screens open the same screen in the app.
-* The Notes map uses a copy of Leaflet inside the plugin instead of loading it from unpkg.com. The Art studio, Notes, app shell and profile picture scripts are now their own files, so browsers cache them.
-* readme.txt keeps the latest changes; the full list is in CHANGELOG.md.
 

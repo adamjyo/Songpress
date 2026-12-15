@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.279
+
+* Release heading: the Create a version button is now a plain "+" (its name shows on hover).
+
 ## 0.72.278
 
 * Release WAV buttons: the "Press Update" and "Updated..." notes are gone; the buttons say it.
