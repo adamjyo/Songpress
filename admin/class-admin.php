@@ -11,6 +11,7 @@ class Songpress_Admin {
 		add_action( 'wp_ajax_songpress_sheet', array( __CLASS__, 'handle_sheet_ajax' ) );
 		add_action( 'admin_post_songpress_new_version', array( __CLASS__, 'handle_new_version' ) );
 		add_action( 'admin_post_songpress_dup_version', array( __CLASS__, 'handle_dup_version' ) );
+		add_action( 'admin_post_songpress_clear_release', array( __CLASS__, 'handle_clear_release' ) );
 		add_action( 'admin_post_songpress_set_serial', array( __CLASS__, 'handle_set_serial' ) );
 		add_action( 'admin_post_songpress_import_check', array( __CLASS__, 'handle_import_check' ) );
 		add_action( 'admin_post_songpress_import_run', array( __CLASS__, 'handle_import_run' ) );
@@ -813,6 +814,20 @@ class Songpress_Admin {
 			self::back( 'songpress-song', array( 'song' => absint( $_POST['song_id'] ?? 0 ), 'err' => rawurlencode( $new->get_error_message() ) ) );
 		}
 		self::back( 'songpress-song', array( 'song' => $new, 'saved' => 1 ) );
+	}
+
+	/** Remove the release information from an original work (NNNN): no cover, and its income becomes the total of its versions. */
+	public static function handle_clear_release() {
+		check_admin_referer( 'songpress_clear_release' );
+		$id = absint( $_POST['song_id'] ?? 0 );
+		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		$r = Songpress_Songs::clear_release( $id, get_current_user_id() );
+		if ( is_wp_error( $r ) ) {
+			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $r->get_error_message() ) ) );
+		}
+		self::back( 'songpress-song', array( 'song' => $id, 'saved' => 1, 'tab' => 'release' ) );
 	}
 
 	public static function handle_new_version() {

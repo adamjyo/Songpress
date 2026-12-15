@@ -898,6 +898,114 @@ class Songpress_Songs {
 		return $changed;
 	}
 
+	/** What an original work can still hold from a release (old catalogs put it there): the fields, the cover, the release numbers and links. */
+	const HELD_RELEASE_FIELDS = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'production_date', 'format' );
+
+	/**
+	 * The release information an original work (NNNN) still holds, as label => value lines, for the editor to list.
+	 * Empty for a version, or for an original that holds none.
+	 */
+	public static function held_release( $song ) {
+		if ( ! $song || 0 !== (int) $song->version_no ) {
+			return array();
+		}
+		$labels = array( 'artist' => __( 'Artist', 'songpress' ), 'album' => __( 'Album', 'songpress' ), 'release_title' => __( 'Release title', 'songpress' ), 'release_date' => __( 'Release date', 'songpress' ), 'scheduled_at' => __( 'Scheduled', 'songpress' ), 'production_date' => __( 'Produced on', 'songpress' ), 'format' => __( 'Format', 'songpress' ) );
+		$out    = array();
+		foreach ( self::HELD_RELEASE_FIELDS as $f ) {
+			if ( '' !== trim( (string) ( $song->$f ?? '' ) ) ) {
+				$out[ $labels[ $f ] ] = (string) $song->$f;
+			}
+		}
+		if ( ! empty( $song->art_id ) || '' !== trim( (string) ( $song->art_url ?? '' ) ) ) {
+			$out[ __( 'Cover art', 'songpress' ) ] = __( 'yes', 'songpress' );
+		}
+		foreach ( self::identifiers( (int) $song->id ) as $c ) {
+			if ( in_array( strtolower( (string) $c->kind ), self::RELEASE_IDENTIFIERS, true ) && '' !== trim( (string) $c->value ) ) {
+				$out[ strtoupper( (string) $c->kind ) . ( isset( $out[ strtoupper( (string) $c->kind ) ] ) ? ' ' . $c->value : '' ) ] = (string) $c->value;
+			}
+		}
+		$n = count( self::links( (int) $song->id ) );
+		if ( $n ) {
+			$out[ __( 'Links', 'songpress' ) ] = (string) $n;
+		}
+		return $out;
+	}
+
+	/**
+	 * Take the release information off an original work (NNNN), which has no release of its own. From then on the original
+	 * shows no cover and its income is the total of its versions (rollup = 1).
+	 * Nothing that a version uses is lost: a version with no cover of its own (which was showing the original's) gets that
+	 * cover. When the work has just one version, the release fields, numbers and links that version lacks move onto it.
+	 * Everything removed is written to the work's history. Earnings already reported stay where they are.
+	 * Returns the list of what was removed, or a WP_Error.
+	 */
+	public static function clear_release( $id, $user_id = 0 ) {
+		global $wpdb;
+		$song = self::get( (int) $id );
+		if ( ! $song ) {
+			return new WP_Error( 'missing', __( 'That song was not found.', 'songpress' ) );
+		}
+		if ( 0 !== (int) $song->version_no ) {
+			return new WP_Error( 'version', __( 'Only an original work (NNNN) can have its release information removed.', 'songpress' ) );
+		}
+		$t      = Songpress_Install::table( 'songs' );
+		$it     = Songpress_Install::table( 'identifiers' );
+		$lt     = Songpress_Install::table( 'links' );
+		$held   = self::held_release( $song );
+		$vers   = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE family_id = %d AND version_no > 0 ORDER BY version_no", (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
+		$moved  = array();
+		$has_art = ! empty( $song->art_id ) || '' !== trim( (string) $song->art_url );
+		foreach ( $vers as $v ) { // the cover: every version that was borrowing it keeps it
+			if ( $has_art && empty( $v->art_id ) && '' === trim( (string) $v->art_url ) ) {
+				$wpdb->update( $t, array( 'art_id' => (int) $song->art_id, 'art_url' => (string) $song->art_url ), array( 'id' => (int) $v->id ) );
+				$moved[] = $v->serial . ': ' . __( 'Cover art', 'songpress' );
+			}
+		}
+		if ( 1 === count( $vers ) ) { // one version: it is the release, so what it lacks moves onto it
+			$v   = $vers[0];
+			$set = array();
+			foreach ( self::HELD_RELEASE_FIELDS as $f ) {
+				if ( '' !== trim( (string) $song->$f ) && '' === trim( (string) $v->$f ) ) {
+					$set[ $f ] = (string) $song->$f;
+				}
+			}
+			if ( $set ) {
+				$wpdb->update( $t, $set, array( 'id' => (int) $v->id ) );
+				$moved[] = $v->serial . ': ' . implode( ', ', array_keys( $set ) );
+			}
+			foreach ( self::RELEASE_IDENTIFIERS as $k ) {
+				$theirs = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$it} WHERE song_id = %d AND kind = %s AND TRIM(value) <> ''", (int) $v->id, $k ) ); // phpcs:ignore WordPress.DB
+				$mine   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$it} WHERE song_id = %d AND kind = %s AND TRIM(value) <> ''", (int) $song->id, $k ) ); // phpcs:ignore WordPress.DB
+				if ( $mine && ! $theirs ) {
+					$wpdb->query( $wpdb->prepare( "UPDATE {$it} SET song_id = %d WHERE song_id = %d AND kind = %s", (int) $v->id, (int) $song->id, $k ) ); // phpcs:ignore WordPress.DB
+					$moved[] = $v->serial . ': ' . strtoupper( $k );
+				}
+			}
+			if ( ! self::links( (int) $v->id ) && self::links( (int) $song->id ) ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$lt} SET song_id = %d WHERE song_id = %d", (int) $v->id, (int) $song->id ) ); // phpcs:ignore WordPress.DB
+				$moved[] = $v->serial . ': ' . __( 'Links', 'songpress' );
+			}
+		}
+		$clear = array( 'art_id' => 0, 'art_url' => '', 'rollup' => 1 );
+		foreach ( self::HELD_RELEASE_FIELDS as $f ) {
+			$clear[ $f ] = '';
+		}
+		$wpdb->update( $t, $clear, array( 'id' => (int) $song->id ) );
+		$in = "'" . implode( "','", self::RELEASE_IDENTIFIERS ) . "'";
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$it} WHERE song_id = %d AND kind IN ({$in})", (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$lt} WHERE song_id = %d", (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		if ( class_exists( 'Songpress_History' ) ) {
+			Songpress_History::log( (int) $song->id, 'release_removed', array( 'removed' => $held, 'moved' => $moved ) );
+		}
+		if ( class_exists( 'Songpress_Audit' ) ) {
+			Songpress_Audit::log( 'songs', 'Removed release info from an original work', (string) $song->serial, array( 'removed' => $held, 'moved to versions' => $moved ), $user_id ? (int) $user_id : null );
+		}
+		if ( class_exists( 'Songpress_Media' ) ) {
+			Songpress_Media::forget();
+		}
+		return array( 'removed' => $held, 'moved' => $moved );
+	}
+
 	/**
 	 * Copy the shared fields, the shared people (writers, publishers, labels) and the work-level codes from one song to every
 	 * other song in its family. Per-version fields, performers, producers, links and ISRC, DistroKid and UPC numbers are never touched.
