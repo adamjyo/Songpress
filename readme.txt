@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.291
+Stable tag: 0.72.292
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.292 =
+* Statement uploads keep the song title each statement used on people's lines, so the Money tab's "Song titles on the statements" and the Misc income check see the real statement titles from now on (before, they saved the work's own title).
 
 = 0.72.291 =
 * Misc income: songwriter money (MLC, ASCAP, CCLI) credited to a work whose title is not the song named on the statement is taken off that work and kept as Misc income, so it still counts in your totals but belongs to no work. On update, once (backup first), from the statement titles already saved; then on every upload, a line whose ISRC points to a work with another title goes to Misc. Settings > Health shows Misc income by source and what was taken off which work. People's paid shares are not changed.
@@ -89,8 +92,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.273 =
 * Registered badges are back to their short names (MLC ASC BMI CCL / ISW CR PRO LNK) with no check marks; a done badge is just green.
-
-= 0.72.272 =
-* Works with no cover of their own show one SongPress already has for them: the newest picture made for that work in the Art studio, or else the cover of the original work or another version of the same song. Nothing is saved; set a cover to change it.
-* A work with no cover at all shows a faded SongPress logo.
 
