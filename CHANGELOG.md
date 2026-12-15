@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.291
+
+* Misc income: songwriter money (MLC, ASCAP, CCLI) credited to a work whose title is not the song named on the statement is taken off that work and kept as Misc income, so it still counts in your totals but belongs to no work. On update, once (backup first), from the statement titles already saved; then on every upload, a line whose ISRC points to a work with another title goes to Misc. Settings > Health shows Misc income by source and what was taken off which work. People's paid shares are not changed.
+
 ## 0.72.290
 
 * Settings > Health lists the songs on MLC, ASCAP, CCLI and DistroKid statements that are not in SongPress, by source with their money and quarters (MLC open first). It covers statement uploads from now on, and lines from the old catalog file whose song title matched no work. Once a song is added (or the title is put under Other titles on the right work), old lines link to it, and uploading that statement again counts the money.

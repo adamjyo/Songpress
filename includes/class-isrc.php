@@ -256,7 +256,7 @@ class Songpress_Isrc {
 	/** The Health screen's list: what the last check did and what it left for a person. */
 	public static function report_html() {
 		$r = get_option( 'songpress_isrc_report' );
-		$o = self::unmatched_html();
+		$o = self::unmatched_html() . self::misc_html();
 		if ( ! is_array( $r ) ) {
 			return $o;
 		}
@@ -297,6 +297,96 @@ class Songpress_Isrc {
 			$o  .= '<details class="spe-moneyd"' . ( 'mlc' === $src ? ' open' : '' ) . '><summary><b>' . esc_html( Songpress_Money::SOURCES[ $src ] ?? strtoupper( $src ) ) . '</b> ' . esc_html( sprintf( /* translators: 1: songs, 2: money */ __( '%1$d songs, %2$s', 'songpress' ), count( $list ), Songpress_Money::money( $tot ) ) ) . '</summary><table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Title on statement', 'songpress' ) . '</th><th>ISRC</th><th class="r">' . esc_html__( 'Quarters', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Amount', 'songpress' ) . '</th></tr></thead><tbody>';
 			foreach ( $list as $x ) {
 				$o .= '<tr><td>' . esc_html( '' !== $x[0] ? $x[0] : __( '(no title)', 'songpress' ) ) . ( $x[4] ? ' <small>' . esc_html__( 'now matches a work: upload again to count it', 'songpress' ) . '</small>' : '' ) . '</td><td>' . esc_html( $x[1] ) . '</td><td class="r">' . (int) $x[3] . '</td><td class="r">' . esc_html( Songpress_Money::money( $x[2] ) ) . '</td></tr>';
+			}
+			$o .= '</tbody></table></details>';
+		}
+		return $o;
+	}
+
+	/**
+	 * Songwriter money (MLC, ASCAP, CCLI) credited to a work whose title is not the song on the statement (Adam, 2026-12-15):
+	 * the statement titles are in people's lines (work_title). That share of the work's quarter is taken off the work and
+	 * kept as Misc income: an earnings row with no work (song_id 0), so totals stay right. People's lines are left as they
+	 * were paid. Each work, quarter and source is done once (option songpress_misc_done). Returns what moved.
+	 */
+	public static function misc_out() {
+		global $wpdb;
+		$e    = self::t( 'earnings' );
+		$p    = self::t( 'person_earnings' );
+		$done = get_option( 'songpress_misc_done', array() );
+		$done = is_array( $done ) ? $done : array();
+		$rep  = get_option( 'songpress_misc_report', array() );
+		$rep  = is_array( $rep ) ? $rep : array();
+		$cache = array();
+		$groups = array();
+		foreach ( (array) $wpdb->get_results( "SELECT song_id, quarter, src, work_title, SUM(amount) AS a FROM {$p} WHERE song_id > 0 AND src IN ('mlc','ascap','ccli') GROUP BY song_id, quarter, src, work_title" ) as $r ) { // phpcs:ignore WordPress.DB
+			$groups[ (int) $r->song_id . '|' . $r->quarter . '|' . $r->src ][] = $r;
+		}
+		$moved = 0.0;
+		foreach ( $groups as $k => $rows ) {
+			if ( isset( $done[ $k ] ) ) {
+				continue;
+			}
+			list( $sid, $q, $src ) = explode( '|', $k );
+			$song = $cache[ $sid ] ?? ( $cache[ $sid ] = Songpress_Songs::get( (int) $sid ) );
+			$all  = 0.0;
+			$bad  = 0.0;
+			$bt   = array();
+			foreach ( $rows as $r ) {
+				$all += (float) $r->a;
+				if ( ! Songpress_Money::title_fits( $song, $r->work_title ) ) {
+					$bad  += (float) $r->a;
+					$bt[]  = (string) $r->work_title;
+				}
+			}
+			if ( $bad <= 0 || $all <= 0 ) {
+				continue;
+			}
+			$done[ $k ] = 1;
+			$have = (float) $wpdb->get_var( $wpdb->prepare( "SELECT amount FROM {$e} WHERE song_id = %d AND quarter = %s AND src = %s", (int) $sid, $q, $src ) ); // phpcs:ignore WordPress.DB
+			$amt  = round( $have * min( 1.0, $bad / $all ), 6 );
+			if ( $amt <= 0 ) {
+				continue;
+			}
+			if ( $have - $amt < 0.005 ) {
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$e} WHERE song_id = %d AND quarter = %s AND src = %s", (int) $sid, $q, $src ) ); // phpcs:ignore WordPress.DB
+			} else {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$e} SET amount = %f WHERE song_id = %d AND quarter = %s AND src = %s", $have - $amt, (int) $sid, $q, $src ) ); // phpcs:ignore WordPress.DB
+			}
+			$m = $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$e} WHERE song_id = 0 AND quarter = %s AND src = %s", $q, $src ) ); // phpcs:ignore WordPress.DB
+			if ( $m ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$e} SET amount = amount + %f WHERE id = %d", $amt, (int) $m ) ); // phpcs:ignore WordPress.DB
+			} else {
+				$wpdb->insert( $e, array( 'song_id' => 0, 'quarter' => $q, 'src' => $src, 'amount' => $amt ) );
+			}
+			$moved += $amt;
+			$rep[]  = array( $song ? (string) $song->serial : '#' . $sid, $song ? (string) $song->title : '', implode( ' / ', array_unique( $bt ) ), $src, $q, $amt );
+		}
+		update_option( 'songpress_misc_done', $done, false );
+		update_option( 'songpress_misc_report', $rep, false );
+		if ( $moved > 0 && class_exists( 'Songpress_Audit' ) ) {
+			Songpress_Audit::log( 'money', 'Misc income', '', array( 'moved off works' => round( $moved, 2 ) ) );
+		}
+		return round( $moved, 2 );
+	}
+
+	/** Health list: songwriter money taken off works as Misc income, and the Misc totals by source. */
+	public static function misc_html() {
+		global $wpdb;
+		$rep = get_option( 'songpress_misc_report', array() );
+		$tot = (array) $wpdb->get_results( 'SELECT src, SUM(amount) AS a FROM ' . self::t( 'earnings' ) . ' WHERE song_id = 0 GROUP BY src' ); // phpcs:ignore WordPress.DB
+		if ( ! $rep && ! $tot ) {
+			return '';
+		}
+		$o = '<h3 id="sp-misc">' . esc_html__( 'Misc income', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Songwriter money on a statement for a song title that is not the work it was credited to. It counts in your totals but belongs to no work.', 'songpress' ) . '</p><ul class="spa-list">';
+		foreach ( $tot as $t ) {
+			$o .= '<li><b>' . esc_html( Songpress_Money::SOURCES[ $t->src ] ?? strtoupper( (string) $t->src ) ) . '</b> ' . esc_html( Songpress_Money::money( $t->a ) ) . '</li>';
+		}
+		$o .= '</ul>';
+		if ( $rep ) {
+			$o .= '<details class="spe-moneyd"><summary>' . esc_html( sprintf( /* translators: %d: count */ __( 'Taken off works: %d', 'songpress' ), count( $rep ) ) ) . '</summary><table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Work', 'songpress' ) . '</th><th>' . esc_html__( 'Title on statement', 'songpress' ) . '</th><th>' . esc_html__( 'Source', 'songpress' ) . '</th><th>' . esc_html__( 'Quarter', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Amount', 'songpress' ) . '</th></tr></thead><tbody>';
+			foreach ( $rep as $x ) {
+				$o .= '<tr><td>' . esc_html( $x[0] . ' ' . $x[1] ) . '</td><td>' . esc_html( $x[2] ) . '</td><td>' . esc_html( Songpress_Money::SOURCES[ $x[3] ] ?? $x[3] ) . '</td><td>' . esc_html( $x[4] ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $x[5] ) ) . '</td></tr>';
 			}
 			$o .= '</tbody></table></details>';
 		}

@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.290
+Stable tag: 0.72.291
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.291 =
+* Misc income: songwriter money (MLC, ASCAP, CCLI) credited to a work whose title is not the song named on the statement is taken off that work and kept as Misc income, so it still counts in your totals but belongs to no work. On update, once (backup first), from the statement titles already saved; then on every upload, a line whose ISRC points to a work with another title goes to Misc. Settings > Health shows Misc income by source and what was taken off which work. People's paid shares are not changed.
 
 = 0.72.290 =
 * Settings > Health lists the songs on MLC, ASCAP, CCLI and DistroKid statements that are not in SongPress, by source with their money and quarters (MLC open first). It covers statement uploads from now on, and lines from the old catalog file whose song title matched no work. Once a song is added (or the title is put under Other titles on the right work), old lines link to it, and uploading that statement again counts the money.
@@ -90,12 +93,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.272 =
 * Works with no cover of their own show one SongPress already has for them: the newest picture made for that work in the Art studio, or else the cover of the original work or another version of the same song. Nothing is saved; set a cover to change it.
 * A work with no cover at all shows a faded SongPress logo.
-
-= 0.72.271 =
-* Works list: a filter icon after the search bar shows All works or one Status (with how many), next to the Columns icon. Finished and Released are purple in the Registered column. Works with no cover art show the title's initials on a color instead of an empty box. The work number reads quieter than the title. The Registered badges stay as they are.
-* Song editor: a bigger title with its status beside it, a green "Saved" check that stays after each save, and tabs (Basics, Release, Publishing, People and splits, Notation, Links, Story and notes, Versions) in place of one long page. The last tab you used opens next time. Fields are a little taller.
-* Settings: Look and reading (Text size and Appearance) comes first, on/off choices are switches, and Save Changes stays in reach at the bottom right as you scroll.
-* Sessions: bigger bar and time numbers, clips filled with their track's color and a dark waveform, and the back arrow no longer shows a stray "Sessions" word.
-* The Pre-production status is now called Demo. Every work that had it is moved to Demo on update, and imports that say Pre-production become Demo.
-* Light mode: a warm white page, whiter cards and a darker amber so amber text stays easy to read. Cover initials, the logo and clips keep their colors.
 
