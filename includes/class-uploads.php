@@ -215,6 +215,7 @@ class Songpress_Uploads {
 		$sum  = array();
 		$stat = array();
 		$miss = array();
+		$byt  = array();
 		foreach ( $lines as $l ) {
 			$id = ( '' !== $l['isrc'] && isset( $isr[ $l['isrc'] ] ) ) ? $isr[ $l['isrc'] ] : ( $tit[ Songpress_Money::norm_title( $l['title'] ) ] ?? 0 );
 			if ( $id && 'distrokid' !== $src && ! Songpress_Money::title_fits( Songpress_Songs::get( (int) $id ), $l['title'] ) ) {
@@ -235,6 +236,7 @@ class Songpress_Uploads {
 			} else {
 				$k         = $id . '|' . $l['quarter'];
 				$sum[ $k ] = ( $sum[ $k ] ?? 0 ) + $l['amount'];
+				$byt[ $k ][ (string) $l['title'] ] = ( $byt[ $k ][ (string) $l['title'] ] ?? 0 ) + $l['amount'];
 			}
 			if ( 'distrokid' === $src && '' !== $l['month'] ) {
 				$key = md5( $l['month'] . '|' . $l['store'] . '|' . $l['title'] . '|' . ( '' !== $l['isrc'] ? $l['isrc'] : '' ) );
@@ -263,8 +265,10 @@ class Songpress_Uploads {
 		foreach ( $sum as $k => $amt ) {
 			list( $id, $q ) = explode( '|', $k );
 			$rows[]         = array( (int) $id, $q, $src, round( $amt, 6 ) );
-			foreach ( self::people_rows( (int) $id, $q, $src, $amt ) as $row ) {
-				$ppl[] = $row;
+			foreach ( $byt[ $k ] ?? array( '' => $amt ) as $title => $part ) {
+				foreach ( self::people_rows( (int) $id, $q, $src, $part, $title ) as $row ) {
+					$ppl[] = $row;
+				}
 			}
 		}
 		$res['songs']    = Songpress_Money::batch( $e, array( 'song_id', 'quarter', 'src', 'amount' ), $rows );
@@ -296,7 +300,7 @@ class Songpress_Uploads {
 	 * DistroKid pays performers: each gets their performer share of the song's amount (25% when none is stored, as the old catalog did;
 	 * a share of 0 means no cut). Only when the shares add past 100% are they scaled down.
 	 */
-	public static function people_rows( $id, $q, $src, $amt ) {
+	public static function people_rows( $id, $q, $src, $amt, $statement_title = '' ) {
 		$role   = 'distrokid' === $src ? 'performer' : 'writer';
 		$people = array();
 		foreach ( Songpress_Songs::credits( (int) $id ) as $c ) {
@@ -307,7 +311,7 @@ class Songpress_Uploads {
 		if ( ! $people ) {
 			return array();
 		}
-		$title = (string) ( Songpress_Songs::get( (int) $id )->title ?? '' );
+		$title = '' !== trim( (string) $statement_title ) ? trim( (string) $statement_title ) : (string) ( Songpress_Songs::get( (int) $id )->title ?? '' ); // the title the statement used, so a wrong match can be seen later
 		$parts = array();
 		if ( 'performer' === $role ) {
 			$sum = 0.0;
