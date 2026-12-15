@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.285
+
+* Original works (NNNN) no longer hold release information or money. On update, once for the whole catalog (a backup is taken first, then it works through the catalog a batch at a time): an original's own ISRC that no other work has becomes a new version holding that release (album, dates, cover, ISRC, UPC, DistroKid, links, marked Released), and the money recorded on the original moves to it. An ISRC another work already has is not duplicated; it is only taken off the original, and the original's money goes to the version in the family with that ISRC. Then the original is cleared: no cover, and its income is the total of its versions. The Remove release info button does the same for one work, and its list now shows any money recorded on the original. Totals are in the Activity log.
+
 ## 0.72.284
 
 * Song editor: a version can have writers of its own (rare: a cover of an outside song). Under Writers in a version's People and splits, tick "This version has its own writers": its writers and publishers stop following the other versions, so you can change them there alone, and changes on other versions no longer reach it. Lyrics, label and everything else stay shared. Untick to take the work's shared writers again. A duplicate of such a version keeps its own writers.

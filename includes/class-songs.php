@@ -989,7 +989,88 @@ class Songpress_Songs {
 		if ( $n ) {
 			$out[ __( 'Links', 'songpress' ) ] = (string) $n;
 		}
+		global $wpdb;
+		$money = $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(amount) FROM ' . Songpress_Install::table( 'earnings' ) . ' WHERE song_id = %d', (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		if ( null !== $money ) {
+			$out[ __( 'Earnings', 'songpress' ) ] = '$' . number_format( (float) $money, 2 );
+		}
 		return $out;
+	}
+
+	/**
+	 * Move a work's money (earnings, people's earnings, sales and streams lines) onto another work. A quarter and source the
+	 * other work already has are added together. Returns a short line for the history.
+	 */
+	public static function move_money( $from, $to ) {
+		global $wpdb;
+		$et  = Songpress_Install::table( 'earnings' );
+		$sum = 0.0;
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, quarter, src, amount FROM {$et} WHERE song_id = %d", (int) $from ) ) as $r ) { // phpcs:ignore WordPress.DB
+			$sum  += (float) $r->amount;
+			$there = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$et} WHERE song_id = %d AND quarter = %s AND src = %s", (int) $to, $r->quarter, $r->src ) ); // phpcs:ignore WordPress.DB
+			if ( $there ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$et} SET amount = amount + %s WHERE id = %d", (string) $r->amount, $there ) ); // phpcs:ignore WordPress.DB
+				$wpdb->delete( $et, array( 'id' => (int) $r->id ) );
+			} else {
+				$wpdb->update( $et, array( 'song_id' => (int) $to ), array( 'id' => (int) $r->id ) );
+			}
+		}
+		foreach ( array( 'person_earnings', 'stats' ) as $tb ) {
+			$wpdb->query( $wpdb->prepare( 'UPDATE ' . Songpress_Install::table( $tb ) . ' SET song_id = %d WHERE song_id = %d', (int) $to, (int) $from ) ); // phpcs:ignore WordPress.DB
+		}
+		$row = self::get( (int) $to );
+		return ( $row ? $row->serial : '#' . (int) $to ) . ': ' . sprintf( /* translators: %s: amount */ __( 'earnings %s', 'songpress' ), number_format( $sum, 2 ) );
+	}
+
+	/** Originals that still hold release information or money of their own (the whole catalog is cleaned in batches). */
+	public static function roots_holding_release( $after = 0, $limit = 100 ) {
+		global $wpdb;
+		$t  = Songpress_Install::table( 'songs' );
+		$it = Songpress_Install::table( 'identifiers' );
+		$lt = Songpress_Install::table( 'links' );
+		$et = Songpress_Install::table( 'earnings' );
+		return array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT s.id FROM {$t} s WHERE s.version_no = 0 AND s.rollup = 0 AND s.id > %d AND ("
+			. "s.artist <> '' OR s.album <> '' OR s.release_title <> '' OR s.release_date <> '' OR s.scheduled_at <> '' OR s.production_date <> '' OR s.format <> '' OR COALESCE(s.art_id, 0) > 0 OR COALESCE(s.art_url, '') <> ''"
+			. " OR EXISTS (SELECT 1 FROM {$it} i WHERE i.song_id = s.id AND i.kind IN ('isrc','upc','distrokid') AND TRIM(i.value) <> '')"
+			. " OR EXISTS (SELECT 1 FROM {$lt} l WHERE l.song_id = s.id)"
+			. " OR EXISTS (SELECT 1 FROM {$et} e WHERE e.song_id = s.id)"
+			. ') ORDER BY s.id ASC LIMIT %d', (int) $after, (int) $limit ) ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * Adam (2026-12-15): take release information and money off every original in the catalog. Runs once, in batches across
+	 * requests so a big catalog never times out; a backup is taken first. Progress and totals are kept in an option.
+	 * Returns true when it is finished.
+	 */
+	public static function release_out_batch( $limit = 60 ) {
+		$st = get_option( 'songpress_roots_out', array() );
+		$st = is_array( $st ) ? $st : array();
+		if ( ! empty( $st['done'] ) ) {
+			return true;
+		}
+		if ( empty( $st['backup'] ) && class_exists( 'Songpress_Backup' ) ) {
+			$st['backup'] = (string) Songpress_Backup::snapshot( 'before release info moved off originals' );
+			$st['backup'] = '' === $st['backup'] ? '-' : $st['backup'];
+			update_option( 'songpress_roots_out', $st, false );
+		}
+		$ids = self::roots_holding_release( (int) ( $st['last'] ?? 0 ), $limit );
+		foreach ( $ids as $id ) {
+			$before = (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'songs' ) );
+			$r      = self::clear_release( $id, 0 );
+			$st['last']    = $id;
+			$st['cleared'] = (int) ( $st['cleared'] ?? 0 ) + ( is_wp_error( $r ) ? 0 : 1 );
+			$st['made']    = (int) ( $st['made'] ?? 0 ) + max( 0, (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'songs' ) ) - $before );
+			update_option( 'songpress_roots_out', $st, false );
+		}
+		if ( count( $ids ) < $limit ) {
+			$st['done'] = gmdate( 'Y-m-d H:i:s' );
+			update_option( 'songpress_roots_out', $st, false );
+			if ( class_exists( 'Songpress_Audit' ) ) {
+				Songpress_Audit::log( 'songs', 'Moved release info off all original works', '', array( 'originals cleared' => (int) ( $st['cleared'] ?? 0 ), 'new versions' => (int) ( $st['made'] ?? 0 ), 'backup' => $st['backup'] ?? '' ) );
+			}
+			return true;
+		}
+		return false;
 	}
 
 	/**
@@ -997,7 +1078,8 @@ class Songpress_Songs {
 	 * shows no cover and its income is the total of its versions (rollup = 1).
 	 * Nothing that a version uses is lost: a version with no cover of its own (which was showing the original's) gets that
 	 * cover. When the work has just one version, the release fields, numbers and links that version lacks move onto it.
-	 * Everything removed is written to the work's history. Earnings already reported stay where they are.
+	 * An ISRC (or money) of the original's own that no version has becomes a new version first (see below).
+	 * Everything removed is written to the work's history. Money is moved, never deleted.
 	 * Returns the list of what was removed, or a WP_Error.
 	 */
 	public static function clear_release( $id, $user_id = 0 ) {
@@ -1013,10 +1095,54 @@ class Songpress_Songs {
 		$it     = Songpress_Install::table( 'identifiers' );
 		$lt     = Songpress_Install::table( 'links' );
 		$held   = self::held_release( $song );
-		$vers   = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE family_id = %d AND version_no > 0 ORDER BY version_no", (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
 		$moved  = array();
+		/*
+		 * The original's own release (old catalogs kept it there): its ISRC and its money. An ISRC no other work has means a release
+		 * that has no version yet, so a new version is made for it and the release information and money move onto it. An ISRC
+		 * another work already has is not copied again; it is only taken off the original, and the money goes to the version in
+		 * this family that has it. Money with no ISRC to follow also gets a new version, unless a version here has the ISRC.
+		 */
+		$it0    = Songpress_Install::table( 'identifiers' );
+		$isrcs  = array_values( array_unique( array_filter( array_map( 'trim', (array) $wpdb->get_col( $wpdb->prepare( "SELECT value FROM {$it0} WHERE song_id = %d AND kind = 'isrc'", (int) $song->id ) ) ) ) ) ); // phpcs:ignore WordPress.DB
+		$unheld = array();
+		$holder = 0;
+		foreach ( $isrcs as $code ) {
+			$h = $wpdb->get_row( $wpdb->prepare( "SELECT s.id, s.family_id FROM {$it0} i JOIN " . Songpress_Install::table( 'songs' ) . " s ON s.id = i.song_id WHERE i.kind = 'isrc' AND TRIM(i.value) = %s AND i.song_id <> %d ORDER BY (s.family_id = %d) DESC, s.version_no ASC LIMIT 1", $code, (int) $song->id, (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
+			if ( ! $h ) {
+				$unheld[] = $code;
+			} elseif ( ! $holder && (int) $h->family_id === (int) $song->family_id ) {
+				$holder = (int) $h->id;
+			}
+		}
+		$et   = Songpress_Install::table( 'earnings' );
+		$earn = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$et} WHERE song_id = %d", (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		$new  = 0;
+		if ( $unheld || ( $earn && ! $holder ) ) {
+			$new = self::create_version( (int) $song->id, $user_id ? (int) $user_id : (int) $song->owner_id );
+			if ( is_wp_error( $new ) ) {
+				return $new;
+			}
+			$new = (int) $new;
+			$set = array( 'art_id' => (int) $song->art_id, 'art_url' => (string) $song->art_url, 'stage' => 'Released', 'status' => 'released' );
+			foreach ( self::HELD_RELEASE_FIELDS as $f ) {
+				$set[ $f ] = (string) $song->$f;
+			}
+			$wpdb->update( Songpress_Install::table( 'songs' ), $set, array( 'id' => $new ) );
+			$wpdb->query( $wpdb->prepare( "UPDATE {$it0} SET song_id = %d WHERE song_id = %d AND kind IN ('upc','distrokid')", $new, (int) $song->id ) ); // phpcs:ignore WordPress.DB
+			foreach ( $unheld as $code ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$it0} SET song_id = %d WHERE song_id = %d AND kind = 'isrc' AND TRIM(value) = %s", $new, (int) $song->id, $code ) ); // phpcs:ignore WordPress.DB
+			}
+			$wpdb->query( $wpdb->prepare( 'UPDATE ' . Songpress_Install::table( 'links' ) . ' SET song_id = %d WHERE song_id = %d', $new, (int) $song->id ) ); // phpcs:ignore WordPress.DB
+			$made    = self::get( $new );
+			$moved[] = ( $made ? $made->serial : '#' . $new ) . ': ' . __( 'new version for the release (fields, cover, ISRC, links)', 'songpress' );
+		}
+		$to = $new ? $new : $holder;
+		if ( $earn && $to ) {
+			$moved[] = self::move_money( (int) $song->id, $to );
+		}
+		$vers   = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE family_id = %d AND version_no > 0 ORDER BY version_no", (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
 		$has_art = ! empty( $song->art_id ) || '' !== trim( (string) $song->art_url );
-		if ( 1 === count( $vers ) ) { // one version: it is the release, so what it lacks moves onto it
+		if ( ! $new && 1 === count( $vers ) ) { // one version: it is the release, so what it lacks moves onto it
 			$v   = $vers[0];
 			$set = array();
 			foreach ( self::HELD_RELEASE_FIELDS as $f ) {
@@ -1043,7 +1169,7 @@ class Songpress_Songs {
 		}
 		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE family_id = %d AND version_no > 0 ORDER BY version_no", (int) $song->family_id ) ) as $v ) { // phpcs:ignore WordPress.DB -- read again: the one version may have just received its release date or ISRC
 			// the cover: a released version with none of its own takes it (only releases have covers)
-			if ( $has_art && empty( $v->art_id ) && '' === trim( (string) $v->art_url ) && self::is_released( $v ) ) {
+			if ( ! $new && $has_art && empty( $v->art_id ) && '' === trim( (string) $v->art_url ) && self::is_released( $v ) ) { // a new version took the cover with its release
 				$wpdb->update( $t, array( 'art_id' => (int) $song->art_id, 'art_url' => (string) $song->art_url ), array( 'id' => (int) $v->id ) );
 				$moved[] = $v->serial . ': ' . __( 'Cover art', 'songpress' );
 			}

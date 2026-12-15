@@ -96,6 +96,13 @@ class Songpress_Install {
 			update_option( 'songpress_artist_fixed', time(), true );
 			self::ensure_artist();
 		}
+		// Release information and money still kept on original works move to versions (once, a batch per request until done).
+		$ro = get_option( 'songpress_roots_out' );
+		if ( empty( $ro['done'] ) && get_option( 'songpress_rollup_col' ) && get_option( 'songpress_ownw_col' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 120 ); // one request at a time
+			Songpress_Songs::release_out_batch( 100 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
 			update_option( 'songpress_pages_v2', '1' );
