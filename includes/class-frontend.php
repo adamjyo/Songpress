@@ -120,7 +120,7 @@ class Songpress_Frontend {
 		header( 'X-SP-User: ' . get_current_user_id() ); // the offline worker keeps app pages per person
 		$css  = esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . SONGPRESS_VERSION );
 		$here = $post ? get_permalink( $post ) : $legacy;
-		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( 'SongPress' ) . '</title><link rel="icon" href="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" type="image/svg+xml"><link rel="stylesheet" href="' . $css . '">' . Songpress_Push::head() . '</head><body class="sp-body">'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"' . Songpress_Textsize::html_attr() . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( 'SongPress' ) . '</title><link rel="icon" href="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" type="image/svg+xml"><link rel="stylesheet" href="' . $css . '">' . Songpress_Push::head() . '</head><body class="sp-body">' . '<script>(function(){/* Search boxes search as you type: a pause in typing sends the search, no button and no Return. Lists that update in place (Works) have their own script; other search forms reload and put you back in the box where you were. */var t=0,K="sp_refocus";try{var r=JSON.parse(sessionStorage.getItem(K)||"null");sessionStorage.removeItem(K);if(r)document.addEventListener("DOMContentLoaded",function(){var i=document.querySelector("form[method=get] input[name=\""+r.n+"\"]");if(i){i.focus();var l=i.value.length;try{i.setSelectionRange(l,l)}catch(e){}}})}catch(e){}function live(i){var f=i&&i.form;return f&&i.type==="search"&&(f.getAttribute("method")||"").toLowerCase()==="get"&&!f.classList.contains("songpress-search")}document.addEventListener("input",function(e){var i=e.target;if(!live(i))return;clearTimeout(t);t=setTimeout(function(){try{sessionStorage.setItem(K,JSON.stringify({n:i.name}))}catch(x){}i.form.submit()},650)});document.addEventListener("search",function(e){var i=e.target;if(live(i)&&i.value===""){clearTimeout(t);i.form.submit()}},true)})();</script>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		if ( ! is_user_logged_in() && isset( $_GET['join'] ) && '' !== ( $join = Songpress_Sessions::join_screen( sanitize_key( wp_unslash( $_GET['join'] ) ) ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- the token is checked inside.
 			echo $join; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
 		} elseif ( ! is_user_logged_in() ) {
@@ -161,6 +161,22 @@ class Songpress_Frontend {
 		$o .= '<details class="sp-forgot"><summary>' . esc_html__( 'Forgot my password', 'songpress' ) . '</summary><form method="post" action="' . esc_url( remove_query_arg( array( 'sp_login', 'sp_forgot' ) ) ) . '"><input type="hidden" name="sp_forgot" value="1"><label for="sp-who">' . esc_html__( 'Your username or email', 'songpress' ) . '</label><input id="sp-who" name="sp_who" type="text" autocomplete="username" autocapitalize="none" value="' . esc_attr( isset( $_GET['sp_user'] ) ? sanitize_user( wp_unslash( $_GET['sp_user'] ) ) : '' ) . '" required><button type="submit">' . esc_html__( 'Tell the admin', 'songpress' ) . '</button></form></details></section>'; // phpcs:ignore WordPress.Security.NonceVerification
 		$o .= '<p class="sp-forgot">' . sprintf( /* translators: %s: link to the ChordPro tool */ esc_html__( 'Looking for a chord-sheet program like Songpress (Skeed / Lallulli)? Use the %s, free, no login.', 'songpress' ), '<a href="' . esc_url( Songpress_ChordTool::url() ) . '">' . esc_html__( 'web ChordPro tool', 'songpress' ) . '</a>' ) . '</p>';
 		$o .= wp_kses_post( songpress_public_donate_link() ) . '</main></div>';
+		return $o;
+	}
+
+	/** The keyboard shortcut list: the ? key or the Shortcuts item at the bottom of the side menu. Sessions adds its own keys. */
+	private static function shortcuts() {
+		$cmd = ( isset( $_SERVER['HTTP_USER_AGENT'] ) && false !== strpos( (string) $_SERVER['HTTP_USER_AGENT'], 'Mac' ) ) ? '&#8984;' : 'Ctrl'; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$row = function ( $label, $keys ) {
+			return '<li><span>' . esc_html( $label ) . '</span><kbd>' . $keys . '</kbd></li>';
+		};
+		$all = $row( __( 'Search this list', 'songpress' ), '/' ) . $row( __( 'Search everything', 'songpress' ), $cmd . ' K' ) . $row( __( 'Play or pause music', 'songpress' ), 'Space' ) . $row( __( 'Save a note', 'songpress' ), $cmd . ' S' ) . $row( __( 'Close a box', 'songpress' ), 'Esc' ) . $row( __( 'This list', 'songpress' ), '?' );
+		$ses = $row( __( 'Play or stop', 'songpress' ), 'Space' ) . $row( __( 'Record', 'songpress' ), 'R' ) . $row( __( 'Back to start', 'songpress' ), 'Home' ) . $row( __( 'Loop', 'songpress' ), 'L' ) . $row( __( 'Click', 'songpress' ), 'C' ) . $row( __( 'Tap tempo', 'songpress' ), 'T' ) . $row( __( 'Drums', 'songpress' ), 'D' ) . $row( __( 'Split at the playhead', 'songpress' ), 'S' ) . $row( __( 'Use the picked take', 'songpress' ), 'U' ) . $row( __( 'Delete', 'songpress' ), 'Delete' ) . $row( __( 'Cut, copy, paste', 'songpress' ), $cmd . ' X C V' ) . $row( __( 'Duplicate', 'songpress' ), $cmd . ' D' ) . $row( __( 'Add a marker', 'songpress' ), 'M' ) . $row( __( 'Previous or next marker', 'songpress' ), ', .' ) . $row( __( 'Zoom in or out', 'songpress' ), '+ &minus;' ) . $row( __( 'Zoom to fit', 'songpress' ), 'Z' );
+		$o   = '<div class="sp-kb" id="sp-kb" hidden role="dialog" aria-modal="true" aria-labelledby="sp-kb-h"><div class="sp-kb-box"><button type="button" class="sp-kb-x" aria-label="' . esc_attr__( 'Close', 'songpress' ) . '">Esc</button><h3 id="sp-kb-h">' . esc_html__( 'Keyboard shortcuts', 'songpress' ) . '</h3>';
+		$o  .= '<div class="sp-kb-ses"><h4>' . esc_html__( 'Sessions', 'songpress' ) . '</h4><ul>' . $ses . '</ul></div><h4>' . esc_html__( 'Everywhere', 'songpress' ) . '</h4><ul>' . $all . '</ul></div></div>';
+		$o  .= '<script>(function(){var d=document.getElementById("sp-kb");if(!d)return;function open(){d.classList.toggle("sp-kb-in-ses",!!document.querySelector(".spd, .sp-daw, [data-sp-daw]")||/[?&]sp_page=sessions/.test(location.search));d.hidden=false;d.querySelector(".sp-kb-x").focus()}function close(){d.hidden=true}'
+			. 'document.addEventListener("keydown",function(e){var t=e.target||{};if(e.key==="Escape"&&!d.hidden){close();return}if(e.key!=="?"||e.metaKey||e.ctrlKey||e.altKey||/^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||"")||t.isContentEditable)return;e.preventDefault();d.hidden?open():close()});'
+			. 'document.addEventListener("click",function(e){if(e.target.closest&&e.target.closest(".sp-kbbtn")){e.preventDefault();e.stopImmediatePropagation();open();return}if(!d.hidden&&(e.target===d||e.target.closest(".sp-kb-x")))close()},true)})();</script>';
 		return $o;
 	}
 
@@ -231,11 +247,12 @@ class Songpress_Frontend {
 		$bot    = ( Songpress_Caps::can( 'settings' ) || Songpress_Caps::can( 'members' ) )
 			? self::nav_item( add_query_arg( 'sp_page', Songpress_Caps::can( 'settings' ) ? 'settings' : 'people', $cat_url ), __( 'Settings', 'songpress' ), $manage, $set_on, Songpress_Caps::can( 'logins' ) ? count( Songpress_Access::asks() ) : 0, __( 'Asked for a new password', 'songpress' ) )
 			: '';
+		$bot  = '<a href="#shortcuts" class="sp-kbbtn" title="' . esc_attr__( 'Keyboard shortcuts (?)', 'songpress' ) . '">' . $svg( '<circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 015 .5c0 1.7-2.5 2-2.5 3.5M12 17h.01"/>' ) . esc_html__( 'Shortcuts', 'songpress' ) . '</a>' . $bot;
 		$desk = ! Songpress_Caps::is_phone() && Songpress_Caps::can_view();
 		// the desktop player: the engine and the bar load once, outside the page, so moving between pages never stops the music
 		$play = $desk ? Songpress_Radio::player_tag() . Songpress_Reactions::boot() : '';
 		$body = do_shortcode( 'catalog' === $which ? '[songpress_catalog]' : '[songpress_profile]' );
-		return Songpress_Push::install_banner() . $play . '<div class="sp-shell' . ( ! wp_is_mobile() && Songpress_Caps::is_phone() ? ' sp-phone' : '' ) . '"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . Songpress_Search::script_tag() . Songpress_Push::offline_tag() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/shell.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
+		return Songpress_Push::install_banner() . $play . self::shortcuts() . '<div class="sp-shell' . ( ! wp_is_mobile() && Songpress_Caps::is_phone() ? ' sp-phone' : '' ) . '"><nav class="sp-side" aria-label="SongPress"><div class="sp-side-logo"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" width="36" height="36" alt=""><span class="sp-side-name"><b>SongPress</b><small>' . esc_html__( 'A songwriting and publishing', 'songpress' ) . '</small></span></div>' . $nav . '<span class="sp-grow"></span>' . $bot . $out . '</nav><main class="sp-main">' . $body . '</main></div>' . Songpress_Push::script_tag() . Songpress_Push::badge_script() . Songpress_Search::script_tag() . Songpress_Push::offline_tag() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/shell.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 	}
 
 	private static function gate() {
@@ -361,15 +378,17 @@ class Songpress_Frontend {
 			$range = sprintf( __( '%1$s–%2$s of %3$s', 'songpress' ), number_format_i18n( $from ), number_format_i18n( $to ), number_format_i18n( (int) $res['total'] ) );
 			$pager = '<nav class="songpress-pager" aria-label="' . esc_attr__( 'Pages', 'songpress' ) . '">' . $prev . '<span class="songpress-pgn">' . esc_html( $range ) . '</span>' . $next . $exp . '</nav>';
 		}
-		$out   .= ( $desktop ? '<div class="songpress-lockhead">' : '' ) . '<div class="songpress-searchbar' . ( $desktop ? ' spe-top' : '' ) . '">' . ( $desktop ? '<h2>' . esc_html__( 'Works', 'songpress' ) . '</h2>' : '' ) . $lenbox . '<form method="get" class="songpress-search' . ( $desktop ? ' has-go' : '' ) . '">' . ( $desktop && 100 !== $len ? '<input type="hidden" name="sp_n" value="' . (int) $len . '">' : '' ) . '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search songs, people, lyrics, style', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '">' . ( $desktop ? '<button type="submit" class="songpress-searchgo">' . esc_html__( 'Search', 'songpress' ) . '</button>' : '' ) . '</form>' . ( $desktop ? '<div class="songpress-addcol">' . $add . '</div>' : '' ) . '</div>' . $pager . ( $desktop ? '</div>' : '' ); // desktop: the search bar and the page row stay locked together at the top
-		if ( ! $desktop ) { // phone: the list follows the search box as you type
+		$out   .= ( $desktop ? '<div class="songpress-lockhead">' : '' ) . '<div class="songpress-searchbar' . ( $desktop ? ' spe-top' : '' ) . '">' . ( $desktop ? '<h2>' . esc_html__( 'Works', 'songpress' ) . '</h2>' : '' ) . $lenbox . ( $desktop ? '<div class="songpress-addcol">' . $add . '</div>' : '' ) . '<form method="get" class="songpress-search">' . ( $desktop && 100 !== $len ? '<input type="hidden" name="sp_n" value="' . (int) $len . '">' : '' ) . '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search songs, people, lyrics, style', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '">' . '' . '</form></div>' . $pager . ( $desktop ? '</div>' : '' ); // desktop: the search bar and the page row stay locked together at the top
+		{ // the list follows the search box as you type, on phones and the desktop alike (no Search button, no Return)
 			$out .= '<script>(function(){if(window.__spLive)return;window.__spLive=1;var t=0,seq=0;document.addEventListener("input",function(e){var i=e.target;if(!i||i.name!=="sp_q"||!i.closest||!i.closest(".songpress-search"))return;clearTimeout(t);t=setTimeout(function(){run(i)},260)});'
-				. 'function run(i){var u=new URL(location.href),n=++seq,q=i.value.trim();if(q)u.searchParams.set("sp_q",q);else u.searchParams.delete("sp_q");u.searchParams.delete("sp_song");fetch(u.href,{credentials:"same-origin"}).then(function(r){return r.ok?r.text():Promise.reject()}).then(function(h){if(n!==seq)return;var d=new DOMParser().parseFromString(h,"text/html"),nl=d.querySelector(".songpress-list"),ol=document.querySelector(".songpress-list");if(!nl||!ol)return;ol.parentNode.replaceChild(nl,ol);try{history.replaceState(history.state,"",u.href)}catch(x){}if(window.SPRX&&SPRX.rescan)SPRX.rescan();document.dispatchEvent(new Event("sp:swapped"))}).catch(function(){})}'
+				. 'function run(i){var u=new URL(location.href),n=++seq,q=i.value.trim();if(q)u.searchParams.set("sp_q",q);else u.searchParams.delete("sp_q");u.searchParams.delete("sp_song");fetch(u.href,{credentials:"same-origin"}).then(function(r){return r.ok?r.text():Promise.reject()}).then(function(h){if(n!==seq)return;var d=new DOMParser().parseFromString(h,"text/html"),nl=d.querySelector(".songpress-list"),ol=document.querySelector(".songpress-list");if(!nl||!ol)return;ol.parentNode.replaceChild(nl,ol);var np=d.querySelector(".songpress-pager"),op=document.querySelector(".songpress-pager");if(np&&op)op.parentNode.replaceChild(np,op);try{history.replaceState(history.state,"",u.href)}catch(x){}if(window.SPRX&&SPRX.rescan)SPRX.rescan();document.dispatchEvent(new Event("sp:swapped"))}).catch(function(){})}'
 				. 'document.addEventListener("submit",function(e){var f=e.target;if(f&&f.classList&&f.classList.contains("songpress-search")){e.preventDefault();e.stopImmediatePropagation();var i=f.querySelector("[name=sp_q]");clearTimeout(t);run(i);i.blur()}},true)})()</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- a fixed script.
 		}
 		$bulk = $desktop && ( Songpress_Caps::can( 'edit_any' ) || Songpress_Caps::can( 'edit_own' ) );
 		if ( $bulk ) {
 			$out .= self::bulk_open();
+		} elseif ( $desktop ) {
+			$out .= '<div class="sp-colbar">' . self::columns_ui() . '</div>';
 		}
 		$inc = $desktop && Songpress_Caps::can( 'money' ); // a thin Income column after Genre, for those who see the money
 		if ( $desktop ) { // phones show the list with no column headings
@@ -527,10 +546,30 @@ class Songpress_Frontend {
 		return $o;
 	}
 
+	/**
+	 * The Works list's Columns icon (next to Bulk edit): tick which columns show; kept in this browser. Also makes the
+	 * Registered badges explain themselves when tapped. The choice is applied before the list draws, so nothing jumps.
+	 */
+	private static function columns_ui() {
+		$cols = array( 'genre' => __( 'Genre', 'songpress' ), 'inc' => __( 'Income', 'songpress' ), 'wr' => __( 'Writers', 'songpress' ), 'band' => __( 'Band', 'songpress' ), 'regs' => __( 'Registered', 'songpress' ) );
+		$o    = '<button type="button" class="sp-colbtn" aria-expanded="false" aria-label="' . esc_attr__( 'Columns', 'songpress' ) . '" title="' . esc_attr__( 'Columns', 'songpress' ) . '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></button>';
+		$o   .= '<script>(function(){var K="sp_cols_hidden",h=[];try{h=JSON.parse(localStorage.getItem(K)||"[]")}catch(e){}h.forEach(function(c){document.documentElement.classList.add("sp-hc-"+c)});'
+			. 'var b=document.currentScript.previousElementSibling,L=' . wp_json_encode( $cols ) . ',T=' . wp_json_encode( __( 'Show columns', 'songpress' ) ) . ',m=null;'
+			. 'function close(){if(m){m.remove();m=null;b.setAttribute("aria-expanded","false")}}'
+			. 'b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();if(m){close();return}m=document.createElement("div");m.className="sp-colmenu";var x="<b>"+T+"</b>";Object.keys(L).forEach(function(k){x+="<label><input type=checkbox value=\""+k+"\""+(h.indexOf(k)<0?" checked":"")+"> "+L[k]+"</label>"});m.innerHTML=x;document.body.appendChild(m);var r=b.getBoundingClientRect();m.style.left=(r.left+window.scrollX)+"px";m.style.top=(r.bottom+window.scrollY+6)+"px";b.setAttribute("aria-expanded","true");'
+			. 'm.addEventListener("change",function(ev){var k=ev.target.value;h=h.filter(function(c){return c!==k});if(!ev.target.checked)h.push(k);document.documentElement.classList.toggle("sp-hc-"+k,!ev.target.checked);try{localStorage.setItem(K,JSON.stringify(h))}catch(e){}});m.addEventListener("click",function(ev){ev.stopPropagation()})});'
+			. 'document.addEventListener("click",close);document.addEventListener("keydown",function(e){if(e.key==="Escape")close()});'
+			. 'if(window.__spBadges)return;window.__spBadges=1;var p=null,OPEN=' . wp_json_encode( __( 'Open this work', 'songpress' ) ) . ';function shut(){if(p){p.remove();p=null}}'
+			. 'function show(i){shut();var a=i.closest("a");p=document.createElement("div");p.className="spr-pop";var t=document.createElement("b");t.textContent=i.textContent.replace(/^✓\s*/,"")+": "+(i.getAttribute("data-what")||"");var d=document.createElement("div");d.textContent=i.getAttribute("title")||"";p.appendChild(t);p.appendChild(d);if(a){var l=document.createElement("a");l.href=a.href;l.textContent=OPEN;var w=document.createElement("p");w.style.margin="8px 0 0";w.appendChild(l);p.appendChild(w)}document.body.appendChild(p);var r=i.getBoundingClientRect();p.style.left=Math.max(8,Math.min(r.left+window.scrollX-120,window.innerWidth-340))+"px";p.style.top=(r.bottom+window.scrollY+8)+"px"}'
+			. 'document.addEventListener("click",function(e){var i=e.target.closest&&e.target.closest(".spr-meter i");if(i){e.preventDefault();e.stopPropagation();show(i);return}if(p&&!e.target.closest(".spr-pop"))shut()},true);'
+			. 'document.addEventListener("keydown",function(e){if(e.key==="Escape")shut();var i=e.target.closest&&e.target.closest(".spr-meter i");if(i&&(e.key==="Enter"||e.key===" ")){e.preventDefault();show(i)}});})();</script>';
+		return $o;
+	}
+
 	/** The form around the list and its bar of bulk actions, which shows when something is ticked. */
 	private static function bulk_open() {
 		$o  = '<form method="post" id="songpress-bulk" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_bulk', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_bulk"><input type="hidden" name="sp_return" value="' . esc_url( Songpress_Editor::list_url() ) . '">';
-		$o .= '<button type="button" class="songpress-bulktoggle" aria-pressed="false">' . esc_html__( 'Bulk edit', 'songpress' ) . '</button>';
+		$o .= '<button type="button" class="songpress-bulktoggle" aria-pressed="false">' . esc_html__( 'Bulk edit', 'songpress' ) . '</button>' . self::columns_ui();
 		$o .= '<div class="songpress-bulkbar" hidden><b class="songpress-bulkcount"></b> ';
 		$o .= '<select name="field" class="songpress-bulkfield"><option value="status">' . esc_html__( 'Status', 'songpress' ) . '</option><option value="genre">' . esc_html__( 'Genre', 'songpress' ) . '</option><option value="style">' . esc_html__( 'Style', 'songpress' ) . '</option><option value="artist">' . esc_html__( 'Band', 'songpress' ) . '</option><option value="themes">' . esc_html__( 'Themes', 'songpress' ) . '</option></select> ';
 		$o .= '<select name="value_status" class="songpress-bulkstatus">';
@@ -757,7 +796,7 @@ class Songpress_Frontend {
 		if ( ! $s ) {
 			status_header( 404 );
 		}
-		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">';
+		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"' . Songpress_Textsize::html_attr() . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">';
 		echo '<title>' . esc_html( $s ? $s->title : __( 'Song not found', 'songpress' ) ) . '</title>';
 		if ( $s ) {
 			echo self::share_meta( $s ); // phpcs:ignore WordPress.Security.EscapeOutput -- every value is escaped inside.
@@ -834,7 +873,7 @@ class Songpress_Frontend {
 		if ( Songpress_Caps::is_phone() ) {
 			$out .= '<p class="songpress-mycat"><a class="songpress-mycatbtn" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'list', array( 'mine' => 1 ) ) ) . '">' . esc_html__( 'Export my Catalog', 'songpress' ) . '</a></p>';
 		}
-		$out .= Songpress_Profiles::avatar_tool( $u ) . Songpress_Profiles::mine_form( $u ) . ( Songpress_Setup::on_mac_browser() ? Songpress_Setup::mac_box() : '' );
+		$out .= Songpress_Textsize::box() . Songpress_Profiles::avatar_tool( $u ) . Songpress_Profiles::mine_form( $u ) . ( Songpress_Setup::on_mac_browser() ? Songpress_Setup::mac_box() : '' );
 		$out .= Songpress_Money::quarterly_html( $u->display_name ) . Songpress_Money::my_detail_html( $u->display_name );
 		// the songs this person wrote or performed, each with what it has made on DistroKid
 		$mine = array();

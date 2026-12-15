@@ -73,6 +73,7 @@ require_once SONGPRESS_DIR . 'includes/class-usage.php';
 require_once SONGPRESS_DIR . 'includes/class-appstats.php';
 require_once SONGPRESS_DIR . 'includes/class-tour.php';
 require_once SONGPRESS_DIR . 'includes/class-setup.php';
+require_once SONGPRESS_DIR . 'includes/class-textsize.php';
 require_once SONGPRESS_DIR . 'includes/class-screens.php';
 require_once SONGPRESS_DIR . 'includes/class-post.php';
 require_once SONGPRESS_DIR . 'includes/class-frontend.php';
@@ -89,6 +90,7 @@ add_action( 'plugins_loaded', function () {
 	Songpress_Post::init();
 	Songpress_Frontend::init();
 	Songpress_Setup::init();
+	Songpress_Textsize::init();
 		Songpress_Members::init();
 		Songpress_Money::init();
 		Songpress_Earnings::init();
