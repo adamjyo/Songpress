@@ -243,13 +243,22 @@ class Songpress_Registrations {
 		}
 		$now   = time();
 		$short = array( 'mlc' => 'MLC', 'ascap' => 'ASC', 'bmi' => 'BMI', 'ccli' => 'CCL', 'iswc' => 'ISW', 'copyright' => 'CR' ); // Adam's short labels
+		// What each badge stands for, shown when the mouse rests on it (Adam's wording)
+		$tip   = array(
+			'mlc'       => __( 'The MLC Serial Number', 'songpress' ),
+			'ascap'     => __( 'ASCAP ID #', 'songpress' ),
+			'bmi'       => __( 'Broadcast Music, Inc. #', 'songpress' ),
+			'ccli'      => __( 'Christian Copyright Licensing International', 'songpress' ),
+			'iswc'      => __( 'International Standard Musical Work Code', 'songpress' ),
+			'copyright' => __( 'Copyright', 'songpress' ),
+		);
 		$segs  = array();
 		foreach ( self::SOCIETIES as $k => $d ) {
 			$st     = self::status( $w, $k, $now );
-			$segs[] = array( $short[ $k ] ?? $d[0], $d[0] . ( '' !== $st['code'] ? ': ' . $st['code'] : '' ), $st['state'], $d[0] );
+			$segs[] = array( $short[ $k ] ?? $d[0], ( $tip[ $k ] ?? $d[0] ) . ( '' !== $st['code'] ? ': ' . $st['code'] : '' ), $st['state'], $d[0] );
 		}
-		$segs[] = array( 'PRO', __( 'ChordPro chart', 'songpress' ), ! empty( $w->has_cp ) ? 'green' : 'red', 'ChordPro' );
-		$segs[] = array( 'LNK', __( 'Streaming, store or video links filled in on this version', 'songpress' ), self::has_own_links( (int) $song->id ) ? 'green' : 'red', __( 'Links', 'songpress' ) );
+		$segs[] = array( 'PRO', __( 'ChordPro Format', 'songpress' ), ! empty( $w->has_cp ) ? 'green' : 'red', 'ChordPro' );
+		$segs[] = array( 'LNK', __( 'Streaming Links', 'songpress' ), self::has_own_links( (int) $song->id ) ? 'green' : 'red', __( 'Links', 'songpress' ) );
 		$done  = 0;
 		$needs = array();
 		$bar   = '';

@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.274
+
+* Registered badges: rest the mouse on one to see what it stands for (MLC: The MLC Serial Number, ASC: ASCAP ID #, BMI: Broadcast Music, Inc. #, CCL: Christian Copyright Licensing International, ISW: International Standard Musical Work Code, CR: Copyright, PRO: ChordPro Format, LNK: Streaming Links), with the number when there is one.
+
 ## 0.72.273
 
 * Registered badges are back to their short names (MLC ASC BMI CCL / ISW CR PRO LNK) with no check marks; a done badge is just green.
