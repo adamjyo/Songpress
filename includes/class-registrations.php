@@ -191,6 +191,9 @@ class Songpress_Registrations {
 		if ( isset( $song->version_no ) && 0 === (int) $song->version_no ) { // the original work is never released; its versions are
 			return '';
 		}
+		if ( Songpress_Songs::is_taken_down( $song ) ) { // taken down says more than its old release date
+			return '';
+		}
 		$today = '' === $today ? current_time( 'Y-m-d' ) : $today;
 		$date  = substr( trim( (string) ( $song->release_date ?? '' ) ), 0, 10 );
 		$at    = trim( (string) ( $song->scheduled_at ?? '' ) );
