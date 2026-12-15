@@ -23,13 +23,64 @@ class Songpress_Media {
 	}
 
 	public static function art_url( $s, $size = 'medium' ) {
+		$u = self::own_art( $s, $size );
+		if ( '' === $u && ! empty( $s->id ) ) {
+			$u = self::fallback_art( $s, $size );
+		}
+		return $u;
+	}
+
+	/** The cover set on this very work: its Media Library picture, or the link it carries. */
+	private static function own_art( $s, $size ) {
 		if ( ! empty( $s->art_id ) ) {
 			$u = (string) wp_get_attachment_image_url( (int) $s->art_id, $size );
+			if ( '' === $u ) {
+				$u = (string) wp_get_attachment_url( (int) $s->art_id ); // a picture with no smaller sizes made
+			}
 			if ( '' !== $u ) {
 				return $u;
 			}
 		}
-		return (string) $s->art_url;
+		return (string) ( $s->art_url ?? '' );
+	}
+
+	/** Per request: the newest Art studio picture made for each work, and a cover from each family. */
+	private static $fam_art = null;
+	private static $studio  = null;
+
+	/**
+	 * A work with no cover of its own still shows one that is in SongPress for it: a picture made for it in the Art studio,
+	 * or else the cover of the original work or another version of the same song. Nothing is saved; set a cover to change it.
+	 */
+	private static function fallback_art( $s, $size ) {
+		global $wpdb;
+		if ( null === self::$studio ) {
+			self::$studio  = array();
+			self::$fam_art = array();
+			$at = Songpress_Install::table( 'art' );
+			if ( $at === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $at ) ) ) {
+				foreach ( (array) $wpdb->get_results( "SELECT song_id, preview_id, preview_url FROM {$at} WHERE song_id > 0 AND (preview_id > 0 OR preview_url <> '') ORDER BY updated_at ASC, id ASC" ) as $r ) { // phpcs:ignore WordPress.DB
+					self::$studio[ (int) $r->song_id ] = $r; // newest last, so it wins
+				}
+			}
+			foreach ( (array) $wpdb->get_results( 'SELECT id, family_id, version_no, art_id, art_url FROM ' . Songpress_Install::table( 'songs' ) . " WHERE art_id > 0 OR art_url <> '' ORDER BY version_no ASC, id ASC" ) as $r ) { // phpcs:ignore WordPress.DB
+				if ( (int) $r->family_id && ! isset( self::$fam_art[ (int) $r->family_id ] ) ) {
+					self::$fam_art[ (int) $r->family_id ] = $r; // the original first, then the oldest version
+				}
+			}
+		}
+		$p = self::$studio[ (int) $s->id ] ?? null;
+		if ( $p ) {
+			$u = $p->preview_id ? (string) wp_get_attachment_image_url( (int) $p->preview_id, $size ) : '';
+			if ( '' !== ( '' !== $u ? $u : (string) $p->preview_url ) ) {
+				return '' !== $u ? $u : (string) $p->preview_url;
+			}
+		}
+		$fam = (int) ( $s->family_id ?? 0 );
+		if ( $fam && isset( self::$fam_art[ $fam ] ) && (int) self::$fam_art[ $fam ]->id !== (int) $s->id ) {
+			return self::own_art( self::$fam_art[ $fam ], $size );
+		}
+		return '';
 	}
 
 	public static function audio_url( $s ) {

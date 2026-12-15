@@ -269,17 +269,9 @@ class Songpress_Frontend {
 		return '';
 	}
 
-	/** No cover art yet: the title's initials on a color picked from the title, so every work has a face and the list has no empty boxes. */
+	/** No cover art yet: the SongPress logo, faded (Adam's choice: dimmer than a cover, so real art stands out). */
 	public static function initials_art( $title, $class ) {
-		$title = trim( (string) $title );
-		$words = preg_split( '/[^\p{L}\p{N}]+/u', $title, -1, PREG_SPLIT_NO_EMPTY );
-		$ini   = '';
-		foreach ( array_slice( (array) $words, 0, 2 ) as $w ) {
-			$ini .= function_exists( 'mb_substr' ) ? mb_strtoupper( mb_substr( $w, 0, 1 ) ) : strtoupper( substr( $w, 0, 1 ) );
-		}
-		$hues = array( '#d97706', '#7c3aed', '#db2777', '#4f46e5', '#0891b2', '#16a34a', '#dc2626', '#0d9488', '#9333ea', '#ca8a04' );
-		$bg   = $hues[ abs( crc32( strtolower( $title ) ) ) % count( $hues ) ];
-		return '<span class="' . esc_attr( $class ) . ' songpress-noart songpress-ini" style="background:' . esc_attr( $bg ) . '" aria-hidden="true">' . ( '' !== $ini ? esc_html( $ini ) : '&#9835;' ) . '</span>';
+		return '<span class="' . esc_attr( $class ) . ' songpress-noart songpress-ini" aria-hidden="true"><img src="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" alt="" width="40" height="40" loading="lazy"></span>';
 	}
 
 	private static function art( $s, $class ) {

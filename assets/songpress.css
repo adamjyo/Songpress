@@ -2433,10 +2433,10 @@ html.sp-ts-xl{zoom:1.45}
 .sp-tsz-seg button.on{background:var(--sp-accent);color:#111;font-weight:700}
 /* Appearance (Profile): Light turns the dark pages light; pictures are turned back so they look as they are */
 html.sp-th-light{filter:invert(1) hue-rotate(180deg);background:#0f1012}
-html.sp-th-light :is(img,video,picture,svg image,.sp-face,.songpress-thumb,.sp-side-logo img,.songpress-ini,.spd-reg,[style*="background-image"]){filter:invert(1) hue-rotate(180deg)}
+html.sp-th-light :is(img,video,picture,svg image,.sp-face,.songpress-thumb,.sp-side-logo img,.spd-reg,[style*="background-image"]){filter:invert(1) hue-rotate(180deg)}
 @media (prefers-color-scheme:light){
 html.sp-th-auto{filter:invert(1) hue-rotate(180deg);background:#0f1012}
-html.sp-th-auto :is(img,video,picture,svg image,.sp-face,.songpress-thumb,.sp-side-logo img,.songpress-ini,.spd-reg,[style*="background-image"]){filter:invert(1) hue-rotate(180deg)}
+html.sp-th-auto :is(img,video,picture,svg image,.sp-face,.songpress-thumb,.sp-side-logo img,.spd-reg,[style*="background-image"]){filter:invert(1) hue-rotate(180deg)}
 }
 .sp-display{display:grid;gap:12px;margin:0 0 16px}.sp-display .sp-tsz{margin:0}
 /* Works list: hide columns (the Columns icon next to Bulk edit). A hidden column keeps its place in the grid at zero width. */
@@ -2486,8 +2486,9 @@ html.sp-th-auto,html.sp-th-auto body{background:#0d0b06!important}
 html.sp-th-auto .sp-side{background:#040200;border-color:#221e16}
 html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){background-color:#080602!important;border-color:#221e16!important}
 }
-/* Works: no empty art boxes, the title's initials on a color instead */
-.songpress-noart.songpress-ini{border:0!important;color:#fff!important;font:700 calc(var(--sp-pic,56px)*.32)/1 "Space Grotesk",Inter,system-ui,sans-serif!important;letter-spacing:.02em}
+/* Works: no cover yet shows the SongPress logo, faded */
+.songpress-noart.songpress-ini{background:var(--sp-card)!important;border:1px solid var(--sp-line)!important;color:#5a5e66!important}
+.songpress-noart.songpress-ini img{width:50%!important;height:50%!important;max-width:none;opacity:.28;filter:grayscale(.6);border:0!important;border-radius:50%;box-shadow:none}
 /* Works: the filter icon (by status) and the Columns icon sit after the search bar */
 .sp-filt{position:relative;flex:none;display:inline-flex}
 .sp-filtbtn.on{border-color:var(--sp-accent);color:var(--sp-accent);background:rgba(245,165,36,.12)}
