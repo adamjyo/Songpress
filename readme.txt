@@ -31,6 +31,7 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 == Changelog ==
 
 = 0.72.269 =
+* One address for every device: /songpress shows the phone view on phones and tablets and the desktop view on computers. The old /app and /desktop addresses (and phone Home Screen icons made from them) now go to /songpress, keeping the rest of the link.
 * SongPress now lives at one fixed address, /songpress (for example redbeardandcompany.com/songpress). On update the main SongPress page moves there; if a page already holds that address and shows SongPress, it becomes the main page. Links always go there, no longer to whichever page SongPress was last opened on. /desktop and /app still open the app.
 * SongPress for Mac 0.4.0: type just the site's name and the app opens /songpress there. Sites you have signed in to are offered in a drop-down when the app opens, and the password is kept in the Mac's Keychain and filled in with Touch ID.
 

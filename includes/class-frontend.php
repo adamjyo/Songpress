@@ -93,6 +93,19 @@ class Songpress_Frontend {
 		if ( '' === $which ) {
 			return;
 		}
+		// One address for every device: /songpress. The old /app and /desktop pages (and any other page holding the
+		// works app) send you there with the rest of the address kept; the phone or desktop view is picked by the device.
+		$main = 'catalog' === $which ? self::main_id( 'catalog' ) : 0;
+		if ( $main && ( ! $post || (int) $post->ID !== $main ) && ! isset( $_GET['join'] ) && 'GET' === ( $_SERVER['REQUEST_METHOD'] ?? 'GET' ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+			$to = (string) get_permalink( $main );
+			if ( '' !== $to ) {
+				$qs = isset( $_SERVER['QUERY_STRING'] ) ? (string) wp_unslash( $_SERVER['QUERY_STRING'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+				parse_str( $qs, $keep );
+				unset( $keep['page_id'], $keep['pagename'] );
+				wp_safe_redirect( $keep ? $to . ( false === strpos( $to, '?' ) ? '?' : '&' ) . http_build_query( $keep, '', '&', PHP_QUERY_RFC3986 ) : $to, 301 );
+				exit;
+			}
+		}
 		if ( isset( $_GET['swp_view'] ) && ! isset( $_GET['sp_page'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- only picks a screen.
 			$to = self::legacy_screen( sanitize_key( wp_unslash( $_GET['swp_view'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
 			wp_safe_redirect( '' !== $to ? add_query_arg( 'sp_page', $to, remove_query_arg( 'swp_view' ) ) : remove_query_arg( 'swp_view' ) );
