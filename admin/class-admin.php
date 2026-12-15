@@ -18,6 +18,7 @@ class Songpress_Admin {
 		add_action( 'admin_post_songpress_export', array( __CLASS__, 'handle_export' ) );
 		add_action( 'wp_ajax_songpress_upload', array( 'Songpress_Media', 'ajax_upload' ) );
 		add_action( 'wp_ajax_songpress_audio_info', array( 'Songpress_Media', 'ajax_audio_info' ) );
+		add_action( 'wp_ajax_songpress_wav_tag', array( 'Songpress_Tags', 'ajax_wav' ) );
 		add_action( 'admin_post_songpress_members', array( __CLASS__, 'handle_members' ) );
 		add_action( 'admin_post_songpress_profile_save', array( __CLASS__, 'handle_profile_save' ) );
 		add_action( 'admin_post_songpress_profiles_load', array( __CLASS__, 'handle_profiles_load' ) );

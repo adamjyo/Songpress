@@ -670,6 +670,9 @@ class Songpress_Songs {
 			if ( $ok && $old_aud > 0 && $new_aud !== $old_aud && ( $new_aud > 0 || '' !== $new_url ) ) {
 				Songpress_Media::delete_if_unused( $old_aud );
 			}
+			if ( $ok && $new_aud > 0 && class_exists( 'Songpress_Tags' ) ) {
+				Songpress_Tags::queue( (int) $id ); // its details go into the MP3 a minute later
+			}
 		}
 		return $ok;
 	}

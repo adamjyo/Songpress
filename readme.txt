@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.275
+Stable tag: 0.72.276
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.276 =
+* Works write their details into their audio. A minute after a save, the version's MP3 in the Media Library gets ID3 tags: title, performer, band, album, writers, publishers, genre, tempo, key, year, ISRC, ISWC, UPC, the SongPress number, the lyrics and the cover art. Anything already in the file that the work has nothing for (Suno lyrics, comments, links) is kept, and the sound itself is untouched. Every download carries the tags.
+* Release WAV (Release section of a version): drop or choose the release WAV and a tagged copy (the same details and cover, as LIST INFO and id3 chunks) is saved to your Downloads folder. The WAV is never uploaded or kept in WordPress.
 
 = 0.72.275 =
 * Audio file names fill in the work: a name or tag like "0005 The Mystery Is Me [2008] Suno | 106bpm | G (Punk)" gives performer Suno, tempo 106, key G and genre Punk (brackets ignored). Adding audio in the song editor fills Tempo, Key, Genre and a Performer; a Sessions starter takes its tempo and key from its file. Bounce in Sessions now asks for the file's name and where to save it (Chrome and Edge show the Save window; the Mac app 0.6.0 asks for every download; other browsers ask for the name and use their download folder).
@@ -148,9 +152,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.257 =
 * Sessions: the Interface menu names the system default plainly ("System default (AirPods)") so it is not mistaken for a separate device. If the browser cannot open the device you picked (unplugged, or in use by another app), Sessions now says so and names the device it is using instead, rather than quietly switching to the default mic. When the browser is listening to a different device than the menu shows, its name appears next to the menu.
-
-= 0.72.256 =
-* Sessions have a Starter button next to + Track. It lists the works whose status is Starter; pick one and its audio comes in on a starter track at the top, to write and record over. A session has one starter: picking another replaces it. A session with nothing recorded yet also takes the starter's tempo, time signature and key.
-* The starter plays the work's own file. Deleting the starter track never removes that file from the Media Library.
-* Database version 33 (marks the starter track).
 
