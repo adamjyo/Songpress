@@ -235,6 +235,9 @@ class Songpress_Editor {
 			}
 			$rel .= '</datalist>';
 			$rel .= self::input( 'musical_key', __( 'Key', 'songpress' ), $song ) . self::input( 'tempo', __( 'Tempo (BPM)', 'songpress' ), $song ) . self::time_select( $song ) . self::input( 'format', __( 'Format', 'songpress' ), $song ) . self::input( 'production_date', __( 'Produced on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) . self::isrc_fields( $song ? Songpress_Songs::identifiers( $id ) : array() ) . '</div>';
+			if ( $song ) { // the release WAV: tagged in the browser and saved to the computer, never uploaded
+				$rel .= '<div class="spe-wav" tabindex="0" role="button"><input type="file" class="spe-wavin" accept=".wav,audio/wav,audio/x-wav" hidden><b>' . esc_html__( 'Release WAV', 'songpress' ) . '</b><span>' . esc_html__( 'Drop the release WAV here, or click to choose it. A copy with this version\'s details and cover art is saved to your Downloads folder. The WAV is not uploaded or kept in WordPress.', 'songpress' ) . '</span><em class="spe-wavmsg" aria-live="polite"></em></div>';
+			}
 		} else {
 			$rel .= self::released_list( $song );
 		}
@@ -923,7 +926,27 @@ if(got.length)msg("From the file's name: "+got.join(", ")+".");}
 function lib(b){if(!window.wp||!wp.media){b.querySelector(".spe-pick").click();return;}var fr=wp.media({title:"Choose audio",library:{type:"audio"},multiple:false});fr.on("select",function(){var a=fr.state().get("selection").first().toJSON();show({field:"audio",id:a.id,url:a.url,name:a.filename||a.title});});fr.open();}
 root.addEventListener("click",function(e){var pv=e.target.closest(".spe-prev");if(pv){var b=pv.closest(".spe-media");if(!b)return;if(b.getAttribute("data-field")==="art"){b.querySelector(".spe-pick").click();}else{var au=pv.querySelector("audio");if(!au||au.classList.contains("spe-empty")){e.preventDefault();lib(b);}}return;}var c=e.target.closest(".spe-change");if(c){lib(c.closest(".spe-media"));}});
 function send(file){var fd=new FormData();fd.append("action","songpress_upload");fd.append("nonce",CFG.nonce);fd.append("file",file);msg("Uploading "+file.name+"...");return fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(j&&j.success){show(j.data);}else{msg((j&&j.data&&j.data.message)||"That file could not be added.");}}).catch(function(){msg("Upload failed.");});}
-root.addEventListener("change",function(e){var i=e.target;if(i.type==="file"&&i.files&&i.files[0]){send(i.files[0]);i.value="";}});
+root.addEventListener("change",function(e){var i=e.target;if(i.classList.contains("spe-wavin"))return;if(i.type==="file"&&i.files&&i.files[0]){send(i.files[0]);i.value="";}});
+/* Release WAV: the file stays on this computer. The page asks for the tag, puts it in the WAV (LIST INFO and "id3 " chunks, replacing old ones) and saves the copy. */
+(function(){var box=root.querySelector(".spe-wav");if(!box)return;var inp=box.querySelector(".spe-wavin"),out=box.querySelector(".spe-wavmsg");
+function say(t){out.textContent=t;}
+function chunk(id,bytes){var pad=bytes.length&1,b=new Uint8Array(8+bytes.length+pad),v=new DataView(b.buffer);for(var i=0;i<4;i++)b[i]=id.charCodeAt(i);v.setUint32(4,bytes.length,true);b.set(bytes,8);return b;}
+function info(o){var enc=new TextEncoder(),parts=[],n=4;Object.keys(o).forEach(function(k){var t=enc.encode(o[k]+"\u0000");var c=chunk(k,t);parts.push(c);n+=c.length;});var b=new Uint8Array(n);b.set([73,78,70,79],0);var p=4;parts.forEach(function(c){b.set(c,p);p+=c.length;});return chunk("LIST",b);}
+function go(f){if(!/\.wav$/i.test(f.name)&&!/wav/.test(f.type)){say("That is not a WAV file.");return;}var sid=(root.querySelector("input[name=song_id]")||{}).value;say("Adding the details to "+f.name+"...");
+var fd=new FormData();fd.append("action","songpress_wav_tag");fd.append("nonce",CFG.nonce);fd.append("id",sid);
+Promise.all([fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}),f.arrayBuffer()]).then(function(a){var j=a[0],buf=a[1];if(!j||!j.success)throw new Error((j&&j.data&&j.data.message)||"The details could not be read.");
+var u=new Uint8Array(buf),v=new DataView(buf);function id(p){return String.fromCharCode(u[p],u[p+1],u[p+2],u[p+3]);}
+if(u.length<12||id(0)!=="RIFF"||id(8)!=="WAVE")throw new Error("That WAV could not be read (it is not a RIFF WAVE file).");
+var keep=[],p=12,total=4;while(p+8<=u.length){var cid=id(p),len=v.getUint32(p+4,true),end=Math.min(u.length,p+8+len+(len&1));var drop=cid==="id3 "||cid==="ID3 "||(cid==="LIST"&&p+12<=u.length&&id(p+8)==="INFO");if(!drop){keep.push(u.subarray(p,end));total+=end-p;}p=end;}
+var raw=atob(j.data.tag),tag=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)tag[i]=raw.charCodeAt(i);
+var add=[info(j.data.info),chunk("id3 ",tag)];add.forEach(function(c){total+=c.length;});
+var head=new Uint8Array(12),hv=new DataView(head.buffer);head.set([82,73,70,70],0);hv.setUint32(4,total,true);head.set([87,65,86,69],8);
+var blob=new Blob([head].concat(keep,add),{type:"audio/wav"}),a2=document.createElement("a");a2.href=URL.createObjectURL(blob);a2.download=f.name;document.body.appendChild(a2);a2.click();a2.remove();setTimeout(function(){URL.revokeObjectURL(a2.href);},60000);
+say("Saved "+f.name+" with this version's details to your Downloads folder.");}).catch(function(e){say(e.message||"That did not work.");});}
+box.addEventListener("click",function(e){if(e.target!==inp)inp.click();});box.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click();}});
+inp.addEventListener("change",function(){if(inp.files&&inp.files[0])go(inp.files[0]);inp.value="";});
+box.addEventListener("dragover",function(e){e.preventDefault();e.stopPropagation();box.classList.add("on");});box.addEventListener("dragleave",function(){box.classList.remove("on");});
+box.addEventListener("drop",function(e){e.preventDefault();e.stopPropagation();box.classList.remove("on");n=0;root.classList.remove("dropping");var f=e.dataTransfer.files&&e.dataTransfer.files[0];if(f)go(f);});})();
 var n=0;function files(e){return e.dataTransfer&&e.dataTransfer.types&&[].indexOf.call(e.dataTransfer.types,"Files")>-1;}
 root.addEventListener("dragenter",function(e){if(files(e)){n++;root.classList.add("dropping");}});
 root.addEventListener("dragleave",function(e){if(files(e)){n=Math.max(0,n-1);if(!n)root.classList.remove("dropping");}});

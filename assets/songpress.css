@@ -240,6 +240,7 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spe-prev{margin:6px 0}
 .spe-prev img{display:block;width:160px;height:160px;object-fit:cover;border-radius:12px;border:1px solid var(--f-line)}
 .spe-prev audio{width:100%}
+.spe-wav{display:flex;flex-direction:column;gap:4px;margin-top:14px;padding:16px 18px;border:2px dashed var(--f-line,#3a3d44);border-radius:12px;cursor:pointer}.spe-wav:hover,.spe-wav:focus,.spe-wav.on{border-color:var(--sp-accent,#f5a524)}.spe-wav b{font-size:.8em;letter-spacing:.08em;text-transform:uppercase}.spe-wav span{opacity:.75}.spe-wav em{font-style:normal;color:var(--sp-accent,#f5a524)}.spe-wav em:empty{display:none}
 .spe-drop{min-height:1.2em;color:var(--sp-soft);font-size:13px;margin:0 0 8px}
 .sp-editor.dropping{outline:3px dashed var(--sp-accent);outline-offset:6px}
 .spe-bar{position:sticky;bottom:0;display:flex;align-items:center;gap:16px;padding:12px 0;background:linear-gradient(180deg,transparent,var(--sp-bg) 30%);z-index:5}

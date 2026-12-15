@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.276
+
+* Works write their details into their audio. A minute after a save, the version's MP3 in the Media Library gets ID3 tags: title, performer, band, album, writers, publishers, genre, tempo, key, year, ISRC, ISWC, UPC, the SongPress number, the lyrics and the cover art. Anything already in the file that the work has nothing for (Suno lyrics, comments, links) is kept, and the sound itself is untouched. Every download carries the tags.
+* Release WAV (Release section of a version): drop or choose the release WAV and a tagged copy (the same details and cover, as LIST INFO and id3 chunks) is saved to your Downloads folder. The WAV is never uploaded or kept in WordPress.
+
 ## 0.72.275
 
 * Audio file names fill in the work: a name or tag like "0005 The Mystery Is Me [2008] Suno | 106bpm | G (Punk)" gives performer Suno, tempo 106, key G and genre Punk (brackets ignored). Adding audio in the song editor fills Tempo, Key, Genre and a Performer; a Sessions starter takes its tempo and key from its file. Bounce in Sessions now asks for the file's name and where to save it (Chrome and Edge show the Save window; the Mac app 0.6.0 asks for every download; other browsers ask for the name and use their download folder).
