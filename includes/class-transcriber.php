@@ -39,7 +39,7 @@ class Songpress_Transcriber {
 
 	/** Make the page once, for someone who may publish pages. Never overwrites a page that is already there. */
 	public static function ensure_page() {
-		if ( Songpress_Install::page_ok( get_option( self::PAGE ) ) || '1' === get_option( 'songpress_tr_page_tried' ) || ! current_user_can( 'publish_pages' ) ) {
+		if ( '1' === get_option( 'songpress_tr_page_tried' ) || ! current_user_can( 'publish_pages' ) || Songpress_Install::page_ok( get_option( self::PAGE ) ) ) { // cheapest checks first: this runs on every request
 			return;
 		}
 		update_option( 'songpress_tr_page_tried', '1' );

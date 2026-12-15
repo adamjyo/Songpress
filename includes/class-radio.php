@@ -93,8 +93,18 @@ class Songpress_Radio {
 	}
 
 	/** Every released work this person can see that has audio, newest release first. */
+	/** The works this person can see, newest release first (up to ALL_MAX). Asked once per page: the lists and the player share it. */
+	private static function newest() {
+		static $memo = array();
+		$uid = Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id();
+		if ( ! isset( $memo[ $uid ] ) ) {
+			$memo[ $uid ] = Songpress_Songs::query( array( 'per_page' => self::ALL_MAX, 'order' => 'release', 'dir' => 'desc', 'user_id' => $uid ) );
+		}
+		return $memo[ $uid ];
+	}
+
 	public static function everything() {
-		$res   = Songpress_Songs::query( array( 'per_page' => self::ALL_MAX, 'order' => 'release', 'dir' => 'desc', 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id() ) );
+		$res   = self::newest();
 		$today = current_time( 'Y-m-d' );
 		$out   = array();
 		foreach ( $res['rows'] as $s ) {
@@ -275,7 +285,7 @@ class Songpress_Radio {
 
 	/** The 25 most recently released works this person can see that have audio. */
 	public static function recent() {
-		$res = Songpress_Songs::query( array( 'per_page' => 300, 'order' => 'release', 'dir' => 'desc', 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id() ) );
+		$res = self::newest();
 		$today = current_time( 'Y-m-d' );
 		$out   = array();
 		foreach ( $res['rows'] as $s ) {
@@ -365,7 +375,7 @@ class Songpress_Radio {
 			}
 		}
 		// every work with audio that this person can see can play in the full player, released or not, with or without art
-		$res = Songpress_Songs::query( array( 'per_page' => self::ALL_MAX, 'order' => 'release', 'dir' => 'desc', 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id() ) );
+		$res = self::newest();
 		foreach ( $res['rows'] as $s ) {
 			if ( '' !== Songpress_Media::audio_url( $s ) ) {
 				$add( $s );

@@ -39,6 +39,15 @@ class Songpress_Steps {
 
 	/** The works list the person came from (its search, status filter and sort ride along in the address): array( ids in order, address parameters to keep, search text, position of $id or false ). */
 	private static function scope( $id ) {
+		static $memo = array(); // the editor asks up to three times per page (Previous / Next, after-delete): read the list once
+		$key = (int) $id . '|' . md5( wp_json_encode( array( $_GET, self::sort() ) ) ); // phpcs:ignore WordPress.Security.NonceVerification -- only a cache key.
+		if ( ! isset( $memo[ $key ] ) ) {
+			$memo[ $key ] = self::scope_fresh( $id );
+		}
+		return $memo[ $key ];
+	}
+
+	private static function scope_fresh( $id ) {
 		$g = function ( $k ) {
 			return isset( $_GET[ $k ] ) ? sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		};

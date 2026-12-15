@@ -81,6 +81,7 @@ class Songpress_Editor {
 
 	public static function render( $id ) {
 		$id   = (int) $id;
+		Songpress_Profiles::prime_photos(); // the credit faces come from one query
 		$song = $id ? Songpress_Songs::get( $id ) : null;
 		if ( $id && ! $song ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'That song was not found.', 'songpress' ) . '</p></div>';
@@ -196,6 +197,8 @@ class Songpress_Editor {
 		if ( ! $root ) {
 			$o .= '<div class="spe-own">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false );
 			$o .= self::credit_group( 'producer', __( 'Producers', 'songpress' ), __( 'Add producer', 'songpress' ), $by_role['producer'], 1, false, true, false ) . '</div>';
+		} else { // the original work has a recording too, so who performs on it can be set here (it is not copied to versions)
+			$o .= '<div class="spe-rootperf"><input type="hidden" name="credit_roles[]" value="performer">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false ) . '</div>';
 		}
 		$o .= '</section>';
 		$people = $o;

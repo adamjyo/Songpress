@@ -243,10 +243,55 @@ class Songpress_Songs {
 		return $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id = %d", $id ) );
 	}
 
+	/** Credits read ahead for a list of songs (prime_credits), so a list page asks once instead of once per row. */
+	private static $credit_cache = array();
+
 	public static function credits( $song_id ) {
 		global $wpdb;
+		if ( isset( self::$credit_cache[ (int) $song_id ] ) ) {
+			return self::$credit_cache[ (int) $song_id ];
+		}
 		$t = Songpress_Install::table( 'credits' );
 		return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE song_id = %d ORDER BY role, position, id", $song_id ) );
+	}
+
+	/** Read the credits of many songs in one query, for a list about to show them. Only for pages that draw, never before a save. */
+	public static function prime_credits( array $ids ) {
+		global $wpdb;
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+		if ( ! $ids ) {
+			return;
+		}
+		$t = Songpress_Install::table( 'credits' );
+		foreach ( $ids as $id ) {
+			self::$credit_cache[ $id ] = array();
+		}
+		foreach ( array_chunk( $ids, 500 ) as $part ) {
+			$ph = implode( ',', array_fill( 0, count( $part ), '%d' ) );
+			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE song_id IN ({$ph}) ORDER BY song_id, role, position, id", $part ) ) as $c ) { // phpcs:ignore WordPress.DB
+				self::$credit_cache[ (int) $c->song_id ][] = $c;
+			}
+		}
+	}
+
+	/** Forget credits read ahead (after credits change in the same request). */
+	public static function forget_credits() {
+		self::$credit_cache = array();
+	}
+
+	/** Load the cover art and audio files of these songs from the Media Library in one go, instead of one file at a time. */
+	public static function prime_media( array $rows ) {
+		$ids = array();
+		foreach ( $rows as $r ) {
+			foreach ( array( 'art_id', 'audio_id' ) as $k ) {
+				if ( ! empty( $r->$k ) ) {
+					$ids[] = (int) $r->$k;
+				}
+			}
+		}
+		if ( $ids && function_exists( '_prime_post_caches' ) ) {
+			_prime_post_caches( array_values( array_unique( $ids ) ), false, true );
+		}
 	}
 
 	/** "You, Writer Two" style line for list rows. Writers only; the viewer's own name shows as "You". */
@@ -332,6 +377,9 @@ class Songpress_Songs {
 		$rows_sql  = "SELECT s.* FROM {$s} s WHERE {$sql} ORDER BY {$order} LIMIT %d OFFSET %d";
 		$total     = (int) ( $vals ? $wpdb->get_var( $wpdb->prepare( $total_sql, $vals ) ) : $wpdb->get_var( $total_sql ) );
 		$rows      = $wpdb->get_results( $wpdb->prepare( $rows_sql, array_merge( $vals, array( $per, $offset ) ) ) );
+		if ( $per > 1 ) {
+			self::prime_media( (array) $rows ); // every list shows art or plays audio: one query for all their files
+		}
 		return array( 'rows' => $rows, 'total' => $total );
 	}
 
@@ -760,6 +808,7 @@ class Songpress_Songs {
 		}
 		$t      = Songpress_Install::table( 'credits' );
 		$before = self::credit_signature( self::credits( $song_id ) );
+		unset( self::$credit_cache[ (int) $song_id ] );
 		$wpdb->delete( $t, array( 'song_id' => (int) $song_id ) );
 		foreach ( array_values( $rows ) as $pos => $r ) {
 			$name = sanitize_text_field( $r['name'] ?? '' );

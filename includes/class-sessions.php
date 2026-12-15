@@ -28,6 +28,36 @@ class Songpress_Sessions {
 		add_action( 'wp_ajax_songpress_session_live', array( __CLASS__, 'ajax_live' ) );
 		add_action( 'admin_post_songpress_session_live', array( __CLASS__, 'ajax_live' ) ); // admin-ajax.php is blocked on some hosts
 		add_action( 'template_redirect', array( __CLASS__, 'handle_join_new' ), 5 ); // before the app page draws
+		add_filter( 'query', array( __CLASS__, 'watch_writes' ) );
+	}
+
+	/** Option holding a stamp that changes whenever any session's details, people, tracks or takes are written. */
+	const STAMP = 'songpress_live_stamp';
+
+	/** Set when this request wrote to a session table; the stamp is renewed once, at the end of the request. */
+	private static $wrote = false;
+
+	/** Pure: does this SQL write to a session's details, people, tracks or takes (not "who is here" or chat)? */
+	public static function is_session_write( $sql, $prefix ) {
+		$sql = (string) $sql;
+		if ( false === stripos( $sql, $prefix . 'songpress_session' ) || ! preg_match( '/^\s*(INSERT|UPDATE|DELETE|REPLACE)\b/i', $sql ) ) {
+			return false;
+		}
+		return ! preg_match( '/' . preg_quote( $prefix, '/' ) . 'songpress_session_(here|chat)\b/i', $sql );
+	}
+
+	/** Every database write passes here: one to the session tables means checks must read the session afresh. */
+	public static function watch_writes( $sql ) {
+		global $wpdb;
+		if ( ! self::$wrote && $wpdb && self::is_session_write( $sql, $wpdb->prefix ) ) {
+			self::$wrote = true;
+			add_action( 'shutdown', array( __CLASS__, 'renew_stamp' ), 0 );
+		}
+		return $sql;
+	}
+
+	public static function renew_stamp() {
+		update_option( self::STAMP, uniqid( '', true ), true );
 	}
 
 	/** May the current user start sessions? Contributors only join the ones they are invited to. */
@@ -1701,26 +1731,52 @@ class Songpress_Sessions {
 		$since = absint( $in['since'] ?? 0 );
 		$chat  = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_chat' ) . ' WHERE session_id = %d AND id > %d ORDER BY id LIMIT 300', $id, $since ) ); // phpcs:ignore WordPress.DB
 		$here  = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t( 'session_here' ) . ' WHERE session_id = %d AND seen >= %d', $id, $t - self::HERE_FOR ) ); // phpcs:ignore WordPress.DB
-		$out   = array(
-			'ok'     => true,
-			'rev'    => (int) $s->lyrics_rev,
+		// Nothing in any session was written since this page last had the whole session: skip reading it again.
+		$stamp = (string) get_option( self::STAMP, '0' );
+		if ( ! empty( $in['h'] ) && isset( $in['st'] ) && (string) $in['st'] === $stamp ) {
+			$out  = array( 'ok' => true, 'rev' => (int) $s->lyrics_rev, 'chat' => array_map( array( __CLASS__, 'chat_out' ), $chat ), 'here' => self::here_from( $here, $t, $uid ), 'h' => (string) $in['h'], 'st' => $stamp, 'same' => true );
+			if ( absint( $in['rev'] ?? 0 ) !== (int) $s->lyrics_rev ) {
+				$out['lyrics'] = (string) $s->lyrics;
+				$out['who']    = self::runs_out( $s );
+			}
+			return $out;
+		}
+		$state = array(
 			'fields' => array(
 				'title' => (string) $s->title, 'notes' => (string) $s->notes, 'location' => (string) $s->location, 'session_date' => (string) $s->session_date,
 				'session_time' => (string) $s->session_time, 'audio_url' => (string) $s->audio_url, 'serial' => self::serial_of( $s ),
 				'tempo' => (string) (int) ( $s->tempo ?? 120 ), 'meter' => (string) ( $s->meter ?? '4/4' ), 'musical_key' => (string) ( $s->musical_key ?? '' ),
 				'drums' => (string) ( $s->drums ?? '' ), 'markers' => (string) ( $s->markers ?? '' ),
 			),
-			'chat'   => array_map( array( __CLASS__, 'chat_out' ), $chat ),
-			'here'   => self::here_from( $here, $t, $uid ),
 			'people' => self::people_out( $id ),
 			'tracks' => array_map( array( __CLASS__, 'track_out' ), self::tracks( $id ) ),
 			'takes'  => array_map( array( __CLASS__, 'take_out' ), self::takes( $id ) ),
 		);
+		$out = array(
+			'ok'   => true,
+			'rev'  => (int) $s->lyrics_rev,
+			'chat' => array_map( array( __CLASS__, 'chat_out' ), $chat ),
+			'here' => self::here_from( $here, $t, $uid ),
+		);
+		// The tracks, takes, people and fields are sent only when they changed since this page last had them (h).
+		// With many takes they are most of every reply, and most checks find nothing new.
+		$out['h']  = self::state_hash( $state );
+		$out['st'] = $stamp;
+		if ( isset( $in['h'] ) && (string) $in['h'] === $out['h'] ) {
+			$out['same'] = true;
+		} else {
+			$out += $state;
+		}
 		if ( absint( $in['rev'] ?? 0 ) !== (int) $s->lyrics_rev ) {
 			$out['lyrics'] = (string) $s->lyrics;
 			$out['who']    = self::runs_out( $s );
 		}
 		return $out;
+	}
+
+	/** A short fingerprint of what a pull would send about the session (everything but chat, here and lyrics). Pure. */
+	public static function state_hash( array $state ) {
+		return substr( md5( (string) wp_json_encode( $state ) ), 0, 16 );
 	}
 
 	private static function runs_out( $s ) {

@@ -99,7 +99,9 @@
   var draftKey = 'sp_ss_draft:' + C.id;
   function keepDraft() { store(draftKey, ta.value !== base ? JSON.stringify({ base: base, rev: rev, text: ta.value }) : null); }
 
+  var stateH = '', stateSt = '', opSeq = 0, pulls = 0; // what the site last sent about tracks, takes, people and fields
   function post(data) {
+    if (data.op !== 'pull') { opSeq++; stateH = ''; stateSt = ''; } // after any change, the next check brings everything
     var body = new URLSearchParams();
     body.set('action', 'songpress_session_live');
     body.set('n', C.n);
@@ -441,13 +443,16 @@
     pulling = true;
     var now = Date.now();
     var doing = window.SPRec && window.SPRec.busy() ? 'recording' : (now - typedAt < 3000 ? 'lyrics' : (now - chatAt < 3000 ? 'chat' : ''));
-    post({ op: 'pull', since: since, rev: rev, doing: doing }).then(function (j) {
+    var seq = opSeq, full = !(++pulls % 20); // every 20th check brings everything anyway
+    post({ op: 'pull', since: since, rev: rev, doing: doing, h: full ? '' : stateH, st: full ? '' : stateSt }).then(function (j) {
       pulling = false;
       if (!j.ok) return;
       apply(j);
       loaded = true;
+      if (j.h && seq === opSeq) { stateH = j.h; stateSt = j.st || ''; }
+      if (j.same) return; // nothing new about the session: the copy kept for offline is still right
       var keep = {}; // the session as it was, for opening it offline: everything but the chat, which comes in pieces
-      Object.keys(j).forEach(function (k) { if (k !== 'chat' && k !== 'here') keep[k] = j[k]; });
+      Object.keys(j).forEach(function (k) { if (k !== 'chat' && k !== 'here' && k !== 'h' && k !== 'st') keep[k] = j[k]; });
       store(lastKey, JSON.stringify(keep));
     }).catch(function () {
       pulling = false;
@@ -462,11 +467,12 @@
   function apply(j) {
     if (state && state.classList.contains('bad') && state.textContent === I.offline) say('');
     if (typeof j.lyrics === 'string' && j.rev > rev && !sending) remote(j.lyrics, j.rev, j.who); // an older reply that crossed my save is ignored
-    applyFields(j.fields || {});
+    if (!j.same) applyFields(j.fields || {});
     (j.chat || []).forEach(function (m) { addChat(m); if (m.id > since) since = m.id; });
     if (!since && !log.children.length) log.appendChild(el('p', 'spl-empty spe-help', I.nochat));
     paintHere(j.here || []);
     others = (j.here || []).length > 1;
+    if (j.same) return; // tracks, takes, people and fields are as the page already has them
     if (window.SPRec && window.SPRec.sync) window.SPRec.sync(j);
     if (!peopleEdit && JSON.stringify(j.people) !== JSON.stringify(people)) { people = j.people || []; paintPeople(); }
   }

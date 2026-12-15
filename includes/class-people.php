@@ -35,10 +35,11 @@ class Songpress_People {
 
 	/** Once an hour at most, notice writers without an account and start the background top-up. */
 	public static function watch() {
-		if ( ! self::ready() || get_transient( 'songpress_people_ok' ) ) {
+		// Runs on every request: an autoloaded time stamp costs no query, where a transient cost one each time.
+		if ( ! self::ready() || (int) get_option( 'songpress_people_checked', 0 ) > time() - HOUR_IN_SECONDS ) {
 			return;
 		}
-		set_transient( 'songpress_people_ok', 1, HOUR_IN_SECONDS );
+		update_option( 'songpress_people_checked', time(), true );
 		if ( self::unlinked_names( 1 ) ) {
 			self::schedule( 5 );
 		}

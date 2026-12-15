@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.267
+Stable tag: 0.72.268
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,18 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.268 =
+* Sessions: a check that finds nothing written to any session since the page last had it now stops after the chat and "who is here" (3 small queries instead of 7).
+* The work editor reads the works list for Previous / Next once per page instead of up to three times, and no longer reloads every profile after checking bands.
+* Works editor: the original work (NNNN) now has Performers too, since it has a recording. They belong to that work only and are not copied to its versions. Producers already on an original work are kept.
+* Sessions: each check sends the tracks, takes, people and session details only when something changed. With 40 takes a check that found nothing new was about 24 KB; it is now about 125 bytes. Any change you make, and every 20th check, still brings the whole session.
+* Works list: the Registered column reads the registrations, codes and links of the works on the page instead of the whole catalog.
+* Faster Works list: each page used to ask the database about 300 separate questions (one per row for the writers, the cover art and the audio file). It now asks about 35. The phone list and Radio went the same way (Radio from about 200 to about 30).
+* Every request to the site (each page, each Sessions check, each notification check) no longer runs SongPress's upkeep: the one-time fixes run once after an update, and the "works with no band" fix-up, which wrote to the songs table on every single request, runs once an hour.
+* People and Profile pages work out band earnings once per page instead of once per person.
+* The hourly update check asks GitHub only for the version number; WordPress's full update check (all plugins) and the auto-updater run only when main really has a newer SongPress.
+* The notification badge checks every 60 seconds instead of every 30 (still at once when you come back to the tab).
 
 = 0.72.267 =
 * Works list: the LNK tag on the Registered meter turns green only when that version has its own streaming, store or video links. Before, one version with links lit LNK on every version of the work.
@@ -142,12 +154,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Each take is saved as an MP3 in the Media Library, kept with the session, and posted in the chat with a player. Takes can be renamed or deleted by the person who recorded them, the session's starter, or a Manager. A take that could not be saved stays on the page to try again or download.
 * Sessions on the phone: a Sessions tab along the bottom, and a one-column layout with a large Record button.
 * New table: songpress_session_takes.
-
-= 0.72.248 =
-* Sessions are live. Start one with a name and it opens straight away. Everyone in it sees the lyrics, notes and chat change within about a second, and a "Here now" strip shows who has it open and whether they are writing lyrics or a message.
-* Two people can type in the lyrics at the same time: their changes are merged, and if both change the same words, both versions are kept.
-* Each person's words are colored in the lyrics, as in the old S&P sessions, and names are colored in the chat and the people list. A box turns the colors off. Old S&P sessions with colored lyrics keep their colors.
-* The chat shows lyric changes as small lines ("changed ... to ..."), which can be hidden.
-* The starter of a session and Managers set the people, IPI and share, and copy a join link. A new link stops the old one.
-* Someone who opens the join link is asked to log in or make an account. A new account gets a login, a person profile and the Contributor class, and joins the session. Name and email must not already belong to someone.
-* Contributors can now use the writing sessions they are invited to (they cannot start one). Sessions has its own place in the side menu, and sessions open on phones too.

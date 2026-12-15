@@ -45,9 +45,16 @@ class Songpress_Updater {
 		return $update;
 	}
 
-	/** Every hour: look at GitHub afresh, tell WordPress, and install a newer version if automatic updates are on. */
+	/**
+	 * Every hour: look at GitHub afresh (one small request). Only when main has a newer version does it tell WordPress and
+	 * install it if automatic updates are on; otherwise WordPress's own twice-a-day check of every plugin is left alone.
+	 */
 	public static function background_check() {
 		if ( ! self::enabled() ) {
+			return;
+		}
+		$rel = self::latest( true );
+		if ( ! $rel || ! self::is_newer( $rel['version'], SONGPRESS_VERSION ) ) {
 			return;
 		}
 		delete_site_transient( 'update_plugins' );
