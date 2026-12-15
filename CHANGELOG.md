@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.278
+
+* Release WAV buttons: the "Press Update" and "Updated..." notes are gone; the buttons say it.
+
 ## 0.72.277
 
 * Release WAV tools sit beside the Release heading of a version: Upload .wav (drop or click), Update, then Download .wav and Download .mp3. Update puts the version's details and cover into the WAV in your browser (it is never uploaded or kept in WordPress) and writes them into the version's own MP3 right away.

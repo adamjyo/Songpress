@@ -938,7 +938,7 @@ root.addEventListener("change",function(e){var i=e.target;if(i.classList.contain
 (function(){var bar=root.querySelector(".spe-relwav");if(!bar)return;var lab=bar.querySelector(".spe-wavbtn"),inp=bar.querySelector(".spe-wavin"),up=bar.querySelector(".spe-wavup"),dls=[].slice.call(bar.querySelectorAll(".spe-wavdl")),out=bar.querySelector(".spe-wavmsg"),file=null,made={};
 function say(t){out.textContent=t;}
 function reset(){dls.forEach(function(b){b.hidden=true;});Object.keys(made).forEach(function(k){if(made[k].blob)URL.revokeObjectURL(made[k].url);});made={};}
-function pick(f){if(!f)return;if(!/\.wav$/i.test(f.name)&&!/wav/.test(f.type)){say("That is not a WAV file.");return;}file=f;reset();lab.querySelector("span").textContent=f.name;lab.classList.add("has");up.disabled=false;say("Press Update.");}
+function pick(f){if(!f)return;if(!/\.wav$/i.test(f.name)&&!/wav/.test(f.type)){say("That is not a WAV file.");return;}file=f;reset();lab.querySelector("span").textContent=f.name;lab.classList.add("has");up.disabled=false;say("");}
 function chunk(id,bytes){var pad=bytes.length&1,b=new Uint8Array(8+bytes.length+pad),v=new DataView(b.buffer);for(var i=0;i<4;i++)b[i]=id.charCodeAt(i);v.setUint32(4,bytes.length,true);b.set(bytes,8);return b;}
 function info(o){var enc=new TextEncoder(),parts=[],n=4;Object.keys(o).forEach(function(k){var c=chunk(k,enc.encode(o[k]+"\u0000"));parts.push(c);n+=c.length;});var b=new Uint8Array(n);b.set([73,78,70,79],0);var p=4;parts.forEach(function(c){b.set(c,p);p+=c.length;});return chunk("LIST",b);}
 function update(){if(!file)return;var sid=(root.querySelector("input[name=song_id]")||{}).value;up.disabled=true;reset();say("Adding this version's details...");
@@ -951,7 +951,7 @@ var raw=atob(j.data.tag),tag=new Uint8Array(raw.length);for(var i=0;i<raw.length
 var add=[info(j.data.info),chunk("id3 ",tag)];add.forEach(function(c){total+=c.length;});
 var head=new Uint8Array(12),hv=new DataView(head.buffer);head.set([82,73,70,70],0);hv.setUint32(4,total,true);head.set([87,65,86,69],8);
 var base=file.name.replace(/\.wav$/i,"");made.wav={url:URL.createObjectURL(new Blob([head].concat(keep,add),{type:"audio/wav"})),name:base+".wav",blob:1};dls[0].hidden=false;
-if(j.data.mp3){made.mp3={url:j.data.mp3+(j.data.mp3.indexOf("?")<0?"?":"&")+"t="+Date.now(),name:j.data.mp3name};dls[1].hidden=false;}say(j.data.mp3?"Updated. Download either file.":"Updated. This version has no MP3 in Art and audio.");}).catch(function(e){say(e.message||"That did not work.");}).then(function(){up.disabled=false;});}
+if(j.data.mp3){made.mp3={url:j.data.mp3+(j.data.mp3.indexOf("?")<0?"?":"&")+"t="+Date.now(),name:j.data.mp3name};dls[1].hidden=false;}say(j.data.mp3?"":"This version has no MP3 in Art and audio.");}).catch(function(e){say(e.message||"That did not work.");}).then(function(){up.disabled=false;});}
 dls.forEach(function(b){b.addEventListener("click",function(){var m=made[b.getAttribute("data-kind")];if(!m)return;var a=document.createElement("a");a.href=m.url;a.download=m.name;document.body.appendChild(a);a.click();a.remove();});});
 up.addEventListener("click",update);
 lab.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click();}});

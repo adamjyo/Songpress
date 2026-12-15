@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.277
+Stable tag: 0.72.278
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.278 =
+* Release WAV buttons: the "Press Update" and "Updated..." notes are gone; the buttons say it.
 
 = 0.72.277 =
 * Release WAV tools sit beside the Release heading of a version: Upload .wav (drop or click), Update, then Download .wav and Download .mp3. Update puts the version's details and cover into the WAV in your browser (it is never uploaded or kept in WordPress) and writes them into the version's own MP3 right away.
@@ -149,7 +152,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * The WordPress admin menu is one SongPress entry; old admin screens open the same screen in the app.
 * The Notes map uses a copy of Leaflet inside the plugin instead of loading it from unpkg.com. The Art studio, Notes, app shell and profile picture scripts are now their own files, so browsers cache them.
 * readme.txt keeps the latest changes; the full list is in CHANGELOG.md.
-
-= 0.72.258 =
-* Every pull request and every change to main now runs all of SongPress's tests on GitHub (PHP and JavaScript, including the Transcriber test), so a broken change shows up before it reaches your site.
 
