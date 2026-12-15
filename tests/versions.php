@@ -445,6 +445,7 @@ check( 'days since', array( Songpress_Registrations::days_since( '2026-01-01', s
 $rw = null;
 foreach ( Songpress_Registrations::works() as $w ) { if ( $w->family_id === 1 ) { $rw = $w; } }
 check( 'work gathers codes from any version of its family', isset( $rw->codes['isrc'] ) || isset( $rw->codes['iswc'] ), true );
+check( 'LNK is per version: only the version with links lights up', array( Songpress_Registrations::has_own_links( $v1 ), Songpress_Registrations::has_own_links( $v3 ), count( Songpress_Songs::links( $v3 ) ) ), array( true, false, 0 ) );
 $now = time();
 check( 'ISWC is green because the work has the code', Songpress_Registrations::status( $rw, 'iswc', $now )['state'], 'green' );
 check( 'MLC is gold from the old chip, undated', array( Songpress_Registrations::status( $rw, 'mlc', $now )['state'], Songpress_Registrations::status( $rw, 'mlc', $now )['days'] ), array( 'gold', null ) );

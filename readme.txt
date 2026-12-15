@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.266
+Stable tag: 0.72.267
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.267 =
+* Works list: the LNK tag on the Registered meter turns green only when that version has its own streaming, store or video links. Before, one version with links lit LNK on every version of the work.
 
 = 0.72.266 =
 * Sessions work offline. Changes made with no connection (chat, notes and markers, people, a track's or region's settings, renaming, deleting to the pool) and new takes wait on your device and are sent, in order, when the connection is back. Unsent lyrics are kept too and merged with any newer lyrics on your next visit. A session you opened before opens offline with its tracks, and its takes play.
@@ -148,7 +151,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * The starter of a session and Managers set the people, IPI and share, and copy a join link. A new link stops the old one.
 * Someone who opens the join link is asked to log in or make an account. A new account gets a login, a person profile and the Contributor class, and joins the session. Name and email must not already belong to someone.
 * Contributors can now use the writing sessions they are invited to (they cannot start one). Sessions has its own place in the side menu, and sessions open on phones too.
-
-= 0.72.247 =
-* Settings: the tabs along the top have icons, drawn like the rail's (Settings and People use the rail's own).
-* Settings: Backups and the Activity log are now sections of the Health tab, Earnings is a section of the Settings tab, and Export CSV is a button on Upload / Download. Their old addresses still open the right page.
