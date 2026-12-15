@@ -234,7 +234,7 @@ class Songpress_Registrations {
 	/**
 	 * The Works list's Registered column: short badges (MLC, ASC, BMI, CCL, ISW, CR for copyright, PRO for the
 	 * ChordPro chart, LNK for links), green when done, amber in progress, dark when not yet; tapping one explains it.
-	 * Under them the work's status and what it still needs.
+	 * Under them the work's status and how many are done.
 	 */
 	public static function meter( $song ) {
 		$w = self::work_of( (int) $song->id );
@@ -260,13 +260,9 @@ class Songpress_Registrations {
 		$segs[] = array( 'PRO', __( 'ChordPro Format', 'songpress' ), ! empty( $w->has_cp ) ? 'green' : 'red', 'ChordPro' );
 		$segs[] = array( 'LNK', __( 'Streaming Links', 'songpress' ), self::has_own_links( (int) $song->id ) ? 'green' : 'red', __( 'Links', 'songpress' ) );
 		$done  = 0;
-		$needs = array();
 		$bar   = '';
 		foreach ( $segs as $g ) {
 			$done += 'green' === $g[2] ? 1 : 0;
-			if ( 'red' === $g[2] ) {
-				$needs[] = $g[3];
-			}
 			$what  = 'green' === $g[2] ? __( 'done', 'songpress' ) : ( 'gold' === $g[2] ? __( 'in progress', 'songpress' ) : __( 'not yet', 'songpress' ) );
 			$bar  .= '<i class="' . esc_attr( $g[2] ) . '" title="' . esc_attr( $g[1] ) . '" data-what="' . esc_attr( $what ) . '" role="button" tabindex="0">' . ( '&copy;' === $g[0] ? '&copy;' : esc_html( $g[0] ) ) . '</i>';
 		}
@@ -283,7 +279,7 @@ class Songpress_Registrations {
 		}
 		$n     = count( $segs );
 		$count = $done === $n ? '<span class="ok">&#10003; ' . esc_html__( 'Complete', 'songpress' ) . '</span>' : esc_html( sprintf( /* translators: 1: done, 2: all */ __( '%1$d of %2$d', 'songpress' ), $done, $n ) );
-		$line .= ( '' !== $line ? ' &middot; ' : '' ) . $count . ( $needs && $done < $n ? ' &middot; ' . esc_html( sprintf( /* translators: %s: what is missing */ __( 'needs %s', 'songpress' ), implode( ', ', $needs ) ) ) : '' );
+		$line .= ( '' !== $line ? ' &middot; ' : '' ) . $count; // no "needs ..." list (Adam): the dark badges already show what is missing
 		return '<span class="spr-meter" role="img" aria-label="' . esc_attr( wp_strip_all_tags( str_replace( '&middot;', '-', $line ) ) ) . '">' . $bar . '</span><span class="spr-mline">' . $line . '</span>';
 	}
 
