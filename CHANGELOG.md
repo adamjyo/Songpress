@@ -2,6 +2,20 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.270
+
+* Easier to read: a Text size choice (Normal, Large, Extra large) and Appearance (Dark, Light, Match my device) at the top of the Profile page, kept on your account so they follow you to every device and the Mac app. Field labels and help text are bigger and brighter.
+* Works list: the Registered column shows named badges (MLC, ASCAP, BMI, CCLI, ISWC, (c), Chords, Links), green with a check when done; tap one to see what it means. A Columns icon next to Bulk edit picks which columns show. In a narrow window, Genre and Writers step aside so titles keep their room. The + for a new work now sits in front of the search bar.
+* Search boxes search as you type: no Search button and no Return. They are a lighter color with a magnifier so they are easy to spot.
+* Keyboard shortcuts: press ? (or Shortcuts at the bottom of the side menu) for the list; in Sessions it includes the recording keys.
+* Ready for new users on their own sites. The first time a site owner opens SongPress on a site with no works, a welcome screen sets up their manager account (name, email, and a password for the Mac app; this account can change every setting from inside SongPress), their band or company, their PRO and IPI, and whether to bring in a list. Skip it any time; sites that already have works never see it.
+* Safer updates: a new site gets stable versions only (GitHub releases tagged vX.Y.Z). Sites that already ran SongPress keep getting every change. Switch under Settings > Updates ("Which updates").
+* Settings has a Site section (site name and time zone), so a new owner never needs wp-admin.
+* Fixed: Save Changes on the Settings page did nothing. The "Check GitHub now" box sat inside the settings form and cut it short.
+* Profile page on a Mac: a "Connect the Mac app" button opens the app (0.5.0) with this site's address filled in.
+* One site's own band payout data no longer ships inside the plugin; it is kept only on that site. The plugin's author name is now Adam Page.
+* Faster: the Health page checks every table with 2 database calls instead of about 75 (100 calls down to 24); the Notes page and every SongPress page make 3 fewer calls (settings that were read every time are now loaded with the rest).
+
 ## 0.72.269
 
 * One address for every device: /songpress shows the phone view on phones and tablets and the desktop view on computers. The old /app and /desktop addresses (and phone Home Screen icons made from them) now go to /songpress, keeping the rest of the link.

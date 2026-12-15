@@ -559,8 +559,6 @@ class Songpress_Persons {
 			$lm = (string) get_user_meta( $u->ID, 'last_name', true );
 			if ( '' !== $fm && '' !== $lm ) {
 				list( $first, $last ) = array( $fm, $lm );
-			} elseif ( 'adamjyo' === $u->user_login ) {
-				list( $first, $last ) = array( 'Adam', 'Page' );
 			}
 		}
 		$o  = '<div class="songpress sp-app sp-editor sp-members sp-people"><div class="spe-top">' . Songpress_Screens::back( self::url(), __( 'People', 'songpress' ) ) . '<h2>' . Songpress_Profiles::chip( $name, 40, 'person' ) . esc_html( $name ) . '</h2></div>' . self::notes();

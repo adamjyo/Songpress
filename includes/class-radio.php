@@ -260,7 +260,7 @@ class Songpress_Radio {
 			}
 		}
 		$title = $pl ? (string) $pl->name : __( 'Playlist not found', 'songpress' );
-		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">';
+		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"' . Songpress_Textsize::html_attr() . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">';
 		echo '<title>' . esc_html( $title ) . '</title>';
 		echo '<meta property="og:title" content="' . esc_attr( $title ) . '"><meta property="og:site_name" content="' . esc_attr( get_bloginfo( 'name' ) ) . '">';
 		if ( $rows && '' !== $rows[0]['a'] ) {

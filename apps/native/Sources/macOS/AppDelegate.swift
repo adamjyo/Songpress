@@ -49,12 +49,28 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         NSApp.activate(ignoringOtherApps: true)
 
         // Every time the app opens it asks which site, with the sites you have signed in to in a drop-down.
-        DispatchQueue.main.async { self.askForSite(first: true) }
+        // Opened by a "Connect the Mac app" link: that site is already filled in.
+        DispatchQueue.main.async { self.askForSite(first: true, prefill: self.pendingLink) ; self.pendingLink = nil }
+    }
+
+    /// songpress://connect?site=https://example.com/songpress/ from a site's Profile page. The address is only filled in:
+    /// you still press Open, so a link on some other page can't move the app to a site you didn't pick.
+    var pendingLink: String?
+    weak var siteField: NSComboBox?
+
+    func application(_ app: NSApplication, open urls: [URL]) {
+        guard let link = urls.first(where: { $0.scheme == "songpress" }),
+              let site = URLComponents(url: link, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "site" })?.value,
+              let u = URL(string: site), let scheme = u.scheme?.lowercased(), scheme == "https" || scheme == "http", u.host != nil else { return }
+        NSApp.activate(ignoringOtherApps: true)
+        if webView == nil { pendingLink = u.absoluteString; return } // still starting: the first question picks it up
+        if let f = siteField, NSApp.modalWindow != nil { f.stringValue = u.absoluteString; return } // the question is already open
+        askForSite(first: false, prefill: u.absoluteString)
     }
 
     /// Open a site: the page you were last on when it is the same site, otherwise its front page.
     func open(_ typed: URL) {
-        // Just the site's name (redbeardandcompany.com): SongPress is at /songpress there. A full address is used as typed.
+        // Just the site's name (yoursite.com): SongPress is at /songpress there. A full address is used as typed.
         var u = typed
         if u.path.isEmpty || u.path == "/", var c = URLComponents(url: u, resolvingAgainstBaseURL: false) {
             c.path = "/songpress/"
@@ -77,12 +93,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     @objc func changeSite(_ s: Any?) { askForSite(first: false) }
     @objc func checkUpdates(_ s: Any?) { updater.check(manual: true) }
 
-    func askForSite(first: Bool) {
+    func askForSite(first: Bool, prefill: String? = nil) {
         let saved = SavedSites.all
         let a = NSAlert()
         a.messageText = "Your SongPress site"
         a.informativeText = saved.isEmpty
-            ? "Type the address of the WordPress site that runs SongPress, for example redbeardandcompany.com (SongPress opens at /songpress). You sign in there as usual, and the app offers to keep the password for Touch ID."
+            ? "Type the address of the WordPress site that runs SongPress, for example yoursite.com (SongPress opens at /songpress). You sign in there as usual, and the app offers to keep the password for Touch ID."
             : "Pick a site you have used, or type another address."
         let f = NSComboBox(frame: NSRect(x: 0, y: 0, width: 380, height: 26))
         f.placeholderString = "https://"
@@ -91,6 +107,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         f.addItems(withObjectValues: saved)
         f.stringValue = siteURL?.absoluteString ?? saved.first ?? ""
         if let cur = siteURL.flatMap({ u in saved.first { Bridge.sameSite(URL(string: $0)?.host, u.host) } }) { f.stringValue = cur }
+        if let p = prefill { f.stringValue = p; a.informativeText = "Open this site? You sign in there as usual, and the app offers to keep the password for Touch ID." }
+        siteField = f
         a.accessoryView = f
         a.addButton(withTitle: "Open")
         a.addButton(withTitle: first ? "Quit" : "Cancel")
@@ -103,6 +121,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             SavedSites.remove(text)
             askForSite(first: first); return
         }
+        siteField = nil
         guard r == .alertFirstButtonReturn else { if first { NSApp.terminate(nil) }; return }
         if !text.lowercased().hasPrefix("http") { text = "https://" + text }
         guard let u = URL(string: text), u.host != nil else { askForSite(first: first); return }

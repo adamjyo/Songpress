@@ -21,6 +21,13 @@
 	<dict>
 		<key>NSAllowsArbitraryLoadsInWebContent</key><true/>
 	</dict>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key><string>SongPress site link</string>
+			<key>CFBundleURLSchemes</key><array><string>songpress</string></array>
+		</dict>
+	</array>
 	<key>NSHumanReadableCopyright</key><string>SongPress</string>
 </dict>
 </plist>

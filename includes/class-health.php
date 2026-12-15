@@ -160,18 +160,30 @@ class Songpress_Health {
 		$dbv = (string) get_option( 'songpress_db_version', '' );
 		$add( 'Plugin', 'Version', 'ok', SONGPRESS_VERSION );
 		$add( 'Plugin', 'Database version', $dbv === (string) SONGPRESS_DB_VERSION ? 'ok' : 'bad', $dbv . ( $dbv === (string) SONGPRESS_DB_VERSION ? '' : ' (expected ' . SONGPRESS_DB_VERSION . '; deactivate and reactivate the plugin)' ) );
+		// Two queries for every table: one list of the tables that exist, then one UNION of their row counts.
 		$missing = array();
 		$rows    = 0;
+		$songs   = 0;
+		$have    = array_flip( (array) $wpdb->get_col( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $wpdb->prefix . 'songpress_' ) . '%' ) ) );
+		$counts  = array();
 		foreach ( Songpress_Install::table_names() as $t ) {
 			$tn = Songpress_Install::table( $t );
-			if ( $tn !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $tn ) ) ) {
+			if ( ! isset( $have[ $tn ] ) ) {
 				$missing[] = $t;
 			} else {
-				$rows += (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$tn}" ); // phpcs:ignore WordPress.DB
+				$counts[] = "SELECT '" . esc_sql( $t ) . "' AS t, COUNT(*) AS n FROM {$tn}";
+			}
+		}
+		if ( $counts ) {
+			foreach ( (array) $wpdb->get_results( implode( ' UNION ALL ', $counts ) ) as $r ) { // phpcs:ignore WordPress.DB
+				$rows += (int) $r->n;
+				if ( 'songs' === $r->t ) {
+					$songs = (int) $r->n;
+				}
 			}
 		}
 		$add( 'Database', 'Tables', $missing ? 'bad' : 'ok', $missing ? 'Missing: ' . implode( ', ', $missing ) : count( Songpress_Install::table_names() ) . ' tables, ' . number_format_i18n( $rows ) . ' rows' );
-		$add( 'Database', 'Songs', 'ok', number_format_i18n( (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'songs' ) ) ) ); // phpcs:ignore WordPress.DB
+		$add( 'Database', 'Songs', 'ok', number_format_i18n( $songs ) );
 		$php = PHP_VERSION;
 		$add( 'Server', 'PHP', version_compare( $php, '7.4', '>=' ) ? 'ok' : 'bad', $php );
 		foreach ( array( 'ZipArchive' => 'Notes zips and the catalog zip export', 'PDO' => 'Reading the old catalog file' ) as $cls => $why ) {

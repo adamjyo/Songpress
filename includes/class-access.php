@@ -103,7 +103,7 @@ class Songpress_Access {
 		nocache_headers();
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'Content-Type: text/html; charset=utf-8' );
-		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>SongPress</title><link rel="icon" href="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" type="image/svg+xml"><link rel="stylesheet" href="' . esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . SONGPRESS_VERSION ) . '"></head><body class="sp-body">'; // phpcs:ignore WordPress.Security.EscapeOutput
+		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"' . Songpress_Textsize::html_attr() . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>SongPress</title><link rel="icon" href="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" type="image/svg+xml"><link rel="stylesheet" href="' . esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . SONGPRESS_VERSION ) . '"></head><body class="sp-body">'; // phpcs:ignore WordPress.Security.EscapeOutput
 		echo '<div class="sp-login"><main><img class="sp-login-logo" src="' . esc_url( SONGPRESS_URL . 'assets/stacked-amber.svg' ) . '" alt="SongPress"><section class="sp-card"><h1>' . esc_html__( 'Choose your password', 'songpress' ) . '</h1><p class="sp-sub">' . esc_html( sprintf( /* translators: 1: name, 2: username */ __( 'Hi %1$s. Your username is %2$s. Pick a password you will remember.', 'songpress' ), $user->display_name, $user->user_login ) ) . '</p>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		if ( '' !== $err ) {
 			echo '<p class="sp-err" role="alert">' . esc_html( $err ) . '</p>';
@@ -322,7 +322,7 @@ class Songpress_Access {
 	public static function clear_ask( $uid ) {
 		$all = (array) get_option( self::ASKS, array() );
 		unset( $all[ (int) $uid ] );
-		update_option( self::ASKS, $all, false );
+		update_option( self::ASKS, $all, true );
 	}
 
 	/** The login page form: someone who is not signed in says who they are; the Managers are told. The answer is the same whether or not the account exists. */
@@ -336,7 +336,7 @@ class Songpress_Access {
 			set_transient( 'songpress_ask_' . $user->ID, 1, 10 * MINUTE_IN_SECONDS );
 			$all                 = (array) get_option( self::ASKS, array() );
 			$all[ $user->ID ]    = time();
-			update_option( self::ASKS, $all, false );
+			update_option( self::ASKS, $all, true );
 			Songpress_Push::alert( __( 'Password help', 'songpress' ), sprintf( /* translators: %s: name */ __( '%s forgot their password. Open People to send a link.', 'songpress' ), $user->display_name ), Songpress_Persons::url() );
 			Songpress_Audit::log( 'people', 'Asked for a password link', $user->display_name, array( 'login' => $user->user_login ), 0 );
 		}

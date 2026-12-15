@@ -4,10 +4,10 @@
  * Plugin URI:        https://github.com/adamjyo/Songpress
  * GitHub Plugin URI: adamjyo/Songpress
  * Description:       A song catalog manager. Keep every song and every version under one serial number, share your catalog, and see your own works.
- * Version:           0.72.269
+ * Version:           0.72.270
  * Requires at least: 6.2
  * Requires PHP:      7.4
- * Author:            Adam Yoo
+ * Author:            Adam Page
  * License:           GPL-2.0-or-later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain:       songpress
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SONGPRESS_VERSION', '0.72.269' );
+define( 'SONGPRESS_VERSION', '0.72.270' );
 define( 'SONGPRESS_DB_VERSION', '38' );
 define( 'SONGPRESS_FILE', __FILE__ );
 define( 'SONGPRESS_DIR', plugin_dir_path( __FILE__ ) );
@@ -72,6 +72,8 @@ require_once SONGPRESS_DIR . 'includes/class-reactions.php';
 require_once SONGPRESS_DIR . 'includes/class-usage.php';
 require_once SONGPRESS_DIR . 'includes/class-appstats.php';
 require_once SONGPRESS_DIR . 'includes/class-tour.php';
+require_once SONGPRESS_DIR . 'includes/class-setup.php';
+require_once SONGPRESS_DIR . 'includes/class-textsize.php';
 require_once SONGPRESS_DIR . 'includes/class-screens.php';
 require_once SONGPRESS_DIR . 'includes/class-post.php';
 require_once SONGPRESS_DIR . 'includes/class-frontend.php';
@@ -87,6 +89,8 @@ add_action( 'plugins_loaded', function () {
 	add_filter( 'user_has_cap', array( 'Songpress_Caps', 'filter_user_caps' ), 10, 4 );
 	Songpress_Post::init();
 	Songpress_Frontend::init();
+	Songpress_Setup::init();
+	Songpress_Textsize::init();
 		Songpress_Members::init();
 		Songpress_Money::init();
 		Songpress_Earnings::init();
