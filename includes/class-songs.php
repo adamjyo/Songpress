@@ -898,6 +898,36 @@ class Songpress_Songs {
 		return $changed;
 	}
 
+	/** A version that is out, or on its way out: a release date, a Released status or stage, or an ISRC. Only these get covers. */
+	public static function is_released( $v ) {
+		global $wpdb;
+		if ( ! $v || 0 === (int) ( $v->version_no ?? 0 ) ) {
+			return false;
+		}
+		if ( '' !== trim( (string) ( $v->release_date ?? '' ) ) || 'released' === strtolower( (string) ( $v->status ?? '' ) ) || 'released' === strtolower( trim( (string) ( $v->stage ?? '' ) ) ) ) {
+			return true;
+		}
+		$it = Songpress_Install::table( 'identifiers' );
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$it} WHERE song_id = %d AND kind = 'isrc' AND TRIM(value) <> '' LIMIT 1", (int) $v->id ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * Covers are no longer borrowed (0.72.283). A released version that had none of its own was showing its original work's
+	 * cover (an earlier clean-up blanked the copy it had), so it gets that cover saved on it, once. Unreleased versions get none.
+	 */
+	public static function give_releases_covers() {
+		global $wpdb;
+		$t = Songpress_Install::table( 'songs' );
+		$n = 0;
+		foreach ( (array) $wpdb->get_results( "SELECT v.*, o.art_id AS o_art_id, o.art_url AS o_art_url FROM {$t} v JOIN {$t} o ON o.family_id = v.family_id AND o.version_no = 0 WHERE v.version_no > 0 AND (v.art_id IS NULL OR v.art_id = 0) AND (v.art_url IS NULL OR v.art_url = '') AND ((o.art_id IS NOT NULL AND o.art_id > 0) OR (o.art_url IS NOT NULL AND o.art_url <> ''))" ) as $v ) { // phpcs:ignore WordPress.DB
+			if ( self::is_released( $v ) ) {
+				$wpdb->update( $t, array( 'art_id' => (int) $v->o_art_id, 'art_url' => (string) $v->o_art_url ), array( 'id' => (int) $v->id ) );
+				++$n;
+			}
+		}
+		return $n;
+	}
+
 	/** What an original work can still hold from a release (old catalogs put it there): the fields, the cover, the release numbers and links. */
 	const HELD_RELEASE_FIELDS = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'production_date', 'format' );
 
@@ -955,12 +985,6 @@ class Songpress_Songs {
 		$vers   = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE family_id = %d AND version_no > 0 ORDER BY version_no", (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
 		$moved  = array();
 		$has_art = ! empty( $song->art_id ) || '' !== trim( (string) $song->art_url );
-		foreach ( $vers as $v ) { // the cover: every version that was borrowing it keeps it
-			if ( $has_art && empty( $v->art_id ) && '' === trim( (string) $v->art_url ) ) {
-				$wpdb->update( $t, array( 'art_id' => (int) $song->art_id, 'art_url' => (string) $song->art_url ), array( 'id' => (int) $v->id ) );
-				$moved[] = $v->serial . ': ' . __( 'Cover art', 'songpress' );
-			}
-		}
 		if ( 1 === count( $vers ) ) { // one version: it is the release, so what it lacks moves onto it
 			$v   = $vers[0];
 			$set = array();
@@ -986,6 +1010,13 @@ class Songpress_Songs {
 				$moved[] = $v->serial . ': ' . __( 'Links', 'songpress' );
 			}
 		}
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$t} WHERE family_id = %d AND version_no > 0 ORDER BY version_no", (int) $song->family_id ) ) as $v ) { // phpcs:ignore WordPress.DB -- read again: the one version may have just received its release date or ISRC
+			// the cover: a released version with none of its own takes it (only releases have covers)
+			if ( $has_art && empty( $v->art_id ) && '' === trim( (string) $v->art_url ) && self::is_released( $v ) ) {
+				$wpdb->update( $t, array( 'art_id' => (int) $song->art_id, 'art_url' => (string) $song->art_url ), array( 'id' => (int) $v->id ) );
+				$moved[] = $v->serial . ': ' . __( 'Cover art', 'songpress' );
+			}
+		}
 		$clear = array( 'art_id' => 0, 'art_url' => '', 'rollup' => 1 );
 		foreach ( self::HELD_RELEASE_FIELDS as $f ) {
 			$clear[ $f ] = '';
@@ -999,9 +1030,6 @@ class Songpress_Songs {
 		}
 		if ( class_exists( 'Songpress_Audit' ) ) {
 			Songpress_Audit::log( 'songs', 'Removed release info from an original work', (string) $song->serial, array( 'removed' => $held, 'moved to versions' => $moved ), $user_id ? (int) $user_id : null );
-		}
-		if ( class_exists( 'Songpress_Media' ) ) {
-			Songpress_Media::forget();
 		}
 		return array( 'removed' => $held, 'moved' => $moved );
 	}

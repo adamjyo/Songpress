@@ -1465,16 +1465,15 @@ $GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $ro, '
 $GLOBALS['wpdb']->insert( 'wp_songpress_links', array( 'song_id' => $ro, 'kind' => 'spotify', 'url' => 'https://open.spotify.com/x' ) );
 $GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $ro, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 0.5 ) );
 $GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rv1, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 1.0 ) );
-Songpress_Media::forget();
 check( 'held release: the original lists what it holds', array_keys( Songpress_Songs::held_release( Songpress_Songs::get( $ro ) ) ), array( 'Album', 'Release date', 'Cover art', 'ISRC', 'Links' ) );
 check( 'before: the original shows its whole family', Songpress_Money::work_income( array( $ro ) )[ $ro ], 1.5 );
-check( 'before: the version borrows the original cover', Songpress_Media::art_url( Songpress_Songs::get( $rv1 ) ), 'https://site.test/uploads/art-55-medium.jpg' );
+check( 'covers are not borrowed: a version with none shows none', Songpress_Media::art_url( Songpress_Songs::get( $rv1 ) ), '' );
 $rr = Songpress_Songs::clear_release( $ro, 1 );
 $ro_row = Songpress_Songs::get( $ro );
 $rv_row = Songpress_Songs::get( $rv1 );
 check( 'cleared: marked to add up its versions', (int) $ro_row->rollup, 1 );
 check( 'cleared: no cover on the original', Songpress_Media::art_url( $ro_row ), '' );
-check( 'cleared: the version keeps the cover it was showing', Songpress_Media::art_url( $rv_row ), 'https://site.test/uploads/art-55-medium.jpg' );
+check( 'cleared: the released version gets the cover', Songpress_Media::art_url( $rv_row ), 'https://site.test/uploads/art-55-medium.jpg' );
 check( 'cleared: the release fields are gone from the original', array( $ro_row->album, $ro_row->release_date ), array( '', '' ) );
 check( 'cleared: one version gets what it lacked', array( $rv_row->album, $rv_row->release_date ), array( 'Old Album', '2020-01-01' ) );
 check( 'cleared: the ISRC and links moved to the version', array( count( Songpress_Songs::identifiers( $ro ) ), (string) Songpress_Songs::identifiers( $rv1 )[0]->value, count( Songpress_Songs::links( $rv1 ) ) ), array( 1, 'USX000000777', 1 ) );
@@ -1483,6 +1482,9 @@ $rv2 = Songpress_Songs::create_version( $rv1, 1 );
 $GLOBALS['wpdb']->insert( 'wp_songpress_earnings', array( 'song_id' => $rv2, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 1.0 ) );
 $wi = Songpress_Money::work_income( array( $ro, $rv1, $rv2 ) );
 check( 'cleared: the original is the total of its versions ($1 + $1)', array( $wi[ $ro ], $wi[ $rv1 ], $wi[ $rv2 ] ), array( 2.0, 1.0, 1.0 ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 0 ), array( 'id' => $rv1 ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'art_id' => 56 ), array( 'id' => $ro ) );
+check( 'release covers: only the released version gets its original cover', array( Songpress_Songs::give_releases_covers(), (int) Songpress_Songs::get( $rv1 )->art_id, (int) Songpress_Songs::get( $rv2 )->art_id ), array( 1, 56, 0 ) );
 check( 'clearing a version is refused', is_wp_error( Songpress_Songs::clear_release( $rv1, 1 ) ), true );
 check( 'held release: nothing for a version', Songpress_Songs::held_release( $rv_row ), array() );
 

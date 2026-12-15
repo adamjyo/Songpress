@@ -26,11 +26,7 @@ class Songpress_Media {
 		if ( self::is_rollup( $s ) ) {
 			return ''; // an original work whose release information was removed has no release, so no cover: the faded logo shows
 		}
-		$u = self::own_art( $s, $size );
-		if ( '' === $u && ! empty( $s->id ) ) {
-			$u = self::fallback_art( $s, $size );
-		}
-		return $u;
+		return self::own_art( $s, $size ); // only the work's own cover: nothing is borrowed from another version or the Art studio (Adam: only releases have covers)
 	}
 
 	/** The cover set on this very work: its Media Library picture, or the link it carries. */
@@ -50,67 +46,6 @@ class Songpress_Media {
 	/** An original work (NNNN) whose release information was removed: no cover, and its income is the total of its versions. */
 	public static function is_rollup( $s ) {
 		return $s && ! empty( $s->rollup ) && 0 === (int) ( $s->version_no ?? 0 );
-	}
-
-	/** Drop what was read ahead for this request (after covers move between works). */
-	public static function forget() {
-		self::$fam_art = null;
-		self::$studio  = null;
-	}
-
-	/** Per request: the newest Art studio picture made for each work, and a cover from each family. */
-	private static $fam_art = null;
-	private static $studio  = null;
-
-	/**
-	 * A work with no cover of its own still shows one that is in SongPress for it: a picture made for it in the Art studio,
-	 * or else the cover of the original work or another version of the same song. Nothing is saved; set a cover to change it.
-	 */
-	private static function fallback_art( $s, $size ) {
-		return self::borrowed_art( $s, $size )['url'];
-	}
-
-	/**
-	 * The cover a work shows when it has none of its own, and where it comes from: 'studio' (an Art studio picture made for it)
-	 * or the serial of the work it borrows from. url is '' when there is none. For the editor, which says so beside the picture.
-	 */
-	public static function borrowed_art( $s, $size = 'medium' ) {
-		global $wpdb;
-		$none = array( 'url' => '', 'from' => '' );
-		if ( ! $s || empty( $s->id ) || self::is_rollup( $s ) ) {
-			return $none;
-		}
-		if ( null === self::$studio ) {
-			self::$studio  = array();
-			self::$fam_art = array();
-			$at = Songpress_Install::table( 'art' );
-			if ( $at === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $at ) ) ) {
-				foreach ( (array) $wpdb->get_results( "SELECT song_id, preview_id, preview_url FROM {$at} WHERE song_id > 0 AND (preview_id > 0 OR preview_url <> '') ORDER BY updated_at ASC, id ASC" ) as $r ) { // phpcs:ignore WordPress.DB
-					self::$studio[ (int) $r->song_id ] = $r; // newest last, so it wins
-				}
-			}
-			foreach ( (array) $wpdb->get_results( 'SELECT id, family_id, version_no, serial, art_id, art_url FROM ' . Songpress_Install::table( 'songs' ) . " WHERE (art_id > 0 OR art_url <> '') ORDER BY version_no ASC, id ASC" ) as $r ) { // phpcs:ignore WordPress.DB
-				if ( (int) $r->family_id && ! isset( self::$fam_art[ (int) $r->family_id ] ) ) {
-					self::$fam_art[ (int) $r->family_id ] = $r; // the original first, then the oldest version
-				}
-			}
-		}
-		$p = self::$studio[ (int) $s->id ] ?? null;
-		if ( $p ) {
-			$u = $p->preview_id ? (string) wp_get_attachment_image_url( (int) $p->preview_id, $size ) : '';
-			if ( '' !== ( '' !== $u ? $u : (string) $p->preview_url ) ) {
-				return array( 'url' => '' !== $u ? $u : (string) $p->preview_url, 'from' => 'studio' );
-			}
-		}
-		$fam = (int) ( $s->family_id ?? 0 );
-		if ( $fam && isset( self::$fam_art[ $fam ] ) && (int) self::$fam_art[ $fam ]->id !== (int) $s->id ) {
-			$from = self::$fam_art[ $fam ];
-			$u    = self::own_art( $from, $size );
-			if ( '' !== $u ) {
-				return array( 'url' => $u, 'from' => (string) $from->serial );
-			}
-		}
-		return $none;
 	}
 
 	public static function audio_url( $s ) {
