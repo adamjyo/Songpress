@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.277
+
+* Release WAV tools sit beside the Release heading of a version: Upload .wav (drop or click), Update, then Download .wav and Download .mp3. Update puts the version's details and cover into the WAV in your browser (it is never uploaded or kept in WordPress) and writes them into the version's own MP3 right away.
+
 ## 0.72.276
 
 * Works write their details into their audio. A minute after a save, the version's MP3 in the Media Library gets ID3 tags: title, performer, band, album, writers, publishers, genre, tempo, key, year, ISRC, ISWC, UPC, the SongPress number, the lyrics and the cover art. Anything already in the file that the work has nothing for (Suno lyrics, comments, links) is kept, and the sound itself is untouched. Every download carries the tags.
