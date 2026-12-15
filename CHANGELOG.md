@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.280
+
+* Sessions: "+ Track" is now "+", with a Duplicate track button beside it (copies the track you last clicked, or the selected region's track: its look, level and every region, over the same files). Duplicate track is also in the track's right-click menu.
+* A starter's track is named after its audio file's full name (e.g. "0005-02 The Mystery Is Me 2008 Suno (106bpm) G (Punk)"); hover a track name to read all of it.
+
 ## 0.72.279
 
 * Release heading: the Create a version button is now a plain "+" (its name shows on hover).
