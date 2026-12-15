@@ -232,8 +232,8 @@ class Songpress_Registrations {
 	}
 
 	/**
-	 * The Works list's Registered column: named badges (MLC, ASCAP, BMI, CCLI, ISWC, (c) for copyright, Chords for the
-	 * ChordPro chart, Links), green with a check when done, amber in progress, dark when not yet; tapping one explains it.
+	 * The Works list's Registered column: short badges (MLC, ASC, BMI, CCL, ISW, CR for copyright, PRO for the
+	 * ChordPro chart, LNK for links), green when done, amber in progress, dark when not yet; tapping one explains it.
 	 * Under them the work's status and what it still needs.
 	 */
 	public static function meter( $song ) {
@@ -242,14 +242,14 @@ class Songpress_Registrations {
 			return self::strip( $song, false );
 		}
 		$now   = time();
-		$short = array( 'mlc' => 'MLC', 'ascap' => 'ASCAP', 'bmi' => 'BMI', 'ccli' => 'CCLI', 'iswc' => 'ISWC', 'copyright' => '&copy;' );
+		$short = array( 'mlc' => 'MLC', 'ascap' => 'ASC', 'bmi' => 'BMI', 'ccli' => 'CCL', 'iswc' => 'ISW', 'copyright' => 'CR' ); // Adam's short labels
 		$segs  = array();
 		foreach ( self::SOCIETIES as $k => $d ) {
 			$st     = self::status( $w, $k, $now );
 			$segs[] = array( $short[ $k ] ?? $d[0], $d[0] . ( '' !== $st['code'] ? ': ' . $st['code'] : '' ), $st['state'], $d[0] );
 		}
-		$segs[] = array( __( 'Chords', 'songpress' ), __( 'ChordPro chart', 'songpress' ), ! empty( $w->has_cp ) ? 'green' : 'red', 'ChordPro' );
-		$segs[] = array( __( 'Links', 'songpress' ), __( 'Streaming, store or video links filled in on this version', 'songpress' ), self::has_own_links( (int) $song->id ) ? 'green' : 'red', __( 'Links', 'songpress' ) );
+		$segs[] = array( 'PRO', __( 'ChordPro chart', 'songpress' ), ! empty( $w->has_cp ) ? 'green' : 'red', 'ChordPro' );
+		$segs[] = array( 'LNK', __( 'Streaming, store or video links filled in on this version', 'songpress' ), self::has_own_links( (int) $song->id ) ? 'green' : 'red', __( 'Links', 'songpress' ) );
 		$done  = 0;
 		$needs = array();
 		$bar   = '';
