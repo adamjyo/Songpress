@@ -105,6 +105,17 @@ class Songpress_Registrations {
 	}
 
 	/** The work (its whole family) that holds this song, for the Works list. Loaded once per request. */
+	/** True when this version itself has a filled-in link (each version has its own release, so its own links). One query per page. */
+	public static function has_own_links( $song_id ) {
+		global $wpdb;
+		static $set = null;
+		if ( null === $set ) {
+			$lk  = Songpress_Install::table( 'links' );
+			$set = array_flip( array_map( 'intval', (array) $wpdb->get_col( "SELECT DISTINCT song_id FROM {$lk} WHERE TRIM(url) <> ''" ) ) ); // phpcs:ignore WordPress.DB
+		}
+		return isset( $set[ (int) $song_id ] );
+	}
+
 	public static function work_of( $song_id ) {
 		static $by = null;
 		if ( null === $by ) {
@@ -189,7 +200,7 @@ class Songpress_Registrations {
 			$segs[] = array( $short[ $k ] ?? $d[0], $d[0] . ( '' !== $st['code'] ? ': ' . $st['code'] : '' ), $st['state'], $d[0] );
 		}
 		$segs[] = array( 'PRO', __( 'ChordPro chart', 'songpress' ), ! empty( $w->has_cp ) ? 'green' : 'red', 'ChordPro' );
-		$segs[] = array( 'LNK', __( 'Streaming, store or video links filled in on any version', 'songpress' ), ! empty( $w->has_links ) ? 'green' : 'red', __( 'Links', 'songpress' ) );
+		$segs[] = array( 'LNK', __( 'Streaming, store or video links filled in on this version', 'songpress' ), self::has_own_links( (int) $song->id ) ? 'green' : 'red', __( 'Links', 'songpress' ) );
 		$done  = 0;
 		$needs = array();
 		$bar   = '';
