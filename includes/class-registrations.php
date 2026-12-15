@@ -351,41 +351,6 @@ class Songpress_Registrations {
 
 	/* ---------- import ---------- */
 
-	/** The old catalog's gold ("in progress") chips. Dates were not kept, so they start undated. */
-	public static function import_pdo( PDO $pdo ) {
-		global $wpdb;
-		try {
-			$rows = $pdo->query( "SELECT id, progress FROM song_catalog WHERE progress IS NOT NULL AND progress != ''" )->fetchAll( PDO::FETCH_ASSOC );
-		} catch ( Exception $e ) {
-			return 0;
-		}
-		$s   = Songpress_Install::table( 'songs' );
-		$fam = array();
-		foreach ( $wpdb->get_results( "SELECT family_id, legacy_id FROM {$s} WHERE legacy_id IS NOT NULL AND legacy_id > 0" ) as $r ) { // phpcs:ignore WordPress.DB
-			$fam[ (int) $r->legacy_id ] = (int) $r->family_id;
-		}
-		$t = self::t();
-		$n = 0;
-		foreach ( $rows as $r ) {
-			$f = $fam[ (int) $r['id'] ] ?? 0;
-			$p = json_decode( (string) $r['progress'], true );
-			if ( ! $f || ! is_array( $p ) ) {
-				continue;
-			}
-			foreach ( $p as $key => $on ) {
-				if ( ! $on || ! isset( self::SOCIETIES[ $key ] ) ) {
-					continue;
-				}
-				if ( $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND society = %s", $f, $key ) ) ) { // phpcs:ignore WordPress.DB
-					continue; // already marked here; leave it
-				}
-				$wpdb->insert( $t, array( 'family_id' => $f, 'society' => $key, 'in_progress' => 1, 'started_on' => null, 'reference' => '', 'note' => '', 'updated_at' => current_time( 'mysql' ), 'updated_by' => 0 ) );
-				$n++;
-			}
-		}
-		return $n;
-	}
-
 	/** How many in-progress registrations have no start date (the old catalog did not keep them). */
 	public static function undated_count() {
 		global $wpdb;

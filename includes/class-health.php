@@ -201,10 +201,9 @@ class Songpress_Health {
 		$add( 'Database', 'Songs', 'ok', number_format_i18n( $songs ) );
 		$php = PHP_VERSION;
 		$add( 'Server', 'PHP', version_compare( $php, '7.4', '>=' ) ? 'ok' : 'bad', $php );
-		foreach ( array( 'ZipArchive' => 'Notes zips and the catalog zip export', 'PDO' => 'Reading the old catalog file' ) as $cls => $why ) {
+		foreach ( array( 'ZipArchive' => 'Notes zips and the catalog zip export' ) as $cls => $why ) {
 			$add( 'Server', $cls, class_exists( $cls ) ? 'ok' : 'warn', class_exists( $cls ) ? 'available' : 'missing: ' . $why );
 		}
-		$add( 'Server', 'SQLite driver (old catalog file)', ( class_exists( 'PDO' ) && in_array( 'sqlite', PDO::getAvailableDrivers(), true ) ) ? 'ok' : 'warn', ( class_exists( 'PDO' ) && in_array( 'sqlite', PDO::getAvailableDrivers(), true ) ) ? 'available' : 'pdo_sqlite is off, so the old catalog file cannot be loaded here' );
 		$add( 'Server', 'Compression (backups)', function_exists( 'gzencode' ) ? 'ok' : 'bad', function_exists( 'gzencode' ) ? 'available' : 'zlib is missing, so backups cannot be saved' );
 		$mem = self::bytes( ini_get( 'memory_limit' ) );
 		$add( 'Server', 'Memory limit', ( -1 === (int) ini_get( 'memory_limit' ) || $mem >= 128 * 1048576 ) ? 'ok' : 'warn', (string) ini_get( 'memory_limit' ) );

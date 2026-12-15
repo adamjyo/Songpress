@@ -11,7 +11,6 @@ class Songpress_Screens {
 	const MAP = array(
 		'people'   => array( 'page_people', 'members' ),
 		'artists'  => array( 'page_artists', 'artists' ),
-		'import'   => array( 'page_import', 'import' ),
 		'link'     => array( 'page_link_writers', 'link' ),
 		'settings' => array( 'page_settings', 'settings' ),
 	);
@@ -51,7 +50,7 @@ class Songpress_Screens {
 		return self::url( $slug, $args );
 	}
 
-	const SETTINGS_TABS = array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'import' );
+	const SETTINGS_TABS = array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'reconcile', 'import' );
 
 	/**
 	 * Icons for the Settings tab strip, drawn like the rail's (18px, 24 grid, 2px stroke). Settings and People
@@ -63,6 +62,7 @@ class Songpress_Screens {
 		'media'    => '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-11 9"/>',
 		'health'   => '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
 		'uploads'  => '<path d="M7 20V4M3 8l4-4 4 4M17 4v16M13 16l4 4 4-4"/>',
+		'reconcile' => '<path d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>',
 	);
 
 	private static function tab_icon( $key ) {
@@ -83,6 +83,7 @@ class Songpress_Screens {
 			'media'    => array( __( 'Media', 'songpress' ), 'settings' ),
 			'health'   => array( __( 'Health', 'songpress' ), self::health_cap() ),
 			'uploads'  => array( __( 'Upload / Download', 'songpress' ), 'import' ),
+			'reconcile' => array( __( 'Reconcile', 'songpress' ), 'money' ),
 		);
 		$o = '<nav class="sp-tabs sp-tabs-ico" aria-label="' . esc_attr__( 'Settings sections', 'songpress' ) . '">';
 		foreach ( $items as $k => $v ) {
@@ -175,8 +176,8 @@ class Songpress_Screens {
 		if ( 'uploads' === $slug ) {
 			return Songpress_Uploads::render();
 		}
-		if ( 'import' === $slug ) {
-			return Songpress_Uploads::render( 'works' );
+		if ( 'reconcile' === $slug ) {
+			return Songpress_Reconcile::render();
 		}
 		if ( 'registrations' === $slug ) {
 			return Songpress_Registrations::render();

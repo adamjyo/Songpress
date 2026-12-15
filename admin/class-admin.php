@@ -14,8 +14,6 @@ class Songpress_Admin {
 		add_action( 'admin_post_songpress_clear_release', array( __CLASS__, 'handle_clear_release' ) );
 		add_action( 'admin_post_songpress_own_writers', array( __CLASS__, 'handle_own_writers' ) );
 		add_action( 'admin_post_songpress_set_serial', array( __CLASS__, 'handle_set_serial' ) );
-		add_action( 'admin_post_songpress_import_check', array( __CLASS__, 'handle_import_check' ) );
-		add_action( 'admin_post_songpress_import_run', array( __CLASS__, 'handle_import_run' ) );
 		add_action( 'admin_post_songpress_settings', array( __CLASS__, 'handle_settings' ) );
 		add_action( 'admin_post_songpress_export', array( __CLASS__, 'handle_export' ) );
 		add_action( 'wp_ajax_songpress_upload', array( 'Songpress_Media', 'ajax_upload' ) );
@@ -23,7 +21,6 @@ class Songpress_Admin {
 		add_action( 'wp_ajax_songpress_wav_tag', array( 'Songpress_Tags', 'ajax_wav' ) );
 		add_action( 'admin_post_songpress_members', array( __CLASS__, 'handle_members' ) );
 		add_action( 'admin_post_songpress_profile_save', array( __CLASS__, 'handle_profile_save' ) );
-		add_action( 'admin_post_songpress_profiles_load', array( __CLASS__, 'handle_profiles_load' ) );
 		add_action( 'admin_post_songpress_check_update', array( __CLASS__, 'handle_check_update' ) );
 		add_action( 'admin_post_songpress_page_slug', array( __CLASS__, 'handle_page_slug' ) );
 		add_action( 'admin_post_songpress_artist_save', array( __CLASS__, 'handle_artist_save' ) );
@@ -55,7 +52,6 @@ class Songpress_Admin {
 		}
 		foreach ( array(
 			array( 'create', 'songpress-song', 'page_song', __( 'Song', 'songpress' ) ),
-			array( 'import', 'songpress-import', 'page_import', __( 'Import', 'songpress' ) ),
 			array( 'link', 'songpress-link', 'page_link_writers', __( 'Link writers', 'songpress' ) ),
 			array( 'settings', 'songpress-settings', 'page_settings', __( 'Settings', 'songpress' ) ),
 			array( 'artists', 'songpress-artists', 'page_artists', __( 'Artists', 'songpress' ) ),
@@ -184,9 +180,6 @@ class Songpress_Admin {
 		if ( Songpress_Caps::can( 'artists' ) ) {
 			echo ' <a class="page-title-action" href="' . esc_url( self::url( 'songpress-artists' ) ) . '">' . esc_html__( 'Artists', 'songpress' ) . '</a>';
 		}
-		if ( Songpress_Caps::can( 'import' ) ) {
-			echo ' <a class="page-title-action" href="' . esc_url( self::url( 'songpress-import' ) ) . '">' . esc_html__( 'Import', 'songpress' ) . '</a>';
-		}
 		if ( Songpress_Caps::can( 'export' ) ) {
 			echo ' <a class="page-title-action" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=songpress_export' ), 'songpress_export' ) ) . '">' . esc_html__( 'Export CSV', 'songpress' ) . '</a>';
 		}
@@ -200,11 +193,8 @@ class Songpress_Admin {
 		}
 		if ( ! $res['total'] && '' === $q && '' === $status && ! $arch && Songpress_Caps::can( 'create' ) ) {
 			echo '<div class="songpress-welcome" style="background:#fff;border:1px solid #dcdcde;border-radius:8px;padding:18px 22px;margin:14px 0;max-width:720px"><h2 style="margin-top:0">' . esc_html__( 'Welcome to SongPress', 'songpress' ) . '</h2>';
-			echo '<p>' . esc_html__( 'Your catalog is empty. Start with a song, or bring in an existing catalog.', 'songpress' ) . '</p><p>';
+			echo '<p>' . esc_html__( 'Your catalog is empty. Start with a song.', 'songpress' ) . '</p><p>';
 			echo '<a class="button button-primary" href="' . esc_url( self::url( 'songpress-song' ) ) . '">' . esc_html__( 'Add your first song', 'songpress' ) . '</a> ';
-			if ( Songpress_Caps::can( 'import' ) ) {
-				echo '<a class="button" href="' . esc_url( self::url( 'songpress-import' ) ) . '">' . esc_html__( 'Import an S&P Catalog file', 'songpress' ) . '</a> ';
-			}
 			if ( Songpress_Caps::can( 'members' ) ) {
 				echo '<a class="button" href="' . esc_url( self::url( 'songpress-members' ) ) . '">' . esc_html__( 'Set up members', 'songpress' ) . '</a> ';
 			}
@@ -426,7 +416,7 @@ class Songpress_Admin {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
 		update_option( 'songpress_accounts_ready', '1' );
-		self::back( 'songpress-import' );
+		self::back( 'songpress' );
 	}
 
 	/** One block of people (writers, performers or producers) that starts with $min rows and grows one at a time. */
@@ -856,76 +846,6 @@ class Songpress_Admin {
 
 	/* ---------- import ---------- */
 
-	public static function page_import() {
-		if ( ! Songpress_Caps::can( 'import' ) ) {
-			wp_die( esc_html__( 'Not allowed.', 'songpress' ) );
-		}
-		$key = 'songpress_import_' . get_current_user_id();
-		$tmp = get_transient( $key );
-		echo '<div class="wrap songpress-wrap"><h1>' . esc_html__( 'Import from S&P Catalog', 'songpress' ) . '</h1>';
-		echo '<p class="sp-help">' . esc_html__( 'Choose your catalog.sqlite file. First you get a report of what would happen. Nothing is written until you confirm. You can run the import more than once: songs already imported are skipped.', 'songpress' ) . '</p>';
-		if ( ! class_exists( 'PDO' ) || ! in_array( 'sqlite', PDO::getAvailableDrivers(), true ) ) {
-			echo '<div class="notice notice-error"><p>' . esc_html__( 'This server does not have the PHP SQLite driver (pdo_sqlite), so it cannot read the file. Ask your host to enable it, or run the import on a computer that has it.', 'songpress' ) . '</p></div></div>';
-			return;
-		}
-		if ( ! empty( $_GET['nomedia'] ) ) {
-			/* translators: %d: number of links */
-			echo '<div class="notice notice-warning"><p>' . esc_html( sprintf( __( '%d cover art or audio links did not match a Media Library item. They were kept as outside links and still work. Re-upload them to the Media Library and choose them on the song to move them in.', 'songpress' ), absint( $_GET['nomedia'] ) ) ) . '</p></div>';
-		}
-		if ( ! empty( $_GET['filled'] ) ) {
-			/* translators: %d: number of songs */
-			echo '<div class="notice notice-info"><p>' . esc_html( sprintf( __( 'Filled in dates, style, themes or prompts on %d songs that were loaded earlier. Nothing you typed was changed.', 'songpress' ), absint( $_GET['filled'] ) ) ) . '</p></div>'; // phpcs:ignore WordPress.Security.NonceVerification
-		}
-		if ( isset( $_GET['done'] ) ) {
-			printf( '<div class="notice notice-success"><p>%s</p></div>', esc_html( sprintf( /* translators: 1: imported 2: skipped */ __( 'Imported %1$d songs, skipped %2$d already there. Run it again to continue if there are more.', 'songpress' ), absint( $_GET['done'] ), absint( $_GET['skipped'] ?? 0 ) ) ) );
-		}
-		if ( isset( $_GET['xn'] ) || isset( $_GET['xe'] ) ) {
-			if ( isset( $_GET['xe'] ) ) {
-				echo '<div class="notice notice-error"><p>' . esc_html( sprintf( /* translators: %s: reason */ __( 'The songs were imported, but the rest of the file could not be read: %s', 'songpress' ), sanitize_text_field( wp_unslash( $_GET['xe'] ) ) ) ) . '</p></div>';
-			} else {
-				echo '<div class="notice notice-success"><p>' . esc_html( sprintf( /* translators: 1: notes, 2: statement lines, 3: people, bands and publishers filled in */ __( 'The same file also brought in %1$d notes, %2$d statement lines and %3$d people, bands and publishers.', 'songpress' ), absint( $_GET['xn'] ), absint( $_GET['xs'] ?? 0 ), absint( $_GET['xp'] ?? 0 ) ) ) . '</p></div>';
-			}
-		}
-		if ( isset( $_GET['accounts'] ) ) {
-			/* translators: 1: accounts created 2: writers still without one */
-			echo '<div class="notice notice-success"><p>' . esc_html( sprintf( __( 'Created %1$d new writer accounts (Viewer class, no email yet). %2$d writers still need one: open SongPress > Link writers to finish.', 'songpress' ), absint( $_GET['accounts'] ), absint( $_GET['left'] ?? 0 ) ) ) . '</p></div>';
-		}
-		if ( isset( $_GET['err'] ) ) {
-			echo '<div class="notice notice-error"><p>' . esc_html( sanitize_text_field( wp_unslash( $_GET['err'] ) ) ) . '</p></div>';
-		}
-		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		wp_nonce_field( 'songpress_import_check' );
-		echo '<input type="hidden" name="action" value="songpress_import_check"><input type="file" name="catalog" accept=".sqlite,.db,.sqlite3" required> ';
-		submit_button( __( 'Check the file (dry run)', 'songpress' ), 'primary', 'submit', false );
-		echo '</form>';
-
-		if ( is_array( $tmp ) && file_exists( $tmp['path'] ) ) {
-			self::report( $tmp['report'] );
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			wp_nonce_field( 'songpress_import_run' );
-			echo '<input type="hidden" name="action" value="songpress_import_run">';
-			if ( count( Songpress_Artists::all() ) > 1 ) {
-				echo '<p><label>' . esc_html__( 'Import these songs for', 'songpress' ) . ' <select name="artist_id">';
-				foreach ( Songpress_Artists::all() as $a ) {
-					echo '<option value="' . (int) $a->id . '">' . esc_html( $a->name ) . '</option>';
-				}
-				echo '</select></label></p>';
-			}
-			submit_button( __( 'Import now (up to 500 songs at a time)', 'songpress' ), 'primary', 'submit', false );
-			echo '</form>';
-		}
-		if ( ! Songpress_People::ready() ) {
-			echo '<h2 style="margin-top:24px">' . esc_html__( 'Starting from nothing?', 'songpress' ) . '</h2>';
-			echo '<p class="sp-help">' . esc_html__( 'This catalog already has songs. Writer accounts are made after your first import. If you are not importing, start fresh and each writer you add will get an account.', 'songpress' ) . '</p>';
-			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-			wp_nonce_field( 'songpress_start_fresh' );
-			echo '<input type="hidden" name="action" value="songpress_start_fresh">';
-			submit_button( __( 'Start fresh, without importing', 'songpress' ), 'secondary', 'submit', false );
-			echo '</form>';
-		}
-		echo wp_kses_post( songpress_donate_link() ) . '</div>';
-	}
-
 	private static function report( array $r ) {
 		$li = function ( $label, $n, $note = '' ) {
 			echo '<li><strong>' . esc_html( $label ) . ':</strong> ' . esc_html( (string) $n ) . ( $note ? ' <span class="sp-help">' . esc_html( $note ) . '</span>' : '' ) . '</li>';
@@ -967,82 +887,6 @@ class Songpress_Admin {
 			echo '<li><code>' . esc_html( $col ) . '</code> ' . esc_html( $why ) . '</li>';
 		}
 		echo '</ul></details>';
-	}
-
-	public static function handle_import_check() {
-		check_admin_referer( 'songpress_import_check' );
-		if ( ! Songpress_Caps::can( 'import' ) ) {
-			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
-		}
-		if ( empty( $_FILES['catalog']['tmp_name'] ) ) {
-			self::back( 'songpress-import', array( 'err' => rawurlencode( __( 'Choose a file first.', 'songpress' ) ) ) );
-		}
-		if ( ! extension_loaded( 'pdo_sqlite' ) ) {
-			self::back( 'songpress-import', array( 'err' => rawurlencode( __( 'This server\'s PHP does not have SQLite support (pdo_sqlite), which the import needs. Ask your host to enable it.', 'songpress' ) ) ) );
-		}
-		// Not wp_handle_upload: WordPress refuses database file types, and its uploads folder is public.
-		// The file is checked by its own header, then kept in a private folder.
-		$f = $_FILES['catalog']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- checked below.
-		if ( ! empty( $f['error'] ) || ! is_uploaded_file( $f['tmp_name'] ) ) {
-			self::back( 'songpress-import', array( 'err' => rawurlencode( __( 'The upload failed. The file may be larger than your server allows (see upload_max_filesize).', 'songpress' ) ) ) );
-		}
-		$head = (string) file_get_contents( $f['tmp_name'], false, null, 0, 16 );
-		if ( 0 !== strpos( $head, "SQLite format 3\0" ) ) {
-			self::back( 'songpress-import', array( 'err' => rawurlencode( __( 'That is not a SQLite database file. Choose the catalog.sqlite file from the old S&P Catalog.', 'songpress' ) ) ) );
-		}
-		$dir = Songpress_Import::private_dir();
-		if ( ! $dir ) {
-			self::back( 'songpress-import', array( 'err' => rawurlencode( __( 'SongPress could not create a private folder for the import file.', 'songpress' ) ) ) );
-		}
-		$dest = $dir . '/import-' . wp_generate_password( 16, false, false ) . '.sqlite';
-		if ( ! move_uploaded_file( $f['tmp_name'], $dest ) ) {
-			self::back( 'songpress-import', array( 'err' => rawurlencode( __( 'The file could not be saved.', 'songpress' ) ) ) );
-		}
-		$up = array( 'file' => $dest );
-		try {
-			$report = Songpress_Import_Analyzer::analyze( Songpress_Import_Analyzer::read_sqlite( $up['file'] ) );
-		} catch ( Exception $e ) {
-			@unlink( $up['file'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
-			self::back( 'songpress-import', array( 'err' => rawurlencode( __( 'That file is not an S&P Catalog database (no song_catalog table).', 'songpress' ) ) ) );
-		}
-		set_transient( 'songpress_import_' . get_current_user_id(), array( 'path' => $up['file'], 'report' => $report ), HOUR_IN_SECONDS );
-		self::back( 'songpress-import' );
-	}
-
-	public static function handle_import_run() {
-		check_admin_referer( 'songpress_import_run' );
-		if ( ! Songpress_Caps::can( 'import' ) ) {
-			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
-		}
-		$tmp = get_transient( 'songpress_import_' . get_current_user_id() );
-		if ( ! is_array( $tmp ) || ! file_exists( $tmp['path'] ) ) {
-			self::back( 'songpress-import', array( 'err' => rawurlencode( __( 'The checked file has expired. Choose it again.', 'songpress' ) ) ) );
-		}
-		@set_time_limit( 120 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-		$out = Songpress_Import::run( $tmp['path'], 500, absint( $_POST['artist_id'] ?? 0 ) );
-		$people = null;
-		$more   = array();
-		if ( $out['imported'] < 500 ) { // nothing left to import: the same file also brings its photos, bios, statements, notes, art, agreements and registrations
-			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			$m = Songpress_Money::import_sqlite( $tmp['path'] );
-			if ( '' === ( $m['error'] ?? '' ) ) {
-				$more = array( 'xn' => (int) ( $m['journal'] ?? 0 ), 'xs' => (int) ( $m['earnings'] ?? 0 ) + (int) ( $m['person'] ?? 0 ) );
-			} else {
-				$more = array( 'xe' => rawurlencode( (string) $m['error'] ) );
-			}
-			$pr = Songpress_Profiles::import_sqlite( $tmp['path'] );
-			$more['xp'] = (int) ( $pr['people'] ?? 0 ) + (int) ( $pr['bands'] ?? 0 ) + (int) ( $pr['publishers'] ?? 0 );
-			@unlink( $tmp['path'] ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
-			delete_transient( 'songpress_import_' . get_current_user_id() );
-			// The first import is done: from now on writers get accounts, and the imported writers get theirs now.
-			update_option( 'songpress_accounts_ready', '1' );
-			@set_time_limit( 120 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			$people = Songpress_People::backfill_all( 20 );
-			if ( $people['remaining'] > 0 ) {
-				Songpress_People::schedule( 30 );
-			}
-		}
-		self::back( 'songpress-import', $more + ( $people ? array( 'accounts' => $people['created'], 'left' => $people['remaining'], 'done' => $out['imported'], 'skipped' => $out['skipped'], 'nomedia' => (int) ( $out['media_unmatched'] ?? 0 ), 'filled' => (int) ( $out['filled'] ?? 0 ) ) : array( 'done' => $out['imported'], 'skipped' => $out['skipped'], 'nomedia' => (int) ( $out['media_unmatched'] ?? 0 ) ) ) );
 	}
 
 	/* ---------- artists ---------- */
@@ -1257,22 +1101,6 @@ class Songpress_Admin {
 		Songpress_Media::picker_script();
 		submit_button( __( 'Save', 'songpress' ) );
 		echo '</form><p><a href="' . esc_url( self::url( 'songpress-people' ) ) . '">&lsaquo; ' . esc_html__( 'All people', 'songpress' ) . '</a></p></div>';
-	}
-
-	public static function handle_profiles_load() {
-		check_admin_referer( 'songpress_profiles_load' );
-		if ( ! Songpress_Caps::can( 'import' ) ) {
-			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
-		}
-		if ( empty( $_FILES['catalog']['tmp_name'] ) || ! is_uploaded_file( $_FILES['catalog']['tmp_name'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			self::back( 'songpress-uploads', array( 'type' => 'photos', 'm_err' => __( 'No file was received.', 'songpress' ) ) );
-		}
-		if ( ! class_exists( 'PDO' ) || ! in_array( 'sqlite', PDO::getAvailableDrivers(), true ) ) {
-			self::back( 'songpress-uploads', array( 'type' => 'photos', 'm_err' => __( 'This server cannot read SQLite files (pdo_sqlite is off).', 'songpress' ) ) );
-		}
-		$r = Songpress_Profiles::import_sqlite( $_FILES['catalog']['tmp_name'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- an uploaded temp path, opened read-only by PDO.
-		Songpress_Profiles::reset_cache();
-		self::back( 'songpress-uploads', array( 'type' => 'photos', 'm_ok' => sprintf( __( 'Loaded %1$d people, %2$d bands, %3$d publishers.', 'songpress' ), (int) $r['people'], (int) $r['bands'], (int) $r['publishers'] ) ) );
 	}
 
 	public static function handle_profile_save() {
@@ -1635,7 +1463,6 @@ class Songpress_Admin {
 		submit_button();
 		echo '</form>';
 
-		echo Songpress_Legacy::box( Songpress_Media::$front ? Songpress_Screens::url( 'settings' ) : '' ); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
 		echo '<h2>' . esc_html__( 'Front-end pages', 'songpress' ) . '</h2><table class="widefat striped" style="max-width:640px"><tbody>';
 		foreach ( Songpress_Install::pages() as $opt => $def ) {
 			$pid = (int) get_option( $opt );

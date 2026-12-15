@@ -19,6 +19,8 @@ class Songpress_Uploads {
 	const COLS = array(
 		'title'  => array( 'work_title', 'work_primary_title', 'song_title', 'track_title', 'song', 'title', 'work_name', 'work' ),
 		'isrc'   => array( 'isrc' ),
+		'iswc'   => array( 'iswc', 'work_iswc' ),
+		'code'   => array( 'mlc_song_code', 'song_code', 'mlc_work_id', 'work_code' ),
 		'units'  => array( 'quantity', 'units', 'streams', 'usage_count' ),
 		'store'  => array( 'store', 'service', 'dsp', 'platform' ),
 		'when'   => array( 'quarter', 'col', 'sale_month', 'distribution_date', 'reporting_date', 'period', 'date', 'month' ),
@@ -197,6 +199,7 @@ class Songpress_Uploads {
 			$out[] = array(
 				'title' => $title, 'isrc' => $isrc, 'amount' => self::amount( $val ), 'quarter' => $q,
 				'month' => self::month_of( $when ), 'store' => self::pick( $r, self::COLS['store'] ), 'units' => (int) self::amount( self::pick( $r, self::COLS['units'] ) ),
+				'iswc' => strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', self::pick( $r, self::COLS['iswc'] ) ) ), 'code' => strtoupper( trim( self::pick( $r, self::COLS['code'] ) ) ),
 			);
 		}
 		return $out;
@@ -474,7 +477,8 @@ class Songpress_Uploads {
 		}
 		$ret  = isset( $_POST['sp_return'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sp_return'] ) ), '' ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- checked by the handler.
 		$base = '' !== $ret ? $ret : Songpress_Editor::list_url();
-		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => 'uploads' ), $args ), $base ) );
+		$page = isset( $_POST['sp_back'] ) && 'reconcile' === $_POST['sp_back'] ? 'reconcile' : 'uploads'; // phpcs:ignore WordPress.Security.NonceVerification
+		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => $page ), $args ), $base ) );
 		exit;
 	}
 
@@ -496,30 +500,40 @@ class Songpress_Uploads {
 		if ( '' !== $qin && '' === $q ) {
 			self::back( $args + array( 'm_err' => __( 'Write the quarter like 2026 Q2.', 'songpress' ) ) );
 		}
-		if ( empty( $_FILES['file']['tmp_name'] ) || ! is_uploaded_file( $_FILES['file']['tmp_name'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$files = array(); // one file or several (file[]): all their lines are loaded together
+		$fin   = isset( $_FILES['file'] ) ? $_FILES['file'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$tmps  = isset( $fin['tmp_name'] ) ? (array) $fin['tmp_name'] : array();
+		$nms   = isset( $fin['name'] ) ? (array) $fin['name'] : array();
+		foreach ( $tmps as $i => $tmp ) {
+			if ( '' !== (string) $tmp && is_uploaded_file( $tmp ) ) {
+				$files[] = array( 'name' => sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) ), 'path' => $tmp );
+			}
+		}
+		if ( ! $files ) {
 			self::back( $args + array( 'm_err' => __( 'No file was received.', 'songpress' ) ) );
 		}
-		$name = isset( $_FILES['file']['name'] ) ? sanitize_file_name( wp_unslash( $_FILES['file']['name'] ) ) : '';
-		$path = $_FILES['file']['tmp_name']; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-		if ( preg_match( '/\.pdf$/i', $name ) ) {
-			if ( '' === $q ) {
-				self::back( $args + array( 'm_err' => __( 'Choose the quarter this statement covers.', 'songpress' ) ) );
+		$lines = array();
+		$skip  = array();
+		foreach ( $files as $f ) {
+			$got = self::statement_file( $src, $f['name'], $f['path'], $q );
+			if ( is_string( $got ) ) {
+				if ( 1 === count( $files ) ) {
+					self::back( $args + array( 'm_err' => $got ) );
+				}
+				$skip[] = $f['name'] . ': ' . $got;
+				continue;
 			}
-			$bin = function_exists( 'shell_exec' ) && ! in_array( 'shell_exec', array_map( 'trim', explode( ',', (string) ini_get( 'disable_functions' ) ) ), true ) ? trim( (string) shell_exec( 'command -v pdftotext 2>/dev/null' ) ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
-			if ( '' === $bin ) {
-				self::back( $args + array( 'm_err' => __( 'This server cannot read PDFs (no pdftotext). Save the statement as a CSV and upload that.', 'songpress' ) ) );
+			if ( ! $got ) {
+				$skip[] = $f['name'] . ': ' . __( 'no statement lines found', 'songpress' );
+				continue;
 			}
-			$text  = (string) shell_exec( escapeshellarg( $bin ) . ' -layout ' . escapeshellarg( $path ) . ' - 2>/dev/null' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
-			$lines = array();
-			foreach ( self::pdf_lines( $text ) as $l ) {
-				$lines[] = array( 'title' => $l['title'], 'isrc' => '', 'amount' => $l['amount'], 'quarter' => $q, 'month' => '', 'store' => '', 'units' => 0 );
-			}
-		} else {
-			$text  = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- an uploaded temp file.
-			$lines = self::statement( $src, self::table( $text ), $q );
+			$lines = array_merge( $lines, $got );
 		}
 		if ( ! $lines ) {
-			self::back( $args + array( 'm_err' => __( 'No statement lines were found. The file needs a song title (or ISRC), an amount, and a date or a chosen quarter.', 'songpress' ) ) );
+			self::back( $args + array( 'm_err' => __( 'No statement lines were found. The file needs a song title (or ISRC), an amount, and a date or a chosen quarter.', 'songpress' ) . ( $skip ? ' ' . implode( '; ', $skip ) : '' ) ) );
+		}
+		if ( 'mlc' === $src && class_exists( 'Songpress_Reconcile' ) ) {
+			Songpress_Reconcile::keep_mlc( $lines ); // MLC song codes and ISWCs, for the duplicate check on Reconcile
 		}
 		try {
 			$r = self::apply( $src, $lines );
@@ -531,7 +545,38 @@ class Songpress_Uploads {
 			/* translators: 1: lines read, 2: songs saved, 3: quarters, 4: lines with no matching song, 5: their total */
 			__( 'Read %1$d lines. Saved %2$d songs for %3$s. %4$d lines had no matching song (%5$s) and were left out.', 'songpress' ),
 			$r['lines'], $r['songs'], implode( ', ', $r['quarters'] ), $r['unmatched'], Songpress_Money::money( $r['unmatched_amount'] )
-		) . ( $r['misc'] > 0 ? ' ' . sprintf( /* translators: %s: money */ __( '%s was for a song title that is not the work its ISRC points to, and went to Misc income.', 'songpress' ), Songpress_Money::money( $r['misc'] ) ) : '' ) ) );
+		) . ( $r['misc'] > 0 ? ' ' . sprintf( /* translators: %s: money */ __( '%s was for a song title that is not the work its ISRC points to, and went to Misc income.', 'songpress' ), Songpress_Money::money( $r['misc'] ) ) : '' )
+		. ( count( $files ) > 1 ? ' ' . sprintf( /* translators: %d: number of files */ __( 'From %d files.', 'songpress' ), count( $files ) - count( $skip ) ) : '' )
+		. ( $skip ? ' ' . __( 'Skipped:', 'songpress' ) . ' ' . implode( '; ', $skip ) : '' ) ) );
+	}
+
+	/**
+	 * Read one statement file into lines, or return why it could not be read.
+	 *
+	 * @param string $src  Statement source.
+	 * @param string $name File name.
+	 * @param string $path Uploaded temp path.
+	 * @param string $q    Chosen quarter, or ''.
+	 * @return array|string
+	 */
+	private static function statement_file( $src, $name, $path, $q ) {
+		if ( preg_match( '/\.pdf$/i', $name ) ) {
+			if ( '' === $q ) {
+				return __( 'Choose the quarter this statement covers.', 'songpress' );
+			}
+			$bin = function_exists( 'shell_exec' ) && ! in_array( 'shell_exec', array_map( 'trim', explode( ',', (string) ini_get( 'disable_functions' ) ) ), true ) ? trim( (string) shell_exec( 'command -v pdftotext 2>/dev/null' ) ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
+			if ( '' === $bin ) {
+				return __( 'This server cannot read PDFs (no pdftotext). Save the statement as a CSV and upload that.', 'songpress' );
+			}
+			$text  = (string) shell_exec( escapeshellarg( $bin ) . ' -layout ' . escapeshellarg( $path ) . ' - 2>/dev/null' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
+			$lines = array();
+			foreach ( self::pdf_lines( $text ) as $l ) {
+				$lines[] = array( 'title' => $l['title'], 'isrc' => '', 'amount' => $l['amount'], 'quarter' => $q, 'month' => '', 'store' => '', 'units' => 0 );
+			}
+			return $lines;
+		}
+		$text = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- an uploaded temp file.
+		return self::statement( $src, self::table( $text ), $q );
 	}
 
 	public static function handle_download() {
@@ -1003,7 +1048,6 @@ class Songpress_Uploads {
 	/** Upload tools in dropdown order: slug => label. */
 	public static function types() {
 		$t = array(
-			'works'    => __( 'Old catalog file (songs, photos, statements, notes, art, agreements, registrations)', 'songpress' ),
 			'notes_files' => __( 'Notes (.bear, .md, .txt files, a zip of them, or an old .json export)', 'songpress' ),
 			'dk_stats' => __( 'DistroKid stats page (daily streams)', 'songpress' ),
 			'payments_csv' => __( 'Payments from a spreadsheet (CSV)', 'songpress' ),
@@ -1038,18 +1082,15 @@ class Songpress_Uploads {
 		}
 		$o .= '</select>';
 
-		$form = function ( $action, $nonce, $field, $accept, $btn, $extra = '' ) use ( $ret ) {
+		$form = function ( $action, $nonce, $field, $accept, $btn, $extra = '', $multi = false ) use ( $ret ) {
 			return '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( $nonce, '_wpnonce', true, false )
 				. '<input type="hidden" name="action" value="' . esc_attr( $action ) . '"><input type="hidden" name="sp_return" value="' . $ret . '">' . $extra
-				. '<input type="file" name="' . esc_attr( $field ) . '" accept="' . esc_attr( $accept ) . '" required> <button class="spe-save" type="submit">' . esc_html( $btn ) . '</button></form>';
+				. '<input type="file" name="' . esc_attr( $field ) . ( $multi ? '[]" multiple' : '"' ) . ' accept="' . esc_attr( $accept ) . '" required> <button class="spe-save" type="submit">' . esc_html( $btn ) . '</button></form>';
 		};
 		$panel = function ( $k, $html ) use ( $type ) {
 			return '<div class="spu-panel" data-t="' . esc_attr( $k ) . '"' . ( $type === $k ? '' : ' hidden' ) . '>' . $html . '</div>';
 		};
 
-		if ( Songpress_Caps::can( 'import' ) ) {
-			$o .= $panel( 'works', '<p class="spe-help">' . esc_html__( 'One upload does it all: your old catalog.sqlite. You get a report first and nothing is written until you confirm. The songs come in 500 at a time; when none are left, the same file also brings the photos and bios, statements, payouts, streams, notes, ratings, art projects, agreements and registrations. Run it again to bring the next batch.', 'songpress' ) . '</p>' . ( 'works' === $type ? Songpress_Screens::legacy( 'import' ) : '<p class="spe-help">' . esc_html__( 'Choose this upload to open the tool.', 'songpress' ) . '</p>' ) );
-		}
 		if ( Songpress_Caps::can( 'journal' ) ) {
 			$job   = get_option( self::NOTES_JOB );
 			$njhtml = '';
@@ -1081,7 +1122,7 @@ class Songpress_Uploads {
 			$o .= $panel( 'payments_csv', '<p class="spe-help">' . esc_html__( 'A CSV with the columns person, quarter (like 2025 Q3), amount, and optionally paid_on (2025-10-15), notes and add (yes: add the amount to what is already paid that quarter, once; the notes tell a line already added). Payments that are already recorded are kept. Missing ones are added as paid. Any that differ from the system are listed and left alone.', 'songpress' ) . '</p><form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '">' . wp_nonce_field( 'songpress_money_pay_csv', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_money_pay_csv"><input type="hidden" name="sp_return" value="' . $ret . '"><input type="file" name="paycsv" accept=".csv,text/csv" required> <button class="spe-save" type="submit">' . esc_html__( 'Add the payments', 'songpress' ) . '</button></form>' );
 			foreach ( self::STATEMENTS as $k => $s ) {
 				$extra = '<input type="hidden" name="src" value="' . esc_attr( $k ) . '"><label class="spu-q">' . esc_html__( 'Quarter (optional, like 2026 Q2)', 'songpress' ) . ' <input type="text" name="quarter" placeholder="2026 Q2" size="9"></label> ';
-				$o    .= $panel( $k, '<p class="spe-help">' . esc_html( $s[2] ) . ' ' . esc_html__( 'Lines are matched to your songs by ISRC, then by title. For each quarter in the file, this replaces what this source held for that quarter. Writers share ASCAP, MLC and CCLI by their credit splits; DistroKid goes to the performers.', 'songpress' ) . '</p>' . $form( 'songpress_statement', 'songpress_statement', 'file', $s[1], __( 'Load statement', 'songpress' ), $extra ) );
+				$o    .= $panel( $k, '<p class="spe-help">' . esc_html( $s[2] ) . ' ' . esc_html__( 'Lines are matched to your songs by ISRC, then by title. For each quarter in the file, this replaces what this source held for that quarter. Writers share ASCAP, MLC and CCLI by their credit splits; DistroKid goes to the performers.', 'songpress' ) . ' ' . esc_html__( 'You can choose several files at once (hold Shift or Command): their lines are loaded together, so files for the same quarter add up instead of replacing each other.', 'songpress' ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>' . $form( 'songpress_statement', 'songpress_statement', 'file', $s[1], __( 'Load statements', 'songpress' ), $extra, true ) );
 			}
 		}
 

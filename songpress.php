@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/adamjyo/Songpress
  * GitHub Plugin URI: adamjyo/Songpress
  * Description:       A song catalog manager. Keep every song and every version under one serial number, share your catalog, and see your own works.
- * Version:           0.72.293
+ * Version:           0.72.294
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Adam Page
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SONGPRESS_VERSION', '0.72.293' );
+define( 'SONGPRESS_VERSION', '0.72.294' );
 define( 'SONGPRESS_DB_VERSION', '38' );
 define( 'SONGPRESS_FILE', __FILE__ );
 define( 'SONGPRESS_DIR', plugin_dir_path( __FILE__ ) );
@@ -44,7 +44,6 @@ require_once SONGPRESS_DIR . 'includes/class-artists.php';
 require_once SONGPRESS_DIR . 'includes/class-profiles.php';
 require_once SONGPRESS_DIR . 'includes/class-songs.php';
 require_once SONGPRESS_DIR . 'includes/class-people.php';
-require_once SONGPRESS_DIR . 'includes/class-import-analyzer.php';
 require_once SONGPRESS_DIR . 'includes/class-import.php';
 require_once SONGPRESS_DIR . 'includes/class-steps.php';
 require_once SONGPRESS_DIR . 'includes/class-editor.php';
@@ -62,6 +61,7 @@ require_once SONGPRESS_DIR . 'includes/class-agreements.php';
 require_once SONGPRESS_DIR . 'includes/class-registrations.php';
 require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-isrc.php';
+require_once SONGPRESS_DIR . 'includes/class-reconcile.php';
 require_once SONGPRESS_DIR . 'includes/class-persons.php';
 require_once SONGPRESS_DIR . 'includes/class-sessions.php';
 require_once SONGPRESS_DIR . 'includes/class-phoneedit.php';
@@ -99,13 +99,13 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Earnings::init();
 		Songpress_Access::init();
 		Songpress_Push::init();
-		Songpress_Legacy::init();
 		Songpress_Pitch::init();
 		Songpress_Journal::init();
 		Songpress_Art::init();
 		Songpress_Agreements::init();
 		Songpress_Registrations::init();
 		Songpress_Uploads::init();
+		Songpress_Reconcile::init();
 		Songpress_Persons::init();
 		Songpress_Profiles::init_mine();
 		Songpress_Sessions::init();

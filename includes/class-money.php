@@ -41,7 +41,7 @@ class Songpress_Money {
 
 	public static function init() {
 		add_action( 'wp_ajax_songpress_money_pay_csv', array( __CLASS__, 'handle_pay_csv' ) ); // admin-post.php is blocked on some hosts
-		foreach ( array( 'import', 'pay', 'payment', 'payment_update', 'payment_delete', 'expense_add', 'expense_delete', 'band_payee', 'stats_import', 'duplicate_remove', 'band_clear' ) as $a ) {
+		foreach ( array( 'pay', 'payment', 'payment_update', 'payment_delete', 'expense_add', 'expense_delete', 'band_payee', 'stats_import', 'duplicate_remove', 'band_clear' ) as $a ) {
 			add_action( 'admin_post_songpress_money_' . $a, array( __CLASS__, 'handle_' . $a ) );
 		}
 	}
@@ -136,17 +136,6 @@ class Songpress_Money {
 		return $n;
 	}
 
-	/** Old catalog song id (legacy_id) to the SongPress song id. */
-	private static function legacy_map() {
-		global $wpdb;
-		$s   = Songpress_Install::table( 'songs' );
-		$map = array();
-		foreach ( $wpdb->get_results( "SELECT id, legacy_id FROM {$s} WHERE legacy_id IS NOT NULL AND legacy_id > 0" ) as $r ) { // phpcs:ignore WordPress.DB
-			$map[ (int) $r->legacy_id ] = (int) $r->id;
-		}
-		return $map;
-	}
-
 	/** ISRC and normalized title to song id, so statement lines find their song. */
 	public static function lookups() {
 		global $wpdb;
@@ -169,118 +158,6 @@ class Songpress_Money {
 		$tit = $tit + $alt; // a real title wins over another work's other title
 		unset( $tit[''] );
 		return array( $isr, $tit );
-	}
-
-	/**
-	 * Bring money across from the old catalog file. Statements, per-person earnings, streams and store figures
-	 * are replaced by what the file holds; payouts already entered here are kept.
-	 */
-	public static function import_sqlite( $path ) {
-		global $wpdb;
-		$out = array( 'earnings' => 0, 'person' => 0, 'payments' => 0, 'streams' => 0, 'stats' => 0, 'journal' => 0, 'ratings' => 0, 'art' => 0, 'agreements' => 0, 'registrations' => 0, 'sessions' => 0, 'error' => '' );
-		try {
-			$pdo = new PDO( 'sqlite:' . $path, null, null, array( PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION ) );
-		} catch ( Exception $e ) {
-			$out['error'] = $e->getMessage();
-			return $out;
-		}
-		if ( function_exists( 'set_time_limit' ) ) {
-			@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, Squiz.PHP.DiscouragedFunctions
-		}
-		$has = function ( $table ) use ( $pdo ) {
-			$q = $pdo->prepare( "SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?" );
-			$q->execute( array( $table ) );
-			return (bool) $q->fetchColumn();
-		};
-		$map = self::legacy_map();
-		list( $isr, $tit ) = self::lookups();
-
-		if ( $has( 'royalty_work_quarter' ) ) {
-			$sum = array();
-			foreach ( $pdo->query( 'SELECT work_id, quarter, src, amount FROM royalty_work_quarter' ) as $r ) {
-				$q = self::quarter( $r['quarter'] );
-				$s = self::src( $r['src'] );
-				$id = $map[ (int) $r['work_id'] ] ?? 0;
-				if ( '' === $q || '' === $s || ! $id ) {
-					continue;
-				}
-				$k         = $id . '|' . $q . '|' . $s;
-				$sum[ $k ] = ( $sum[ $k ] ?? 0 ) + (float) $r['amount'];
-			}
-			$rows = array();
-			foreach ( $sum as $k => $amt ) {
-				list( $id, $q, $s ) = explode( '|', $k );
-				$rows[]             = array( (int) $id, $q, $s, (float) $amt );
-			}
-			$wpdb->query( 'DELETE FROM ' . self::t( 'earnings' ) ); // phpcs:ignore WordPress.DB
-			$out['earnings'] = self::batch( self::t( 'earnings' ), array( 'song_id', 'quarter', 'src', 'amount' ), $rows );
-		}
-
-		if ( $has( 'royalty_person_quarter' ) ) {
-			$by = array();
-			foreach ( $pdo->query( 'SELECT person, work_title, quarter, src, amount FROM royalty_person_quarter' ) as $r ) {
-				$q   = self::quarter( $r['quarter'] );
-				$s   = self::src( $r['src'] );
-				$key = self::person_key( $r['person'] );
-				if ( '' === $q || '' === $s || '' === $key ) {
-					continue;
-				}
-				$k = $key . '|' . $q . '|' . $s . '|' . self::norm_title( $r['work_title'] );
-				if ( ! isset( $by[ $k ] ) ) {
-					$by[ $k ] = array( trim( $r['person'] ), $key, trim( $r['work_title'] ), $tit[ self::norm_title( $r['work_title'] ) ] ?? 0, $q, $s, 0.0 );
-				}
-				$by[ $k ][6] += (float) $r['amount'];
-			}
-			$wpdb->query( 'DELETE FROM ' . self::t( 'person_earnings' ) ); // phpcs:ignore WordPress.DB
-			$out['person'] = self::batch( self::t( 'person_earnings' ), array( 'person', 'person_key', 'work_title', 'song_id', 'quarter', 'src', 'amount' ), array_values( $by ), 'INSERT' );
-		}
-
-		if ( $has( 'paid_entry' ) || $has( 'pay_board' ) ) {
-			$out['payments'] += self::import_payments(
-				$has( 'paid_entry' ) ? $pdo->query( 'SELECT y, q, party, kind, amount, notes, updated_at FROM paid_entry' )->fetchAll( PDO::FETCH_ASSOC ) : array(),
-				$has( 'pay_board' ) ? $pdo->query( 'SELECT y, q, kind, party, paid, paid_on FROM pay_board' )->fetchAll( PDO::FETCH_ASSOC ) : array()
-			);
-		}
-
-		if ( $has( 'dk_daily_estimates' ) ) {
-			$rows = array();
-			foreach ( $pdo->query( 'SELECT day, service, streams FROM dk_daily_estimates' ) as $r ) {
-				if ( preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) $r['day'] ) ) {
-					$rows[] = array( substr( $r['day'], 0, 10 ), (string) $r['service'], (int) $r['streams'] );
-				}
-			}
-			$wpdb->query( 'DELETE FROM ' . self::t( 'streams' ) ); // phpcs:ignore WordPress.DB
-			$out['streams'] = self::batch( self::t( 'streams' ), array( 'day', 'service', 'streams' ), $rows );
-		}
-
-		if ( $has( 'distrokid' ) ) {
-			$agg = array();
-			foreach ( $pdo->query( 'SELECT sale_month, store, title, isrc, SUM(quantity) AS u, SUM(earnings_usd) AS e FROM distrokid GROUP BY sale_month, store, title, isrc' ) as $r ) {
-				$m = self::month( $r['sale_month'] );
-				if ( '' === $m ) {
-					continue;
-				}
-				$code = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $r['isrc'] ) );
-				$sid  = ( '' !== $code && isset( $isr[ $code ] ) ) ? $isr[ $code ] : ( $tit[ self::norm_title( $r['title'] ) ] ?? 0 );
-				$key  = md5( $m . '|' . $r['store'] . '|' . $r['title'] . '|' . $code );
-				if ( isset( $agg[ $key ] ) ) {
-					$agg[ $key ][6] += (int) $r['u'];
-					$agg[ $key ][7] += (float) $r['e'];
-				} else {
-					$agg[ $key ] = array( $key, $m, mb_substr( (string) $r['store'], 0, 64 ), mb_substr( (string) $r['title'], 0, 255 ), substr( $code, 0, 24 ), (int) $sid, (int) $r['u'], (float) $r['e'] );
-				}
-			}
-			$wpdb->query( 'DELETE FROM ' . self::t( 'stats' ) ); // phpcs:ignore WordPress.DB
-			$out['stats'] = self::batch( self::t( 'stats' ), array( 'row_key', 'month', 'store', 'title', 'isrc', 'song_id', 'units', 'earnings' ), array_values( $agg ) );
-		}
-		$j = Songpress_Journal::import_pdo( $pdo );
-		$out['journal'] = $j['journal'];
-		$out['ratings'] = $j['ratings'];
-		$out['art']     = Songpress_Art::import_pdo( $pdo );
-		$out['agreements'] = Songpress_Agreements::import_pdo( $pdo );
-		$out['registrations'] = Songpress_Registrations::import_pdo( $pdo );
-		$out['sessions'] = Songpress_Sessions::import_pdo( $pdo );
-		return $out;
 	}
 
 
@@ -673,21 +550,6 @@ class Songpress_Money {
 		$base = '' !== $ret ? $ret : Songpress_Editor::list_url();
 		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => $slug ), $args ), $base ) );
 		exit;
-	}
-
-	public static function handle_import() {
-		self::guard( 'songpress_money_import' );
-		if ( empty( $_FILES['catalog']['tmp_name'] ) || ! is_uploaded_file( $_FILES['catalog']['tmp_name'] ) ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-			self::go( 'uploads', array( 'type' => 'catalog', 'm_err' => __( 'No file was received.', 'songpress' ) ) );
-		}
-		if ( ! class_exists( 'PDO' ) || ! in_array( 'sqlite', PDO::getAvailableDrivers(), true ) ) {
-			self::go( 'uploads', array( 'type' => 'catalog', 'm_err' => __( 'This server cannot read SQLite files (pdo_sqlite is off).', 'songpress' ) ) );
-		}
-		$r = self::import_sqlite( $_FILES['catalog']['tmp_name'] ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- an uploaded temp path, opened read-only by PDO.
-		if ( '' !== $r['error'] ) {
-			self::go( 'uploads', array( 'type' => 'catalog', 'm_err' => $r['error'] ) );
-		}
-		self::go( 'uploads', array( 'type' => 'catalog', 'm_ok' => sprintf( /* translators: 1: statement lines, 2: people lines, 3: payouts, 4: stream days, 5: store lines, 6: journal entries, 7: ratings, 8: art projects, 9: agreements, 10: registrations */ __( 'Loaded %1$d earnings lines, %2$d per-person lines, %3$d new payouts, %4$d days of streams, %5$d store lines, %6$d journal entries, %7$d ratings, %8$d art projects, %9$d agreements and %10$d registrations in progress.', 'songpress' ), $r['earnings'], $r['person'], $r['payments'], $r['streams'], $r['stats'], $r['journal'], $r['ratings'], $r['art'], $r['agreements'], $r['registrations'] ) . ' ' . sprintf( /* translators: %d: sessions */ __( '%d writing sessions came across.', 'songpress' ), $r['sessions'] ) ) );
 	}
 
 

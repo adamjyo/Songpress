@@ -318,64 +318,6 @@ class Songpress_Sessions {
 
 	/* ---------- import ---------- */
 
-	/** Old writing sessions, their writers and chat. Safe to run again: sessions and chat lines already here are kept. */
-	public static function import_pdo( PDO $pdo ) {
-		global $wpdb;
-		$has = $pdo->query( "SELECT 1 FROM sqlite_master WHERE type='table' AND name='writing_sessions'" )->fetchColumn();
-		if ( ! $has ) {
-			return 0;
-		}
-		$n   = 0;
-		$tbl = Songpress_Install::table( 'songs' );
-		$cols = array();
-		foreach ( $pdo->query( 'PRAGMA table_info(writing_sessions)' ) as $c ) {
-			$cols[ $c['name'] ] = true;
-		}
-		foreach ( $pdo->query( 'SELECT * FROM writing_sessions ORDER BY id' ) as $r ) {
-			$key = 'old:' . (int) $r['id'];
-			$sid = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t() . ' WHERE source_key = %s', $key ) ); // phpcs:ignore WordPress.DB
-			if ( ! $sid ) {
-				$serial  = trim( (string) ( $r['work_serial'] ?? '' ) );
-				$song_id = '' === $serial ? 0 : (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$tbl} WHERE serial = %s", $serial ) ); // phpcs:ignore WordPress.DB
-				$wpdb->insert( self::t(), array(
-					'session_date' => preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) $r['session_date'] ) ? substr( $r['session_date'], 0, 10 ) : gmdate( 'Y-m-d' ),
-					'session_time' => substr( (string) ( $r['session_time'] ?? '' ), 0, 8 ),
-					'title' => (string) $r['title'], 'song_id' => $song_id, 'location' => (string) $r['location'],
-					'notes' => (string) $r['notes'], 'lyrics' => (string) $r['lyrics'], 'audio_url' => (string) ( $r['audio_url'] ?? '' ),
-					'owner_user_id' => 0, 'source_key' => $key,
-					'created_at' => $r['created_at'] ? (string) $r['created_at'] : current_time( 'mysql' ), 'updated_at' => $r['updated_at'] ? (string) $r['updated_at'] : current_time( 'mysql' ),
-				) );
-				$sid = (int) $wpdb->insert_id;
-				++$n;
-				$ppl = array();
-				for ( $i = 1; $i <= 10; $i++ ) {
-					if ( ! empty( $cols[ 'writer_name_' . $i ] ) && '' !== trim( (string) $r[ 'writer_name_' . $i ] ) ) {
-						$ppl[] = array( 'name' => trim( $r[ 'writer_name_' . $i ] ), 'ipi' => trim( (string) $r[ 'writer_ipi_' . $i ] ), 'share' => trim( (string) $r[ 'writer_share_' . $i ] ) );
-					}
-				}
-				foreach ( preg_split( '/\s*,\s*/', (string) $r['writers'] ) as $w ) {
-					$ppl[] = array( 'name' => $w, 'ipi' => '', 'share' => '' );
-				}
-				$mem = $pdo->prepare( 'SELECT name FROM writing_session_members WHERE session_id = ?' );
-				$mem->execute( array( (int) $r['id'] ) );
-				foreach ( $mem->fetchAll( PDO::FETCH_COLUMN ) as $w ) {
-					$ppl[] = array( 'name' => (string) $w, 'ipi' => '', 'share' => '' );
-				}
-				self::set_people( $sid, $ppl );
-			}
-			$ch = $pdo->prepare( 'SELECT * FROM writing_session_chat WHERE session_id = ? ORDER BY id' );
-			$ch->execute( array( (int) $r['id'] ) );
-			foreach ( $ch->fetchAll( PDO::FETCH_ASSOC ) as $c ) {
-				$ck = 'old:' . (int) $c['id'];
-				if ( $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'session_chat' ) . ' WHERE source_key = %s', $ck ) ) ) { // phpcs:ignore WordPress.DB
-					continue;
-				}
-				$wpdb->insert( self::t( 'session_chat' ), array( 'session_id' => $sid, 'author' => (string) $c['author'], 'kind' => in_array( $c['kind'], array( 'text', 'lyric', 'audio' ), true ) ? $c['kind'] : 'text', 'body' => (string) $c['body'], 'audio_url' => (string) $c['audio_url'], 'source_key' => $ck, 'created_at' => (string) $c['created_at'] ) );
-			}
-		}
-		return $n;
-	}
-
 	/* ---------- live helpers (pure where they can be) ---------- */
 
 	/** Lyrics and notes as typed: valid UTF-8, plain newlines, no control characters, capped in length. Tags are kept as text; the page escapes them. */
