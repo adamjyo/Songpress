@@ -6,6 +6,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var webView: WKWebView!
     var bridge: Bridge!
     let pages = PageStore()
+    let updater = Updater()
     var offlineURL: URL? // the page on screen is the kept copy of this address
     let siteKey = "siteURL", lastKey = "lastURL"
 
@@ -17,6 +18,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     func applicationDidFinishLaunching(_ n: Notification) {
         buildMenu()
         bridge = Bridge(siteHost: { [weak self] in self?.siteURL?.host })
+        updater.isBusy = { [weak self] in self?.bridge.recorder.isRecording ?? false }
+        updater.start()
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         config.mediaTypesRequiringUserActionForPlayback = []
@@ -56,6 +59,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     // MARK: the site
 
     @objc func changeSite(_ s: Any?) { askForSite(first: false) }
+    @objc func checkUpdates(_ s: Any?) { updater.check(manual: true) }
 
     func askForSite(first: Bool) {
         let a = NSAlert()
@@ -228,6 +232,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         }
         sub("SongPress", [
             item("About SongPress", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+            item("Check for Updates…", #selector(checkUpdates(_:)), target: self),
             .separator(),
             item("Change Site…", #selector(changeSite(_:)), ",", target: self),
             .separator(),
