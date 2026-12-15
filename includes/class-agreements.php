@@ -179,55 +179,6 @@ class Songpress_Agreements {
 
 	/* ---------- import ---------- */
 
-	public static function import_pdo( PDO $pdo ) {
-		global $wpdb;
-		$has = function ( $table ) use ( $pdo ) {
-			$q = $pdo->prepare( "SELECT 1 FROM sqlite_master WHERE type='table' AND name = ?" );
-			$q->execute( array( $table ) );
-			return (bool) $q->fetchColumn();
-		};
-		if ( ! $has( 'publishing_agreements' ) ) {
-			return 0;
-		}
-		$songs = Songpress_Install::table( 'songs' );
-		$by    = array();
-		foreach ( $wpdb->get_results( "SELECT id, serial FROM {$songs}" ) as $r ) { // phpcs:ignore WordPress.DB
-			$by[ $r->serial ] = (int) $r->id;
-		}
-		$have = array_flip( $wpdb->get_col( 'SELECT source_key FROM ' . self::t() . ' WHERE source_key IS NOT NULL' ) ); // phpcs:ignore WordPress.DB
-		$n    = 0;
-		foreach ( $pdo->query( 'SELECT * FROM publishing_agreements' ) as $a ) {
-			$key = 'old:' . (int) $a['id'];
-			if ( isset( $have[ $key ] ) ) {
-				continue;
-			}
-			$ser   = Songpress_Journal::serial_in( (string) ( $a['serial'] ?: $a['catalog_stem'] ) );
-			$print = preg_replace( '/[^A-Za-z0-9]/', '', (string) $a['print_token'] );
-			$wpdb->insert( self::t(), array(
-				'song_id' => $by[ $ser ] ?? 0, 'serial' => $ser, 'kind' => 'publishing' === $a['kind'] ? 'publishing' : 'split', 'title' => mb_substr( (string) $a['title'], 0, 255 ),
-				'body' => (string) $a['body'], 'print_token' => '' !== $print ? substr( $print, 0, 40 ) : wp_generate_password( 20, false ), 'source_key' => $key, 'user_id' => 0,
-				'created_at' => substr( str_replace( 'T', ' ', (string) $a['created_at'] ), 0, 19 ) ?: current_time( 'mysql' ),
-			) );
-			$aid = (int) $wpdb->insert_id;
-			if ( $has( 'agreement_signers' ) ) {
-				$q = $pdo->prepare( 'SELECT * FROM agreement_signers WHERE agreement_id = ?' );
-				$q->execute( array( (int) $a['id'] ) );
-				foreach ( $q->fetchAll( PDO::FETCH_ASSOC ) as $s ) {
-					$tok = preg_replace( '/[^A-Za-z0-9]/', '', (string) $s['token'] );
-					$wpdb->insert( self::t( 'signers' ), array(
-						'agreement_id' => $aid, 'name' => mb_substr( (string) $s['writer_name'], 0, 191 ), 'role' => 'writer', 'share' => substr( (string) $s['share'], 0, 32 ),
-						'token' => '' !== $tok ? substr( $tok, 0, 40 ) : self::token(),
-						'signed_as' => ( 'signed' === $s['status'] ) ? (string) $s['signed_as'] : null,
-						'signed_at' => ( 'signed' === $s['status'] && $s['signed_at'] ) ? substr( str_replace( 'T', ' ', (string) $s['signed_at'] ), 0, 19 ) : null,
-						'ip'        => (string) $s['ip'],
-					) );
-				}
-			}
-			$n++;
-		}
-		return $n;
-	}
-
 	/* ---------- handlers ---------- */
 
 	private static function guard( $nonce ) {

@@ -2,7 +2,6 @@
 // Standalone tests for the pure classes. Run: php tests/run.php
 define( 'SONGPRESS_TESTING', true );
 require __DIR__ . '/../includes/class-serial.php';
-require __DIR__ . '/../includes/class-import-analyzer.php';
 
 $fail = 0; $n = 0;
 function check( $name, $got, $want ) {
@@ -30,63 +29,6 @@ check( 'normalize version', Songpress_Serial::normalize( '12-3' ), '0012-03' );
 check( 'parse bare original', Songpress_Serial::parse( '0012' ), array( 'family' => 12, 'version' => 0 ) );
 check( 'parse -00 is original', Songpress_Serial::parse( '0012-00' ), array( 'family' => 12, 'version' => 0 ) );
 
-// status mapping
-check( 'status released', Songpress_Import_Analyzer::map_status( 'Released' ), 'released' );
-check( 'status empty', Songpress_Import_Analyzer::map_status( '' ), 'idea' );
-check( 'status unknown', Songpress_Import_Analyzer::map_status( 'Shelved??' ), '' );
-check( 'num pct', Songpress_Import_Analyzer::num( '33.5%' ), 33.5 );
-check( 'num junk', Songpress_Import_Analyzer::num( 'half' ), null );
-
-// sqlite dry run: a tiny catalog that has every kind of problem
-$file = tempnam( sys_get_temp_dir(), 'sp' );
-$pdo = new PDO( 'sqlite:' . $file );
-$pdo->exec( 'CREATE TABLE song_catalog (id INTEGER PRIMARY KEY, serial_number TEXT, song_title TEXT, status TEXT, writer1_name TEXT, writer1_share TEXT, writer2_name TEXT, writer2_share TEXT, isrc TEXT, spotify_link TEXT, lyrics TEXT, lyrics_prochord TEXT, total_earnings TEXT)' );
-$ins = $pdo->prepare( 'INSERT INTO song_catalog (serial_number,song_title,status,writer1_name,writer1_share,writer2_name,writer2_share,isrc,spotify_link,lyrics,lyrics_prochord,total_earnings) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)' );
-foreach ( array(
-	array( '0001-00', 'Harbor Lights', 'Released', 'Writer One', '50', 'Writer Two', '50', 'USX000000001', 'https://open.spotify.com/x', 'la la', '[Am]la', '12.50' ),
-	array( '0001-01', 'Harbor Lights (acoustic)', 'Recorded', 'Writer One', '50', 'Writer Two', '50', '', '', '', '', '' ),
-	array( '0001-03', 'Harbor Lights (live)', 'Draft', 'Writer One', '100', '', '', '', '', '', '', '' ),
-	array( '0002-01', 'Orphan Version', 'idea', 'Writer Two', '40', '', '', '', '', '', '', '' ),
-	array( '0003-00', '', 'Shelved??', '', '', '', '', '', '', '', '', '' ),
-	array( '0004', 'Bare Serial Original', 'idea', 'Writer One', '100', '', '', '', '', '', '', '' ),
-	array( 'XYZ', 'Bad Serial', 'idea', 'Writer One', '100', '', '', '', '', '', '', '' ),
-	array( '0001-00', 'Duplicate', 'idea', 'Writer One', '100', '', '', '', '', '', '', '' ),
-) as $r ) { $ins->execute( $r ); }
-
-$rep = Songpress_Import_Analyzer::analyze( Songpress_Import_Analyzer::read_sqlite( $file ) );
-check( 'rows', $rep['rows'], 8 );
-check( 'families', $rep['families'], 4 );
-check( 'versions', $rep['versions'], 6 );
-check( 'no_title', $rep['no_title'], 1 );
-check( 'bad_serial', $rep['bad_serial'], array( 'XYZ' ) );
-check( 'duplicate', $rep['duplicate_serial'], array( '0001' ) );
-check( 'unknown status', $rep['unknown_status'], array( 'Shelved??' => 1 ) );
-check( 'gap', $rep['version_gaps'], array( '0001-01 to 0001-03' ) );
-check( 'no v0', $rep['family_without_v0'], array( '0002' ) );
-check( 'original with release', $rep['original_with_release'], array( '0001' ) );
-check( 'share off', $rep['writer_share_off'], 1 );            // 0002-01 sums to 40
-check( 'no writers', $rep['songs_without_writers'], 1 );      // 0003-00
-check( 'top writer', array_key_first( $rep['writers'] ), 'Writer One' );
-
-$m = Songpress_Import_Analyzer::map_row( $pdo->query( 'SELECT * FROM song_catalog WHERE id=1' )->fetch( PDO::FETCH_ASSOC ) );
-check( 'map title', $m['song']['title'], 'Harbor Lights' );
-check( 'map chordpro', $m['song']['chordpro'], '[Am]la' );
-check( 'map writers', count( $m['credits'] ), 2 );
-check( 'map ident', $m['identifiers'], array( array( 'kind' => 'isrc', 'value' => 'USX000000001' ) ) );
-check( 'map link', $m['links'][0]['kind'], 'spotify' );
-check( 'earnings not imported', isset( $m['song']['total_earnings'] ), false );
-unlink( $file );
-
-// More authors than the old file's 10 columns: the mapper reads every numbered column it is given.
-$wide = array( 'serial_number' => '0100-00', 'song_title' => 'Big Group Song' );
-for ( $i = 1; $i <= 14; $i++ ) { $wide[ "writer{$i}_name" ] = "Writer $i"; $wide[ "writer{$i}_share" ] = $i <= 13 ? '7' : '9'; }
-$wide['performer6_name'] = 'Sixth Performer';
-$mw = Songpress_Import_Analyzer::map_row( $wide );
-$writers = array_filter( $mw['credits'], function ( $c ) { return 'writer' === $c['role']; } );
-check( '14 writers mapped', count( $writers ), 14 );
-check( 'writer 14 name', array_values( $writers )[13]['name'], 'Writer 14' );
-check( 'performer 6', array_values( array_filter( $mw['credits'], function ( $c ) { return 'performer' === $c['role']; } ) )[0]['name'], 'Sixth Performer' );
-check( 'numbers helper', Songpress_Import_Analyzer::numbers( array( 'writer2_name' => 'x', 'writer10_ipi' => 'y', 'writer1_share' => 1, 'writers' => 'z' ), 'writer' ), array( 1, 2, 10 ) );
 // SongPress.SQL parsing
 define( 'ABSPATH', '/x/' );
 require __DIR__ . '/../includes/class-install.php';

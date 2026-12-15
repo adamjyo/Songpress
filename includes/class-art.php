@@ -104,44 +104,6 @@ class Songpress_Art {
 
 	/* ---------- import ---------- */
 
-	/**
-	 * Bring the old studio's saved layers (band tags, album labels, text) across as Elements, so they can be added to any art
-	 * and edited. Ones already brought across (by their old id) are left alone. Returns how many were added.
-	 */
-	public static function import_layers_pdo( PDO $pdo ) {
-		$q = $pdo->prepare( "SELECT 1 FROM sqlite_master WHERE type='table' AND name = 'art_layers'" );
-		$q->execute();
-		if ( ! $q->fetchColumn() ) {
-			return 0;
-		}
-		$lib  = self::lib_get();
-		$have = array();
-		foreach ( $lib['el'] as $it ) {
-			if ( ! empty( $it['key'] ) ) {
-				$have[ $it['key'] ] = true;
-			}
-		}
-		$n = 0;
-		foreach ( $pdo->query( 'SELECT id, name, kind, src, meta_json FROM art_layers ORDER BY id' ) as $r ) {
-			$key = 'old:' . (int) $r['id'];
-			if ( isset( $have[ $key ] ) ) {
-				continue;
-			}
-			$meta = json_decode( (string) $r['meta_json'], true );
-			$item = self::norm_lib_item( 'el', array( 'key' => $key, 'name' => (string) $r['name'], 'layer' => array( 'type' => 'text' === $r['kind'] ? 'text' : 'image', 'name' => (string) $r['name'], 'src' => (string) $r['src'], 'meta' => is_array( $meta ) ? $meta : array() ) ) );
-			if ( ! $item ) {
-				continue;
-			}
-			$item['id'] = strtolower( wp_generate_password( 10, false ) );
-			$lib['el'][] = $item;
-			$n++;
-		}
-		if ( $n ) {
-			update_option( 'songpress_art_lib', array( 'el' => array_slice( $lib['el'], 0, self::LIB_MAX ), 'tpl' => $lib['tpl'], 'logo' => $lib['logo'] ), false );
-		}
-		return $n;
-	}
-
 	/** The band logos made for the studio (uploaded here, separate from the pictures on People). Name and address of each. */
 	public static function logos() {
 		$out = array();
@@ -151,46 +113,6 @@ class Songpress_Art {
 			}
 		}
 		return $out;
-	}
-
-	/** Bring the old studio's projects across. Projects already here (by their old id) are left alone. */
-	public static function import_pdo( PDO $pdo ) {
-		global $wpdb;
-		self::import_layers_pdo( $pdo );
-		$q = $pdo->prepare( "SELECT 1 FROM sqlite_master WHERE type='table' AND name = 'art_projects'" );
-		$q->execute();
-		if ( ! $q->fetchColumn() ) {
-			return 0;
-		}
-		$songs = Songpress_Install::table( 'songs' );
-		$byser = array();
-		foreach ( $wpdb->get_results( "SELECT id, serial FROM {$songs}" ) as $r ) { // phpcs:ignore WordPress.DB
-			$byser[ $r->serial ] = (int) $r->id;
-		}
-		$t    = self::t();
-		$have = array_flip( $wpdb->get_col( "SELECT source_key FROM {$t} WHERE source_key IS NOT NULL" ) ); // phpcs:ignore WordPress.DB
-		$n    = 0;
-		foreach ( $pdo->query( 'SELECT id, name, layers_json, preview, updated_at, serial FROM art_projects' ) as $r ) {
-			$key = 'old:' . (int) $r['id'];
-			if ( isset( $have[ $key ] ) ) {
-				continue;
-			}
-			$layers = self::norm_layers( json_decode( (string) $r['layers_json'], true ) );
-			$ser    = Songpress_Journal::serial_in( (string) ( $r['serial'] ?: $r['name'] ) );
-			$when   = preg_match( '/^\d{4}-\d{2}-\d{2}/', (string) $r['updated_at'] ) ? substr( str_replace( 'T', ' ', $r['updated_at'] ), 0, 19 ) : current_time( 'mysql' );
-			$wpdb->insert( $t, array(
-				'song_id'     => ( '' !== $ser && isset( $byser[ $ser ] ) ) ? $byser[ $ser ] : 0,
-				'name'        => mb_substr( (string) $r['name'], 0, 191 ),
-				'layers'      => wp_json_encode( $layers ),
-				'preview_url' => esc_url_raw( (string) $r['preview'] ),
-				'source_key'  => $key,
-				'user_id'     => 0,
-				'created_at'  => $when,
-				'updated_at'  => $when,
-			) );
-			$n++;
-		}
-		return $n;
 	}
 
 	/* ---------- data ---------- */

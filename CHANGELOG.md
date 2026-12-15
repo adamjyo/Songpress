@@ -2,6 +2,13 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.294
+
+* New Settings > Reconcile page. Step 1 loads statements again, several files at once (pick the source, choose all its files); each quarter replaces what that source held, so reloading everything is safe. Step 2, Reconcile everything, takes a backup and runs every money check on the whole catalog: DistroKid lines to the work holding their ISRC, ISRCs learned by versions, songwriter money for another song's title to Misc income, leftover versions merged into their release. Then it lists what is left for you.
+* Duplicate works at The MLC: MLC uploads now keep each line's MLC Song Code and ISWC. Reconcile lists works that appear under more than one song code (same ISWC, or the same SongPress work) and codes whose ISWC is missing or differs from SongPress, with a ready-to-copy message to The MLC saying which code to keep, which to merge and which ISWCs to correct. Reload your MLC statements once to fill it.
+* Statement uploads on Upload / Download also take several files at once; their lines load together, so files for the same quarter add up.
+* The old catalog file import (S&P Catalog .sqlite) is removed: the Import screen, the setup step, the whole-database loader and the importers behind them. Data already brought in stays in the database.
+
 ## 0.72.293
 
 * Leftover versions are cleaned up once on update (backup first): a version with money but no ISRC, no store lines, no audio and no edits, in a song where exactly one other version is the release, is merged into that release (0013-02 into 0013-01): its money moves over and it is deleted.

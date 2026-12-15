@@ -117,7 +117,6 @@ require __DIR__ . '/../includes/class-names.php';
 require __DIR__ . '/../includes/class-backup.php';
 require __DIR__ . '/../includes/class-health.php';
 if ( ! defined( 'SONGPRESS_TESTING' ) ) { define( 'SONGPRESS_TESTING', 1 ); }
-require_once __DIR__ . '/../includes/class-import-analyzer.php';
 require __DIR__ . '/../includes/class-artists.php';
 require __DIR__ . '/../includes/class-profiles.php';
 require __DIR__ . '/../includes/class-media.php';
@@ -138,6 +137,7 @@ require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-isrc.php';
+require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-persons.php';
 require __DIR__ . '/../includes/class-sessions.php';
 
@@ -286,29 +286,6 @@ $q = Songpress_Songs::query( array( 'artist_id' => $a2 ) );
 check( 'artist filter', count( $q['rows'] ?? $q ), 1 );
 check( 'artist with songs cannot be deleted', Songpress_Artists::delete( $a2 ), false );
 
-// profiles: photos come across from the old database as Media Library links
-$old = tempnam( sys_get_temp_dir(), 'sp' );
-$o   = new PDO( 'sqlite:' . $old );
-$o->exec( "CREATE TABLE people (id INTEGER PRIMARY KEY, name TEXT, name_key TEXT, aliases TEXT, photo TEXT, bio TEXT, email TEXT, phone TEXT, ipi TEXT, pro TEXT)" );
-$o->exec( "INSERT INTO people (name,aliases,photo,bio,email) VALUES ('Ann  Smith','Annie S','https://site.test/uploads/art-41.jpg','Singer','a@x.com'),('No Photo','','','','')" );
-$o->exec( "CREATE TABLE bands (id INTEGER PRIMARY KEY, name TEXT, name_key TEXT, icon_url TEXT, notes TEXT)" );
-$o->exec( "INSERT INTO bands (name,icon_url) VALUES ('The Lamps','https://elsewhere.test/lamps.png')" );
-$o->exec( "CREATE TABLE publishers (id INTEGER PRIMARY KEY, name TEXT, photo TEXT, phone TEXT, email TEXT, website TEXT)" );
-$o->exec( "INSERT INTO publishers (name,photo,website) VALUES ('Pub Co','/wp-content/uploads/art-9.jpg','https://pub.test')" );
-$r = Songpress_Profiles::import_sqlite( $old );
-check( 'profiles imported', $r, array( 'people' => 2, 'bands' => 1, 'publishers' => 1 ) );
-$ann = Songpress_Profiles::find( 'ann smith', 'person' );
-check( 'name matched ignoring spacing and case', $ann->name, 'Ann Smith' );
-check( 'alias matches too', Songpress_Profiles::find( 'ANNIE S', 'person' )->id, $ann->id );
-check( 'photo link became a media id', (int) $ann->photo_id, 41 );
-check( 'photo url resolves from the media id', Songpress_Profiles::photo_url( $ann ), 'https://site.test/uploads/art-41-thumbnail.jpg' );
-check( 'outside photo kept as a link', Songpress_Profiles::find( 'the lamps', 'band' )->photo_url, 'https://elsewhere.test/lamps.png' );
-check( 'root-relative photo made absolute and matched', (int) Songpress_Profiles::find( 'pub co', 'publisher' )->photo_id, 9 );
-Songpress_Profiles::upsert( 'person', 'Ann Smith', array( 'bio' => 'Edited by hand' ) );
-Songpress_Profiles::import_sqlite( $old );
-global $wpdb;
-check( 'rerun keeps hand edits', $wpdb->get_var( 'SELECT bio FROM wp_songpress_profiles WHERE name_key = \'ann smith\'' ), 'Edited by hand' );
-check( 'rerun adds no duplicates', (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_songpress_profiles' ), 4 );
 Songpress_Profiles::reset_cache();
 check( 'chip falls back to initials', false !== strpos( Songpress_Profiles::chip( 'Zed Nobody' ), '>ZN<' ), true );
 // a band and a person with the same name stay separate
@@ -322,7 +299,6 @@ check( 'a person-only name is not found as a band', Songpress_Profiles::find( 'A
 check( 'band chip uses the band photo', false !== strpos( Songpress_Profiles::chip( 'Echo', 28, 'band' ), 'art-72' ), true );
 check( 'person chip uses the person photo', false !== strpos( Songpress_Profiles::chip( 'Echo', 28, 'person' ), 'art-71' ), true );
 check( 'roles map to kinds', array( Songpress_Profiles::kind_for_role( 'writer' ), Songpress_Profiles::kind_for_role( 'performer' ), Songpress_Profiles::kind_for_role( 'publisher' ), Songpress_Profiles::kind_for_role( 'artist' ) ), array( 'person', 'person', 'publisher', 'band' ) );
-unlink( $old );
 $sa = Songpress_Songs::query( array( 'order' => 'title', 'dir' => 'asc', 'per_page' => 50 ) );
 $sd = Songpress_Songs::query( array( 'order' => 'title', 'dir' => 'desc', 'per_page' => 50 ) );
 $ta = array_map( function ( $r ) { return $r->title; }, $sa['rows'] );
@@ -334,91 +310,6 @@ check( 'sort by writer runs', is_array( $sw['rows'] ), true );
 $sx = Songpress_Songs::query( array( 'order' => 'bad; DROP', 'per_page' => 50 ) );
 check( 'unknown sort column is ignored', $sx['total'], $sa['total'] );
 
-// money: import a small catalog file, then check totals, matching and that a second import is safe
-$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'legacy_id' => 11 ), array( 'id' => $v0 ) );
-$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'legacy_id' => 12 ), array( 'id' => $s2 ) );
-$mf  = tempnam( sys_get_temp_dir(), 'spm' );
-$mp  = new PDO( 'sqlite:' . $mf );
-$mp->exec( 'CREATE TABLE royalty_work_quarter (work_id INT, quarter TEXT, src TEXT, amount REAL)' );
-$mp->exec( "INSERT INTO royalty_work_quarter VALUES (11,'2026 Q2','D',10.5),(11,'2026 Q2','D',1.5),(11,'2026 Q2','M',2),(12,'2026 Q1','A',4),(99,'2026 Q1','A',50),(11,'junk','D',1)" );
-$mp->exec( 'CREATE TABLE royalty_person_quarter (person TEXT, work_title TEXT, quarter TEXT, src TEXT, amount REAL)' );
-$mp->exec( "INSERT INTO royalty_person_quarter VALUES ('Adam Page','Harbor Lights','2026 Q2','D',6),('Adam Page','Harbor Lights','2026 Q2','D',2),('Mack Butts','Harbor Lights','2026 Q2','M',1),('Adam Page','Second Song','2026 Q1','A',4)" );
-$mp->exec( 'CREATE TABLE paid_entry (id INT, y INT, q INT, party TEXT, kind TEXT, amount REAL, notes TEXT, updated_at TEXT)' );
-$mp->exec( "INSERT INTO paid_entry VALUES (1,2026,2,'Adam Page','writer',8,'x',''),(2,2026,2,'Mack Butts','writer',1,'',''),(3,2026,5,'Late Person','writer',-2,'','2026-10-01T10:00:00')" );
-$mp->exec( 'CREATE TABLE pay_board (id INT, y INT, q INT, kind TEXT, party TEXT, paid INT, paid_on TEXT)' );
-$mp->exec( "INSERT INTO pay_board VALUES (1,2026,2,'writer','Adam Page',1,'2026-09-05'),(2,2026,1,'writer','Late Person',0,NULL)" );
-$mp->exec( 'CREATE TABLE dk_daily_estimates (day TEXT, service TEXT, streams INT)' );
-$mp->exec( "INSERT INTO dk_daily_estimates VALUES ('2026-01-01','Spotify',100),('2026-01-01','Apple Music',50),('2026-01-02','Spotify',70)" );
-$mp->exec( 'CREATE TABLE distrokid (sale_month TEXT, store TEXT, title TEXT, isrc TEXT, quantity INT, earnings_usd REAL)' );
-$mp->exec( "INSERT INTO distrokid VALUES ('2026-07-01','Spotify','Harbor Lights','USX1',100,0.4),('2026-07-01','Spotify','Harbor Lights','USX1',50,0.2),('2026-07-01','Apple','second song','',10,0.1),('2026-07-01','Apple','Unknown','',5,0.05)" );
-$mp->exec( 'CREATE TABLE work_log (id INT, log_date TEXT, notes TEXT, kind TEXT, title TEXT, pinned INT, archived INT, place TEXT)' );
-$mp->exec( "INSERT INTO work_log VALUES (1,'2026-10-26','worked on archives','day','',0,0,''),(2,'2007-08-04','verse','note','0001 Harbor Lights',1,0,'Church'),(3,'bad','x','day','',0,0,'')" );
-$mp->exec( 'CREATE TABLE song_ratings (id INT, song_id INT, voter TEXT, stars INT, created_at TEXT)' );
-$mp->exec( "INSERT INTO song_ratings VALUES (1,11,'a',5,'2026-09-01T23:25:46+00:00'),(2,11,'b',4,''),(3,99,'a',5,''),(4,11,'c',9,'')" );
-$mp->exec( 'CREATE TABLE art_projects (id INT, name TEXT, layers_json TEXT, preview TEXT, updated_at TEXT, serial TEXT)' );
-$mp->exec( "INSERT INTO art_projects VALUES (5,'0001 Harbor Lights art','" . str_replace( "'", "''", json_encode( array(
-	array( 'type' => 'canvas', 'name' => 'Canvas', 'x' => 0, 'y' => 0, 'w' => 100, 'h' => 100, 'meta' => array( 'color' => '#123456' ) ),
-	array( 'type' => 'image', 'name' => 'Pic', 'src' => 'https://site.test/uploads/p.png', 'x' => 1.5, 'y' => 2, 'w' => 50, 'h' => 40, 'crop' => array( 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 1 ), 'visible' => 1, 'opacity' => 0.5, 'meta' => array() ),
-	array( 'type' => 'text', 'name' => 'Text', 'x' => 5, 'y' => 70, 'w' => 40, 'h' => 8, 'meta' => array( 'text' => 'HELLO', 'font' => 'Impact', 'size' => 14, 'color' => '#ff0000', 'bold' => true, 'align' => 'left', 'rotate' => 5 ) ),
-	array( 'type' => 'paint', 'name' => 'Unknown kind' ),
-	array( 'type' => 'text', 'x' => 9999, 'meta' => array( 'color' => 'javascript:evil', 'size' => 99999 ) ),
-) ) ) . "','https://site.test/uploads/prev.jpg','2026-11-18 23:28:39','0001'),(6,'No serial',"."'[]'".",'','2026-11-01 10:00:00','')" );
-$mp->exec( 'CREATE TABLE song_catalog (id INT, progress TEXT)' );
-$mp->exec( "INSERT INTO song_catalog VALUES (11,'{\"mlc\":1,\"ascap\":1,\"iswc\":1,\"bogus\":1}'),(12,''),(99,'{\"mlc\":1}')" );
-$mp->exec( 'CREATE TABLE publishing_agreements (id INT, song_id INT, serial TEXT, title TEXT, body TEXT, status TEXT, kind TEXT, created_at TEXT, print_token TEXT, catalog_stem TEXT)' );
-$mp->exec( "INSERT INTO publishing_agreements VALUES (1,11,'0001','Harbor Lights','COWRITER SPLIT CONFIRMATION\n\nbody','sent','split','2026-09-20T04:27:59+00:00','OLDPRINT123','0001')" );
-$mp->exec( 'CREATE TABLE agreement_signers (id INT, agreement_id INT, writer_name TEXT, email TEXT, share TEXT, token TEXT, signed_at TEXT, signed_as TEXT, ip TEXT, status TEXT)' );
-$mp->exec( "INSERT INTO agreement_signers VALUES (1,1,'A','', '50','OLDTOKENa',NULL,NULL,NULL,'pending'),(2,1,'B','','50','OLDTOKENb','2026-09-21T10:00:00+00:00','Bee Name','1.2.3.4','signed')" );
-unset( $mp );
-$r = Songpress_Money::import_sqlite( $mf );
-check( 'money import earnings lines', $r['earnings'], 3 );
-check( 'money import person lines', $r['person'], 3 );
-check( 'money import streams', $r['streams'], 3 );
-check( 'money import store lines', $r['stats'], 3 );
-check( 'money import payouts (Adam, Mack, Late Person, correction line)', $r['payments'], 4 );
-check( 'earned total skips unknown work and bad quarter', round( Songpress_Money::earned_total(), 2 ), 18.0 );
-check( 'quarters newest first', Songpress_Money::quarters(), array( '2026-Q2', '2026-Q1' ) );
-check( 'top song is Harbor Lights', Songpress_Money::top_songs( 5 )[0]->title, 'Harbor Lights' );
-$ow = Songpress_Money::owed( '2026-Q2' );
-check( 'owed Adam', array( $ow[0]->person, round( (float) $ow[0]->total, 2 ) ), array( 'Adam Page', 8.0 ) );
-check( 'Mack old payment line imported as paid', (int) Songpress_Money::payments_for( 2026, 2 )['writer|mackbutts']->paid, 1 );
-$pp = Songpress_Money::payments_for( 2026, 2 );
-check( 'Adam marked paid from the board', array( (int) $pp['writer|adampage']->paid, $pp['writer|adampage']->paid_on, round( (float) $pp['writer|adampage']->amount, 2 ) ), array( 1, '2026-09-05', 8.0 ) );
-check( 'paid total (old payment lines count as paid, the Q4 correction subtracts)', round( Songpress_Money::paid_total(), 2 ), 7.0 );
-$mn = Songpress_Money::months();
-check( 'stats by month', array( $mn[0]->month, (int) $mn[0]->units ), array( '2026-07', 165 ) );
-$ts = Songpress_Money::top_streamed( 5 );
-check( 'ISRC matched statement lines to the song', (int) $ts[0]->song_id, $v0 );
-check( 'title matched when there is no ISRC', in_array( $s2, array_map( function ( $x ) { return (int) $x->song_id; }, $ts ), true ), true );
-check( 'daily streams newest first', array( Songpress_Money::daily( 5 )[0]->day, (int) Songpress_Money::daily( 5 )[0]->streams ), array( '2026-01-02', 70 ) );
-// edit a payout by hand, import again: the hand edit stays, the statements are replaced not doubled
-$GLOBALS['wpdb']->update( 'wp_songpress_payments', array( 'amount' => 9.99 ), array( 'party_key' => 'mackbutts' ) );
-$r2 = Songpress_Money::import_sqlite( $mf );
-check( 'second import adds no payouts', $r2['payments'], 0 );
-check( 'second import does not double earnings', round( Songpress_Money::earned_total(), 2 ), 18.0 );
-check( 'hand-edited payout survives import', round( (float) Songpress_Money::payments_for( 2026, 2 )['writer|mackbutts']->amount, 2 ), 9.99 );
-check( 'my earnings found by name', strpos( Songpress_Money::my_earnings_html( 'Adam Page' ), '$12.00' ) !== false, true );
-check( 'no earnings, no section', Songpress_Money::my_earnings_html( 'Nobody Here' ), '' );
-check( 'journal import', array( $r['journal'], $r['ratings'] ), array( 2, 2 ) );
-check( 'journal entry links its song by serial', (int) $GLOBALS['wpdb']->get_var( "SELECT song_id FROM wp_songpress_journal WHERE title LIKE '0001%'" ), $v0 );
-$GLOBALS['wpdb']->update( 'wp_songpress_journal', array( 'notes' => 'my edit' ), array( 'source_key' => 'old:1' ) );
-check( 'second import adds no journal entries', $r2['journal'], 0 );
-check( 'journal edit survives import', $GLOBALS['wpdb']->get_var( "SELECT notes FROM wp_songpress_journal WHERE source_key = 'old:1'" ), 'my edit' );
-$js = Songpress_Journal::search( 'my edit', 'live', 1 );
-check( 'journal search', array( $js['total'], count( $js['rows'] ) ), array( 1, 1 ) );
-check( 'pinned entries come first', Songpress_Journal::search( '', 'live', 1 )['rows'][0]->title, '0001 Harbor Lights' );
-check( 'top rated average', array( round( (float) Songpress_Journal::top_rated( 3 )[0]->avg_stars, 1 ), (int) Songpress_Journal::top_rated( 3 )[0]->votes ), array( 4.5, 2 ) );
-check( 'serial parsed from a journal title', array( Songpress_Journal::serial_in( '#0258-01 The Lord' ), Songpress_Journal::serial_in( 'hello' ) ), array( '0258-01', '' ) );
-check( 'art projects imported', $r['art'], 2 );
-$ap = $GLOBALS['wpdb']->get_row( "SELECT * FROM wp_songpress_art WHERE source_key = 'old:5'" );
-$al = json_decode( $ap->layers, true );
-check( 'art project linked to its song by serial', (int) $ap->song_id, $v0 );
-check( 'art keeps layers, drops unknown kinds', array_map( function ( $l ) { return $l['type']; }, $al ), array( 'canvas', 'image', 'text', 'text' ) );
-check( 'art canvas colour read from old meta', $al[0]['color'], '#123456' );
-check( 'art text settings read from old meta', array( $al[2]['text'], $al[2]['font'], $al[2]['size'], $al[2]['color'], $al[2]['bold'], $al[2]['align'], $al[2]['rotate'] ), array( 'HELLO', 'Impact', 14, '#ff0000', 1, 'left', 5 ) );
-check( 'art layer values are clamped and colours checked', array( $al[3]['x'], $al[3]['size'], $al[3]['color'] ), array( 500, 400, '#ffffff' ) );
-check( 'art preview link kept', $ap->preview_url, 'https://site.test/uploads/prev.jpg' );
-check( 'art second import adds nothing', $r2['art'], 0 );
 check( 'label role maps to its own kind', Songpress_Profiles::kind_for_role( 'label' ), 'label' );
 Songpress_Profiles::upsert( 'label', 'Redbeard Records', array() );
 Songpress_Profiles::upsert( 'person', 'Redbeard Records', array() );
@@ -426,9 +317,6 @@ $kinds = array_map( function ( $r ) { return $r->kind; }, $GLOBALS['wpdb']->get_
 check( 'a label and a person with one name stay separate', $kinds, array( 'label', 'person' ) );
 Songpress_Songs::replace_credits( $s2, array( array( 'role' => 'writer', 'name' => 'W' ), array( 'role' => 'label', 'name' => 'Redbeard Records' ) ) );
 check( 'label credit is saved with the song', people( $s2, 'label' ), array( 'Redbeard Records:-' ) );
-check( 'old agreement imported with its signers', array( $r['agreements'], (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_signers WHERE token LIKE 'OLDTOKEN%'" ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_signers WHERE signed_at IS NOT NULL" ) ), array( 1, 2, 1 ) );
-check( 'old links keep their tokens', $GLOBALS['wpdb']->get_var( "SELECT print_token FROM wp_songpress_agreements WHERE source_key = 'old:1'" ), 'OLDPRINT123' );
-check( 'second import adds no agreements', $r2['agreements'], 0 );
 $ag = Songpress_Agreements::create( $v0, 'split' );
 $sg = Songpress_Agreements::signers( $ag );
 check( 'agreement signers are the writers', array_map( function ( $x ) { return $x->name . ':' . $x->share; }, $sg ), array( 'A:50', 'B:30', 'C:20' ) );
@@ -440,8 +328,6 @@ check( 'signing works', Songpress_Agreements::sign( $sg[0]->token, 'A Writer', t
 check( 'a signature is never changed', array( Songpress_Agreements::sign( $sg[0]->token, 'Someone Else', true, '2.2.2.2' ) !== '', Songpress_Agreements::signers( $ag )[0]->signed_as ), array( true, 'A Writer' ) );
 check( 'unknown token is refused', Songpress_Agreements::sign( 'nope', 'X', true, '' ) !== '', true );
 check( 'list counts signers', array_map( function ( $r ) { return $r->signed . '/' . $r->total; }, array_slice( Songpress_Agreements::all(), 0, 2 ) ), array( '0/' . count( Songpress_Agreements::signers( $agp ) ), '1/3' ) );
-check( 'registrations: old in-progress chips imported (unknown society and unknown song skipped)', $r['registrations'], 3 );
-check( 'registrations: second import adds nothing', $r2['registrations'], 0 );
 check( 'registration state rules', array( Songpress_Registrations::state( true, true ), Songpress_Registrations::state( false, true ), Songpress_Registrations::state( false, false ) ), array( 'green', 'gold', 'red' ) );
 check( 'days since', array( Songpress_Registrations::days_since( '2026-01-01', strtotime( '2026-01-31 12:00:00 UTC' ) ), Songpress_Registrations::days_since( '', 0 ) ), array( 30, null ) );
 $rw = null;
@@ -450,7 +336,6 @@ check( 'work gathers codes from any version of its family', isset( $rw->codes['i
 check( 'LNK is per version: only the version with links lights up', array( Songpress_Registrations::has_own_links( $v1 ), Songpress_Registrations::has_own_links( $v3 ), count( Songpress_Songs::links( $v3 ) ) ), array( true, false, 0 ) );
 $now = time();
 check( 'ISWC is green because the work has the code', Songpress_Registrations::status( $rw, 'iswc', $now )['state'], 'green' );
-check( 'MLC is gold from the old chip, undated', array( Songpress_Registrations::status( $rw, 'mlc', $now )['state'], Songpress_Registrations::status( $rw, 'mlc', $now )['days'] ), array( 'gold', null ) );
 check( 'BMI is red', Songpress_Registrations::status( $rw, 'bmi', $now )['state'], 'red' );
 Songpress_Registrations::mark( $rw->family_id, 'bmi', true, '2026-01-01', 'REF-9', 'sent form' );
 Songpress_Registrations::set_progress( $rw->family_id, 'bmi', false );
@@ -467,9 +352,9 @@ $rw3 = null;
 foreach ( Songpress_Registrations::works() as $w ) { if ( $w->family_id === 1 ) { $rw3 = $w; } }
 check( 'clearing goes back to red, reference kept', array( Songpress_Registrations::status( $rw3, 'bmi', $now )['state'], Songpress_Registrations::status( $rw3, 'bmi', $now )['ref'] ), array( 'red', 'REF-9' ) );
 check( 'quarter parsing', array( Songpress_Money::quarter( '2026 Q2' ), Songpress_Money::quarter( '2026-q3' ), Songpress_Money::quarter( 'x' ) ), array( '2026-Q2', '2026-Q3', '' ) );
-unlink( $mf );
 
 // DistroKid stats page import
+$GLOBALS['wpdb']->insert( 'wp_songpress_streams', array( 'day' => '2026-01-01', 'service' => 'Spotify', 'streams' => 100 ) );
 $sh = '<html><body><script type="application/json" id="combinedStatsData">{"dsps":[{"key":"spotify","label":"Spotify"},{"key":"apple","label":"Apple Music"}],"series":{"daily":[{"category":"2026-02-01","spotify":10,"apple":4},{"category":"2026-02-02","spotify":7,"apple":0},{"category":"bad","spotify":1}]}}</script></body></html>';
 $pr = Songpress_Money::parse_stats_html( $sh );
 check( 'stats page parses to day/service rows', $pr, array( array( '2026-02-01', 'Spotify', 10 ), array( '2026-02-01', 'Apple Music', 4 ), array( '2026-02-02', 'Spotify', 7 ), array( '2026-02-02', 'Apple Music', 0 ) ) );
@@ -495,6 +380,7 @@ $sh2 = str_replace( '"spotify":10', '"spotify":99', $sh );
 Songpress_Money::import_stats_html( $sh2 );
 check( 'stats import updates a day, no duplicates', array( (int) $GLOBALS['wpdb']->get_var( "SELECT streams FROM wp_songpress_streams WHERE day='2026-02-01' AND service='Spotify'" ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_streams WHERE day='2026-02-01'" ) ), array( 99, 2 ) );
 check( 'earlier days kept by a later import', (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_streams WHERE day='2026-01-01'" ) > 0, true );
+$GLOBALS['wpdb']->insert( 'wp_songpress_stats', array( 'row_key' => 'seed1', 'month' => '2026-07', 'store' => 'Spotify', 'title' => 'Harbor Lights', 'isrc' => 'USX1', 'song_id' => $v0, 'units' => 100, 'earnings' => 0.4 ) );
 $cp = Songpress_Money::chart_payload();
 check( 'chart payload has statements and days', array( count( $cp['statements'] ) > 0, count( $cp['daily'] ) > 0 ), array( true, true ) );
 
@@ -600,19 +486,6 @@ check( 'session writes renew the live stamp', array(
 ), array( true, true, true, false, false, false, false ) );
 check( 'people lines parse', Songpress_Sessions::parse_people( "Adam Page | 123 | 50\n\n  Bob\n" ), array( array( 'name' => 'Adam Page', 'ipi' => '123', 'share' => '50' ), array( 'name' => 'Bob', 'ipi' => '', 'share' => '' ) ) );
 check( 'lyric chat line reads plainly', array( Songpress_Sessions::chat_text( 'lyric', '{"from":"","to":"i love to sing"}' ), Songpress_Sessions::chat_text( 'lyric', '{"from":"a","to":"b"}' ), Songpress_Sessions::chat_text( 'text', 'hi' ) ), array( 'Lyric: i love to sing', 'Lyric changed: "a" to "b"', 'hi' ) );
-$sf = tempnam( sys_get_temp_dir(), 'ws' );
-$sp = new PDO( 'sqlite:' . $sf );
-$sp->exec( "CREATE TABLE writing_sessions (id INTEGER PRIMARY KEY, session_date TEXT, title TEXT, serial_number TEXT, writers TEXT, location TEXT, notes TEXT, lyrics TEXT, audio_url TEXT, created_at TEXT, updated_at TEXT, writer_name_1 TEXT, writer_ipi_1 TEXT, writer_share_1 TEXT, session_time TEXT, work_serial TEXT)" );
-$sp->exec( "INSERT INTO writing_sessions VALUES (9,'2026-09-27','Test 1','x','Adam Page','Starbucks','n','l','http://a/b.mp3','2026-09-27 05:50:26','2026-10-27 04:58:32','Adam Page','111','50','05:50','" . $GLOBALS['wpdb']->get_var( "SELECT serial FROM wp_songpress_songs ORDER BY id LIMIT 1" ) . "')" );
-$sp->exec( "CREATE TABLE writing_session_members (id INTEGER PRIMARY KEY, session_id INT, actor_id INT, name TEXT, created_at TEXT)" );
-$sp->exec( "INSERT INTO writing_session_members VALUES (1,9,5,'bob','x'),(2,9,6,'Adam Page','x')" );
-$sp->exec( "CREATE TABLE writing_session_chat (id INTEGER PRIMARY KEY, session_id INT, author TEXT, body TEXT, kind TEXT, audio_url TEXT, created_at TEXT)" );
-$sp->exec( "INSERT INTO writing_session_chat VALUES (4,9,'Adam Page','oh hey','text','','2026-09-27 06:01:08'),(5,9,'Adam Page','{\"from\":\"\",\"to\":\"x\"}','lyric','','2026-09-27 07:13:03')" );
-check( 'sessions import counts', Songpress_Sessions::import_pdo( $sp ), 1 );
-check( 'sessions import is repeatable', Songpress_Sessions::import_pdo( $sp ), 0 );
-check( 'session people merged without duplicates', array_map( function ( $p ) { return $p->name; }, Songpress_Sessions::people( 1 ) ), array( 'Adam Page', 'bob' ) );
-check( 'session chat kept once each, linked to the song', array( count( Songpress_Sessions::chat( 1 ) ), (int) $GLOBALS['wpdb']->get_var( "SELECT song_id FROM wp_songpress_sessions WHERE id = 1" ) > 0 ), array( 2, true ) );
-unlink( $sf );
 
 // Live sessions
 if ( ! function_exists( 'get_userdata' ) ) { function get_userdata( $id ) { return (object) array( 'ID' => $id, 'display_name' => 7 === (int) $id ? 'Adam Page' : 'User ' . $id ); } }
@@ -850,25 +723,6 @@ check( 'search shows text around the word', Songpress_Search::snippet( 'Walked a
 // Notes: serial links, key/tempo/authors
 check( 'serials in a note', Songpress_Journal::serials_in( 'worked on ^0378-00 and #0258-01, ^0378 again, #12' ), array( '0378', '0258-01' ) );
 check( 'a note naming one song links to it, several or none do not', array( Songpress_Journal::sole_song( 'see ^0378', array( '0378' => 5 ) ), Songpress_Journal::sole_song( '^0378 ^0258-01', array( '0378' => 5, '0258-01' => 6 ) ), Songpress_Journal::sole_song( 'nothing', array( '0378' => 5 ) ) ), array( 5, 0, 0 ) );
-$nf = tempnam( sys_get_temp_dir(), 'nt' );
-$np = new PDO( 'sqlite:' . $nf );
-$np->exec( "CREATE TABLE work_log (id INTEGER PRIMARY KEY, log_date TEXT, notes TEXT, created_at TEXT, source_key TEXT, kind TEXT, title TEXT, pinned INT, latitude TEXT, longitude TEXT, place TEXT, song_key TEXT, song_tempo TEXT, authors TEXT, archived INT)" );
-$np->exec( "INSERT INTO work_log VALUES (9001,'2007-08-04','Adam Page lyric','2007-08-04',NULL,NULL,'',0,'30.1','-97.2','Austin','G','120bpm','Adam Page',0)" );
-$nr = Songpress_Journal::import_pdo( $np );
-$ne = $GLOBALS['wpdb']->get_row( "SELECT * FROM wp_songpress_journal WHERE source_key='old:9001'" );
-check( 'note import keeps key, tempo, authors and place', array( $nr['journal'], $ne->song_key, $ne->tempo, $ne->authors, $ne->latitude, $ne->place ), array( 1, 'G', '120bpm', 'Adam Page', '30.1', 'Austin' ) );
-$GLOBALS['wpdb']->query( "UPDATE wp_songpress_journal SET song_key='', tempo='' WHERE source_key='old:9001'" );
-$nr2 = Songpress_Journal::import_pdo( $np );
-$ne2 = $GLOBALS['wpdb']->get_row( "SELECT * FROM wp_songpress_journal WHERE source_key='old:9001'" );
-check( 'second load adds none but fills blanks', array( $nr2['journal'], $ne2->song_key, $ne2->tempo ), array( 0, 'G', '120bpm' ) );
-unlink( $nf );
-
-$np2 = new PDO( 'sqlite::memory:' );
-$np2->exec( "CREATE TABLE work_activity (id INTEGER PRIMARY KEY, work_id INT, serial_number TEXT, song_title TEXT, day TEXT, kind TEXT, detail TEXT, created_at TEXT)" );
-$np2->exec( "INSERT INTO work_activity VALUES (1,2002,'1578-00','One Third','2026-11-05','worked','','2026-11-05 00:21:21'),(2,2003,'1578-06','One Third','2026-11-05','wrote','','2026-11-05 00:22:11')" );
-$na = Songpress_Journal::import_pdo( $np2 );
-check( 'activity import and repeat', array( $na['activity'], Songpress_Journal::import_pdo( $np2 )['activity'] ), array( 2, 0 ) );
-check( 'activity serials normalized', $GLOBALS['wpdb']->get_col( "SELECT serial FROM wp_songpress_activity ORDER BY id" ), array( '1578', '1578-06' ) );
 
 // Lyric process: ChordPro, chords and lyrics, lyrics
 $cpx = "{title: T}\n{start_of_verse}\n[G]Walking down to the [D]water\n{end_of_verse}\n{start_of_chorus}\n[C]Harbor lights\n{end_of_chorus}";
@@ -1027,8 +881,6 @@ $lo = Songpress_Songs::query( array( 'order' => 'label', 'dir' => 'desc', 'archi
 check( 'sort by label puts the labelled song first when descending', (int) $lo['rows'][0]->id, $lb );
 
 // Old song fields that now have a home
-$mm = Songpress_Import_Analyzer::map_row( array( 'id' => 900, 'serial_number' => '0900', 'song_title' => 'Old Fields', 'copyright_date' => '2020-01-02', 'production_date' => '2026-04-07', 'format' => 'Single', 'style' => 'Folk', 'themes' => 'home; road', 'ai_prompt' => 'warm folk', 'art_prompt' => 'a lighthouse' ) );
-check( 'importer reads the old extra fields', array( $mm['song']['copyright_date'], $mm['song']['production_date'], $mm['song']['format'], $mm['song']['style'], $mm['song']['themes'], $mm['song']['ai_prompt'], $mm['song']['art_prompt'] ), array( '2020-01-02', '2026-04-07', 'Single', 'Folk', 'home; road', 'warm folk', 'a lighthouse' ) );
 $of = Songpress_Songs::create( array( 'title' => 'Old Fields Song', 'status' => 'writing', 'lyrics' => 'la', 'style' => 'Typed style' ), 1 );
 $wpdb->update( 'wp_songpress_songs', array( 'legacy_id' => 9001 ), array( 'id' => $of ) );
 check( 'backfill fills blanks only', array( Songpress_Songs::fill_blank( 9001, array( 'style' => 'Folk', 'themes' => 'home', 'production_date' => '2026-04-07', 'format' => '' ) ), Songpress_Songs::get( $of )->style, Songpress_Songs::get( $of )->themes, Songpress_Songs::get( $of )->production_date ), array( 1, 'Typed style', 'home', '2026-04-07' ) );
@@ -1192,15 +1044,6 @@ check( 'art template keeps the layers above the canvas', array( $tp['name'], cou
 check( 'art template with nothing on it is refused', Songpress_Art::norm_lib_item( 'tpl', array( 'layers' => array( array( 'type' => 'canvas' ) ) ) ), null );
 $lg = Songpress_Art::norm_lib_item( 'logo', array( 'name' => 'Red Beard', 'url' => 'https://x.com/rb.png' ) );
 check( 'art band logo keeps its name and address, and refuses one with no address', array( $lg['name'], $lg['url'], Songpress_Art::norm_lib_item( 'logo', array( 'name' => 'x', 'url' => 'javascript:alert(1)' ) ) ), array( 'Red Beard', 'https://x.com/rb.png', null ) );
-$af = $GLOBALS['sp_tmp'] . '/artlayers.sqlite';
-$ap = new PDO( 'sqlite:' . $af );
-$ap->exec( "CREATE TABLE art_layers (id INTEGER, name TEXT, kind TEXT, src TEXT, meta_json TEXT, created_at TEXT)" );
-$ap->exec( "INSERT INTO art_layers VALUES (4,'Album Label','image','https://x.com/label.png','{\"x\":2.8,\"y\":79,\"w\":38,\"h\":17.7,\"opacity\":1}',''), (10,'Text','text','','{\"text\":\"Hearts Brand New\",\"font\":\"Rubik Dirt\",\"color\":\"#000000\",\"size\":12,\"x\":5,\"y\":78,\"w\":45,\"h\":8}',''), (11,'Empty','image','','{}','')" );
-$GLOBALS['opts']['songpress_art_lib'] = array();
-$n1 = Songpress_Art::import_layers_pdo( $ap );
-$n2 = Songpress_Art::import_layers_pdo( $ap );
-$lib = $GLOBALS['opts']['songpress_art_lib']['el'];
-check( 'old art layers come across as elements, once', array( $n1, $n2, count( $lib ), $lib[0]['name'], $lib[0]['layer']['src'], $lib[0]['layer']['w'], $lib[1]['layer']['text'], $lib[1]['layer']['font'] ), array( 2, 0, 2, 'Album Label', 'https://x.com/label.png', 38.0, 'Hearts Brand New', 'Rubik Dirt' ) );
 
 list( $nv, $nerr ) = Songpress_Journal::persist( array( 'title' => 'Versioned', 'notes' => 'first draft', 'log_date' => '2026-01-01', 'lat' => '36.1627', 'lng' => '-86.7816' ) );
 $nrow = $wpdb->get_row( 'SELECT * FROM ' . Songpress_Install::table( 'journal' ) . ' WHERE id = ' . (int) $nv );
@@ -1264,34 +1107,15 @@ foreach ( array( 'writer' => 'B', 'artist' => 'Lanterns', 'title' => 'Harbor', '
 	check( 'search by ' . $what, in_array( (int) $v0, array_map( function ( $x ) { return (int) $x->id; }, $r['rows'] ), true ), 'nothing' !== $what );
 }
 
-// the whole-database loader keeps every table and row, also the ones nothing uses
-$lp = new PDO( 'sqlite::memory:' ); $lp->setAttribute( PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION );
-$lp->exec( 'CREATE TABLE odd_one (id INTEGER PRIMARY KEY, name TEXT, blob_col BLOB)' );
-$lp->exec( "INSERT INTO odd_one (name, blob_col) VALUES ('a', x'ff00fe'), ('b', NULL), ('caf\xc3\xa9', NULL)" );
-$lp->exec( 'CREATE TABLE kv (k TEXT PRIMARY KEY, v TEXT) WITHOUT ROWID' );
-$lp->exec( "INSERT INTO kv VALUES ('x','1'), ('y','2')" );
-$lp->exec( 'CREATE TABLE empty_one (a)' );
-Songpress_Legacy::$verb = 'INSERT OR IGNORE';
-$lt = Songpress_Legacy::table_list( $lp );
-check( 'loader lists every table with its row count', array( $lt['odd_one']['total'], $lt['kv']['total'], $lt['empty_one']['total'] ), array( 3, 2, 0 ) );
-check( 'loader finishes', Songpress_Legacy::run_step( $lp, $lt, 30 ), true );
-check( 'loader stores every row', Songpress_Legacy::stored(), array( 'kv' => 2, 'odd_one' => 3 ) );
-$lt2 = Songpress_Legacy::table_list( $lp );
-Songpress_Legacy::run_step( $lp, $lt2, 30 );
-check( 'loading the same file again adds nothing', Songpress_Legacy::stored(), array( 'kv' => 2, 'odd_one' => 3 ) );
-$lj = $GLOBALS['wpdb']->get_var( "SELECT row_data FROM wp_songpress_legacy_rows WHERE source_table = 'odd_one' AND row_data LIKE '%base64:%'" );
-check( 'binary values are kept as base64', json_decode( $lj, true )['blob_col'], 'base64:' . base64_encode( "\xff\x00\xfe" ) );
+// rows kept from the old catalog stay readable
+foreach ( array( array( 'kv', 'x', '{"k":"x","v":"1"}' ), array( 'kv', 'y', '{"k":"y","v":"2"}' ), array( 'odd_one', '1', '{"name":"a","blob_col":"base64:' . base64_encode( "\xff\x00\xfe" ) . '"}' ) ) as $lr ) {
+	$GLOBALS['wpdb']->insert( 'wp_songpress_legacy_rows', array( 'source_table' => $lr[0], 'row_key' => $lr[1], 'row_data' => $lr[2], 'imported_at' => '2026-01-01' ) );
+}
+check( 'stored old rows are counted by table', Songpress_Legacy::stored(), array( 'kv' => 2, 'odd_one' => 1 ) );
 
 // an audio upload keeps the audio and its tags, but not the picture embedded in it
 $am = Songpress_Media::drop_embedded_art( array( 'title' => 'Something More', 'artist' => 'x', 'image' => array( 'data' => 'JPEG', 'mime' => 'image/jpeg' ) ) );
 check( 'embedded cover picture is dropped', array( isset( $am['image'] ), $am['title'] ), array( false, 'Something More' ) );
-
-// the stored rows can be turned back into a database file for the screens' importers
-$rb = $GLOBALS['sp_tmp'] . '/rebuilt.sqlite';
-$rbc = Songpress_Legacy::rebuild( $rb );
-$rp = new PDO( 'sqlite:' . $rb );
-check( 'rebuild gives back the tables and rows', array( $rbc['odd_one'], $rbc['kv'], (int) $rp->query( 'SELECT COUNT(*) FROM kv' )->fetchColumn() ), array( 3, 2, 2 ) );
-check( 'rebuild restores binary values', bin2hex( (string) $rp->query( "SELECT blob_col FROM odd_one WHERE name = 'a'" )->fetchColumn() ), 'ff00fe' );
 
 // deleting a work: a version goes alone; an original takes its versions along
 $dw = Songpress_Songs::create( array( 'title' => 'Doomed Work' ), 1 );
@@ -1686,6 +1510,33 @@ check( 'stats search: a quarter is three months', Songpress_Statsearch::month_ra
 check( 'stats search: a year is twelve months', Songpress_Statsearch::month_range( 'year', '2025' ), array( '2025-01', '2025-12' ) );
 check( 'stats search: streams>1000 passes 1500 and fails 900', array( Songpress_Statsearch::passes( 1500, 0, array( 'field' => 'streams', 'op' => '>', 'value' => '1000', 'neg' => false ) ), Songpress_Statsearch::passes( 900, 0, array( 'field' => 'streams', 'op' => '>', 'value' => '1000', 'neg' => false ) ) ), array( true, false ) );
 check( 'stats search: income<5 tests income, not plays', Songpress_Statsearch::passes( 99999, 3.5, array( 'field' => 'income', 'op' => '<', 'value' => '5', 'neg' => false ) ), true );
+
+// Reconcile: MLC song codes and ISWCs from statements, duplicates at The MLC, and the message
+$dsA = Songpress_Songs::create( array( 'title' => 'Dupe Hunt Song' ), 1 );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $dsA, 'kind' => 'iswc', 'value' => 'T-123.456.789-0' ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $dsA, 'kind' => 'mlc', 'value' => 'DH0002' ) );
+$dsB = Songpress_Songs::create( array( 'title' => 'Wrong Code Song' ), 1 );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $dsB, 'kind' => 'iswc', 'value' => 'T5555555555' ) );
+$mlcx = "Work Title\tMLC Song Code\tISWC\tISRC\tDistributed Amount\tDistribution Date\n"
+	. "Dupe Hunt Song\tDH0001\tT1234567890\t\t5.00\t2026-05-20\n"
+	. "DUPE HUNT SONG\tDH0002\t\t\t1.00\t2026-05-20\n"
+	. "Lonely Tune Nobody Has\tLT0001\tT0000000019\t\t2.00\t2026-05-20\n"
+	. "Lonely Tune (Live)\tLT0002\tT0000000019\t\t0.50\t2026-05-20\n"
+	. "Wrong Code Song\tWC0001\tT6666666666\t\t0.25\t2026-05-20\n";
+$ml = Songpress_Uploads::statement( 'mlc', Songpress_Uploads::table( $mlcx ) );
+check( 'MLC lines keep their song code and ISWC', array( $ml[0]['code'], $ml[0]['iswc'], $ml[1]['iswc'] ), array( 'DH0001', 'T1234567890', '' ) );
+$GLOBALS['opts']['songpress_mlc_works'] = array();
+Songpress_Reconcile::keep_mlc( $ml );
+Songpress_Reconcile::keep_mlc( $ml );
+check( 'loading the same quarter twice does not double', array_sum( $GLOBALS['opts']['songpress_mlc_works']['DH0001']['q'] ), 5.0 );
+$mi = Songpress_Reconcile::mlc_issues();
+$byk = array();
+foreach ( $mi['merge'] as $g ) { $byk[ $g['keep'] ] = array_map( function ( $c ) { return $c[0]; }, $g['codes'] ); }
+check( 'same work under two codes: keep the code saved on the work', $byk['DH0002'] ?? null, array( 'DH0002', 'DH0001' ) );
+check( 'two codes sharing an ISWC: keep the one paid most', $byk['LT0001'] ?? null, array( 'LT0001', 'LT0002' ) );
+check( 'a code with another ISWC than the work is listed to fix', array_map( function ( $f ) { return array( $f['code'], $f['want'], $f['has'] ); }, $mi['fix'] ), array( array( 'WC0001', 'T5555555555', 'T6666666666' ) ) );
+$msg = Songpress_Reconcile::mlc_message( $mi );
+check( 'message names what to keep, merge and correct', array( strpos( $msg, 'Keep:  DH0002' ) !== false, strpos( $msg, 'Merge: DH0001' ) !== false, strpos( $msg, 'T-555.555.555-5' ) !== false ), array( true, true, true ) );
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

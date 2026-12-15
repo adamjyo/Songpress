@@ -55,9 +55,6 @@ class Songpress_Setup {
 		$o .= $f( 'band', __( 'Band or company name', 'songpress' ), $artist ? (string) $artist->name : '', ' required' );
 		$o .= '<h3>' . esc_html__( '3. Your PRO', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'The society that collects your performance royalties, and your IPI number if you have one.', 'songpress' ) . '</p>';
 		$o .= '<div class="sps-row"><label class="spe-field"><span>' . esc_html__( 'PRO', 'songpress' ) . '</span><select name="pro">' . $opts . '</select></label>' . $f( 'ipi', __( 'IPI number', 'songpress' ), $prof && ! empty( $prof->ipi ) ? (string) $prof->ipi : '', ' inputmode="numeric"' ) . '</div>';
-		$o .= '<h3>' . esc_html__( '4. Your songs', 'songpress' ) . '</h3>';
-		$o .= '<label class="sps-pick"><input type="radio" name="start" value="empty" checked> <span><b>' . esc_html__( 'Start fresh', 'songpress' ) . '</b> ' . esc_html__( 'Add works one at a time.', 'songpress' ) . '</span></label>';
-		$o .= '<label class="sps-pick"><input type="radio" name="start" value="import"> <span><b>' . esc_html__( 'Bring in a list', 'songpress' ) . '</b> ' . esc_html__( 'A spreadsheet (CSV) or an older SongPress catalog file.', 'songpress' ) . '</span></label>';
 		$o .= '<p class="sps-go"><button type="submit" class="spe-btn on" name="go" value="1">' . esc_html__( 'Finish setup', 'songpress' ) . '</button> <button type="submit" class="spe-btn" name="skip" value="1" formnovalidate>' . esc_html__( 'Skip for now', 'songpress' ) . '</button></p>';
 		$o .= '</form></div></div>';
 		return $o;
@@ -81,9 +78,6 @@ class Songpress_Setup {
 			$pass  = isset( $_POST['pass'] ) ? (string) wp_unslash( $_POST['pass'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- a password is used as typed
 			self::account( get_current_user_id(), $email, $pass );
 			self::save( get_current_user_id(), $first, $last, $band, $pro, $ipi );
-			if ( isset( $_POST['start'] ) && 'import' === $_POST['start'] ) {
-				$to = Songpress_Screens::url( 'uploads' );
-			}
 		}
 		wp_safe_redirect( $to );
 		exit;
