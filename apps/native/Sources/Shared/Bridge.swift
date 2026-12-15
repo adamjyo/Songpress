@@ -53,6 +53,17 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         #endif
     }
 
+    /// Two host names for the same site: equal once lowercased and without a leading "www.".
+    static func sameSite(_ a: String?, _ b: String?) -> Bool {
+        func bare(_ h: String?) -> String? {
+            guard var x = h?.lowercased(), !x.isEmpty else { return nil }
+            if x.hasPrefix("www.") { x.removeFirst(4) }
+            return x
+        }
+        guard let x = bare(a), let y = bare(b) else { return false }
+        return x == y
+    }
+
     static func install(on config: WKWebViewConfiguration, bridge: Bridge) {
         let ucc = config.userContentController
         ucc.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
@@ -64,7 +75,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
 
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         let host = message.frameInfo.securityOrigin.host
-        guard message.frameInfo.isMainFrame, let site = siteHost(), host.lowercased() == site.lowercased() else {
+        guard message.frameInfo.isMainFrame, Self.sameSite(host, siteHost()) else {
             replyHandler(nil, "This page is not from your SongPress site.")
             return
         }
