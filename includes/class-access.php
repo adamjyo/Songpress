@@ -322,7 +322,7 @@ class Songpress_Access {
 	public static function clear_ask( $uid ) {
 		$all = (array) get_option( self::ASKS, array() );
 		unset( $all[ (int) $uid ] );
-		update_option( self::ASKS, $all, false );
+		update_option( self::ASKS, $all, true );
 	}
 
 	/** The login page form: someone who is not signed in says who they are; the Managers are told. The answer is the same whether or not the account exists. */
@@ -336,7 +336,7 @@ class Songpress_Access {
 			set_transient( 'songpress_ask_' . $user->ID, 1, 10 * MINUTE_IN_SECONDS );
 			$all                 = (array) get_option( self::ASKS, array() );
 			$all[ $user->ID ]    = time();
-			update_option( self::ASKS, $all, false );
+			update_option( self::ASKS, $all, true );
 			Songpress_Push::alert( __( 'Password help', 'songpress' ), sprintf( /* translators: %s: name */ __( '%s forgot their password. Open People to send a link.', 'songpress' ), $user->display_name ), Songpress_Persons::url() );
 			Songpress_Audit::log( 'people', 'Asked for a password link', $user->display_name, array( 'login' => $user->user_login ), 0 );
 		}

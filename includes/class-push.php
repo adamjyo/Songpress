@@ -94,7 +94,7 @@ class Songpress_Push {
 			return null;
 		}
 		$k = array( 'pem' => $pem, 'pub' => self::b64u( "\x04" . str_pad( $d['ec']['x'], 32, "\x00", STR_PAD_LEFT ) . str_pad( $d['ec']['y'], 32, "\x00", STR_PAD_LEFT ) ) );
-		update_option( self::KEYS, $k, false );
+		update_option( self::KEYS, $k, true );
 		return $k;
 	}
 

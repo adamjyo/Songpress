@@ -198,10 +198,14 @@ class Songpress_Install {
 			update_option( 'songpress_home_songpress', '1', true );
 		}
 		// Read on every request: stored with autoload so it never costs a query of its own.
-		foreach ( array( 'songpress_github_updates' => '1', 'songpress_tr_page_tried' => '0', 'songpress_live_stamp' => '0' ) as $k => $v ) {
+		foreach ( array( 'songpress_github_updates' => '1', 'songpress_tr_page_tried' => '0', 'songpress_live_stamp' => '0', 'songpress_app_profile' => '0', 'songpress_pw_asks' => array() ) as $k => $v ) {
 			if ( false === get_option( $k ) ) {
 				add_option( $k, $v, '', true );
 			}
+		}
+		// The push key is read on every app page too.
+		if ( function_exists( 'wp_set_option_autoload' ) && false !== get_option( 'songpress_vapid' ) ) {
+			wp_set_option_autoload( 'songpress_vapid', true );
 		}
 	}
 
