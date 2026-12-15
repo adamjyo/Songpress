@@ -269,6 +269,10 @@ class Songpress_Frontend {
 		if ( $msg = self::gate() ) {
 			return $msg;
 		}
+		if ( ! isset( $_GET['sp_page'] ) && Songpress_Setup::due() ) { // phpcs:ignore WordPress.Security.NonceVerification -- a brand-new site: four questions first
+			wp_enqueue_style( 'songpress' );
+			return Songpress_Setup::render();
+		}
 		$desktop = ! Songpress_Caps::is_phone(); // phones and tablets only view; managing and editing is for the desktop app
 		if ( $desktop && isset( $_GET['sp_radio'] ) ) { // Radio on the desktop: sidebar, song table, the player on top
 			wp_enqueue_style( 'songpress' );
@@ -830,7 +834,7 @@ class Songpress_Frontend {
 		if ( Songpress_Caps::is_phone() ) {
 			$out .= '<p class="songpress-mycat"><a class="songpress-mycatbtn" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'list', array( 'mine' => 1 ) ) ) . '">' . esc_html__( 'Export my Catalog', 'songpress' ) . '</a></p>';
 		}
-		$out .= Songpress_Profiles::avatar_tool( $u ) . Songpress_Profiles::mine_form( $u );
+		$out .= Songpress_Profiles::avatar_tool( $u ) . Songpress_Profiles::mine_form( $u ) . ( Songpress_Setup::on_mac_browser() ? Songpress_Setup::mac_box() : '' );
 		$out .= Songpress_Money::quarterly_html( $u->display_name ) . Songpress_Money::my_detail_html( $u->display_name );
 		// the songs this person wrote or performed, each with what it has made on DistroKid
 		$mine = array();

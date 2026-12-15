@@ -34,8 +34,12 @@ browser's.
 
 ## Sites and signing in
 
-Each time the app opens it asks which site to open. Type just the site's name (like redbeardandcompany.com): the app opens SongPress at /songpress there. Sites you have signed in to are in the drop-down (newest first);
+Each time the app opens it asks which site to open. Type just the site's name (like yoursite.com): the app opens SongPress at /songpress there. Sites you have signed in to are in the drop-down (newest first);
 **Forget This Site** takes one out of the list along with its saved password.
+
+On the site, the Profile page (in Safari or Chrome on a Mac) has a **Connect the Mac app** button. It opens the app with that
+site's address filled in; press Open. (The address is only filled in, never opened by itself, so a link elsewhere can't
+move the app to a site you didn't pick.)
 
 When you sign in on the site's sign-in form and it works, the app keeps the user name and password in this Mac's
 Keychain (as "SongPress (your site)"). The next time that form shows, Touch ID (or your Mac password) unlocks it and

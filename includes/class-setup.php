@@ -1,0 +1,133 @@
+<?php
+/**
+ * First-run setup and the Mac app connection.
+ *
+ * Setup: the first time a site owner opens SongPress on a site with no works, four short questions (name, band or
+ * company, PRO and IPI, an old catalog to bring in) instead of an empty list. Sites that already have works never see it.
+ *
+ * Mac app: a "Connect the Mac app" button opens songpress://connect?site=..., which the app turns into a saved site.
+ *
+ * @package SongPress
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class Songpress_Setup {
+
+	const DONE = 'songpress_setup';
+
+	public static function init() {
+		add_action( 'admin_post_songpress_setup', array( __CLASS__, 'handle' ) );
+	}
+
+	/** Show setup instead of the works list? Only to an owner, only until it is finished or skipped, only while there are no works. */
+	public static function due() {
+		return is_user_logged_in() && current_user_can( 'manage_options' ) && 'done' !== get_option( self::DONE ) && ! Songpress_Install::has_songs();
+	}
+
+	/** The PROs offered in setup. Anything else can be typed later on the Profile page. */
+	public static function pros() {
+		return array( '', 'ASCAP', 'BMI', 'SESAC', 'GMR', 'SOCAN', 'PRS', 'APRA AMCOS', 'GEMA', 'SACEM', 'Other' );
+	}
+
+	public static function render() {
+		$u      = wp_get_current_user();
+		$artist = Songpress_Artists::get( Songpress_Artists::default_id() );
+		$prof   = Songpress_Profiles::find( $u->display_name );
+		$pro    = $prof && ! empty( $prof->pro ) ? (string) $prof->pro : '';
+		$opts   = '';
+		foreach ( self::pros() as $p ) {
+			$opts .= '<option value="' . esc_attr( $p ) . '"' . selected( $pro, $p, false ) . '>' . esc_html( '' === $p ? __( 'None or not sure', 'songpress' ) : $p ) . '</option>';
+		}
+		$f = function ( $name, $label, $value, $extra = '' ) {
+			return '<label class="spe-field"><span>' . esc_html( $label ) . '</span><input type="text" name="' . esc_attr( $name ) . '" value="' . esc_attr( $value ) . '"' . $extra . '></label>';
+		};
+		$o  = '<div class="songpress sp-app sp-setup"><div class="sps-card">';
+		$o .= '<h2>' . esc_html__( 'Welcome to SongPress', 'songpress' ) . '</h2>';
+		$o .= '<p class="spe-help">' . esc_html__( 'Four quick questions and your catalog is ready. You can change all of this later.', 'songpress' ) . '</p>';
+		$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_setup', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_setup">';
+		$o .= '<h3>' . esc_html__( '1. Your name', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'As it appears on your song credits.', 'songpress' ) . '</p>';
+		$o .= '<div class="sps-row">' . $f( 'first', __( 'First name', 'songpress' ), (string) $u->first_name, ' autocomplete="given-name" required' ) . $f( 'last', __( 'Last name', 'songpress' ), (string) $u->last_name, ' autocomplete="family-name"' ) . '</div>';
+		$o .= '<h3>' . esc_html__( '2. Your band or company', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'The name your works are released or published under. You can add more bands later.', 'songpress' ) . '</p>';
+		$o .= $f( 'band', __( 'Band or company name', 'songpress' ), $artist ? (string) $artist->name : '', ' required' );
+		$o .= '<h3>' . esc_html__( '3. Your PRO', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'The society that collects your performance royalties, and your IPI number if you have one.', 'songpress' ) . '</p>';
+		$o .= '<div class="sps-row"><label class="spe-field"><span>' . esc_html__( 'PRO', 'songpress' ) . '</span><select name="pro">' . $opts . '</select></label>' . $f( 'ipi', __( 'IPI number', 'songpress' ), $prof && ! empty( $prof->ipi ) ? (string) $prof->ipi : '', ' inputmode="numeric"' ) . '</div>';
+		$o .= '<h3>' . esc_html__( '4. Your songs', 'songpress' ) . '</h3>';
+		$o .= '<label class="sps-pick"><input type="radio" name="start" value="empty" checked> <span><b>' . esc_html__( 'Start fresh', 'songpress' ) . '</b> ' . esc_html__( 'Add works one at a time.', 'songpress' ) . '</span></label>';
+		$o .= '<label class="sps-pick"><input type="radio" name="start" value="import"> <span><b>' . esc_html__( 'Bring in a list', 'songpress' ) . '</b> ' . esc_html__( 'A spreadsheet (CSV) or an older SongPress catalog file.', 'songpress' ) . '</span></label>';
+		$o .= '<p class="sps-go"><button type="submit" class="spe-btn on" name="go" value="1">' . esc_html__( 'Finish setup', 'songpress' ) . '</button> <button type="submit" class="spe-btn" name="skip" value="1" formnovalidate>' . esc_html__( 'Skip for now', 'songpress' ) . '</button></p>';
+		$o .= '</form></div></div>';
+		return $o;
+	}
+
+	public static function handle() {
+		if ( ! current_user_can( 'manage_options' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), 403 );
+		}
+		check_admin_referer( 'songpress_setup' );
+		update_option( self::DONE, 'done', true );
+		$to = self::home_url();
+		if ( empty( $_POST['skip'] ) ) {
+			$first = isset( $_POST['first'] ) ? sanitize_text_field( wp_unslash( $_POST['first'] ) ) : '';
+			$last  = isset( $_POST['last'] ) ? sanitize_text_field( wp_unslash( $_POST['last'] ) ) : '';
+			$band  = isset( $_POST['band'] ) ? sanitize_text_field( wp_unslash( $_POST['band'] ) ) : '';
+			$pro   = isset( $_POST['pro'] ) ? sanitize_text_field( wp_unslash( $_POST['pro'] ) ) : '';
+			$pro   = in_array( $pro, self::pros(), true ) && 'Other' !== $pro ? $pro : '';
+			$ipi   = isset( $_POST['ipi'] ) ? preg_replace( '/\D/', '', sanitize_text_field( wp_unslash( $_POST['ipi'] ) ) ) : '';
+			self::save( get_current_user_id(), $first, $last, $band, $pro, $ipi );
+			if ( isset( $_POST['start'] ) && 'import' === $_POST['start'] ) {
+				$to = Songpress_Screens::url( 'uploads' );
+			}
+		}
+		wp_safe_redirect( $to );
+		exit;
+	}
+
+	/** Saves the answers: the person's name, the first band's name, and the person's profile with PRO and IPI. */
+	public static function save( $uid, $first, $last, $band, $pro, $ipi ) {
+		$full = trim( $first . ' ' . $last );
+		if ( '' !== $full ) {
+			wp_update_user( array( 'ID' => (int) $uid, 'first_name' => $first, 'last_name' => $last, 'display_name' => $full ) );
+		}
+		$u = get_userdata( (int) $uid );
+		if ( '' !== $band ) {
+			$id  = Songpress_Artists::default_id();
+			$row = Songpress_Artists::get( $id );
+			$set = $row && ! empty( $row->settings ) ? (array) json_decode( (string) $row->settings, true ) : array();
+			Songpress_Artists::save( $id, $band, $set );
+			Songpress_Profiles::upsert( 'band', $band, array() );
+		}
+		if ( $u ) {
+			Songpress_Profiles::upsert( 'person', $u->display_name, array( 'pro' => $pro, 'ipi' => $ipi, 'email' => $u->user_email ) );
+		}
+	}
+
+	/* ---------- the Mac app ---------- */
+
+	/** The full address of the SongPress page, /songpress. */
+	public static function home_url() {
+		$id = Songpress_Frontend::main_id( 'catalog' );
+		return $id ? (string) get_permalink( $id ) : home_url( '/songpress/' );
+	}
+
+	/** The link that hands this site to the Mac app: songpress://connect?site=<the SongPress page>. */
+	public static function mac_link() {
+		return 'songpress://connect?site=' . rawurlencode( self::home_url() );
+	}
+
+	/** Only on a Mac browser, and not inside the app itself. */
+	public static function on_mac_browser() {
+		$ua = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		return false !== strpos( $ua, 'Macintosh' ) && false === strpos( $ua, 'SongPressApp/' );
+	}
+
+	/** The Profile page's box: a button for people who have the app, and where to get it for people who don't. */
+	public static function mac_box() {
+		$o  = '<details class="songpress-myinfo sp-macapp"><summary>' . esc_html__( 'Mac app', 'songpress' ) . '</summary>';
+		$o .= '<p class="spe-help">' . esc_html__( 'The SongPress Mac app records every input of your audio interface. Open it once from here and it remembers this site.', 'songpress' ) . '</p>';
+		$o .= '<p><a class="songpress-btn" href="' . esc_url( self::mac_link(), array( 'songpress' ) ) . '">' . esc_html__( 'Connect the Mac app', 'songpress' ) . '</a> ';
+		$o .= '<a class="songpress-btn" href="https://github.com/adamjyo/Songpress/releases?q=mac-v" target="_blank" rel="noopener">' . esc_html__( 'Get the Mac app', 'songpress' ) . '</a></p>';
+		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %s: address */ __( 'Or type this address into the app: %s', 'songpress' ), self::home_url() ) ) . '</p></details>';
+		return $o;
+	}
+}

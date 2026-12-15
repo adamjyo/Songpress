@@ -2,6 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.270
+
+* Ready for new users on their own sites. The first time a site owner opens SongPress on a site with no works, a welcome screen asks four things: their name, their band or company, their PRO and IPI, and whether to bring in a list. Skip it any time; sites that already have works never see it.
+* Safer updates: a new site gets stable versions only (GitHub releases tagged vX.Y.Z). Sites that already ran SongPress keep getting every change. Switch under Settings > Updates ("Which updates").
+* Profile page on a Mac: a "Connect the Mac app" button opens the app (0.5.0) with this site's address filled in.
+* One site's own band payout data no longer ships inside the plugin; it is kept only on that site. The plugin's author name is now Adam Page.
+* Faster: the Health page checks every table with 2 database calls instead of about 75 (100 calls down to 24); the Notes page and every SongPress page make 3 fewer calls (settings that were read every time are now loaded with the rest).
+
 ## 0.72.269
 
 * One address for every device: /songpress shows the phone view on phones and tablets and the desktop view on computers. The old /app and /desktop addresses (and phone Home Screen icons made from them) now go to /songpress, keeping the rest of the link.

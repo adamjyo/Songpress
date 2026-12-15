@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.269
+Stable tag: 0.72.270
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,9 +30,16 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
+= 0.72.270 =
+* Ready for new users on their own sites. The first time a site owner opens SongPress on a site with no works, a welcome screen asks four things: their name, their band or company, their PRO and IPI, and whether to bring in a list. Skip it any time; sites that already have works never see it.
+* Safer updates: a new site gets stable versions only (GitHub releases tagged vX.Y.Z). Sites that already ran SongPress keep getting every change. Switch under Settings > Updates ("Which updates").
+* Profile page on a Mac: a "Connect the Mac app" button opens the app (0.5.0) with this site's address filled in.
+* One site's own band payout data no longer ships inside the plugin; it is kept only on that site. The plugin's author name is now Adam Page.
+* Faster: the Health page checks every table with 2 database calls instead of about 75 (100 calls down to 24); the Notes page and every SongPress page make 3 fewer calls (settings that were read every time are now loaded with the rest).
+
 = 0.72.269 =
 * One address for every device: /songpress shows the phone view on phones and tablets and the desktop view on computers. The old /app and /desktop addresses (and phone Home Screen icons made from them) now go to /songpress, keeping the rest of the link.
-* SongPress now lives at one fixed address, /songpress (for example redbeardandcompany.com/songpress). On update the main SongPress page moves there; if a page already holds that address and shows SongPress, it becomes the main page. Links always go there, no longer to whichever page SongPress was last opened on. /desktop and /app still open the app.
+* SongPress now lives at one fixed address, /songpress (for example yoursite.com/songpress). On update the main SongPress page moves there; if a page already holds that address and shows SongPress, it becomes the main page. Links always go there, no longer to whichever page SongPress was last opened on. /desktop and /app still open the app.
 * SongPress for Mac 0.4.0: type just the site's name and the app opens /songpress there. Sites you have signed in to are offered in a drop-down when the app opens, and the password is kept in the Mac's Keychain and filled in with Touch ID.
 
 = 0.72.268 =
@@ -146,9 +153,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.251 =
 * Sessions: Make it a work. One button turns a session into a new work in the Works list: its title, lyrics (and a chord chart when the lyrics carry [chords]), the session's audio (a bounce, for example), the writing date, the notes, and the people in it as writers with their IPI and shares. The session stays, linked to the work. Once linked, the button updates that work instead: lyrics and audio are replaced, writers are replaced with the people in the session, and publishers and labels are kept. The chat says when it happened.
 
-= 0.72.250 =
-* Sessions are now multitrack. Every take is a track on a shared timeline with its waveform: drag it to slide it, drag its ends to trim, M mutes it for everyone, S solos it just for you, and a volume slider. Changes show for everyone in the session.
-* Play all the tracks together, lined up to the millisecond (allowing for the MP3 format's own 23 ms start delay and each take's headphone delay).
-* Overdub and punch-in: recording starts at the playhead while the other tracks play, and the click stays on the song's beats.
-* Bounce to one MP3: mixes the tracks you hear (kept from clipping). A mix by the session's starter or a Manager becomes the session's audio, which goes with it into the work.
-* Database: track columns on songpress_session_takes (offset, trims, volume, mute, rate, mix).

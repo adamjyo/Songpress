@@ -9,6 +9,8 @@ class Songpress_Install {
 	}
 
 	public static function activate() {
+		// A brand-new site gets stable releases only; a site that already ran SongPress keeps what it had.
+		add_option( 'songpress_channel', false === get_option( 'songpress_db_version' ) ? 'stable' : 'main', '', true );
 		self::create_tables();
 		Songpress_Caps::migrate_old_roles();
 			Songpress_Caps::migrate_class_names();
@@ -24,6 +26,39 @@ class Songpress_Install {
 		}
 		self::ensure_artist();
 		self::create_pages();
+	}
+
+	/** Keeps the old one-site band payout data only where its people exist. Goes away in a later version. */
+	private static function move_band_keep() {
+		global $wpdb;
+		$keep = array(
+	'abbyshubert|2025-Q4'   => 7.71,
+	'darrendowler|2025-Q4'  => 1.29,
+	'derrisonpalea|2025-Q4' => 0.13,
+	'zachhord|2025-Q4'      => 0.47,
+	'marvinbyasiv|2025-Q4'  => 8.22,
+	'randymccoy|2025-Q4'    => 0.00,
+	'reaganbarnett|2025-Q4' => 24.03,
+	'nikkibraby|2025-Q4'    => 2.79,
+	'darrendowler|2025-Q1'  => 0.00,
+	'derrisonpalea|2025-Q1' => 0.00,
+	'randymccoy|2025-Q1'    => 0.00,
+	'reaganbarnett|2025-Q1' => 6.74,
+	'zachhord|2025-Q1'      => 0.22,
+	'johnmann|2025-Q1'      => 0.00,
+	'davereynolds|2025-Q1'  => 1.63,
+		);
+		$keys = array_unique( array_map( function ( $k ) {
+			return strtok( $k, '|' );
+		}, array_keys( $keep ) ) );
+		$t    = self::table( 'payments' );
+		if ( $t !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $t ) ) ) {
+			return;
+		}
+		$in = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
+		if ( $wpdb->get_var( $wpdb->prepare( "SELECT 1 FROM {$t} WHERE party_key IN ({$in}) LIMIT 1", $keys ) ) ) { // phpcs:ignore WordPress.DB
+			add_option( 'songpress_band_keep', $keep, '', false );
+		}
 	}
 
 	/** There is always at least one artist, and every song has one. Existing songs go to the first artist. */
@@ -70,6 +105,15 @@ class Songpress_Install {
 
 	/** The one-time fixes and column additions, each remembered by its own option. Run after every update, and only then. */
 	private static function catch_up() {
+		// One site's old band payout fix-up data used to ship inside the plugin. It now lives only on that site, as an option.
+		// Sites that already have works are set up; the welcome questions are only for brand-new sites.
+		if ( 'done' !== get_option( 'songpress_setup' ) && self::has_songs() ) {
+			update_option( 'songpress_setup', 'done', true );
+		}
+		if ( '1' !== get_option( 'songpress_band_keep_moved' ) ) {
+			self::move_band_keep();
+			update_option( 'songpress_band_keep_moved', '1', true );
+		}
 		// One-time catch-ups for songs that already exist. They run on update, not only on activation.
 		if ( '43' !== get_option( 'songpress_version_rules' ) ) {
 			Songpress_Songs::apply_version_rules();
@@ -198,7 +242,7 @@ class Songpress_Install {
 			update_option( 'songpress_home_songpress', '1', true );
 		}
 		// Read on every request: stored with autoload so it never costs a query of its own.
-		foreach ( array( 'songpress_github_updates' => '1', 'songpress_tr_page_tried' => '0', 'songpress_live_stamp' => '0', 'songpress_app_profile' => '0', 'songpress_pw_asks' => array() ) as $k => $v ) {
+		foreach ( array( 'songpress_github_updates' => '1', 'songpress_tr_page_tried' => '0', 'songpress_live_stamp' => '0', 'songpress_app_profile' => '0', 'songpress_pw_asks' => array(), 'songpress_setup' => '', 'songpress_channel' => 'main' ) as $k => $v ) {
 			if ( false === get_option( $k ) ) {
 				add_option( $k, $v, '', true );
 			}

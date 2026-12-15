@@ -142,6 +142,12 @@ require_once __DIR__ . '/../includes/class-updater.php';
 check( 'newer tag', Songpress_Updater::is_newer( 'v0.2.0', '0.1.0' ), true );
 check( 'same version is not newer', Songpress_Updater::is_newer( 'v0.1.0', '0.1.0' ), false );
 check( 'older is not newer', Songpress_Updater::is_newer( '0.1.0', '0.1.1' ), false );
+$rz = function ( $tag, $zip, $extra = array() ) {
+	return array_merge( array( 'tag_name' => $tag, 'html_url' => 'u/' . $tag, 'body' => 'notes ' . $tag, 'assets' => $zip ? array( array( 'name' => $zip, 'browser_download_url' => 'dl/' . $zip ) ) : array() ), $extra );
+};
+$pk = Songpress_Updater::pick_release( array( $rz( 'mac-v0.5.0', 'SongPress-mac-0.5.0.zip' ), $rz( 'v0.72.271', 'songpress-0.72.271.zip', array( 'prerelease' => true ) ), $rz( 'v0.72.272', '' ), $rz( 'v0.72.270', 'songpress-0.72.270.zip' ), $rz( 'v0.72.250', 'songpress-0.72.250.zip' ) ) );
+check( 'stable picks the newest plugin release with its zip', array( $pk['version'], $pk['package'] ), array( '0.72.270', 'dl/songpress-0.72.270.zip' ) );
+check( 'stable with no plugin release', Songpress_Updater::pick_release( array( $rz( 'mac-v0.5.0', 'x.zip' ) ) ), null );
 check( 'header version parsed', Songpress_Updater::parse_version( "<?php\n/**\n * Plugin Name: X\n * Version:           0.1.5\n */" ), '0.1.5' );
 check( 'no version line', Songpress_Updater::parse_version( '<?php echo 1;' ), '' );
 check( 'changes since the installed version', Songpress_Updater::notes_since( "== Description ==\nx\n\n= 0.3.0 =\n* C\n\n= 0.2.0 =\n* B\n\n= 0.1.0 =\n* A\n\n== Changelog ==\n= 0.0.9 =\n* old\n", '0.1.0' ), "0.3.0\n* C\n\n0.2.0\n* B" );

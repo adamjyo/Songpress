@@ -868,7 +868,10 @@ class Songpress_Money {
 
 	public static function band_payouts() {
 		global $wpdb;
-		$keep = (array) include SONGPRESS_DIR . 'includes/data-band-keep.php';
+		$keep = (array) get_option( 'songpress_band_keep', array() ); // only on the one site whose old sheet needed it
+		if ( ! $keep ) {
+			return array();
+		}
 		$rows = (array) $wpdb->get_results( 'SELECT id, party, party_key, pay_year, pay_quarter, kind, amount, paid_on, notes FROM ' . self::t( 'payments' ) . ' WHERE paid = 1' ); // phpcs:ignore WordPress.DB
 		return self::band_payout_rows( $rows, $keep );
 	}

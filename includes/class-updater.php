@@ -3,8 +3,9 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * Updates SongPress from GitHub, so it appears under Dashboard > Updates like any other plugin.
- * It reads the Version line of songpress.php on the main branch of the repository chosen in SongPress > Settings:
- * a higher number there is an update, installed from that branch's zip. No tags or releases are needed.
+ * Two channels. "Every change" reads the Version line of songpress.php on the main branch: a higher number there is an
+ * update, installed from that branch's zip. "Stable" (what new sites start on) only takes GitHub releases tagged vX.Y.Z,
+ * installed from the zip the Release workflow attaches.
  * Only the request itself goes out (no site data is sent). Turn it off in Settings. Copies of SongPress that come
  * from WordPress.org must not use this: define SONGPRESS_NO_GITHUB_UPDATES as true in that build.
  */
@@ -14,6 +15,7 @@ class Songpress_Updater {
 	const BRANCH       = 'main';
 	const CRON         = 'songpress_check_updates';
 	const LAST         = 'songpress_update_last';
+	const CHANNEL      = 'songpress_channel'; // 'main': every change on the main branch; 'stable': only GitHub releases tagged vX.Y.Z
 
 	public static function init() {
 		if ( defined( 'SONGPRESS_NO_GITHUB_UPDATES' ) && SONGPRESS_NO_GITHUB_UPDATES ) {
@@ -71,6 +73,50 @@ class Songpress_Updater {
 		return '0' !== get_option( 'songpress_github_updates', '1' );
 	}
 
+	/** New sites start on stable releases; sites that were already running SongPress keep getting every change. */
+	public static function channel() {
+		return 'stable' === get_option( self::CHANNEL, 'main' ) ? 'stable' : 'main';
+	}
+
+	/** From GitHub's list of releases: the newest plugin release (tag vX.Y.Z, not a draft or a pre-release, with its zip). Mac app releases (mac-v...) are skipped. Pure. */
+	public static function pick_release( $list ) {
+		$best = null;
+		foreach ( (array) $list as $r ) {
+			$r   = (array) $r;
+			$tag = isset( $r['tag_name'] ) ? (string) $r['tag_name'] : '';
+			if ( ! preg_match( '/^v(\d+\.\d+\.\d+)$/', $tag, $m ) || ! empty( $r['draft'] ) || ! empty( $r['prerelease'] ) ) {
+				continue;
+			}
+			$zip = '';
+			foreach ( (array) ( $r['assets'] ?? array() ) as $a ) {
+				$a = (array) $a;
+				if ( isset( $a['name'], $a['browser_download_url'] ) && 'songpress-' . $m[1] . '.zip' === $a['name'] ) {
+					$zip = (string) $a['browser_download_url'];
+				}
+			}
+			if ( '' === $zip || ( $best && ! self::is_newer( $m[1], $best['version'] ) ) ) {
+				continue;
+			}
+			$best = array(
+				'version' => $m[1],
+				'package' => $zip,
+				'url'     => isset( $r['html_url'] ) ? (string) $r['html_url'] : '',
+				'notes'   => isset( $r['body'] ) ? (string) $r['body'] : '',
+				'date'    => isset( $r['published_at'] ) ? (string) $r['published_at'] : '',
+			);
+		}
+		return $best;
+	}
+
+	/** The newest stable release on GitHub. */
+	private static function from_releases( $headers ) {
+		$res = wp_remote_get( 'https://api.github.com/repos/' . self::repo() . '/releases?per_page=30', array( 'timeout' => 8, 'headers' => $headers ) );
+		if ( is_wp_error( $res ) || 200 !== (int) wp_remote_retrieve_response_code( $res ) ) {
+			return null;
+		}
+		return self::pick_release( json_decode( wp_remote_retrieve_body( $res ), true ) );
+	}
+
 	public static function repo() {
 		$r = (string) get_option( 'songpress_github_repo', self::DEFAULT_REPO );
 		return self::valid_repo( $r ) ? $r : self::DEFAULT_REPO;
@@ -124,7 +170,7 @@ class Songpress_Updater {
 		if ( ! $force && false !== $memo ) {
 			return $memo ?: null;
 		}
-		$memo = self::from_branch( self::headers() );
+		$memo = 'stable' === self::channel() ? self::from_releases( self::headers() ) : self::from_branch( self::headers() );
 		return $memo ?: null;
 	}
 
@@ -191,11 +237,11 @@ class Songpress_Updater {
 			'name'          => 'SongPress',
 			'slug'          => 'songpress',
 			'version'       => $rel['version'],
-			'author'        => 'Adam Yoo',
+			'author'        => 'Adam Page',
 			'homepage'      => $rel['url'],
 			'download_link' => $rel['package'],
 			'last_updated'  => $rel['date'],
-			'sections'      => array( 'changelog' => wp_kses_post( wpautop( esc_html( self::notes() ) ) ) ),
+			'sections'      => array( 'changelog' => wp_kses_post( wpautop( esc_html( 'stable' === self::channel() && '' !== $rel['notes'] ? $rel['notes'] : self::notes() ) ) ) ),
 		);
 	}
 
