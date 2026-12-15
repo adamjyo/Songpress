@@ -2252,6 +2252,31 @@ JS;
 		return $out;
 	}
 
+	/**
+	 * Where a work's money came from: each source and quarter, the song titles the statements gave, and the DistroKid
+	 * store lines with their ISRCs. A line whose ISRC no work in this family has was matched by title alone.
+	 */
+	public static function where_from( $song ) {
+		global $wpdb;
+		$id  = (int) $song->id;
+		$out = array( 'rows' => array(), 'titles' => array(), 'lines' => array(), 'family_isrc' => array() );
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT quarter, src, amount FROM ' . self::t( 'earnings' ) . ' WHERE song_id = %d ORDER BY quarter DESC, src', $id ) ) as $r ) { // phpcs:ignore WordPress.DB
+			$out['rows'][] = array( (string) $r->quarter, (string) $r->src, (float) $r->amount );
+		}
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT src, work_title, COUNT(DISTINCT quarter) AS q FROM ' . self::t( 'person_earnings' ) . ' WHERE song_id = %d GROUP BY src, work_title', $id ) ) as $r ) { // phpcs:ignore WordPress.DB
+			$out['titles'][] = array( (string) $r->src, (string) $r->work_title, (int) $r->q );
+		}
+		$fam = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT i.value FROM ' . self::t( 'identifiers' ) . ' i JOIN ' . self::t( 'songs' ) . " s ON s.id = i.song_id WHERE i.kind = 'isrc' AND s.family_id = %d", (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
+		foreach ( $fam as $v ) {
+			$out['family_isrc'][ strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $v ) ) ] = true;
+		}
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT title, isrc, store, MIN(month) AS m1, MAX(month) AS m2, SUM(units) AS u, SUM(earnings) AS e FROM ' . self::t( 'stats' ) . ' WHERE song_id = %d GROUP BY title, isrc, store ORDER BY e DESC', $id ) ) as $r ) { // phpcs:ignore WordPress.DB
+			$code           = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $r->isrc ) );
+			$out['lines'][] = array( (string) $r->title, $code, (string) $r->store, (string) $r->m1, (string) $r->m2, (int) $r->u, (float) $r->e, '' === $code || isset( $out['family_isrc'][ $code ] ) );
+		}
+		return $out;
+	}
+
 	/** DistroKid earnings per song (song id => total). */
 	public static function song_dk( array $ids ) {
 		global $wpdb;

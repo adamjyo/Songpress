@@ -2548,3 +2548,5 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .songpress-list li.sp-was{outline:2px solid var(--sp-accent,#f5a524);outline-offset:-2px;border-radius:14px;transition:outline-color .6s}
 
 .spe-ownw{display:flex;align-items:center;gap:8px;margin:12px 0 4px;cursor:pointer}.spe-ownw input{width:20px;height:20px}
+
+.spe-moneyt{width:100%;border-collapse:collapse;margin:6px 0 12px;font-size:.95em}.spe-moneyt th,.spe-moneyt td{padding:5px 8px;border-bottom:1px solid var(--sp-line,rgba(255,255,255,.12));text-align:left}.spe-moneyt .r{text-align:right}.spe-moneyt tr.t td{font-weight:700}.spe-moneyt tr.bad td{color:#f07a7a}.spe-moneyd{margin:0 0 12px}
