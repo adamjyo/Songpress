@@ -5,6 +5,7 @@ Every version, newest first. readme.txt keeps only the latest twenty.
 ## 0.72.282
 
 * Works list: coming back from a work (its page or the editor, by the Back button or the browser's back) puts the list where it was, scrolled to the same place, with the work you opened briefly outlined.
+* Song editor: a version with no cover of its own now shows, faded, the cover the Works list shows for it (another version's, or an Art studio picture), with a note saying where it comes from. Drop a picture to give it its own.
 
 ## 0.72.281
 

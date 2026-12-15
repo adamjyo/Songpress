@@ -2546,3 +2546,4 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spr-mline b.purple{color:#c9a7ff}.spr-chip.purple{background:#2a1d45;color:#c9a7ff}
 .spe-stpill.purple{background:rgba(167,123,255,.18);color:#c9a7ff;border-color:transparent}.spe-stpill.gold{background:rgba(245,196,96,.14);color:#f5c460;border-color:transparent}.spe-stpill.red{background:rgba(255,138,143,.14);color:#ff8a8f;border-color:transparent}
 .songpress-list li.sp-was{outline:2px solid var(--sp-accent,#f5a524);outline-offset:-2px;border-radius:14px;transition:outline-color .6s}
+.spe-prev img.spe-lent{opacity:.45;filter:grayscale(.3)}.spe-lentnote{display:block;margin-top:8px;font-size:14px;line-height:1.4;color:var(--sp-mute,#c2c5cc)}

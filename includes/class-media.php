@@ -67,7 +67,19 @@ class Songpress_Media {
 	 * or else the cover of the original work or another version of the same song. Nothing is saved; set a cover to change it.
 	 */
 	private static function fallback_art( $s, $size ) {
+		return self::borrowed_art( $s, $size )['url'];
+	}
+
+	/**
+	 * The cover a work shows when it has none of its own, and where it comes from: 'studio' (an Art studio picture made for it)
+	 * or the serial of the work it borrows from. url is '' when there is none. For the editor, which says so beside the picture.
+	 */
+	public static function borrowed_art( $s, $size = 'medium' ) {
 		global $wpdb;
+		$none = array( 'url' => '', 'from' => '' );
+		if ( ! $s || empty( $s->id ) || self::is_rollup( $s ) ) {
+			return $none;
+		}
 		if ( null === self::$studio ) {
 			self::$studio  = array();
 			self::$fam_art = array();
@@ -77,7 +89,7 @@ class Songpress_Media {
 					self::$studio[ (int) $r->song_id ] = $r; // newest last, so it wins
 				}
 			}
-			foreach ( (array) $wpdb->get_results( 'SELECT id, family_id, version_no, art_id, art_url FROM ' . Songpress_Install::table( 'songs' ) . " WHERE (art_id > 0 OR art_url <> '') ORDER BY version_no ASC, id ASC" ) as $r ) { // phpcs:ignore WordPress.DB
+			foreach ( (array) $wpdb->get_results( 'SELECT id, family_id, version_no, serial, art_id, art_url FROM ' . Songpress_Install::table( 'songs' ) . " WHERE (art_id > 0 OR art_url <> '') ORDER BY version_no ASC, id ASC" ) as $r ) { // phpcs:ignore WordPress.DB
 				if ( (int) $r->family_id && ! isset( self::$fam_art[ (int) $r->family_id ] ) ) {
 					self::$fam_art[ (int) $r->family_id ] = $r; // the original first, then the oldest version
 				}
@@ -87,14 +99,18 @@ class Songpress_Media {
 		if ( $p ) {
 			$u = $p->preview_id ? (string) wp_get_attachment_image_url( (int) $p->preview_id, $size ) : '';
 			if ( '' !== ( '' !== $u ? $u : (string) $p->preview_url ) ) {
-				return '' !== $u ? $u : (string) $p->preview_url;
+				return array( 'url' => '' !== $u ? $u : (string) $p->preview_url, 'from' => 'studio' );
 			}
 		}
 		$fam = (int) ( $s->family_id ?? 0 );
 		if ( $fam && isset( self::$fam_art[ $fam ] ) && (int) self::$fam_art[ $fam ]->id !== (int) $s->id ) {
-			return self::own_art( self::$fam_art[ $fam ], $size );
+			$from = self::$fam_art[ $fam ];
+			$u    = self::own_art( $from, $size );
+			if ( '' !== $u ) {
+				return array( 'url' => $u, 'from' => (string) $from->serial );
+			}
 		}
-		return '';
+		return $none;
 	}
 
 	public static function audio_url( $s ) {
