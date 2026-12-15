@@ -118,6 +118,12 @@ class Songpress_Songs {
 		return self::statuses()[ $k ] ?? $k;
 	}
 
+	/** True when a work's status says it was taken down. Taken down wins over a release date or an ISRC (Adam, 0.72.287). */
+	public static function is_taken_down( $s ) {
+		$st = preg_replace( '/[\s_-]+/', '', strtolower( trim( (string) ( $s->stage ?? '' ) ) ) );
+		return 'takendown' === $st || ( '' === $st && 'taken_down' === (string) ( $s->status ?? '' ) );
+	}
+
 	/** Every choice for the Status field: the writing stages, plus the value the work being edited already carries. */
 	public static function status_choices( $version_no, array $extra = array() ) {
 		$all = self::merge_options( self::stages(), $extra ); // just the stages, plus the value this work already has
