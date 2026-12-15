@@ -29,6 +29,8 @@ class Songpress_Songs {
 	/** What every version shares. Edited on any of them, it is copied to all the others. */
 	const SHARED_FIELDS = array( 'title', 'alt_titles', 'writing_date', 'copyright_date', 'lyrics', 'chords_lyrics', 'chordpro', 'story', 'themes' );
 	const SHARED_ROLES  = array( 'writer', 'publisher', 'label' );
+	/** The shared people a version can keep for itself (own_writers): a cover of an outside song has other writers and publishers. */
+	const OWN_WRITER_ROLES = array( 'writer', 'publisher' );
 	/** Numbers each version keeps for itself: never copied to a new version and never synced. */
 	const RELEASE_IDENTIFIERS = array( 'isrc', 'distrokid', 'upc' );
 	/** The original work holds none of them: they belong to a recording or release, so they are dropped from an original. */
@@ -572,6 +574,9 @@ class Songpress_Songs {
 		$id = Songpress_Install::table( 'identifiers' );
 		$in = implode( ',', array_fill( 0, count( self::RELEASE_IDENTIFIERS ), '%s' ) );
 		$wpdb->query( $wpdb->prepare( "INSERT INTO {$id} (song_id, kind, value) SELECT %d, kind, value FROM {$id} WHERE song_id = %d AND kind NOT IN ({$in})", array_merge( array( (int) $new, (int) $from->id ), self::RELEASE_IDENTIFIERS ) ) );
+		if ( ! empty( $from->own_writers ) ) { // a copy of a version with its own writers keeps them as its own
+			$wpdb->update( Songpress_Install::table( 'songs' ), array( 'own_writers' => 1 ), array( 'id' => (int) $new ) );
+		}
 		$made = self::get( $new );
 		Songpress_History::log( (int) $new, 'duplicated', array( 'from' => $from->serial ) );
 		Songpress_History::log( (int) $from->id, 'version_made', array( 'serial' => $made ? $made->serial : '' ) );
@@ -598,6 +603,9 @@ class Songpress_Songs {
 		$new = self::insert( false, (int) $from->family_id, $data, $owner_id );
 		if ( ! is_wp_error( $new ) ) {
 			self::copy_children( (int) $from->id, (int) $new );
+			if ( ! empty( $from->own_writers ) && 0 !== (int) $from->version_no ) { // made from a version with its own writers: it keeps them as its own
+				$GLOBALS['wpdb']->update( Songpress_Install::table( 'songs' ), array( 'own_writers' => 1 ), array( 'id' => (int) $new ) );
+			}
 			Songpress_History::log( $new, 'version', array( 'from' => $from->serial ) );
 			$made = self::get( $new );
 			Songpress_History::log( (int) $from->id, 'version_made', array( 'serial' => $made ? $made->serial : '' ) );
@@ -898,6 +906,29 @@ class Songpress_Songs {
 		return $changed;
 	}
 
+	/**
+	 * Mark a version as having writers (and publishers) of its own, or join it back to the work's shared writers.
+	 * Turned on, its current writers stay for you to change and no longer follow the other versions. Turned off, it takes the
+	 * shared writers and publishers from the original work (or another version that shares them).
+	 */
+	public static function set_own_writers( $id, $on ) {
+		global $wpdb;
+		$song = self::get( (int) $id );
+		if ( ! $song || 0 === (int) $song->version_no ) {
+			return false;
+		}
+		$t = Songpress_Install::table( 'songs' );
+		$wpdb->update( $t, array( 'own_writers' => $on ? 1 : 0 ), array( 'id' => (int) $song->id ) );
+		Songpress_History::log( (int) $song->id, $on ? 'own_writers_on' : 'own_writers_off' );
+		if ( ! $on ) {
+			$src = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND id <> %d AND own_writers = 0 ORDER BY version_no ASC LIMIT 1", (int) $song->family_id, (int) $song->id ) ); // phpcs:ignore WordPress.DB
+			if ( $src ) {
+				self::sync_shared( $src );
+			}
+		}
+		return true;
+	}
+
 	/** A version that is out, or on its way out: a release date, a Released status or stage, or an ISRC. Only these get covers. */
 	public static function is_released( $v ) {
 		global $wpdb;
@@ -1049,14 +1080,17 @@ class Songpress_Songs {
 		$cr    = Songpress_Install::table( 'credits' );
 		$idt   = Songpress_Install::table( 'identifiers' );
 		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND id <> %d", (int) $from->family_id, (int) $from->id ) );
-		$roles = "'" . implode( "','", self::SHARED_ROLES ) . "'";
 		$kinds = "'" . implode( "','", self::RELEASE_IDENTIFIERS ) . "'";
-		$shared = function ( $rows ) {
-			return array_filter( $rows, function ( $c ) {
-				return in_array( $c->role, self::SHARED_ROLES, true );
+		// A version with writers of its own (a cover of an outside song, own_writers = 1) neither gives nor takes writers and publishers.
+		$own_from = ! empty( $from->own_writers );
+		$roles_for = function ( $to_row ) use ( $own_from ) {
+			return ( $own_from || ( $to_row && ! empty( $to_row->own_writers ) ) ) ? array_values( array_diff( self::SHARED_ROLES, self::OWN_WRITER_ROLES ) ) : self::SHARED_ROLES;
+		};
+		$shared = function ( $rows, $roles ) {
+			return array_filter( $rows, function ( $c ) use ( $roles ) {
+				return in_array( $c->role, $roles, true );
 			} );
 		};
-		$sig_a = self::credit_signature( $shared( self::credits( (int) $from->id ) ) );
 		$codes = function ( $sid ) {
 			$o = array();
 			foreach ( self::identifiers( (int) $sid ) as $i ) {
@@ -1075,14 +1109,16 @@ class Songpress_Songs {
 			foreach ( self::SHARED_FIELDS as $f ) {
 				$set[ $f ] = $from->$f;
 			}
-			$old  = self::get( $to );
-			$same = $old;
+			$old   = self::get( $to );
+			$rlist = $roles_for( $old );
+			$roles = "'" . implode( "','", $rlist ) . "'";
+			$same  = $old;
 			foreach ( $set as $f => $v ) {
 				if ( $old && (string) $old->$f !== (string) $v ) {
 					$same = false;
 				}
 			}
-			if ( $same && $sig_a === self::credit_signature( $shared( self::credits( $to ) ) ) && $code_a === $codes( $to ) ) {
+			if ( $same && self::credit_signature( $shared( self::credits( (int) $from->id ), $rlist ) ) === self::credit_signature( $shared( self::credits( $to ), $rlist ) ) && $code_a === $codes( $to ) ) {
 				continue;
 			}
 			$wpdb->update( $t, $set, array( 'id' => $to ) );

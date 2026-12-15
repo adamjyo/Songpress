@@ -207,6 +207,11 @@ class Songpress_Editor {
 		$o      = '';
 		$o .= '<section class="spe-panel simple" data-panel="people"><h3>' . esc_html__( 'People and splits', 'songpress' ) . '</h3>';
 		$o .= self::credit_group( 'writer', __( 'Writers', 'songpress' ), __( 'Add writer', 'songpress' ), $by_role['writer'], 4, true, true, true );
+		if ( $song && ! $root && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // rare: a cover of an outside song has writers of its own
+			$ow  = ! empty( $song->own_writers );
+			$o  .= '<label class="spe-ownw"><input type="checkbox" form="spe-ow-form" name="own_writers" value="1"' . checked( $ow, true, false ) . ' onchange="this.form.submit()"> <b>' . esc_html__( 'This version has its own writers', 'songpress' ) . '</b></label>'
+				. '<p class="spe-help">' . esc_html( $ow ? __( 'This version\'s writers and publishers are its own (for example a cover of an outside song). Changes here stay on this version, and changes on other versions do not reach it. Untick to use the work\'s shared writers again.', 'songpress' ) : __( 'Tick for a cover of an outside song: its writers and publishers stop following the other versions, so you can change them here alone.', 'songpress' ) ) . '</p>';
+		}
 		if ( ! $root ) {
 			$o .= '<div class="spe-own">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false );
 			$o .= self::credit_group( 'producer', __( 'Producers', 'songpress' ), __( 'Add producer', 'songpress' ), $by_role['producer'], 1, false, true, false ) . '</div>';
@@ -284,6 +289,9 @@ class Songpress_Editor {
 		$o .= '</section>';
 
 		$o .= '</form>';
+		if ( $song && 0 !== (int) $song->version_no && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the "own writers" tick in People submits this
+			$o .= '<form method="post" id="spe-ow-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_own_writers', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_own_writers"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
+		}
 		if ( $song && 0 === (int) $song->version_no && ! Songpress_Media::is_rollup( $song ) && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the Remove release info button submits this
 			$o .= '<form method="post" id="spe-cr-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_clear_release', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_clear_release"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
 		}

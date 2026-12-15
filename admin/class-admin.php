@@ -12,6 +12,7 @@ class Songpress_Admin {
 		add_action( 'admin_post_songpress_new_version', array( __CLASS__, 'handle_new_version' ) );
 		add_action( 'admin_post_songpress_dup_version', array( __CLASS__, 'handle_dup_version' ) );
 		add_action( 'admin_post_songpress_clear_release', array( __CLASS__, 'handle_clear_release' ) );
+		add_action( 'admin_post_songpress_own_writers', array( __CLASS__, 'handle_own_writers' ) );
 		add_action( 'admin_post_songpress_set_serial', array( __CLASS__, 'handle_set_serial' ) );
 		add_action( 'admin_post_songpress_import_check', array( __CLASS__, 'handle_import_check' ) );
 		add_action( 'admin_post_songpress_import_run', array( __CLASS__, 'handle_import_run' ) );
@@ -828,6 +829,17 @@ class Songpress_Admin {
 			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $r->get_error_message() ) ) );
 		}
 		self::back( 'songpress-song', array( 'song' => $id, 'saved' => 1, 'tab' => 'release' ) );
+	}
+
+	/** The "This version has its own writers" tick in a version's People section. */
+	public static function handle_own_writers() {
+		check_admin_referer( 'songpress_own_writers' );
+		$id = absint( $_POST['song_id'] ?? 0 );
+		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		Songpress_Songs::set_own_writers( $id, ! empty( $_POST['own_writers'] ) );
+		self::back( 'songpress-song', array( 'song' => $id, 'saved' => 1, 'tab' => 'people' ) );
 	}
 
 	public static function handle_new_version() {
