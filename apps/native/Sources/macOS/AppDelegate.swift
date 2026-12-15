@@ -53,7 +53,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     /// Open a site: the page you were last on when it is the same site, otherwise its front page.
-    func open(_ u: URL) {
+    func open(_ typed: URL) {
+        // Just the site's name (redbeardandcompany.com): SongPress is at /songpress there. A full address is used as typed.
+        var u = typed
+        if u.path.isEmpty || u.path == "/", var c = URLComponents(url: u, resolvingAgainstBaseURL: false) {
+            c.path = "/songpress/"
+            u = c.url ?? u
+        }
         if !Bridge.sameSite(u.host, siteURL?.host) { pages.clear(); UserDefaults.standard.removeObject(forKey: lastKey) }
         siteURL = u
         if let last = UserDefaults.standard.string(forKey: lastKey).flatMap(URL.init(string:)), isSite(last) {
@@ -76,7 +82,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         let a = NSAlert()
         a.messageText = "Your SongPress site"
         a.informativeText = saved.isEmpty
-            ? "Type the address of the WordPress site that runs SongPress, for example https://songs.example.com. You sign in there as usual, and the app offers to keep the password for Touch ID."
+            ? "Type the address of the WordPress site that runs SongPress, for example redbeardandcompany.com (SongPress opens at /songpress). You sign in there as usual, and the app offers to keep the password for Touch ID."
             : "Pick a site you have used, or type another address."
         let f = NSComboBox(frame: NSRect(x: 0, y: 0, width: 380, height: 26))
         f.placeholderString = "https://"

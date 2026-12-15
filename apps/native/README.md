@@ -34,7 +34,7 @@ browser's.
 
 ## Sites and signing in
 
-Each time the app opens it asks which site to open. Sites you have signed in to are in the drop-down (newest first);
+Each time the app opens it asks which site to open. Type just the site's name (like redbeardandcompany.com): the app opens SongPress at /songpress there. Sites you have signed in to are in the drop-down (newest first);
 **Forget This Site** takes one out of the list along with its saved password.
 
 When you sign in on the site's sign-in form and it works, the app keeps the user name and password in this Mac's

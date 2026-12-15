@@ -192,6 +192,11 @@ class Songpress_Install {
 			Songpress_Songs::unify_titles();
 			update_option( 'songpress_titles', '47' );
 		}
+		// SongPress lives at one fixed address, /songpress, on every site (the Mac app looks there too). Once.
+		if ( '1' !== get_option( 'songpress_home_songpress' ) ) {
+			self::home_at_songpress();
+			update_option( 'songpress_home_songpress', '1', true );
+		}
 		// Read on every request: stored with autoload so it never costs a query of its own.
 		foreach ( array( 'songpress_github_updates' => '1', 'songpress_tr_page_tried' => '0', 'songpress_live_stamp' => '0' ) as $k => $v ) {
 			if ( false === get_option( $k ) ) {
@@ -203,7 +208,7 @@ class Songpress_Install {
 	/** The two front-end pages. Only created when missing, never overwritten, and only by someone who may publish pages. */
 	public static function pages() {
 		return array(
-			'songpress_page_catalog' => array( 'title' => __( 'SongPress', 'songpress' ), 'slug' => 'desktop', 'code' => '[songpress_catalog]' ),
+			'songpress_page_catalog' => array( 'title' => __( 'SongPress', 'songpress' ), 'slug' => 'songpress', 'code' => '[songpress_catalog]' ),
 			'songpress_page_profile' => array( 'title' => __( 'My songs', 'songpress' ), 'slug' => 'my-songs', 'code' => '[songpress_profile]' ),
 			'songpress_page_transcriber' => array( 'title' => __( 'Transcriber', 'songpress' ), 'slug' => 'transcriber', 'code' => '[songpress_transcriber]' ),
 			'songpress_page_app'     => array( 'title' => __( 'SongPress', 'songpress' ), 'slug' => 'app', 'code' => '[songpress_catalog]' ),
@@ -221,6 +226,24 @@ class Songpress_Install {
 		if ( $p && 'catalog' === $p->post_name && ! get_page_by_path( 'desktop' ) ) {
 			wp_update_post( array( 'ID' => $id, 'post_name' => 'desktop', 'post_title' => 'SongPress' === $p->post_title || 'Catalog' === $p->post_title ? __( 'SongPress', 'songpress' ) : $p->post_title ) );
 		}
+	}
+
+	/**
+	 * Give the main SongPress page the address /songpress. A page already there that holds the app becomes the main page;
+	 * a page there that is something else is left alone (the old address keeps working). The page the app was last
+	 * opened on no longer decides where links go.
+	 */
+	public static function home_at_songpress() {
+		$id  = (int) get_option( 'songpress_page_catalog' );
+		$at  = function_exists( 'get_page_by_path' ) ? get_page_by_path( 'songpress' ) : null;
+		if ( $at && 'trash' !== $at->post_status ) {
+			if ( (int) $at->ID !== $id && has_shortcode( (string) $at->post_content, 'songpress_catalog' ) ) {
+				update_option( 'songpress_page_catalog', (int) $at->ID );
+			}
+		} elseif ( self::page_ok( $id ) ) {
+			wp_update_post( array( 'ID' => $id, 'post_name' => 'songpress' ) );
+		}
+		delete_option( 'songpress_app_catalog' );
 	}
 
 	public static function page_ok( $id ) {

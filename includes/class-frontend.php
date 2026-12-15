@@ -22,8 +22,12 @@ class Songpress_Frontend {
 		wp_register_style( 'songpress', SONGPRESS_URL . 'assets/songpress.css', array(), SONGPRESS_VERSION );
 	}
 
-	/** The page that holds a SongPress screen. The page the app was last opened on wins, so a page you made yourself (like /desktop) is used before the ones SongPress made. */
+	/** The page that holds a SongPress screen. The works app is always its own page at /songpress; for the others, the page the app was last opened on wins. */
 	public static function main_id( $which ) {
+		$fixed = (int) get_option( 'songpress_page_' . $which );
+		if ( 'catalog' === $which && $fixed && Songpress_Install::page_ok( $fixed ) ) {
+			return $fixed; // the app's own page, at /songpress
+		}
 		$seen = (int) get_option( 'songpress_app_' . $which );
 		if ( $seen && Songpress_Install::page_ok( $seen ) ) {
 			return $seen;
@@ -61,7 +65,7 @@ class Songpress_Frontend {
 		$req  = (string) wp_parse_url( isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '', PHP_URL_PATH ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		$home = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
 		$path = trim( substr( $req, strlen( rtrim( $home, '/' ) ) ), '/' );
-		return in_array( strtolower( $path ), array( 'desktop', 'app' ), true ) ? home_url( '/' . strtolower( $path ) . '/' ) : '';
+		return in_array( strtolower( $path ), array( 'songpress', 'desktop', 'app' ), true ) ? home_url( '/' . strtolower( $path ) . '/' ) : '';
 	}
 
 	/** Links from the old plugin (?swp_view=people and the like) go to the matching screen here. */
@@ -94,7 +98,7 @@ class Songpress_Frontend {
 			wp_safe_redirect( '' !== $to ? add_query_arg( 'sp_page', $to, remove_query_arg( 'swp_view' ) ) : remove_query_arg( 'swp_view' ) );
 			exit;
 		}
-		if ( $post && (int) get_option( 'songpress_app_' . $which ) !== (int) $post->ID ) {
+		if ( $post && 'catalog' !== $which && (int) get_option( 'songpress_app_' . $which ) !== (int) $post->ID ) {
 			update_option( 'songpress_app_' . $which, (int) $post->ID );
 		}
 		nocache_headers();

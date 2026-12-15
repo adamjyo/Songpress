@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.268
+Stable tag: 0.72.269
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.269 =
+* SongPress now lives at one fixed address, /songpress (for example redbeardandcompany.com/songpress). On update the main SongPress page moves there; if a page already holds that address and shows SongPress, it becomes the main page. Links always go there, no longer to whichever page SongPress was last opened on. /desktop and /app still open the app.
+* SongPress for Mac 0.4.0: type just the site's name and the app opens /songpress there. Sites you have signed in to are offered in a drop-down when the app opens, and the password is kept in the Mac's Keychain and filled in with Touch ID.
 
 = 0.72.268 =
 * Sessions: a check that finds nothing written to any session since the page last had it now stops after the chat and "who is here" (3 small queries instead of 7).
@@ -147,10 +151,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Overdub and punch-in: recording starts at the playhead while the other tracks play, and the click stays on the song's beats.
 * Bounce to one MP3: mixes the tracks you hear (kept from clipping). A mix by the session's starter or a Manager becomes the session's audio, which goes with it into the work.
 * Database: track columns on songpress_session_takes (offset, trims, volume, mute, rate, mix).
-
-= 0.72.249 =
-* Sessions: record from any input in the browser, on the desktop or on a phone. Pick the input, and the channel of a multi-input audio interface; watch the level; set a tempo, a click and a count-in; press Record (or R).
-* Headphone delay: AirPods and other Bluetooth headphones play late, so takes would land behind the beat. Press Measure once for each pair of headphones and input (8 clicks; hold an AirPod to the mic, or tap along), and every take is moved to line up with the click. Until then the browser's own estimate is used, and wireless headphones get a reminder.
-* Each take is saved as an MP3 in the Media Library, kept with the session, and posted in the chat with a player. Takes can be renamed or deleted by the person who recorded them, the session's starter, or a Manager. A take that could not be saved stays on the page to try again or download.
-* Sessions on the phone: a Sessions tab along the bottom, and a one-column layout with a large Record button.
-* New table: songpress_session_takes.
