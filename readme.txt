@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.289
+Stable tag: 0.72.290
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.290 =
+* Settings > Health lists the songs on MLC, ASCAP, CCLI and DistroKid statements that are not in SongPress, by source with their money and quarters (MLC open first). It covers statement uploads from now on, and lines from the old catalog file whose song title matched no work. Once a song is added (or the title is put under Other titles on the right work), old lines link to it, and uploading that statement again counts the money.
 
 = 0.72.289 =
 * ISRCs are now the rule for sales money. On update, once (backups first): a version 0.72.285 made for an original's ISRC is merged into the version whose DistroKid sales already carry that ISRC (0013-02 into 0013-01), money, codes and links moving over. Then every DistroKid line goes to the work holding its ISRC, with its money and people's shares; a version with no ISRC gets the one on its sales; an original's lines go to its only version without an ISRC. ISRCs on DistroKid statements that no work holds, and ISRCs typed on more than one work, are listed on Settings > Health under ISRC check, with a Check ISRCs now button. The check also runs after every DistroKid statement upload.
@@ -95,17 +98,4 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Sessions: bigger bar and time numbers, clips filled with their track's color and a dark waveform, and the back arrow no longer shows a stray "Sessions" word.
 * The Pre-production status is now called Demo. Every work that had it is moved to Demo on update, and imports that say Pre-production become Demo.
 * Light mode: a warm white page, whiter cards and a darker amber so amber text stays easy to read. Cover initials, the logo and clips keep their colors.
-
-= 0.72.270 =
-* Easier to read: a Text size choice (Normal, Large, Extra large) and Appearance (Dark, Light, Match my device) at the top of the Profile page, kept on your account so they follow you to every device and the Mac app. Field labels and help text are bigger and brighter.
-* Works list: the Registered column shows named badges (MLC, ASCAP, BMI, CCLI, ISWC, (c), Chords, Links), green with a check when done; tap one to see what it means. A Columns icon next to Bulk edit picks which columns show. In a narrow window, Genre and Writers step aside so titles keep their room. The + for a new work now sits in front of the search bar.
-* Search boxes search as you type: no Search button and no Return. They are a lighter color with a magnifier so they are easy to spot.
-* Keyboard shortcuts: press ? (or Shortcuts at the bottom of the side menu) for the list; in Sessions it includes the recording keys.
-* Ready for new users on their own sites. The first time a site owner opens SongPress on a site with no works, a welcome screen sets up their manager account (name, email, and a password for the Mac app; this account can change every setting from inside SongPress), their band or company, their PRO and IPI, and whether to bring in a list. Skip it any time; sites that already have works never see it.
-* Safer updates: a new site gets stable versions only (GitHub releases tagged vX.Y.Z). Sites that already ran SongPress keep getting every change. Switch under Settings > Updates ("Which updates").
-* Settings has a Site section (site name and time zone), so a new owner never needs wp-admin.
-* Fixed: Save Changes on the Settings page did nothing. The "Check GitHub now" box sat inside the settings form and cut it short.
-* Profile page on a Mac: a "Connect the Mac app" button opens the app (0.5.0) with this site's address filled in.
-* One site's own band payout data no longer ships inside the plugin; it is kept only on that site. The plugin's author name is now Adam Page.
-* Faster: the Health page checks every table with 2 database calls instead of about 75 (100 calls down to 24); the Notes page and every SongPress page make 3 fewer calls (settings that were read every time are now loaded with the rest).
 

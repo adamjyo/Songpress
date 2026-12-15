@@ -186,11 +186,79 @@ class Songpress_Isrc {
 		return $rep;
 	}
 
+	/**
+	 * Remember statement lines that matched no work (option songpress_unmatched), per source and quarter, so the Health
+	 * screen can list the songs on statements that SongPress does not have. A new upload of a quarter replaces that quarter.
+	 */
+	public static function keep_unmatched( $src, array $quarters, array $miss ) {
+		$all = get_option( 'songpress_unmatched', array() );
+		$all = is_array( $all ) ? $all : array();
+		foreach ( $all as $k => $m ) {
+			if ( $m['src'] === $src ) {
+				foreach ( $quarters as $q ) {
+					unset( $all[ $k ]['q'][ $q ] );
+				}
+				if ( empty( $all[ $k ]['q'] ) ) {
+					unset( $all[ $k ] );
+				}
+			}
+		}
+		foreach ( $miss as $k => $m ) {
+			$all[ $k ]      = $all[ $k ] ?? array( 'src' => $m['src'], 'title' => $m['title'], 'isrc' => $m['isrc'], 'q' => array() );
+			$all[ $k ]['q'] = array_merge( $all[ $k ]['q'], array_map( function ( $v ) {
+				return round( (float) $v, 6 );
+			}, $m['q'] ) );
+		}
+		update_option( 'songpress_unmatched', $all, false );
+	}
+
+	/**
+	 * Songs on statements that SongPress does not have: lines from uploads that matched no work, plus people's lines from
+	 * the old catalog file whose song title matched none. Lines whose title or ISRC now matches a work are linked to it
+	 * (people's lines) or dropped from the list (statement lines: upload that quarter again to count them).
+	 * Returns source => list of array( title, isrc, amount, quarters, now_matches ).
+	 */
+	public static function unmatched() {
+		global $wpdb;
+		list( $isr, $tit ) = Songpress_Money::lookups();
+		$out = array();
+		foreach ( (array) get_option( 'songpress_unmatched', array() ) as $m ) {
+			$now  = ( '' !== $m['isrc'] && isset( $isr[ $m['isrc'] ] ) ) ? $isr[ $m['isrc'] ] : ( $tit[ Songpress_Money::norm_title( $m['title'] ) ] ?? 0 );
+			$out[ $m['src'] ][] = array( $m['title'], $m['isrc'], array_sum( $m['q'] ), count( $m['q'] ), (int) $now );
+		}
+		$p = self::t( 'person_earnings' );
+		foreach ( (array) $wpdb->get_results( "SELECT src, work_title, SUM(amount) AS a, COUNT(DISTINCT quarter) AS q FROM {$p} WHERE song_id = 0 GROUP BY src, work_title" ) as $r ) { // phpcs:ignore WordPress.DB
+			$now = $tit[ Songpress_Money::norm_title( $r->work_title ) ] ?? 0;
+			if ( $now ) {
+				$wpdb->query( $wpdb->prepare( "UPDATE {$p} SET song_id = %d WHERE song_id = 0 AND src = %s AND work_title = %s", (int) $now, $r->src, $r->work_title ) ); // phpcs:ignore WordPress.DB
+				continue;
+			}
+			$found = false;
+			foreach ( $out[ $r->src ] ?? array() as $i => $x ) {
+				if ( Songpress_Money::norm_title( $x[0] ) === Songpress_Money::norm_title( $r->work_title ) ) {
+					$found = true;
+					break;
+				}
+			}
+			if ( ! $found ) {
+				$out[ $r->src ][] = array( (string) $r->work_title, '', (float) $r->a, (int) $r->q, 0 );
+			}
+		}
+		foreach ( $out as $k => $list ) {
+			usort( $list, function ( $a, $b ) {
+				return $b[2] <=> $a[2];
+			} );
+			$out[ $k ] = $list;
+		}
+		return $out;
+	}
+
 	/** The Health screen's list: what the last check did and what it left for a person. */
 	public static function report_html() {
 		$r = get_option( 'songpress_isrc_report' );
+		$o = self::unmatched_html();
 		if ( ! is_array( $r ) ) {
-			return '';
+			return $o;
 		}
 		$serial = function ( $id ) {
 			if ( ! (int) $id ) {
@@ -199,7 +267,7 @@ class Songpress_Isrc {
 			$s = Songpress_Songs::get( (int) $id );
 			return $s ? $s->serial . ' ' . $s->title : '#' . (int) $id;
 		};
-		$o  = '<h3>' . esc_html__( 'ISRC check', 'songpress' ) . '</h3><p class="spe-help">' . esc_html( sprintf( /* translators: 1: time, 2: lines, 3: money, 4: codes */ __( 'Last run %1$s UTC: %2$d sales lines moved to the work holding their ISRC (%3$s), %4$d ISRCs added to versions.', 'songpress' ), $r['at'], (int) $r['moved_lines'], Songpress_Money::money( $r['moved_amount'] ), count( (array) $r['learned'] ) ) ) . '</p>';
+		$o .= '<h3>' . esc_html__( 'ISRC check', 'songpress' ) . '</h3><p class="spe-help">' . esc_html( sprintf( /* translators: 1: time, 2: lines, 3: money, 4: codes */ __( 'Last run %1$s UTC: %2$d sales lines moved to the work holding their ISRC (%3$s), %4$d ISRCs added to versions.', 'songpress' ), $r['at'], (int) $r['moved_lines'], Songpress_Money::money( $r['moved_amount'] ), count( (array) $r['learned'] ) ) ) . '</p>';
 		if ( ! empty( $r['several'] ) ) {
 			$o .= '<h4>' . esc_html__( 'The same ISRC on more than one work (fix by hand)', 'songpress' ) . '</h4><ul class="spa-list">';
 			foreach ( $r['several'] as $code => $ids ) {
@@ -213,6 +281,24 @@ class Songpress_Isrc {
 				$o .= '<li><b>' . esc_html( $code ) . '</b> ' . esc_html( $d[0] ) . ' &middot; ' . esc_html( Songpress_Money::money( $d[2] ) ) . ' &middot; ' . esc_html__( 'now on', 'songpress' ) . ' ' . esc_html( implode( ', ', array_map( $serial, (array) $d[1] ) ) ) . '</li>';
 			}
 			$o .= '</ul>';
+		}
+		return $o;
+	}
+
+	/** Health list: songs on MLC, ASCAP, CCLI and DistroKid statements that no work in SongPress matches. */
+	public static function unmatched_html() {
+		$u = self::unmatched();
+		if ( ! $u ) {
+			return '';
+		}
+		$o = '<h3 id="sp-unmatched">' . esc_html__( 'Songs on statements that are not in SongPress', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Their money was left out of income. Add the song (or put this title under Other titles on the right work, or its ISRC on the right version), then upload that statement again.', 'songpress' ) . '</p>';
+		foreach ( $u as $src => $list ) {
+			$tot = array_sum( array_column( $list, 2 ) );
+			$o  .= '<details class="spe-moneyd"' . ( 'mlc' === $src ? ' open' : '' ) . '><summary><b>' . esc_html( Songpress_Money::SOURCES[ $src ] ?? strtoupper( $src ) ) . '</b> ' . esc_html( sprintf( /* translators: 1: songs, 2: money */ __( '%1$d songs, %2$s', 'songpress' ), count( $list ), Songpress_Money::money( $tot ) ) ) . '</summary><table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Title on statement', 'songpress' ) . '</th><th>ISRC</th><th class="r">' . esc_html__( 'Quarters', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Amount', 'songpress' ) . '</th></tr></thead><tbody>';
+			foreach ( $list as $x ) {
+				$o .= '<tr><td>' . esc_html( '' !== $x[0] ? $x[0] : __( '(no title)', 'songpress' ) ) . ( $x[4] ? ' <small>' . esc_html__( 'now matches a work: upload again to count it', 'songpress' ) . '</small>' : '' ) . '</td><td>' . esc_html( $x[1] ) . '</td><td class="r">' . (int) $x[3] . '</td><td class="r">' . esc_html( Songpress_Money::money( $x[2] ) ) . '</td></tr>';
+			}
+			$o .= '</tbody></table></details>';
 		}
 		return $o;
 	}

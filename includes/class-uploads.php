@@ -214,11 +214,17 @@ class Songpress_Uploads {
 		list( $isr, $tit ) = Songpress_Money::lookups();
 		$sum  = array();
 		$stat = array();
+		$miss = array();
 		foreach ( $lines as $l ) {
 			$id = ( '' !== $l['isrc'] && isset( $isr[ $l['isrc'] ] ) ) ? $isr[ $l['isrc'] ] : ( $tit[ Songpress_Money::norm_title( $l['title'] ) ] ?? 0 );
 			if ( ! $id ) {
 				++$res['unmatched'];
 				$res['unmatched_amount'] += $l['amount'];
+				$nk = $src . '|' . Songpress_Money::norm_title( $l['title'] ) . '|' . $l['isrc'];
+				if ( ! isset( $miss[ $nk ] ) ) {
+					$miss[ $nk ] = array( 'src' => $src, 'title' => (string) $l['title'], 'isrc' => (string) $l['isrc'], 'q' => array(), 'amount' => 0.0 );
+				}
+				$miss[ $nk ]['q'][ $l['quarter'] ] = ( $miss[ $nk ]['q'][ $l['quarter'] ] ?? 0 ) + $l['amount'];
 			} else {
 				$k         = $id . '|' . $l['quarter'];
 				$sum[ $k ] = ( $sum[ $k ] ?? 0 ) + $l['amount'];
@@ -235,6 +241,9 @@ class Songpress_Uploads {
 		$qs = array();
 		foreach ( $lines as $l ) {
 			$qs[ $l['quarter'] ] = true;
+		}
+		if ( class_exists( 'Songpress_Isrc' ) ) {
+			Songpress_Isrc::keep_unmatched( $src, array_keys( $qs ), $miss ); // listed on Health: songs on statements that SongPress does not have
 		}
 		$e = Songpress_Install::table( 'earnings' );
 		$p = Songpress_Install::table( 'person_earnings' );
