@@ -44,10 +44,13 @@ class Songpress_Setup {
 		};
 		$o  = '<div class="songpress sp-app sp-setup"><div class="sps-card">';
 		$o .= '<h2>' . esc_html__( 'Welcome to SongPress', 'songpress' ) . '</h2>';
-		$o .= '<p class="spe-help">' . esc_html__( 'Four quick questions and your catalog is ready. You can change all of this later.', 'songpress' ) . '</p>';
+		$o .= '<p class="spe-help">' . esc_html__( 'Four quick steps and your catalog is ready. You can change all of this later.', 'songpress' ) . '</p>';
 		$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_setup', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_setup">';
-		$o .= '<h3>' . esc_html__( '1. Your name', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'As it appears on your song credits.', 'songpress' ) . '</p>';
+		$o .= '<h3>' . esc_html__( '1. Your manager account', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'This account runs SongPress: every setting, person and song can be managed from here or from the Mac app. Your name is how it appears on song credits.', 'songpress' ) . '</p>';
+		$o .= '<p class="sps-login">' . esc_html__( 'Sign-in name', 'songpress' ) . ' <b>' . esc_html( $u->user_login ) . '</b></p>';
 		$o .= '<div class="sps-row">' . $f( 'first', __( 'First name', 'songpress' ), (string) $u->first_name, ' autocomplete="given-name" required' ) . $f( 'last', __( 'Last name', 'songpress' ), (string) $u->last_name, ' autocomplete="family-name"' ) . '</div>';
+		$o .= '<label class="spe-field"><span>' . esc_html__( 'Email', 'songpress' ) . '</span><input type="email" name="email" value="' . esc_attr( $u->user_email ) . '" autocomplete="email" required></label>';
+		$o .= '<label class="spe-field"><span>' . esc_html__( 'New password (leave empty to keep yours)', 'songpress' ) . '</span><input type="password" name="pass" minlength="8" autocomplete="new-password"></label>';
 		$o .= '<h3>' . esc_html__( '2. Your band or company', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'The name your works are released or published under. You can add more bands later.', 'songpress' ) . '</p>';
 		$o .= $f( 'band', __( 'Band or company name', 'songpress' ), $artist ? (string) $artist->name : '', ' required' );
 		$o .= '<h3>' . esc_html__( '3. Your PRO', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'The society that collects your performance royalties, and your IPI number if you have one.', 'songpress' ) . '</p>';
@@ -74,6 +77,9 @@ class Songpress_Setup {
 			$pro   = isset( $_POST['pro'] ) ? sanitize_text_field( wp_unslash( $_POST['pro'] ) ) : '';
 			$pro   = in_array( $pro, self::pros(), true ) && 'Other' !== $pro ? $pro : '';
 			$ipi   = isset( $_POST['ipi'] ) ? preg_replace( '/\D/', '', sanitize_text_field( wp_unslash( $_POST['ipi'] ) ) ) : '';
+			$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
+			$pass  = isset( $_POST['pass'] ) ? (string) wp_unslash( $_POST['pass'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- a password is used as typed
+			self::account( get_current_user_id(), $email, $pass );
 			self::save( get_current_user_id(), $first, $last, $band, $pro, $ipi );
 			if ( isset( $_POST['start'] ) && 'import' === $_POST['start'] ) {
 				$to = Songpress_Screens::url( 'uploads' );
@@ -81,6 +87,23 @@ class Songpress_Setup {
 		}
 		wp_safe_redirect( $to );
 		exit;
+	}
+
+	/** The manager account: a new email (if it is free) and a new password (8 or more characters). WordPress signs you back in after a password change. */
+	public static function account( $uid, $email, $pass ) {
+		$in = array( 'ID' => (int) $uid );
+		if ( is_email( $email ) ) {
+			$other = email_exists( $email );
+			if ( ! $other || (int) $other === (int) $uid ) {
+				$in['user_email'] = $email;
+			}
+		}
+		if ( strlen( $pass ) >= 8 ) {
+			$in['user_pass'] = $pass;
+		}
+		if ( count( $in ) > 1 ) {
+			wp_update_user( $in );
+		}
 	}
 
 	/** Saves the answers: the person's name, the first band's name, and the person's profile with PRO and IPI. */

@@ -1563,10 +1563,18 @@ class Songpress_Admin {
 		if ( isset( $_GET['checked'] ) ) {
 			echo '<div class="notice notice-info is-dismissible"><p>' . esc_html__( 'Checked GitHub just now.', 'songpress' ) . '</p></div>';
 		}
+		// The update box has its own form ("Check GitHub now"), so it goes before the settings form: a form inside a form
+		// would end the settings form early and leave Save Changes with nothing to send.
+		self::update_box();
 		echo '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
 		wp_nonce_field( 'songpress_settings' );
+		if ( current_user_can( 'manage_options' ) ) { // the WordPress settings a SongPress owner needs, so nobody has to go into wp-admin for them
+			echo '<h2>' . esc_html__( 'Site', 'songpress' ) . '</h2>';
+			echo '<p><label>' . esc_html__( 'Site name', 'songpress' ) . ' <input name="site_name" size="34" value="' . esc_attr( get_option( 'blogname' ) ) . '"></label></p>';
+			echo '<p><label>' . esc_html__( 'Time zone', 'songpress' ) . ' <select name="site_tz">' . wp_timezone_choice( (string) get_option( 'timezone_string' ), get_user_locale() ) . '</select></label></p>';
+			echo '<p class="sp-help">' . esc_html__( 'Dates, quarters and "today" in SongPress follow this time zone.', 'songpress' ) . '</p>';
+		}
 		echo '<h2>' . esc_html__( 'Updates', 'songpress' ) . '</h2>';
-		self::update_box();
 		echo '<p><label><input type="checkbox" name="github_updates" value="1"' . checked( Songpress_Updater::enabled(), true, false ) . '> ' . esc_html__( 'Get SongPress updates from GitHub', 'songpress' ) . '</label></p>';
 		echo '<p><label>' . esc_html__( 'Which updates', 'songpress' ) . ' <select name="update_channel"><option value="stable"' . selected( Songpress_Updater::channel(), 'stable', false ) . '>' . esc_html__( 'Stable versions only (recommended)', 'songpress' ) . '</option><option value="main"' . selected( Songpress_Updater::channel(), 'main', false ) . '>' . esc_html__( 'Every change, as soon as it is made', 'songpress' ) . '</option></select></label></p>';
 		echo '<p><label><input type="checkbox" name="auto_update" value="1"' . checked( Songpress_Updater::auto_enabled(), true, false ) . '> ' . esc_html__( 'Install SongPress updates automatically (checked every hour)', 'songpress' ) . '</label></p>';
@@ -1750,6 +1758,19 @@ class Songpress_Admin {
 		update_option( 'songpress_public_donate', empty( $_POST['public_donate'] ) ? '0' : '1' );
 		update_option( 'songpress_github_updates', empty( $_POST['github_updates'] ) ? '0' : '1' );
 		update_option( 'songpress_auto_update', empty( $_POST['auto_update'] ) ? '0' : '1' );
+		if ( current_user_can( 'manage_options' ) ) {
+			if ( isset( $_POST['site_name'] ) && '' !== trim( sanitize_text_field( wp_unslash( $_POST['site_name'] ) ) ) ) {
+				update_option( 'blogname', sanitize_text_field( wp_unslash( $_POST['site_name'] ) ) );
+			}
+			$tz = isset( $_POST['site_tz'] ) ? sanitize_text_field( wp_unslash( $_POST['site_tz'] ) ) : '';
+			if ( in_array( $tz, timezone_identifiers_list(), true ) ) {
+				update_option( 'timezone_string', $tz );
+				update_option( 'gmt_offset', '' );
+			} elseif ( preg_match( '/^UTC([+-]\d+(\.\d+)?)$/', $tz, $m ) ) {
+				update_option( 'gmt_offset', (float) $m[1] );
+				update_option( 'timezone_string', '' );
+			}
+		}
 		if ( isset( $_POST['update_channel'] ) ) {
 			update_option( Songpress_Updater::CHANNEL, 'main' === $_POST['update_channel'] ? 'main' : 'stable', true );
 		}

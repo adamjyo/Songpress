@@ -31,8 +31,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 == Changelog ==
 
 = 0.72.270 =
-* Ready for new users on their own sites. The first time a site owner opens SongPress on a site with no works, a welcome screen asks four things: their name, their band or company, their PRO and IPI, and whether to bring in a list. Skip it any time; sites that already have works never see it.
+* Ready for new users on their own sites. The first time a site owner opens SongPress on a site with no works, a welcome screen sets up their manager account (name, email, and a password for the Mac app; this account can change every setting from inside SongPress), their band or company, their PRO and IPI, and whether to bring in a list. Skip it any time; sites that already have works never see it.
 * Safer updates: a new site gets stable versions only (GitHub releases tagged vX.Y.Z). Sites that already ran SongPress keep getting every change. Switch under Settings > Updates ("Which updates").
+* Settings has a Site section (site name and time zone), so a new owner never needs wp-admin.
+* Fixed: Save Changes on the Settings page did nothing. The "Check GitHub now" box sat inside the settings form and cut it short.
 * Profile page on a Mac: a "Connect the Mac app" button opens the app (0.5.0) with this site's address filled in.
 * One site's own band payout data no longer ships inside the plugin; it is kept only on that site. The plugin's author name is now Adam Page.
 * Faster: the Health page checks every table with 2 database calls instead of about 75 (100 calls down to 24); the Notes page and every SongPress page make 3 fewer calls (settings that were read every time are now loaded with the rest).
