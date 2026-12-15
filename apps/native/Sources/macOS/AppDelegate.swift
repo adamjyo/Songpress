@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
 
-        if let start = UserDefaults.standard.string(forKey: lastKey).flatMap(URL.init(string:)), start.host == siteURL?.host, siteURL != nil {
+        if let start = UserDefaults.standard.string(forKey: lastKey).flatMap(URL.init(string:)), siteURL != nil, isSite(start) {
             webView.load(URLRequest(url: start))
         } else if let site = siteURL {
             webView.load(URLRequest(url: site))
@@ -72,16 +72,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         var text = f.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
         if !text.lowercased().hasPrefix("http") { text = "https://" + text }
         guard let u = URL(string: text), u.host != nil else { askForSite(first: first); return }
-        if u.host != siteURL?.host { pages.clear() }
+        if !Bridge.sameSite(u.host, siteURL?.host) { pages.clear() }
         siteURL = u
         UserDefaults.standard.removeObject(forKey: lastKey)
         webView.load(URLRequest(url: u))
     }
 
-    func isSite(_ u: URL?) -> Bool {
-        guard let h = u?.host?.lowercased(), let s = siteURL?.host?.lowercased() else { return false }
-        return h == s
-    }
+    /// The site's own pages: the same host, with or without "www." (a site typed as example.com that sends you to
+    /// www.example.com is still your site).
+    func isSite(_ u: URL?) -> Bool { Bridge.sameSite(u?.host, siteURL?.host) }
 
     // MARK: navigation
 
@@ -205,7 +204,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     @available(macOS 12.0, *)
     func webView(_ wv: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
-        decisionHandler(origin.host.lowercased() == siteURL?.host?.lowercased() ? .grant : .prompt)
+        decisionHandler(Bridge.sameSite(origin.host, siteURL?.host) ? .grant : .prompt)
     }
 
     // MARK: menus
