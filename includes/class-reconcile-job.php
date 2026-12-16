@@ -18,6 +18,8 @@ class Songpress_Reconcile_Job {
 		add_action( 'wp_ajax_songpress_rc_load', array( __CLASS__, 'ajax_load' ) );
 		add_action( 'wp_ajax_songpress_rc_start', array( __CLASS__, 'ajax_start' ) );
 		add_action( 'wp_ajax_songpress_rc_step', array( __CLASS__, 'ajax_step' ) );
+		add_action( 'wp_ajax_songpress_rc_stage', array( __CLASS__, 'ajax_stage' ) );
+		add_action( 'wp_ajax_songpress_rc_plan', array( __CLASS__, 'ajax_plan' ) );
 	}
 
 	private static function dir() {
@@ -59,6 +61,148 @@ class Songpress_Reconcile_Job {
 			array( 't' => 'merge', 'label' => __( 'Merging leftover versions into their release', 'songpress' ) ),
 			array( 't' => 'fix2', 'label' => __( 'Checking ISRCs once more', 'songpress' ) ),
 		);
+	}
+
+	const STAGE = 'songpress_rc_stage';
+
+	/** Append lines to a staged file, one JSON line each. */
+	private static function append( $file, array $lines ) {
+		$fh = fopen( self::dir() . '/' . $file, 'a' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		foreach ( $lines as $l ) {
+			fwrite( $fh, wp_json_encode( $l ) . "\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	}
+
+	/** Read a staged file: .jsonl (one line each) or .json (one list). */
+	private static function read( $file ) {
+		$p = self::dir() . '/' . basename( $file );
+		if ( ! is_readable( $p ) ) {
+			return array();
+		}
+		if ( '.jsonl' === substr( $file, -6 ) ) {
+			$out = array();
+			$fh  = fopen( $p, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			while ( false !== ( $ln = fgets( $fh ) ) ) {
+				$j = json_decode( $ln, true );
+				if ( is_array( $j ) ) {
+					$out[] = $j;
+				}
+			}
+			fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			return $out;
+		}
+		$j = json_decode( (string) file_get_contents( $p ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		return is_array( $j ) ? $j : array();
+	}
+
+	/**
+	 * A folder, a few files per request: each file is told apart by its columns and name, read, and its lines staged
+	 * by source and quarter. first=1 starts over. Returns what each file was taken to be.
+	 */
+	public static function ajax_stage() {
+		self::guard( 'songpress_rc_start' );
+		$d = self::dir();
+		if ( ! empty( $_POST['first'] ) ) {
+			foreach ( (array) glob( $d . '/*.json*' ) as $f ) {
+				@unlink( $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			}
+			delete_option( self::OPT );
+			update_option( self::STAGE, array( 'files' => array() ), false );
+		}
+		$st    = get_option( self::STAGE, array( 'files' => array() ) );
+		$kinds = Songpress_Reconcile::kinds();
+		$fin   = isset( $_FILES['file'] ) ? $_FILES['file'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$tmps  = isset( $fin['tmp_name'] ) ? (array) $fin['tmp_name'] : array();
+		$nms   = isset( $fin['name'] ) ? (array) $fin['name'] : array();
+		$paths = isset( $_POST['paths'] ) ? (array) json_decode( wp_unslash( (string) $_POST['paths'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$out   = array();
+		foreach ( $tmps as $i => $tmp ) {
+			$name = sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) );
+			$full = sanitize_text_field( (string) ( $paths[ $i ] ?? $name ) );
+			if ( '' === (string) $tmp || ! is_uploaded_file( $tmp ) ) {
+				$out[] = array( $full, '', __( 'not received', 'songpress' ) );
+				continue;
+			}
+			$text = preg_match( '/\.pdf$/i', $name ) ? '' : (string) file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$kind = Songpress_Reconcile::detect( $full, $text );
+			if ( '' === $kind ) {
+				$out[] = array( $full, '', __( 'could not tell what this is: skipped', 'songpress' ) );
+				continue;
+			}
+			Songpress_Statements::keep_file( $kind, $name, $tmp );
+			if ( '_works' === substr( $kind, -6 ) ) {
+				$fn   = array( 'ascap_works' => 'ascap_rows', 'mlc_works' => 'mlc_rows', 'ccli_works' => 'ccli_rows' )[ $kind ];
+				$rows = Songpress_Reconcile::$fn( $text );
+				foreach ( $rows as $n => $r ) {
+					$rows[ $n ]['file'] = $name;
+				}
+				self::append( 'w-' . $kind . '.jsonl', $rows );
+				$out[] = array( $full, $kinds[ $kind ], sprintf( /* translators: %d: rows */ __( '%d works', 'songpress' ), count( $rows ) ) );
+				continue;
+			}
+			$got = Songpress_Uploads::statement_file( $kind, $name, $tmp, Songpress_Reconcile::quarter_in_name( $full ) );
+			if ( is_string( $got ) || ! $got ) {
+				$out[] = array( $full, $kinds[ $kind ], is_string( $got ) ? $got : __( 'no statement lines found', 'songpress' ) );
+				continue;
+			}
+			$byq = array();
+			foreach ( $got as $n => $l ) {
+				$l['file']               = $name;
+				$l['line']               = $n + 1;
+				$byq[ $l['quarter'] ][] = $l;
+			}
+			foreach ( $byq as $q => $lines ) {
+				self::append( 's-' . $kind . '-' . $q . '.jsonl', $lines );
+			}
+			$out[] = array( $full, $kinds[ $kind ], sprintf( /* translators: 1: lines, 2: quarters */ __( '%1$d lines, %2$s', 'songpress' ), count( $got ), implode( ', ', array_keys( $byq ) ) ) );
+		}
+		$st['files'] = array_merge( (array) $st['files'], $out );
+		update_option( self::STAGE, $st, false );
+		wp_send_json( array( 'ok' => true, 'files' => $out ) );
+	}
+
+	/** After the last files: plan the run. Works lists that fix codes first, then statements, then the checks. */
+	public static function ajax_plan() {
+		self::guard( 'songpress_rc_start' );
+		$d     = self::dir();
+		$kinds = Songpress_Reconcile::kinds();
+		$steps = array( array( 't' => 'backup', 'label' => __( 'Taking a backup', 'songpress' ) ) );
+		foreach ( array( 'ascap_works', 'ccli_works' ) as $k ) {
+			if ( is_file( $d . '/w-' . $k . '.jsonl' ) ) {
+				/* translators: %s: kind */
+				$steps[] = array( 't' => $k, 'file' => 'w-' . $k . '.jsonl', 'label' => sprintf( __( 'Fixing codes from the %s', 'songpress' ), $kinds[ $k ] ) );
+			}
+		}
+		$sf = (array) glob( $d . '/s-*.jsonl' );
+		sort( $sf );
+		foreach ( $sf as $f ) {
+			if ( ! preg_match( '/^s-([a-z]+)-(\d{4}-Q\d)\.jsonl$/', basename( $f ), $m ) ) {
+				continue;
+			}
+			$n = 0;
+			$fh = fopen( $f, 'r' ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			while ( false !== fgets( $fh ) ) {
+				++$n;
+			}
+			fclose( $fh ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			/* translators: 1: source, 2: quarter, 3: lines */
+			$steps[] = array( 't' => 'apply', 'src' => $m[1], 'q' => $m[2], 'file' => basename( $f ), 'label' => sprintf( __( 'Saving %1$s %2$s (%3$s lines)', 'songpress' ), Songpress_Uploads::STATEMENTS[ $m[1] ][0] ?? $m[1], $m[2], number_format_i18n( $n ) ) );
+		}
+		if ( is_file( $d . '/w-mlc_works.jsonl' ) ) {
+			$steps[] = array( 't' => 'mlc_works', 'file' => 'w-mlc_works.jsonl', 'label' => __( 'Reading the MLC works list', 'songpress' ) );
+		}
+		if ( 1 === count( $steps ) ) {
+			wp_send_json( array( 'ok' => false, 'error' => __( 'None of the files could be used.', 'songpress' ) ) );
+		}
+		$steps = array_merge( $steps, self::check_steps() );
+		$st    = get_option( self::STAGE, array( 'files' => array() ) );
+		$keep  = array();
+		foreach ( (array) glob( $d . '/*.jsonl' ) as $f ) {
+			$keep[] = basename( $f );
+		}
+		self::begin( 'folder', $steps, array( 'files' => count( (array) $st['files'] ), 'report' => (array) $st['files'] ) );
+		wp_send_json( array( 'ok' => true, 'total' => count( $steps ), 'label' => $steps[0]['label'] ) );
 	}
 
 	/** Upload: read every file, group its lines by quarter, save them, then return the steps. */
@@ -181,7 +325,7 @@ class Songpress_Reconcile_Job {
 				break;
 			case 'apply':
 				if ( '' !== $s['file'] ) {
-					$lines = json_decode( (string) file_get_contents( self::dir() . '/' . $s['file'] ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+					$lines = self::read( $s['file'] );
 				} else {
 					$lines = Songpress_Statements::lines( $s['src'], $s['q'] );
 				}
@@ -210,6 +354,25 @@ class Songpress_Reconcile_Job {
 				$tot['moved_amt'] = ( $tot['moved_amt'] ?? 0 ) + (float) ( $a['moved_amount'] ?? 0 );
 				$tot['learned']   = ( $tot['learned'] ?? 0 ) + count( (array) ( $a['learned'] ?? array() ) );
 				break;
+			case 'ascap_works':
+				$rows = self::read( $s['file'] );
+				Songpress_Statements::keep( 'ascap_works', $rows );
+				$a                   = Songpress_Reconcile::apply_ascap( $rows );
+				$tot['iswc_set']     = count( $a['set'] );
+				$tot['iswc_changed'] = count( $a['changed'] );
+				break;
+			case 'ccli_works':
+				$rows                = self::read( $s['file'] );
+				Songpress_Statements::keep( 'ccli_works', $rows );
+				$c                   = Songpress_Reconcile::apply_ccli( $rows );
+				$tot['ccli_set']     = count( $c['set'] );
+				$tot['ccli_changed'] = count( $c['changed'] );
+				break;
+			case 'mlc_works':
+				$rows = self::read( $s['file'] );
+				Songpress_Statements::keep( 'mlc_works', $rows );
+				Songpress_Reconcile::keep_mlc( $rows );
+				break;
 			case 'misc':
 				$tot['misc_out'] = (float) Songpress_Isrc::misc_out();
 				break;
@@ -224,7 +387,7 @@ class Songpress_Reconcile_Job {
 	/** The job is over: write down the result, clear the files, say what happened. */
 	private static function finish( array $job ) {
 		$t = $job['tot'];
-		foreach ( (array) glob( self::dir() . '/*.json' ) as $f ) {
+		foreach ( (array) glob( self::dir() . '/*.json*' ) as $f ) {
 			@unlink( $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		}
 		delete_option( self::OPT );
@@ -243,6 +406,11 @@ class Songpress_Reconcile_Job {
 		update_option( Songpress_Reconcile::LAST, $r, false );
 		if ( class_exists( 'Songpress_Audit' ) ) {
 			Songpress_Audit::log( 'money', 'rebuild' === $job['kind'] ? 'Rebuild and reconcile' : 'Reconcile', '', array( 'lines moved' => $r['moved'], 'ISRCs added' => $r['learned'], 'to Misc' => round( $r['misc'], 2 ), 'versions merged' => $r['merged'] ) );
+		}
+		if ( 'folder' === $job['kind'] ) {
+			update_option( 'songpress_rc_folder_report', array( 'at' => gmdate( 'Y-m-d H:i:s' ), 'files' => $job['report'] ), false );
+			delete_option( self::STAGE );
+			return sprintf( /* translators: 1: files, 2: lines, 3: ISWCs, 4: CCLI numbers */ __( 'Loaded the folder: %1$d files, %2$d statement lines. %3$d ISWCs and %4$d CCLI numbers added or corrected. Reconcile finished. The list of files and what each was taken for is below.', 'songpress' ), (int) $job['files'], (int) ( $t['lines'] ?? 0 ), (int) ( $t['iswc_set'] ?? 0 ) + (int) ( $t['iswc_changed'] ?? 0 ), (int) ( $t['ccli_set'] ?? 0 ) + (int) ( $t['ccli_changed'] ?? 0 ) );
 		}
 		$pre = 'rebuild' === $job['kind'] ? sprintf( /* translators: %d: lines */ __( 'Redid the money from %d kept statement lines.', 'songpress' ), (int) ( $t['lines'] ?? 0 ) ) . ' ' : '';
 		return $pre . __( 'Reconcile finished.', 'songpress' );
