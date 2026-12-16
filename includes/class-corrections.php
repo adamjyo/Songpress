@@ -21,10 +21,30 @@ class Songpress_Corrections {
 	/** The family's works: id => "NNNN-VV Title". */
 	private static function family( $fam ) {
 		global $wpdb;
-		$t   = Songpress_Install::table( 'songs' );
-		$out = array();
-		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, serial, title, version_no FROM {$t} WHERE family_id = %d ORDER BY version_no", (int) $fam ) ) as $r ) { // phpcs:ignore WordPress.DB
-			$out[ (int) $r->id ] = array( $r->serial . ' ' . $r->title, (int) $r->version_no );
+		$t    = Songpress_Install::table( 'songs' );
+		$it   = Songpress_Install::table( 'identifiers' );
+		$out  = array();
+		$rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, serial, title, version_no, status, release_date, release_title FROM {$t} WHERE family_id = %d ORDER BY version_no", (int) $fam ) ); // phpcs:ignore WordPress.DB
+		$isrc   = array();
+		$labels = Songpress_Songs::statuses();
+		if ( $rows ) {
+			$ids = implode( ',', array_map( function ( $r ) { return (int) $r->id; }, $rows ) );
+			foreach ( (array) $wpdb->get_results( "SELECT song_id, value FROM {$it} WHERE kind = 'isrc' AND song_id IN ({$ids}) AND TRIM(value) <> ''" ) as $i ) { // phpcs:ignore WordPress.DB
+				$isrc[ (int) $i->song_id ][] = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $i->value ) );
+			}
+		}
+		foreach ( $rows as $r ) {
+			$bits = array( isset( $isrc[ (int) $r->id ] ) ? 'ISRC ' . implode( ', ', array_unique( $isrc[ (int) $r->id ] ) ) : __( 'no ISRC', 'songpress' ) );
+			if ( '' !== (string) $r->status ) {
+				$bits[] = $labels[ $r->status ] ?? ucwords( str_replace( array( '_', '-' ), ' ', (string) $r->status ) );
+			}
+			if ( '' !== (string) $r->release_date && '0000-00-00' !== substr( (string) $r->release_date, 0, 10 ) ) {
+				$bits[] = substr( (string) $r->release_date, 0, 10 );
+			}
+			if ( '' !== (string) $r->release_title && $r->release_title !== $r->title ) {
+				$bits[] = '"' . $r->release_title . '"';
+			}
+			$out[ (int) $r->id ] = array( $r->serial . ' ' . $r->title, (int) $r->version_no, implode( ' · ', $bits ) );
 		}
 		return $out;
 	}
@@ -173,6 +193,37 @@ class Songpress_Corrections {
 		exit;
 	}
 
+	/** What the uploads say about one code row: the title and artist there, the quarters and how many lines. */
+	private static function upload_detail( array $c ) {
+		$bits = array( '"' . (string) $c[4] . '"' );
+		$who  = '' !== (string) ( $c[11] ?? '' ) ? self::artist( (string) $c[11] ) : '';
+		if ( '' !== $who ) {
+			/* translators: %s: artist */
+			$bits[] = sprintf( __( 'by %s', 'songpress' ), $who );
+		}
+		if ( '' !== (string) ( $c[8] ?? '' ) ) {
+			$bits[] = $c[8] === $c[9] ? $c[8] : $c[8] . '–' . $c[9];
+		}
+		if ( ! empty( $c[10] ) ) {
+			/* translators: %d: statement lines */
+			$bits[] = sprintf( _n( '%d line', '%d lines', (int) $c[10], 'songpress' ), (int) $c[10] );
+		}
+		return implode( '<br>', array_map( 'esc_html', $bits ) );
+	}
+
+	/** The artist a statement names for an ISRC (DistroKid's Artist column), from the kept lines. */
+	private static function artist( $isrc ) {
+		global $wpdb;
+		$t   = Songpress_Install::table( 'statement_lines' );
+		$raw = $wpdb->get_var( $wpdb->prepare( "SELECT row_data FROM {$t} WHERE isrc = %s AND row_data LIKE %s LIMIT 1", $isrc, '%rtist%' ) ); // phpcs:ignore WordPress.DB
+		foreach ( (array) json_decode( (string) $raw, true ) as $k => $v ) {
+			if ( is_scalar( $v ) && '' !== trim( (string) $v ) && preg_match( '/^(artist|artist name|performer)$/i', trim( (string) $k ) ) ) {
+				return trim( (string) $v );
+			}
+		}
+		return '';
+	}
+
 	public static function render() {
 		if ( ! Songpress_Caps::can( 'money' ) ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can open this screen.', 'songpress' ) . '</p></div>';
@@ -193,7 +244,7 @@ class Songpress_Corrections {
 			return '<input type="checkbox" class="' . esc_attr( ltrim( $sel, '.' ) ) . '-all" title="' . esc_attr__( 'Tick all', 'songpress' ) . '" onclick="document.querySelectorAll(\'' . $sel . '\').forEach(function(x){x.checked=this.checked}.bind(this))">';
 		};
 		if ( $m['codes'] ) {
-			$o .= '<h3>' . esc_html( sprintf( /* translators: %d: rows */ __( 'Codes your works are missing (%d)', 'songpress' ), count( $m['codes'] ) ) ) . '</h3><p class="spe-help">' . esc_html__( 'An ISRC belongs to a release: pick the version it goes on. Other codes go on the work and are shared by its versions. More than one MLC song code for one work means The MLC has it twice: add the one to keep.', 'songpress' ) . '</p><table class="spe-moneyt"><thead><tr><th>' . $tick( '.sp-cx-c' ) . '</th><th>' . esc_html__( 'Work', 'songpress' ) . '</th><th>' . esc_html__( 'Code', 'songpress' ) . '</th><th>' . esc_html__( 'Value', 'songpress' ) . '</th><th>' . esc_html__( 'Goes on', 'songpress' ) . '</th><th>' . esc_html__( 'Found in', 'songpress' ) . '</th></tr></thead><tbody>';
+			$o .= '<h3>' . esc_html( sprintf( /* translators: %d: rows */ __( 'Codes your works are missing (%d)', 'songpress' ), count( $m['codes'] ) ) ) . '</h3><p class="spe-help">' . esc_html__( 'An ISRC belongs to a release: pick the version it goes on. Other codes go on the work and are shared by its versions. More than one MLC song code for one work means The MLC has it twice: add the one to keep.', 'songpress' ) . '</p><table class="spe-moneyt"><thead><tr><th>' . $tick( '.sp-cx-c' ) . '</th><th>' . esc_html__( 'Work', 'songpress' ) . '</th><th>' . esc_html__( 'Code', 'songpress' ) . '</th><th>' . esc_html__( 'Value', 'songpress' ) . '</th><th>' . esc_html__( 'Goes on', 'songpress' ) . '</th><th>' . esc_html__( 'Found in', 'songpress' ) . '</th><th>' . esc_html__( 'In the uploads', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Paid', 'songpress' ) . '</th></tr></thead><tbody>';
 			$fams = array();
 			foreach ( $m['codes'] as $i => $c ) {
 				$kind = self::KINDS[ $c[1] ] ?? '';
@@ -214,14 +265,14 @@ class Songpress_Corrections {
 					$on = '<select name="c[' . $i . '][song]">';
 					foreach ( $fams[ $f ] as $id => $v ) {
 						if ( $v[1] > 0 ) {
-							$on .= '<option value="' . (int) $id . '"' . selected( $id, $target, false ) . '>' . esc_html( $v[0] ) . '</option>';
+							$on .= '<option value="' . (int) $id . '"' . selected( $id, $target, false ) . '>' . esc_html( $v[0] . ' · ' . $v[2] ) . '</option>';
 						}
 					}
 					$on .= '<option value="-' . (int) ( $root ? $root : $c[5] ) . '">' . esc_html__( 'A new version (Released)', 'songpress' ) . '</option></select>';
 				} else {
 					$on = '<input type="hidden" name="c[' . $i . '][song]" value="' . (int) $target . '">' . esc_html( $fams[ $f ][ $target ][0] ?? '' );
 				}
-				$o .= '<tr><td><input type="checkbox" class="sp-cx-c" name="c[' . $i . '][on]" value="1"><input type="hidden" name="c[' . $i . '][kind]" value="' . esc_attr( $kind ) . '"></td><td>' . esc_html( $c[0] ) . ( Songpress_Money::norm_title( $c[4] ) !== Songpress_Money::norm_title( preg_replace( '/^\S+\s/', '', $c[0] ) ) ? '<br><small>' . esc_html( sprintf( /* translators: %s: title */ __( 'as "%s"', 'songpress' ), $c[4] ) ) . '</small>' : '' ) . '</td><td>' . esc_html( $c[1] ) . '</td><td><input type="text" name="c[' . $i . '][value]" value="' . esc_attr( $c[2] ) . '" size="16"></td><td>' . $on . '</td><td>' . esc_html( implode( ', ', array_keys( $c[3] ) ) ) . '</td></tr>';
+				$o .= '<tr><td><input type="checkbox" class="sp-cx-c" name="c[' . $i . '][on]" value="1"><input type="hidden" name="c[' . $i . '][kind]" value="' . esc_attr( $kind ) . '"></td><td>' . esc_html( $c[0] ) . ( Songpress_Money::norm_title( $c[4] ) !== Songpress_Money::norm_title( preg_replace( '/^\S+\s/', '', $c[0] ) ) ? '<br><small>' . esc_html( sprintf( /* translators: %s: title */ __( 'as "%s"', 'songpress' ), $c[4] ) ) . '</small>' : '' ) . '</td><td>' . esc_html( $c[1] ) . '</td><td><input type="text" name="c[' . $i . '][value]" value="' . esc_attr( $c[2] ) . '" size="16"></td><td>' . $on . '</td><td>' . esc_html( implode( ', ', array_keys( $c[3] ) ) ) . '</td><td>' . self::upload_detail( $c ) . '</td><td class="r">' . esc_html( Songpress_Money::money( (float) ( $c[7] ?? 0 ) ) ) . '</td></tr>';
 			}
 			$o .= '</tbody></table>';
 		}
