@@ -19,6 +19,7 @@ class Songpress_Reconcile {
 		add_action( 'admin_post_songpress_reconcile', array( __CLASS__, 'handle' ) );
 		add_action( 'admin_post_songpress_rebuild', array( __CLASS__, 'handle_rebuild' ) );
 		add_action( 'admin_post_songpress_ascap_works', array( __CLASS__, 'handle_ascap_works' ) );
+		add_action( 'admin_post_songpress_mlc_works', array( __CLASS__, 'handle_mlc_works' ) );
 	}
 
 	/** Run every check. Returns what each one did. */
@@ -265,6 +266,66 @@ class Songpress_Reconcile {
 		return $o;
 	}
 
+	/** Columns of The MLC's works (catalog) export. */
+	const MLC_COLS = array(
+		'title' => array( 'primary_title', 'song_title', 'work_title', 'title', 'song_name', 'work_name' ),
+		'code'  => array( 'mlc_song_code', 'song_code', 'mlc_code', 'mlc_work_code', 'work_code', 'song_id' ),
+		'iswc'  => array( 'iswc', 'iswc_number', 'iswc_code' ),
+		'isrc'  => array( 'isrc', 'isrcs', 'recording_isrc' ),
+	);
+
+	/** The MLC works list as lines (no money): song code, title, ISWC, ISRCs, every column. */
+	public static function mlc_rows( $text ) {
+		$out = array();
+		foreach ( Songpress_Uploads::table( $text ) as $i => $r ) {
+			$code = strtoupper( self::pick( $r, self::MLC_COLS['code'] ) );
+			if ( '' === $code ) {
+				continue;
+			}
+			$isrcs = array_filter( array_map( function ( $x ) { return strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $x ) ); }, preg_split( '/[,;|\s]+/', self::pick( $r, self::MLC_COLS['isrc'] ) ) ) );
+			$base  = array( 'title' => self::pick( $r, self::MLC_COLS['title'] ), 'iswc' => strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', self::pick( $r, self::MLC_COLS['iswc'] ) ) ), 'code' => $code, 'amount' => 0, 'quarter' => 'works', 'month' => '', 'store' => '', 'units' => 0, 'raw' => $r, 'line' => $i + 1 );
+			foreach ( $isrcs ? array_values( $isrcs ) : array( '' ) as $n => $isrc ) {
+				$out[] = $base + array( 'isrc' => $isrc );
+				$base['raw'] = array( 'same_row_as_line' => $i + 1 ); // the row is kept once, with its first ISRC
+			}
+		}
+		return $out;
+	}
+
+	public static function handle_mlc_works() {
+		check_admin_referer( 'songpress_mlc_works' );
+		if ( ! Songpress_Caps::can( 'money' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		$fin  = isset( $_FILES['file'] ) ? $_FILES['file'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$tmps = isset( $fin['tmp_name'] ) ? (array) $fin['tmp_name'] : array();
+		$nms  = isset( $fin['name'] ) ? (array) $fin['name'] : array();
+		$rows = array();
+		foreach ( $tmps as $i => $tmp ) {
+			if ( '' === (string) $tmp || ! is_uploaded_file( $tmp ) ) {
+				continue;
+			}
+			$name = sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) );
+			Songpress_Statements::keep_file( 'mlc_works', $name, $tmp );
+			foreach ( self::mlc_rows( (string) file_get_contents( $tmp ) ) as $r ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+				$r['file'] = $name;
+				$rows[]    = $r;
+			}
+		}
+		$back = add_query_arg( 'sp_page', 'reconcile', Songpress_Editor::list_url() );
+		if ( ! $rows ) {
+			wp_safe_redirect( add_query_arg( 'm_err', rawurlencode( __( 'No works were found. The file needs an MLC song code column.', 'songpress' ) ), $back ) . '#sp-mlc' );
+			exit;
+		}
+		Songpress_Statements::keep( 'mlc_works', $rows );
+		self::keep_mlc( $rows );
+		$codes = count( array_unique( array_column( $rows, 'code' ) ) );
+		$m     = self::mlc_issues();
+		wp_safe_redirect( add_query_arg( 'm_ok', rawurlencode( sprintf( /* translators: 1: codes, 2: groups, 3: fixes */ __( 'Read %1$d MLC works. %2$d works are at The MLC more than once, %3$d codes need their ISWC fixed.', 'songpress' ), $codes, count( $m['merge'] ), count( $m['fix'] ) ) ), $back ) . '#sp-mlc' );
+		exit;
+	}
+
 	const MLC = 'songpress_mlc_works';
 
 	/** Remember each MLC song code on an MLC statement: title, ISWC, ISRCs and money per quarter (a reload replaces its quarter). */
@@ -281,6 +342,12 @@ class Songpress_Reconcile {
 			foreach ( array_keys( $qs ) as $q ) {
 				unset( $all[ $c ]['q'][ $q ] );
 			}
+			if ( isset( $qs['works'] ) && ! empty( $w['listed'] ) ) { // a new works list replaces the last one: a code gone from it is no longer The MLC's
+				unset( $all[ $c ]['listed'] );
+				if ( ! array_filter( $all[ $c ]['q'] ) ) {
+					unset( $all[ $c ] );
+				}
+			}
 		}
 		foreach ( $lines as $l ) {
 			$c = (string) ( $l['code'] ?? '' );
@@ -290,10 +357,15 @@ class Songpress_Reconcile {
 			if ( ! isset( $all[ $c ] ) ) {
 				$all[ $c ] = array( 'title' => '', 'iswc' => '', 'isrc' => array(), 'q' => array() );
 			}
-			if ( '' !== $l['title'] ) {
+			$listed = 'works' === $l['quarter'];
+			if ( $listed ) {
+				$all[ $c ]['listed'] = 1;
+			}
+			$keep_own = ! $listed && ! empty( $all[ $c ]['listed'] ); // the MLC works list says what The MLC holds now; statements do not overwrite it
+			if ( '' !== $l['title'] && ( ! $keep_own || '' === $all[ $c ]['title'] ) ) {
 				$all[ $c ]['title'] = (string) $l['title'];
 			}
-			if ( '' !== ( $l['iswc'] ?? '' ) ) {
+			if ( '' !== ( $l['iswc'] ?? '' ) && ( ! $keep_own || '' === $all[ $c ]['iswc'] ) ) {
 				$all[ $c ]['iswc'] = (string) $l['iswc'];
 			}
 			if ( '' !== $l['isrc'] ) {
@@ -449,9 +521,10 @@ class Songpress_Reconcile {
 
 	private static function mlc_html() {
 		$m = self::mlc_issues();
-		$o = '<h3 id="sp-mlc">' . esc_html__( 'Duplicate works at The MLC', 'songpress' ) . '</h3>';
+		$o = '<h3 id="sp-mlc">' . esc_html__( '4. Duplicate works at The MLC', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Load the works list from the MLC Portal (Works, export all). It says what The MLC holds now, so it is checked as well as the song codes on your statements, also works that never paid.', 'songpress' ) . '</p>'
+			. '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_mlc_works', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_mlc_works"><input type="file" name="file[]" multiple accept=".csv,.tsv,.txt" required> <button class="spe-save" type="submit">' . esc_html__( 'Load MLC works', 'songpress' ) . '</button></form>';
 		if ( ! $m['codes'] ) {
-			return $o . '<p class="spe-help">' . esc_html__( 'Load your MLC statements above (the royalty detail export, which has the MLC Song Code and ISWC columns) and this lists works The MLC holds twice.', 'songpress' ) . '</p>';
+			return $o . '<p class="spe-help">' . esc_html__( 'Load the MLC works list here, or your MLC statements above, and this lists works The MLC holds twice.', 'songpress' ) . '</p>';
 		}
 		if ( ! $m['merge'] && ! $m['fix'] ) {
 			return $o . '<p class="spe-help">' . esc_html( sprintf( /* translators: %d: codes */ __( 'None found among %d MLC song codes on your statements.', 'songpress' ), $m['codes'] ) ) . '</p>';
