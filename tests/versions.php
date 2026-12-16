@@ -140,6 +140,7 @@ require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
+require __DIR__ . '/../includes/class-corrections.php';
 require __DIR__ . '/../includes/class-persons.php';
 require __DIR__ . '/../includes/class-sessions.php';
 
@@ -1623,6 +1624,27 @@ $mm = Songpress_Reconcile::missing();
 $mt = array_column( $mm['songs'], 'title' );
 check( 'a song in the uploads but not in SongPress is listed', in_array( 'Never Added Song', $mt, true ), true );
 check( 'a code the uploads give a work that it lacks is listed', in_array( array( 'ISRC', 'QZNEW0000002' ), array_map( function ( $c ) { return array( $c[1], $c[2] ); }, $mm['codes'] ), true ), true );
+
+// Corrections: apply ticked fixes to works
+$mm2 = Songpress_Reconcile::missing();
+$isrcRow = null;
+foreach ( $mm2['codes'] as $c ) { if ( 'ISRC' === $c[1] && 'QZNEW0000002' === $c[2] ) { $isrcRow = $c; } }
+check( 'a missing code knows its work', (int) $isrcRow[5], (int) $asB );
+$cr2 = Songpress_Corrections::apply( array( array( $asB, 'isrc', 'QZNEW0000002' ), array( $asB, 'isrc', 'QZNEW0000002' ), array( $asB, 'bogus', 'x' ) ), array(
+	array( 'title' => 'Never Added Song', 'serial' => '', 'iswc' => 'T1231231231', 'mlc' => 'NA0001', 'ascap' => '', 'ccli' => '' ),
+	array( 'title' => 'Another Spelling', 'serial' => Songpress_Songs::get( $asB )->serial, 'iswc' => '', 'mlc' => '', 'ascap' => '', 'ccli' => '' ),
+	array( 'title' => 'Lost', 'serial' => '9999', 'iswc' => '', 'mlc' => '', 'ascap' => '', 'ccli' => '' ),
+) );
+check( 'corrections: codes once, unknown kinds refused, new work, other title, bad number skipped', array( $cr2['codes'], $cr2['works'], $cr2['titles'], count( $cr2['skipped'] ) ), array( 1, 1, 1, 1 ) );
+check( 'the other title is on the work', strpos( (string) Songpress_Songs::get( $asB )->alt_titles, 'Another Spelling' ) !== false, true );
+$nw = $GLOBALS['wpdb']->get_var( "SELECT id FROM wp_songpress_songs WHERE title = 'Never Added Song'" );
+check( 'the new work has its ISWC and MLC code', $GLOBALS['wpdb']->get_col( 'SELECT value FROM wp_songpress_identifiers WHERE song_id = ' . (int) $nw . ' ORDER BY kind' ), array( 'T-123.123.123-1', 'NA0001' ) );
+$mm3 = Songpress_Reconcile::missing();
+check( 'after applying, they are no longer missing', array( in_array( 'Never Added Song', array_column( $mm3['songs'], 'title' ), true ), in_array( 'QZNEW0000002', array_column( $mm3['codes'], 2 ), true ) ), array( false, false ) );
+
+$cr3 = Songpress_Corrections::apply( array( array( -(int) $nw, 'isrc', 'QZNEW0000003' ) ), array() );
+$nv  = $GLOBALS['wpdb']->get_row( "SELECT s.id, s.version_no FROM wp_songpress_identifiers i JOIN wp_songpress_songs s ON s.id = i.song_id WHERE i.value = 'QZNEW0000003'" );
+check( 'an ISRC for an original goes on a new version', array( $cr3['codes'], (int) $nv->version_no > 0, (int) Songpress_Songs::get( $nv->id )->family_id === (int) Songpress_Songs::get( $nw )->family_id ), array( 1, true, true ) );
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
