@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.299
+
+* New Settings > Corrections tab: everything Reconcile found in your uploads that your works lack, ready to fix. Codes (ISRC, ISWC, MLC song code, ASCAP work ID, CCLI number) can be edited before applying; an ISRC goes on the version you pick, or on a new Released version. Songs not in SongPress become a new work with their codes, or an Other title of the work number you type. Only ticked rows change, a backup is taken first, and each change is written to the work's history. Reconcile links to it.
+
 ## 0.72.298
 
 * Load a whole folder on Reconcile: pick the folder with all your statements and works lists (subfolders too). SongPress tells each file apart by its columns and name (DistroKid, MLC, ASCAP and CCLI statements; ASCAP, MLC and CCLI works lists), sends the files a few at a time, fixes codes from the works lists, saves the money and reconciles, all with a progress bar. Files it cannot tell are skipped and listed; a quarter in a file name (2025 Q3) is used for PDFs and files without dates.

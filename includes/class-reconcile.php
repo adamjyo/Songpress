@@ -645,7 +645,7 @@ class Songpress_Reconcile {
 			foreach ( $want as $w ) {
 				$key = $f . '|' . $w[0] . '|' . $w[1];
 				if ( ! isset( $codes[ $key ] ) ) {
-					$codes[ $key ] = array( $name, $w[0], $w[1], array(), (string) $r->title );
+					$codes[ $key ] = array( $name, $w[0], $w[1], array(), (string) $r->title, $id, $f );
 				}
 				$codes[ $key ][3][ $label[ $r->src ] ?? $r->src ] = 1;
 			}
@@ -661,6 +661,7 @@ class Songpress_Reconcile {
 		if ( ! $m['songs'] && ! $m['codes'] ) {
 			return $o . '<p class="spe-help">' . esc_html__( 'Nothing: every song and code in your kept uploads is in SongPress.', 'songpress' ) . '</p>';
 		}
+		$o .= '<p><a class="spe-btn" href="' . esc_url( add_query_arg( 'sp_page', 'corrections', Songpress_Editor::list_url() ) ) . '">' . esc_html__( 'Fix these in Corrections', 'songpress' ) . '</a></p>';
 		$o .= '<p class="spe-help">' . esc_html__( 'From every statement and works list you have loaded. Nothing here is added for you: add the songs, or put the codes on the works, then press Rebuild from kept statements.', 'songpress' ) . '</p>';
 		$songs = array();
 		foreach ( $m['songs'] as $s ) {
@@ -865,7 +866,7 @@ class Songpress_Reconcile {
 		return $t . "\nThank you,\n" . ( '' !== $who ? $who : '[your name]' ) . "\n[your MLC member / IPI number]\n";
 	}
 
-	private static function iswc_fmt( $c ) {
+	public static function iswc_fmt( $c ) {
 		return preg_match( '/^T(\d{3})(\d{3})(\d{3})(\d)$/', $c, $m ) ? 'T-' . $m[1] . '.' . $m[2] . '.' . $m[3] . '-' . $m[4] : $c;
 	}
 
