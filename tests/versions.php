@@ -1556,6 +1556,18 @@ $GLOBALS['wpdb']->query( "DELETE FROM wp_songpress_earnings WHERE quarter = '202
 $rb = Songpress_Statements::rebuild();
 check( 'rebuild puts the money back from the kept lines', array( $rb['mlc']['quarters'] ?? 0, round( (float) $GLOBALS['wpdb']->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings WHERE quarter = '2026-Q3' AND src = 'mlc'" ), 2 ) ), array( 1, 4.0 ) );
 
+// The MLC works list: what The MLC holds now, also works that never paid
+$mw = Songpress_Reconcile::mlc_rows( "Song Code,Primary Title,ISWC,ISRCs,Writers\nLT0003,Lonely Tune,T0000000019,\"QZAAA0000001, QZAAA0000002\",ADAM PAGE\nDH0001,Dupe Hunt Song,T9999999999,,ADAM PAGE\n" );
+check( 'MLC works list read, one line per ISRC', array( count( $mw ), $mw[0]['code'], $mw[1]['isrc'], $mw[0]['raw']['writers'] ), array( 3, 'LT0003', 'QZAAA0000002', 'ADAM PAGE' ) );
+Songpress_Reconcile::keep_mlc( $mw );
+$mi2 = Songpress_Reconcile::mlc_issues();
+$byk2 = array();
+foreach ( $mi2['merge'] as $g ) { $byk2[ $g['keep'] ] = array_map( function ( $c ) { return $c[0]; }, $g['codes'] ); }
+check( 'a listed work that never paid joins its duplicates', isset( $byk2['LT0001'] ) && in_array( 'LT0003', $byk2['LT0001'], true ), true );
+check( 'the works list ISWC wins over an older statement', $GLOBALS['opts']['songpress_mlc_works']['DH0001']['iswc'], 'T9999999999' );
+Songpress_Reconcile::keep_mlc( $ml );
+check( 'a statement loaded later does not overwrite it', $GLOBALS['opts']['songpress_mlc_works']['DH0001']['iswc'], 'T9999999999' );
+
 // ASCAP's works list decides ISWCs
 $asA = Songpress_Songs::create( array( 'title' => 'Ascap Fix Song' ), 1 );
 $asV = Songpress_Songs::create_version( $asA, 1 );
