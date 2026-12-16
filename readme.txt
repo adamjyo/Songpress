@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.295
+Stable tag: 0.72.296
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.296 =
+* Reconcile shows progress: loading statements, Rebuild from kept statements and Reconcile everything run step by step (one source quarter at a time, then each check) with a progress bar, the step being done, and time left. Uploads show how much of the files has been sent. If a run stops, Reconcile offers Continue.
+* ISWCs from your ASCAP works list (Reconcile, step 3): load the Works export from ASCAP Member Access. ASCAP's ISWC is taken as the right one: works without one get it, works with a different one are corrected on every version, and the ASCAP work ID is filled in where missing (backup first). Titles not found, and ASCAP titles used by more than one work, are listed. The list is kept whole like statements.
+* The MLC message also asks to correct the ISWC on the song code that is kept when it differs from SongPress's.
 
 = 0.72.295 =
 * Statements are kept whole: every line of every DistroKid, MLC, ASCAP and CCLI statement you load is stored with all of its columns (also ones SongPress does not use yet), its file name and line number, and the file itself is kept in SongPress's private folder. Loading a quarter again replaces that quarter's lines.
@@ -93,7 +98,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.277 =
 * Release WAV tools sit beside the Release heading of a version: Upload .wav (drop or click), Update, then Download .wav and Download .mp3. Update puts the version's details and cover into the WAV in your browser (it is never uploaded or kept in WordPress) and writes them into the version's own MP3 right away.
-
-= 0.72.276 =
-* Works write their details into their audio. A minute after a save, the version's MP3 in the Media Library gets ID3 tags: title, performer, band, album, writers, publishers, genre, tempo, key, year, ISRC, ISWC, UPC, the SongPress number, the lyrics and the cover art. Anything already in the file that the work has nothing for (Suno lyrics, comments, links) is kept, and the sound itself is untouched. Every download carries the tags.
-* Release WAV (Release section of a version): drop or choose the release WAV and a tagged copy (the same details and cover, as LIST INFO and id3 chunks) is saved to your Downloads folder. The WAV is never uploaded or kept in WordPress.

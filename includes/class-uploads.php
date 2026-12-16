@@ -575,7 +575,7 @@ class Songpress_Uploads {
 	 * @param string $q    Chosen quarter, or ''.
 	 * @return array|string
 	 */
-	private static function statement_file( $src, $name, $path, $q ) {
+	public static function statement_file( $src, $name, $path, $q ) {
 		if ( preg_match( '/\.pdf$/i', $name ) ) {
 			if ( '' === $q ) {
 				return __( 'Choose the quarter this statement covers.', 'songpress' );
