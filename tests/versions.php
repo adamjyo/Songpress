@@ -1630,6 +1630,7 @@ $mm2 = Songpress_Reconcile::missing();
 $isrcRow = null;
 foreach ( $mm2['codes'] as $c ) { if ( 'ISRC' === $c[1] && 'QZNEW0000002' === $c[2] ) { $isrcRow = $c; } }
 check( 'a missing code knows its work', (int) $isrcRow[5], (int) $asB );
+check( 'a missing code carries its upload detail', array( $isrcRow[7], $isrcRow[8], $isrcRow[10], $isrcRow[11] ), array( 1.0, '2026-Q1', 1, 'QZNEW0000002' ) );
 $cr2 = Songpress_Corrections::apply( array( array( $asB, 'isrc', 'QZNEW0000002' ), array( $asB, 'isrc', 'QZNEW0000002' ), array( $asB, 'bogus', 'x' ) ), array(
 	array( 'title' => 'Never Added Song', 'serial' => '', 'iswc' => 'T1231231231', 'mlc' => 'NA0001', 'ascap' => '', 'ccli' => '' ),
 	array( 'title' => 'Another Spelling', 'serial' => Songpress_Songs::get( $asB )->serial, 'iswc' => '', 'mlc' => '', 'ascap' => '', 'ccli' => '' ),

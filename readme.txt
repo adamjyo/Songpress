@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.299
+Stable tag: 0.72.300
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.300 =
+* Corrections: each version in the ISRC drop-down shows its ISRC (or "no ISRC"), status, release date and release title. Each code row also shows what the uploads say: the title and artist there, the quarters, how many lines, and what was paid.
 
 = 0.72.299 =
 * New Settings > Corrections tab: everything Reconcile found in your uploads that your works lack, ready to fix. Codes (ISRC, ISWC, MLC song code, ASCAP work ID, CCLI number) can be edited before applying; an ISRC goes on the version you pick, or on a new Released version. Songs not in SongPress become a new work with their codes, or an Other title of the work number you type. Only ticked rows change, a backup is taken first, and each change is written to the work's history. Reconcile links to it.
@@ -97,6 +100,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.281 =
 * Original works (NNNN) can have their release information removed: the editor's Release section lists what an original still holds from the old catalog (album, release date, cover, ISRC, links) with a Remove release info button (click twice). Afterwards the original shows no cover (the faded SongPress logo) and its Works list income is the total of its versions (-01, -02 ...). A version that was showing the original's cover keeps it, and when there is only one version, what it is missing moves onto it. Everything removed is written to the work's history.
 
-= 0.72.280 =
-* Sessions: "+ Track" is now "+", with a Duplicate track button beside it (copies the track you last clicked, or the selected region's track: its look, level and every region, over the same files). Duplicate track is also in the track's right-click menu.
-* A starter's track is named after its audio file's full name (e.g. "0005-02 The Mystery Is Me 2008 Suno (106bpm) G (Punk)"); hover a track name to read all of it.

@@ -645,9 +645,18 @@ class Songpress_Reconcile {
 			foreach ( $want as $w ) {
 				$key = $f . '|' . $w[0] . '|' . $w[1];
 				if ( ! isset( $codes[ $key ] ) ) {
-					$codes[ $key ] = array( $name, $w[0], $w[1], array(), (string) $r->title, $id, $f );
+					$codes[ $key ] = array( $name, $w[0], $w[1], array(), (string) $r->title, $id, $f, 0.0, '', '', 0, $isrc );
 				}
 				$codes[ $key ][3][ $label[ $r->src ] ?? $r->src ] = 1;
+				$codes[ $key ][7]  += (float) $r->a; // money, quarters and lines behind this row
+				$codes[ $key ][10] += (int) $r->n;
+				if ( 'works' !== $r->lo ) {
+					$codes[ $key ][8] = '' === $codes[ $key ][8] || $r->lo < $codes[ $key ][8] ? (string) $r->lo : $codes[ $key ][8];
+					$codes[ $key ][9] = $r->hi > $codes[ $key ][9] ? (string) $r->hi : $codes[ $key ][9];
+				}
+				if ( '' === $codes[ $key ][11] && '' !== $isrc ) {
+					$codes[ $key ][11] = $isrc;
+				}
 			}
 		}
 		uasort( $new, function ( $a, $b ) { return $b['amount'] <=> $a['amount']; } );
