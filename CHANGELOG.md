@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.298
+
+* Load a whole folder on Reconcile: pick the folder with all your statements and works lists (subfolders too). SongPress tells each file apart by its columns and name (DistroKid, MLC, ASCAP and CCLI statements; ASCAP, MLC and CCLI works lists), sends the files a few at a time, fixes codes from the works lists, saves the money and reconciles, all with a progress bar. Files it cannot tell are skipped and listed; a quarter in a file name (2025 Q3) is used for PDFs and files without dates.
+* CCLI works list (Reconcile step 5): CCLI's song number is taken as the right one; missing numbers are added and different ones corrected on every version. Titles CCLI lists under more than one number are listed as likely duplicates.
+* New "In your uploads but not in SongPress": songs on any kept statement or works list that match no work (with where they were found, codes and money), and codes the uploads give a work that it lacks (ISRC, ISWC, MLC song code, ASCAP work ID, CCLI number). Nothing is added for you.
+
 ## 0.72.297
 
 * Reconcile step 4 takes the works list from the MLC Portal (all works, CSV or TSV): song code, title, ISWC and ISRCs, kept whole like statements. It says what The MLC holds now, so the duplicate check covers works that never paid, and its ISWCs win over older statement lines. A new works list replaces the last one.

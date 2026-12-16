@@ -20,6 +20,7 @@ class Songpress_Reconcile {
 		add_action( 'admin_post_songpress_rebuild', array( __CLASS__, 'handle_rebuild' ) );
 		add_action( 'admin_post_songpress_ascap_works', array( __CLASS__, 'handle_ascap_works' ) );
 		add_action( 'admin_post_songpress_mlc_works', array( __CLASS__, 'handle_mlc_works' ) );
+		add_action( 'admin_post_songpress_ccli_works', array( __CLASS__, 'handle_ccli_works' ) );
 	}
 
 	/** Run every check. Returns what each one did. */
@@ -326,6 +327,355 @@ class Songpress_Reconcile {
 		exit;
 	}
 
+	const CCLI_REPORT = 'songpress_ccli_works';
+
+	const CCLI_COLS = array(
+		'title' => array( 'song_title', 'title', 'song', 'song_name', 'work_title' ),
+		'id'    => array( 'ccli_song_number', 'song_number', 'ccli_song', 'ccli_number', 'ccli', 'song_no', 'song_id', 'ccli_song_id' ),
+	);
+
+	/** A CCLI works (song) list as lines: title, CCLI song number, every column. */
+	public static function ccli_rows( $text ) {
+		$out = array();
+		foreach ( Songpress_Uploads::table( $text ) as $i => $r ) {
+			$title = self::pick( $r, self::CCLI_COLS['title'] );
+			$id    = preg_replace( '/\D/', '', self::pick( $r, self::CCLI_COLS['id'] ) );
+			if ( '' === $title || '' === $id ) {
+				continue;
+			}
+			$out[] = array( 'title' => $title, 'code' => $id, 'iswc' => '', 'isrc' => '', 'amount' => 0, 'quarter' => 'works', 'month' => '', 'store' => '', 'units' => 0, 'raw' => $r, 'line' => $i + 1 );
+		}
+		return $out;
+	}
+
+	/**
+	 * CCLI's song list decides each work's CCLI song number (Adam, 2026-12-15). A work is found by its CCLI number, else
+	 * by title or Other title. A missing number is set, a different one corrected (on every version that holds one).
+	 * Titles CCLI lists under more than one number, and titles not in SongPress, are listed. Returns and stores the report.
+	 */
+	public static function apply_ccli( array $rows ) {
+		global $wpdb;
+		$it  = Songpress_Install::table( 'identifiers' );
+		$t   = Songpress_Install::table( 'songs' );
+		$rep = array( 'at' => gmdate( 'Y-m-d H:i:s' ), 'works' => count( $rows ), 'set' => array(), 'changed' => array(), 'same' => 0, 'unmatched' => array(), 'unsure' => array() );
+		$byid = array();
+		foreach ( (array) $wpdb->get_results( "SELECT i.value, s.family_id FROM {$it} i JOIN {$t} s ON s.id = i.song_id WHERE i.kind = 'ccli' AND TRIM(i.value) <> ''" ) as $r ) { // phpcs:ignore WordPress.DB
+			$byid[ preg_replace( '/\D/', '', $r->value ) ] = (int) $r->family_id;
+		}
+		list( , $tit ) = Songpress_Money::lookups();
+		$ids_by_title = array();
+		foreach ( $rows as $r ) {
+			$ids_by_title[ Songpress_Money::norm_title( $r['title'] ) ][ $r['code'] ] = 1;
+		}
+		$done = array();
+		foreach ( $rows as $r ) {
+			if ( isset( $byid[ $r['code'] ] ) ) {
+				if ( ! isset( $done[ $byid[ $r['code'] ] ] ) ) {
+					$done[ $byid[ $r['code'] ] ] = 1;
+					++$rep['same'];
+				}
+				continue;
+			}
+			$nt = Songpress_Money::norm_title( $r['title'] );
+			if ( count( $ids_by_title[ $nt ] ) > 1 ) {
+				$rep['unsure'][] = array( $r['title'], $r['code'] );
+				continue;
+			}
+			$sid = (int) ( $tit[ $nt ] ?? 0 );
+			$s   = $sid ? Songpress_Songs::get( $sid ) : null;
+			$f   = $s ? (int) $s->family_id : 0;
+			if ( ! $f ) {
+				$rep['unmatched'][] = array( $r['title'], $r['code'] );
+				continue;
+			}
+			if ( isset( $done[ $f ] ) ) {
+				continue;
+			}
+			$done[ $f ] = 1;
+			$ids        = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d ORDER BY version_no", $f ) ) ); // phpcs:ignore WordPress.DB
+			$root       = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND version_no = 0", $f ) ); // phpcs:ignore WordPress.DB
+			$root       = $root ? $root : ( $ids[0] ?? 0 );
+			$s0         = Songpress_Songs::get( $root );
+			$name       = $s0 ? preg_replace( '/-\d+$/', '', (string) $s0->serial ) . ' ' . $s0->title : $r['title'];
+			$in         = implode( ',', $ids ? $ids : array( 0 ) );
+			$have       = (array) $wpdb->get_results( "SELECT id, song_id, value FROM {$it} WHERE kind = 'ccli' AND song_id IN ({$in})" ); // phpcs:ignore WordPress.DB
+			if ( ! $have ) {
+				$wpdb->insert( $it, array( 'song_id' => $root, 'kind' => 'ccli', 'value' => $r['code'] ) );
+				Songpress_History::log( $root, 'codes', array( 'after' => 'ccli ' . $r['code'] . ' (from CCLI)' ) );
+				$rep['set'][] = array( $name, $r['code'] );
+				continue;
+			}
+			$old = array();
+			foreach ( $have as $h ) {
+				$old[] = $h->value;
+				$wpdb->update( $it, array( 'value' => $r['code'] ), array( 'id' => (int) $h->id ) );
+				Songpress_History::log( (int) $h->song_id, 'codes', array( 'after' => 'ccli ' . $r['code'] . ' (from CCLI, was ' . $h->value . ')' ) );
+			}
+			$rep['changed'][] = array( $name, implode( ', ', array_unique( $old ) ), $r['code'] );
+		}
+		update_option( self::CCLI_REPORT, $rep, false );
+		if ( class_exists( 'Songpress_Audit' ) ) {
+			Songpress_Audit::log( 'songs', 'CCLI numbers from CCLI', '', array( 'set' => count( $rep['set'] ), 'corrected' => count( $rep['changed'] ), 'not found' => count( $rep['unmatched'] ) ) );
+		}
+		return $rep;
+	}
+
+	public static function handle_ccli_works() {
+		check_admin_referer( 'songpress_ccli_works' );
+		if ( ! Songpress_Caps::can( 'money' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		@set_time_limit( 300 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		$fin  = isset( $_FILES['file'] ) ? $_FILES['file'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		$tmps = isset( $fin['tmp_name'] ) ? (array) $fin['tmp_name'] : array();
+		$nms  = isset( $fin['name'] ) ? (array) $fin['name'] : array();
+		$rows = array();
+		foreach ( $tmps as $i => $tmp ) {
+			if ( '' === (string) $tmp || ! is_uploaded_file( $tmp ) ) {
+				continue;
+			}
+			$name = sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) );
+			Songpress_Statements::keep_file( 'ccli_works', $name, $tmp );
+			foreach ( self::ccli_rows( (string) file_get_contents( $tmp ) ) as $r ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+				$r['file'] = $name;
+				$rows[]    = $r;
+			}
+		}
+		$back = add_query_arg( 'sp_page', 'reconcile', Songpress_Editor::list_url() );
+		if ( ! $rows ) {
+			wp_safe_redirect( add_query_arg( 'm_err', rawurlencode( __( 'No songs were found. The file needs a song title column and a CCLI song number column.', 'songpress' ) ), $back ) . '#sp-ccli' );
+			exit;
+		}
+		if ( class_exists( 'Songpress_Backup' ) ) {
+			Songpress_Backup::snapshot( 'before CCLI numbers from CCLI' );
+		}
+		Songpress_Statements::keep( 'ccli_works', $rows );
+		$r = self::apply_ccli( $rows );
+		wp_safe_redirect( add_query_arg( 'm_ok', rawurlencode( sprintf( /* translators: 1: songs, 2: set, 3: corrected, 4: not found */ __( 'Read %1$d CCLI songs: %2$d CCLI numbers added, %3$d corrected, %4$d songs not found in SongPress.', 'songpress' ), $r['works'], count( $r['set'] ), count( $r['changed'] ), count( $r['unmatched'] ) ) ), $back ) . '#sp-ccli' );
+		exit;
+	}
+
+	/** A report's lists as folded tables. */
+	private static function lists( array $groups ) {
+		$o = '';
+		foreach ( $groups as $g ) {
+			list( $head, $rows, $cols ) = $g;
+			if ( ! $rows ) {
+				continue;
+			}
+			$o .= '<details class="spe-moneyd"><summary><b>' . esc_html( $head ) . '</b> ' . count( $rows ) . '</summary><table class="spe-moneyt"><thead><tr>';
+			foreach ( $cols as $c ) {
+				$o .= '<th>' . esc_html( $c ) . '</th>';
+			}
+			$o .= '</tr></thead><tbody>';
+			foreach ( $rows as $x ) {
+				$o .= '<tr><td>' . implode( '</td><td>', array_map( 'esc_html', array_map( 'strval', $x ) ) ) . '</td></tr>';
+			}
+			$o .= '</tbody></table></details>';
+		}
+		return $o;
+	}
+
+	private static function ccli_html() {
+		$o  = '<h3 id="sp-ccli">' . esc_html__( '5. CCLI song numbers from your CCLI works list', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Export your song list from CCLI (CSV). CCLI\'s song number is taken as the right one: works without one get it, works with a different one are corrected (on every version). A backup is taken first.', 'songpress' ) . '</p>';
+		$o .= '<form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_ccli_works', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_ccli_works"><input type="file" name="file[]" multiple accept=".csv,.tsv,.txt" required> <button class="spe-save" type="submit">' . esc_html__( 'Load CCLI works', 'songpress' ) . '</button></form>';
+		$r = get_option( self::CCLI_REPORT );
+		if ( ! is_array( $r ) ) {
+			return $o;
+		}
+		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: 1: time, 2: songs, 3: set, 4: corrected, 5: same */ __( 'Last load %1$s UTC: %2$d CCLI songs. %3$d numbers added, %4$d corrected, %5$d already right.', 'songpress' ), $r['at'], $r['works'], count( $r['set'] ), count( $r['changed'] ), $r['same'] ) ) . '</p>';
+		return $o . self::lists( array(
+			array( __( 'Corrected', 'songpress' ), $r['changed'], array( __( 'Work', 'songpress' ), __( 'Was', 'songpress' ), __( 'Now (CCLI)', 'songpress' ) ) ),
+			array( __( 'Added', 'songpress' ), $r['set'], array( __( 'Work', 'songpress' ), __( 'CCLI number', 'songpress' ) ) ),
+			array( __( 'CCLI songs not found in SongPress (add the title under Other titles, or the CCLI number on the work, then load again)', 'songpress' ), $r['unmatched'], array( __( 'CCLI title', 'songpress' ), __( 'CCLI number', 'songpress' ) ) ),
+			array( __( 'CCLI lists this title under more than one song number (likely duplicates at CCLI; put the right number on your work)', 'songpress' ), $r['unsure'], array( __( 'CCLI title', 'songpress' ), __( 'CCLI number', 'songpress' ) ) ),
+		) );
+	}
+
+	/** Kinds of file a folder can hold, with their names. */
+	public static function kinds() {
+		return array(
+			'distrokid'   => __( 'DistroKid sales', 'songpress' ),
+			'mlc'         => __( 'MLC statement', 'songpress' ),
+			'ascap'       => __( 'ASCAP statement', 'songpress' ),
+			'ccli'        => __( 'CCLI statement', 'songpress' ),
+			'ascap_works' => __( 'ASCAP works list', 'songpress' ),
+			'mlc_works'   => __( 'MLC works list', 'songpress' ),
+			'ccli_works'  => __( 'CCLI works list', 'songpress' ),
+		);
+	}
+
+	/** A quarter written in a file name: "2025 Q3", "Q3-2025", "2025q3". */
+	public static function quarter_in_name( $name ) {
+		if ( preg_match( '/(20\d\d)\s*[-_ .]?\s*q([1-4])/i', $name, $m ) ) {
+			return $m[1] . '-Q' . $m[2];
+		}
+		if ( preg_match( '/q([1-4])\s*[-_ .]?\s*(20\d\d)/i', $name, $m ) ) {
+			return $m[2] . '-Q' . $m[1];
+		}
+		return '';
+	}
+
+	/**
+	 * What a file is, from its columns and its name (Adam, 2026-12-15: pick a whole folder and let SongPress decide).
+	 * Returns a kind from kinds(), or '' when it cannot tell.
+	 */
+	public static function detect( $name, $text ) {
+		$n    = strtolower( (string) $name );
+		$hint = '';
+		foreach ( array( 'distrokid' => 'distrokid', 'mlc' => 'mlc', 'ascap' => 'ascap', 'ccli' => 'ccli' ) as $w => $k ) {
+			if ( false !== strpos( $n, $w ) ) {
+				$hint = $k;
+				break;
+			}
+		}
+		if ( '' === $hint && preg_match( '/(^|[^a-z])dk([^a-z]|$)/', $n ) ) {
+			$hint = 'distrokid';
+		}
+		$works = (bool) preg_match( '/work|catalog|song.?list|repertoire|songs/', $n );
+		if ( preg_match( '/\.pdf$/', $n ) ) {
+			return 'ccli' === $hint ? 'ccli' : '';
+		}
+		$text  = preg_replace( '/^\xEF\xBB\xBF/', '', (string) $text );
+		$first = (string) strtok( str_replace( "\r", "\n", $text ), "\n" );
+		$delim = substr_count( $first, "\t" ) > substr_count( $first, ',' ) ? "\t" : ',';
+		$h     = array_flip( array_filter( array_map( array( 'Songpress_Uploads', 'head' ), str_getcsv( $first, $delim, '"', '' ) ) ) );
+		$has   = function ( array $cols ) use ( $h ) {
+			foreach ( $cols as $c ) {
+				if ( isset( $h[ $c ] ) ) {
+					return true;
+				}
+			}
+			return false;
+		};
+		if ( $has( array( 'earnings_usd' ) ) || ( $has( array( 'sale_month' ) ) && $has( array( 'store' ) ) ) ) {
+			return 'distrokid';
+		}
+		$money = $has( array( 'distributed_amount', 'publisher_royalty_amount', 'royalty_amount', 'dollars', 'total_dollars', 'amount', 'royalties', 'royalty', 'earnings', 'net_amount', 'gross_amount' ) );
+		if ( $has( array( 'distributed_amount', 'publisher_royalty_amount' ) ) || ( $money && $has( array( 'mlc_song_code' ) ) ) ) {
+			return 'mlc';
+		}
+		if ( $has( array( 'dollars', 'total_dollars' ) ) ) {
+			return 'ascap';
+		}
+		if ( ! $money ) {
+			if ( $has( array( 'ccli_song_number', 'ccli_number', 'ccli_song', 'ccli_song_id' ) ) || ( 'ccli' === $hint && $has( array( 'song_number', 'ccli', 'song_no' ) ) ) ) {
+				return 'ccli_works';
+			}
+			if ( $has( array( 'ascap_work_id', 'ascap_work_number', 'ascap_id' ) ) || ( 'ascap' === $hint && $has( array( 'iswc', 'iswc_number', 'work_id' ) ) ) ) {
+				return 'ascap_works';
+			}
+			if ( $has( array( 'mlc_song_code', 'song_code', 'mlc_code', 'mlc_work_code' ) ) || ( 'mlc' === $hint && $has( array( 'iswc', 'work_code' ) ) ) ) {
+				return 'mlc_works';
+			}
+			return ( '' !== $hint && 'distrokid' !== $hint && $works ) ? $hint . '_works' : '';
+		}
+		return $hint;
+	}
+
+	/**
+	 * What the kept uploads hold that SongPress does not (Adam, 2026-12-15): songs on statements and works lists that
+	 * match no work, and codes (ISRC, ISWC, MLC song code, ASCAP work ID, CCLI number) the uploads give for a work that
+	 * the work does not have. Nothing is changed; this is the list to act on.
+	 */
+	public static function missing() {
+		global $wpdb;
+		$sl  = Songpress_Install::table( 'statement_lines' );
+		$it  = Songpress_Install::table( 'identifiers' );
+		$t   = Songpress_Install::table( 'songs' );
+		$fam = array();
+		foreach ( (array) $wpdb->get_results( "SELECT i.kind, i.value, s.family_id FROM {$it} i JOIN {$t} s ON s.id = i.song_id WHERE TRIM(i.value) <> ''" ) as $r ) { // phpcs:ignore WordPress.DB
+			$v = in_array( $r->kind, array( 'iswc', 'isrc' ), true ) ? strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $r->value ) ) : strtoupper( trim( $r->value ) );
+			$fam[ (int) $r->family_id ][ $r->kind ][ $v ] = 1;
+		}
+		list( $isr, $tit ) = Songpress_Money::lookups();
+		$songs   = array();
+		$famof   = function ( $id ) use ( &$songs ) {
+			if ( ! isset( $songs[ $id ] ) ) {
+				$s            = Songpress_Songs::get( (int) $id );
+				$songs[ $id ] = $s ? array( (int) $s->family_id, preg_replace( '/-\d+$/', '', (string) $s->serial ) . ' ' . $s->title ) : array( 0, '' );
+			}
+			return $songs[ $id ];
+		};
+		$label = array( 'distrokid' => 'DistroKid', 'mlc' => 'MLC', 'ascap' => 'ASCAP', 'ccli' => 'CCLI', 'ascap_works' => 'ASCAP works', 'mlc_works' => 'MLC works', 'ccli_works' => 'CCLI works' );
+		$new   = array();
+		$codes = array();
+		$rows  = (array) $wpdb->get_results( "SELECT src, title, isrc, iswc, code, SUM(amount) AS a, COUNT(*) AS n, MIN(quarter) AS lo, MAX(quarter) AS hi FROM {$sl} GROUP BY src, title, isrc, iswc, code" ); // phpcs:ignore WordPress.DB
+		foreach ( $rows as $r ) {
+			$isrc = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $r->isrc ) );
+			$id   = ( '' !== $isrc && isset( $isr[ $isrc ] ) ) ? (int) $isr[ $isrc ] : (int) ( $tit[ Songpress_Money::norm_title( $r->title ) ] ?? 0 );
+			if ( ! $id ) {
+				$k = Songpress_Money::norm_title( $r->title );
+				if ( '' === $k ) {
+					continue;
+				}
+				if ( ! isset( $new[ $k ] ) ) {
+					$new[ $k ] = array( 'title' => (string) $r->title, 'src' => array(), 'isrc' => array(), 'iswc' => array(), 'code' => array(), 'amount' => 0.0, 'lo' => '', 'hi' => '' );
+				}
+				$new[ $k ]['src'][ $label[ $r->src ] ?? $r->src ] = 1;
+				foreach ( array( 'isrc' => $isrc, 'iswc' => strtoupper( (string) $r->iswc ), 'code' => (string) $r->code ) as $f => $v ) {
+					if ( '' !== $v ) {
+						$new[ $k ][ $f ][ $v ] = 1;
+					}
+				}
+				$new[ $k ]['amount'] += (float) $r->a;
+				if ( 'works' !== $r->lo ) {
+					$new[ $k ]['lo'] = '' === $new[ $k ]['lo'] || $r->lo < $new[ $k ]['lo'] ? $r->lo : $new[ $k ]['lo'];
+					$new[ $k ]['hi'] = $r->hi > $new[ $k ]['hi'] ? $r->hi : $new[ $k ]['hi'];
+				}
+				continue;
+			}
+			list( $f, $name ) = $famof( $id );
+			if ( ! $f ) {
+				continue;
+			}
+			$have = $fam[ $f ] ?? array();
+			$want = array();
+			if ( '' !== $isrc && empty( $have['isrc'][ $isrc ] ) ) {
+				$want[] = array( 'ISRC', $isrc );
+			}
+			$iswc = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $r->iswc ) );
+			if ( '' !== $iswc && empty( $have['iswc'] ) ) {
+				$want[] = array( 'ISWC', self::iswc_fmt( $iswc ) );
+			}
+			$ck = array( 'mlc' => 'mlc', 'mlc_works' => 'mlc', 'ascap_works' => 'ascap', 'ccli_works' => 'ccli' )[ $r->src ] ?? '';
+			if ( '' !== $ck && '' !== (string) $r->code && empty( $have[ $ck ] ) ) {
+				$want[] = array( array( 'mlc' => 'MLC song code', 'ascap' => 'ASCAP work ID', 'ccli' => 'CCLI number' )[ $ck ], strtoupper( trim( (string) $r->code ) ) );
+			}
+			foreach ( $want as $w ) {
+				$key = $f . '|' . $w[0] . '|' . $w[1];
+				if ( ! isset( $codes[ $key ] ) ) {
+					$codes[ $key ] = array( $name, $w[0], $w[1], array(), (string) $r->title );
+				}
+				$codes[ $key ][3][ $label[ $r->src ] ?? $r->src ] = 1;
+			}
+		}
+		uasort( $new, function ( $a, $b ) { return $b['amount'] <=> $a['amount']; } );
+		usort( $codes, function ( $a, $b ) { return strcmp( $a[0] . $a[1], $b[0] . $b[1] ); } );
+		return array( 'songs' => array_values( $new ), 'codes' => array_values( $codes ) );
+	}
+
+	private static function missing_html() {
+		$m = self::missing();
+		$o = '<h3 id="sp-missing">' . esc_html__( 'In your uploads but not in SongPress', 'songpress' ) . '</h3>';
+		if ( ! $m['songs'] && ! $m['codes'] ) {
+			return $o . '<p class="spe-help">' . esc_html__( 'Nothing: every song and code in your kept uploads is in SongPress.', 'songpress' ) . '</p>';
+		}
+		$o .= '<p class="spe-help">' . esc_html__( 'From every statement and works list you have loaded. Nothing here is added for you: add the songs, or put the codes on the works, then press Rebuild from kept statements.', 'songpress' ) . '</p>';
+		$songs = array();
+		foreach ( $m['songs'] as $s ) {
+			$songs[] = array( $s['title'], implode( ', ', array_keys( $s['src'] ) ), implode( ', ', array_map( array( __CLASS__, 'iswc_fmt' ), array_keys( $s['iswc'] ) ) ), implode( ', ', array_slice( array_keys( $s['isrc'] ), 0, 3 ) ) . ( count( $s['isrc'] ) > 3 ? ' …' : '' ), implode( ', ', array_slice( array_keys( $s['code'] ), 0, 3 ) ), '' !== $s['lo'] ? ( $s['lo'] === $s['hi'] ? $s['lo'] : $s['lo'] . '–' . $s['hi'] ) : '', Songpress_Money::money( $s['amount'] ) );
+		}
+		$codes = array();
+		foreach ( $m['codes'] as $c ) {
+			$codes[] = array( $c[0], $c[1], $c[2], implode( ', ', array_keys( $c[3] ) ), $c[4] );
+		}
+		return $o . str_replace( '<details class="spe-moneyd">', '<details class="spe-moneyd" open>', self::lists( array(
+			array( __( 'Songs that are not in SongPress', 'songpress' ), $songs, array( __( 'Title in the upload', 'songpress' ), __( 'Found in', 'songpress' ), 'ISWC', 'ISRC', __( 'Code there', 'songpress' ), __( 'Quarters', 'songpress' ), __( 'Paid', 'songpress' ) ) ),
+			array( __( 'Codes your works are missing', 'songpress' ), $codes, array( __( 'Work', 'songpress' ), __( 'Code', 'songpress' ), __( 'Value', 'songpress' ), __( 'Found in', 'songpress' ), __( 'Title in the upload', 'songpress' ) ) ),
+		) ) );
+	}
+
 	const MLC = 'songpress_mlc_works';
 
 	/** Remember each MLC song code on an MLC statement: title, ISWC, ISRCs and money per quarter (a reload replaces its quarter). */
@@ -560,6 +910,19 @@ class Songpress_Reconcile {
 			}
 		}
 
+		// Whole folder
+		$o .= '<h3>' . esc_html__( 'Load a whole folder', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose the folder with all your statements and works lists (folders inside it too). SongPress tells each file apart by its columns and name: DistroKid, MLC, ASCAP and CCLI statements, and the ASCAP, MLC and CCLI works lists. Files it cannot tell are skipped and listed. Then it fixes codes from the works lists, saves the money and reconciles, with a progress bar. A quarter in a file name (like 2025 Q3) is used for PDFs and files without dates.', 'songpress' ) . '</p>';
+		$o .= '<form id="sp-rc-folder" data-max="' . (int) wp_max_upload_size() . '" data-files="' . max( 1, min( 20, (int) ini_get( 'max_file_uploads' ) - 1 ) ) . '"><input type="file" webkitdirectory directory multiple required> <button class="spe-save" type="submit">' . esc_html__( 'Load the folder', 'songpress' ) . '</button></form>';
+		$fr = get_option( 'songpress_rc_folder_report' );
+		if ( is_array( $fr ) && ! empty( $fr['files'] ) ) {
+			$rows = array();
+			foreach ( $fr['files'] as $f ) {
+				$rows[] = array( $f[0], '' !== $f[1] ? $f[1] : __( 'Unknown', 'songpress' ), $f[2] );
+			}
+			/* translators: 1: time, 2: files */
+			$o .= self::lists( array( array( sprintf( __( 'Last folder (%1$s UTC): %2$d files', 'songpress' ), $fr['at'], count( $rows ) ), $rows, array( __( 'File', 'songpress' ), __( 'Taken as', 'songpress' ), __( 'Result', 'songpress' ) ) ) ) );
+		}
+
 		// Step 1
 		$have = self::loaded();
 		$o   .= '<h3>' . esc_html__( '1. Load statements', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Pick the source, then choose all of its files at once (hold Shift or Command). Each quarter in the files replaces what that source held for it, so loading everything again is safe. Do one source at a time.', 'songpress' ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>';
@@ -593,7 +956,8 @@ class Songpress_Reconcile {
 
 		// What is left for a person
 		$left = Songpress_Isrc::report_html();
+		$o   .= self::missing_html();
 		$o   .= '<h3>' . esc_html__( 'Left for you', 'songpress' ) . '</h3>' . ( '' !== $left ? $left : '<p class="spe-help">' . esc_html__( 'Nothing: every statement line matched a work.', 'songpress' ) . '</p>' );
-		return $o . self::ascap_html() . self::mlc_html() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/reconcile.js?ver=' . SONGPRESS_VERSION ) . '"></script></div>';
+		return $o . self::ascap_html() . self::mlc_html() . self::ccli_html() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/reconcile.js?ver=' . SONGPRESS_VERSION ) . '"></script></div>';
 	}
 }

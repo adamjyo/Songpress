@@ -1568,6 +1568,18 @@ check( 'the works list ISWC wins over an older statement', $GLOBALS['opts']['son
 Songpress_Reconcile::keep_mlc( $ml );
 check( 'a statement loaded later does not overwrite it', $GLOBALS['opts']['songpress_mlc_works']['DH0001']['iswc'], 'T9999999999' );
 
+// CCLI's song list decides CCLI numbers
+$ccA = Songpress_Songs::create( array( 'title' => 'Ccli Fix Song' ), 1 );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $ccA, 'kind' => 'ccli', 'value' => '1111' ) );
+$ccB = Songpress_Songs::create( array( 'title' => 'Ccli Blank Song' ), 1 );
+$cr = Songpress_Reconcile::ccli_rows( "Song Title,CCLI Song #,Authors\nCcli Fix Song,7000001,Adam Page\nCCLI BLANK SONG,7000002,Adam Page\nTwin Ccli,7000003,\nTwin Ccli,7000004,\nNowhere Song,7000005,\n" );
+check( 'CCLI list read', array( count( $cr ), $cr[0]['code'], $cr[0]['raw']['authors'] ), array( 5, '7000001', 'Adam Page' ) );
+$crep = Songpress_Reconcile::apply_ccli( $cr );
+$cc = function ( $id ) { return $GLOBALS['wpdb']->get_col( 'SELECT value FROM wp_songpress_identifiers WHERE kind = \'ccli\' AND song_id = ' . (int) $id ); };
+check( 'CCLI number corrected and added', array( $cc( $ccA ), $cc( $ccB ) ), array( array( '7000001' ), array( '7000002' ) ) );
+check( 'CCLI duplicates and unknown titles listed', array( count( $crep['unsure'] ), count( $crep['unmatched'] ) ), array( 2, 1 ) );
+check( 'second CCLI load changes nothing', array( count( Songpress_Reconcile::apply_ccli( $cr )['changed'] ), count( Songpress_Reconcile::apply_ccli( $cr )['set'] ) ), array( 0, 0 ) );
+
 // ASCAP's works list decides ISWCs
 $asA = Songpress_Songs::create( array( 'title' => 'Ascap Fix Song' ), 1 );
 $asV = Songpress_Songs::create_version( $asA, 1 );
@@ -1587,6 +1599,30 @@ check( 'a work without an ISWC gets ASCAP\'s', $isw( $asB ), array( 'T-111.222.3
 check( 'the ASCAP work ID is filled', $GLOBALS['wpdb']->get_var( "SELECT value FROM wp_songpress_identifiers WHERE kind = 'ascap' AND song_id = " . (int) $asB ), '880002' );
 check( 'unknown and doubled titles are listed, not guessed', array( count( $arep['unmatched'] ), count( $arep['unsure'] ) ), array( 1, 2 ) );
 check( 'a second load changes nothing', array( count( Songpress_Reconcile::apply_ascap( $ar )['changed'] ), Songpress_Reconcile::apply_ascap( $ar )['same'] ), array( 0, 2 ) );
+
+// A folder: each file told apart by its columns and name
+check( 'files told apart', array(
+	Songpress_Reconcile::detect( 'DistroKid_1700000000.tsv', "Reporting Date\tSale Month\tStore\tArtist\tTitle\tISRC\tUPC\tQuantity\tTeam Percentage\tSong/Album\tCountry of Sale\tSongwriter Royalties Withheld (USD)\tEarnings (USD)\n" ),
+	Songpress_Reconcile::detect( 'royalty detail.tsv', "Work Title\tMLC Song Code\tISWC\tISRC\tDistributed Amount\tDistribution Date\n" ),
+	Songpress_Reconcile::detect( 'statement.csv', "Work Title,Dollars,Performance Period\n" ),
+	Songpress_Reconcile::detect( 'ccli 2025 Q3.pdf', '' ),
+	Songpress_Reconcile::detect( 'my works.csv', "Work Title,ASCAP Work ID,ISWC Number\n" ),
+	Songpress_Reconcile::detect( 'catalog.csv', "Song Code,Primary Title,ISWC\n" ),
+	Songpress_Reconcile::detect( 'songs.csv', "Song Title,CCLI Song #,Authors\n" ),
+	Songpress_Reconcile::detect( 'ccli royalties.csv', "Title,Amount,Quarter\n" ),
+	Songpress_Reconcile::detect( 'notes.txt', "hello\n" ),
+), array( 'distrokid', 'mlc', 'ascap', 'ccli', 'ascap_works', 'mlc_works', 'ccli_works', 'ccli', '' ) );
+check( 'quarter in a file name', array( Songpress_Reconcile::quarter_in_name( 'CCLI 2025 Q3.pdf' ), Songpress_Reconcile::quarter_in_name( 'q1-2024 owner.pdf' ), Songpress_Reconcile::quarter_in_name( 'x.pdf' ) ), array( '2025-Q3', '2024-Q1', '' ) );
+
+// What the uploads have that SongPress does not
+Songpress_Statements::keep( 'distrokid', array(
+	array( 'title' => 'Never Added Song', 'isrc' => 'QZNEW0000001', 'amount' => 2.5, 'quarter' => '2026-Q1', 'month' => '2026-01', 'store' => 'Spotify', 'units' => 9 ),
+	array( 'title' => 'Ascap Blank Song', 'isrc' => 'QZNEW0000002', 'amount' => 1, 'quarter' => '2026-Q1', 'month' => '2026-01', 'store' => 'Spotify', 'units' => 3 ),
+) );
+$mm = Songpress_Reconcile::missing();
+$mt = array_column( $mm['songs'], 'title' );
+check( 'a song in the uploads but not in SongPress is listed', in_array( 'Never Added Song', $mt, true ), true );
+check( 'a code the uploads give a work that it lacks is listed', in_array( array( 'ISRC', 'QZNEW0000002' ), array_map( function ( $c ) { return array( $c[1], $c[2] ); }, $mm['codes'] ), true ), true );
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
