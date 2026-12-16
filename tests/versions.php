@@ -1536,7 +1536,7 @@ $byk = array();
 foreach ( $mi['merge'] as $g ) { $byk[ $g['keep'] ] = array_map( function ( $c ) { return $c[0]; }, $g['codes'] ); }
 check( 'same work under two codes: keep the code saved on the work', $byk['DH0002'] ?? null, array( 'DH0002', 'DH0001' ) );
 check( 'two codes sharing an ISWC: keep the one paid most', $byk['LT0001'] ?? null, array( 'LT0001', 'LT0002' ) );
-check( 'a code with another ISWC than the work is listed to fix', array_map( function ( $f ) { return array( $f['code'], $f['want'], $f['has'] ); }, $mi['fix'] ), array( array( 'WC0001', 'T5555555555', 'T6666666666' ) ) );
+check( 'codes with a missing or other ISWC than the work are listed to fix, also the code kept', array_map( function ( $f ) { return array( $f['code'], $f['want'], $f['has'] ); }, $mi['fix'] ), array( array( 'DH0002', 'T1234567890', '' ), array( 'WC0001', 'T5555555555', 'T6666666666' ) ) );
 $msg = Songpress_Reconcile::mlc_message( $mi );
 check( 'message names what to keep, merge and correct', array( strpos( $msg, 'Keep:  DH0002' ) !== false, strpos( $msg, 'Merge: DH0001' ) !== false, strpos( $msg, 'T-555.555.555-5' ) !== false ), array( true, true, true ) );
 
@@ -1555,6 +1555,26 @@ check( 'loading a quarter again replaces its lines', (int) $GLOBALS['wpdb']->get
 $GLOBALS['wpdb']->query( "DELETE FROM wp_songpress_earnings WHERE quarter = '2026-Q3' AND src = 'mlc'" );
 $rb = Songpress_Statements::rebuild();
 check( 'rebuild puts the money back from the kept lines', array( $rb['mlc']['quarters'] ?? 0, round( (float) $GLOBALS['wpdb']->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings WHERE quarter = '2026-Q3' AND src = 'mlc'" ), 2 ) ), array( 1, 4.0 ) );
+
+// ASCAP's works list decides ISWCs
+$asA = Songpress_Songs::create( array( 'title' => 'Ascap Fix Song' ), 1 );
+$asV = Songpress_Songs::create_version( $asA, 1 );
+$GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $asV, 'kind' => 'iswc', 'value' => 'T-999.999.999-9' ) );
+$asB = Songpress_Songs::create( array( 'title' => 'Ascap Blank Song' ), 1 );
+$asx = "Work Title,ASCAP Work ID,ISWC Number,Interested Parties\n"
+	. "ASCAP FIX SONG,880001,T-111.222.333-4,ADAM PAGE\n"
+	. "Ascap Blank Song,880002,T1112223335,ADAM PAGE\n"
+	. "Not Here At All,880003,T0000000001,\n"
+	. "Twin Title,880004,T0000000002,\nTwin Title,880005,T0000000003,\n";
+$ar = Songpress_Reconcile::ascap_rows( $asx );
+check( 'ASCAP works list read with every column', array( count( $ar ), $ar[0]['iswc'], $ar[0]['code'], $ar[0]['raw']['interested_parties'] ), array( 5, 'T1112223334', '880001', 'ADAM PAGE' ) );
+$arep = Songpress_Reconcile::apply_ascap( $ar );
+$isw = function ( $id ) { return $GLOBALS['wpdb']->get_col( 'SELECT value FROM wp_songpress_identifiers WHERE kind = \'iswc\' AND song_id = ' . (int) $id ); };
+check( 'a different ISWC is corrected from ASCAP, on the version holding it', array( $isw( $asV ), $arep['changed'][0][1] ), array( array( 'T-111.222.333-4' ), 'T-999.999.999-9' ) );
+check( 'a work without an ISWC gets ASCAP\'s', $isw( $asB ), array( 'T-111.222.333-5' ) );
+check( 'the ASCAP work ID is filled', $GLOBALS['wpdb']->get_var( "SELECT value FROM wp_songpress_identifiers WHERE kind = 'ascap' AND song_id = " . (int) $asB ), '880002' );
+check( 'unknown and doubled titles are listed, not guessed', array( count( $arep['unmatched'] ), count( $arep['unsure'] ) ), array( 1, 2 ) );
+check( 'a second load changes nothing', array( count( Songpress_Reconcile::apply_ascap( $ar )['changed'] ), Songpress_Reconcile::apply_ascap( $ar )['same'] ), array( 0, 2 ) );
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
