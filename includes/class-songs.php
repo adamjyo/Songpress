@@ -26,7 +26,10 @@ class Songpress_Songs {
 
 	/** Release information. Only versions have it. The original work (version 0) does not. */
 	const RELEASE_FIELDS      = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at' );
-	/** What every version shares. Edited on any of them, it is copied to all the others. */
+	/**
+	 * What a version starts with from the original work. A change on the original reaches every version that still had the
+	 * original's value; a change on a version stays on that version and never reaches the original or the other versions.
+	 */
 	const SHARED_FIELDS = array( 'title', 'alt_titles', 'writing_date', 'copyright_date', 'lyrics', 'chords_lyrics', 'chordpro', 'story', 'themes' );
 	const SHARED_ROLES  = array( 'writer', 'publisher', 'label' );
 	/** The shared people a version can keep for itself (own_writers): a cover of an outside song has other writers and publishers. */
@@ -261,6 +264,26 @@ class Songpress_Songs {
 
 	/** Credits read ahead for a list of songs (prime_credits), so a list page asks once instead of once per row. */
 	private static $credit_cache = array();
+
+	/**
+	 * What an original work held before the edits not yet passed on to its versions, so sync_shared() can tell a version
+	 * that still followed the original (it gets the change) from one that was changed on its own (it is left alone).
+	 * Keyed by song id: 'f' => field => old values, 'c' => old credit lists, 'k' => old work-code strings.
+	 */
+	private static $prior = array();
+
+	/** Remember a value an original held before this edit. Only originals are tracked: a version passes nothing on. */
+	private static function remember( $song, $kind, $key, $value ) {
+		if ( ! $song || 0 !== (int) $song->version_no ) {
+			return;
+		}
+		$id = (int) $song->id;
+		if ( 'f' === $kind ) {
+			self::$prior[ $id ]['f'][ $key ][] = (string) $value;
+		} else {
+			self::$prior[ $id ][ $kind ][] = $value;
+		}
+	}
 
 	public static function credits( $song_id ) {
 		global $wpdb;
@@ -654,6 +677,13 @@ class Songpress_Songs {
 			}
 		}
 		$data['updated_at'] = current_time( 'mysql', true );
+		if ( $was ) {
+			foreach ( self::SHARED_FIELDS as $f ) {
+				if ( array_key_exists( $f, $data ) && (string) $was->$f !== (string) $data[ $f ] ) {
+					self::remember( $was, 'f', $f, $was->$f );
+				}
+			}
+		}
 		if ( $was && class_exists( 'Songpress_LyricVersions' ) ) {
 			Songpress_LyricVersions::record( $was, $data ); // every version of the words, kept per family
 		}
@@ -840,7 +870,9 @@ class Songpress_Songs {
 			$rows = Songpress_People::link_rows( $rows );
 		}
 		$t      = Songpress_Install::table( 'credits' );
-		$before = self::credit_signature( self::credits( $song_id ) );
+		$old_cr = self::credits( $song_id );
+		$before = self::credit_signature( $old_cr );
+		self::remember( self::get( (int) $song_id ), 'c', '', $old_cr );
 		unset( self::$credit_cache[ (int) $song_id ] );
 		$wpdb->delete( $t, array( 'song_id' => (int) $song_id ) );
 		foreach ( array_values( $rows ) as $pos => $r ) {
@@ -914,8 +946,8 @@ class Songpress_Songs {
 
 	/**
 	 * Mark a version as having writers (and publishers) of its own, or join it back to the work's shared writers.
-	 * Turned on, its current writers stay for you to change and no longer follow the other versions. Turned off, it takes the
-	 * shared writers and publishers from the original work (or another version that shares them).
+	 * Turned on, its current writers stay for you to change and no longer follow the original work. Turned off, it takes the
+	 * original work's writers and publishers again.
 	 */
 	public static function set_own_writers( $id, $on ) {
 		global $wpdb;
@@ -926,10 +958,10 @@ class Songpress_Songs {
 		$t = Songpress_Install::table( 'songs' );
 		$wpdb->update( $t, array( 'own_writers' => $on ? 1 : 0 ), array( 'id' => (int) $song->id ) );
 		Songpress_History::log( (int) $song->id, $on ? 'own_writers_on' : 'own_writers_off' );
-		if ( ! $on ) {
-			$src = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND id <> %d AND own_writers = 0 ORDER BY version_no ASC LIMIT 1", (int) $song->family_id, (int) $song->id ) ); // phpcs:ignore WordPress.DB
+		if ( ! $on ) { // it takes the original work's writers and publishers again
+			$src = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND version_no = 0 LIMIT 1", (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
 			if ( $src ) {
-				self::sync_shared( $src );
+				self::sync_shared( $src, (int) $song->id );
 			}
 		}
 		return true;
@@ -1430,70 +1462,119 @@ class Songpress_Songs {
 		return array( 'removed' => $held, 'moved' => $moved );
 	}
 
+	/** The work-level codes of a song (ISWC, ASCAP, CCLI...), as one sorted string. Release numbers are left out. */
+	private static function work_codes( $sid ) {
+		$o = array();
+		foreach ( self::identifiers( (int) $sid ) as $i ) {
+			if ( ! in_array( $i->kind, self::RELEASE_IDENTIFIERS, true ) ) {
+				$o[] = $i->kind . ' ' . $i->value;
+			}
+		}
+		sort( $o );
+		return implode( ',', $o );
+	}
+
 	/**
-	 * Copy the shared fields, the shared people (writers, publishers, labels) and the work-level codes from one song to every
-	 * other song in its family. Per-version fields, performers, producers, links and ISRC, DistroKid and UPC numbers are never touched.
-	 * Returns the number of songs updated.
+	 * Pass an original work's changes on to its versions. Only an original passes anything on: a version's own changes stay
+	 * on that version and never reach the original or the other versions (call it with a version and nothing happens).
+	 *
+	 * A version takes a change only where it still held what the original held before the change, so anything changed on
+	 * the version itself is kept. Shared fields, writers and publishers (unless the version has its own writers), labels and
+	 * the work-level codes are each checked on their own. Per-version fields, performers, producers, links and ISRC,
+	 * DistroKid and UPC numbers are never touched. Returns the number of versions updated.
+	 *
+	 * @param int $from_id The original work.
+	 * @param int $only_to Only this version, and take the original's writers and publishers even if it no longer held
+	 *                     them (used when a version goes back to the work's writers).
 	 */
-	public static function sync_shared( $from_id ) {
+	public static function sync_shared( $from_id, $only_to = 0 ) {
 		global $wpdb;
 		$from = self::get( $from_id );
 		if ( ! $from ) {
 			return 0;
 		}
-		$t     = Songpress_Install::table( 'songs' );
-		$cr    = Songpress_Install::table( 'credits' );
-		$idt   = Songpress_Install::table( 'identifiers' );
-		$ids   = $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND id <> %d", (int) $from->family_id, (int) $from->id ) );
-		$kinds = "'" . implode( "','", self::RELEASE_IDENTIFIERS ) . "'";
-		// A version with writers of its own (a cover of an outside song, own_writers = 1) neither gives nor takes writers and publishers.
-		$own_from = ! empty( $from->own_writers );
-		$roles_for = function ( $to_row ) use ( $own_from ) {
-			return ( $own_from || ( $to_row && ! empty( $to_row->own_writers ) ) ) ? array_values( array_diff( self::SHARED_ROLES, self::OWN_WRITER_ROLES ) ) : self::SHARED_ROLES;
-		};
-		$shared = function ( $rows, $roles ) {
-			return array_filter( $rows, function ( $c ) use ( $roles ) {
+		$prior = self::$prior[ (int) $from->id ] ?? array();
+		unset( self::$prior[ (int) $from->id ] );
+		if ( 0 !== (int) $from->version_no ) {
+			return 0; // a version keeps its changes to itself
+		}
+		$t      = Songpress_Install::table( 'songs' );
+		$cr     = Songpress_Install::table( 'credits' );
+		$idt    = Songpress_Install::table( 'identifiers' );
+		$ids    = $only_to
+			? $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND id = %d AND version_no > 0", (int) $from->family_id, (int) $only_to ) ) // phpcs:ignore WordPress.DB
+			: $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND id <> %d", (int) $from->family_id, (int) $from->id ) ); // phpcs:ignore WordPress.DB
+		$kinds  = "'" . implode( "','", self::RELEASE_IDENTIFIERS ) . "'";
+		$groups = array(
+			'writers' => self::OWN_WRITER_ROLES,
+			'labels'  => array_values( array_diff( self::SHARED_ROLES, self::OWN_WRITER_ROLES ) ),
+		);
+		$sig = function ( $rows, $roles ) {
+			return self::credit_signature( array_values( array_filter( (array) $rows, function ( $c ) use ( $roles ) {
 				return in_array( $c->role, $roles, true );
-			} );
+			} ) ) );
 		};
-		$codes = function ( $sid ) {
-			$o = array();
-			foreach ( self::identifiers( (int) $sid ) as $i ) {
-				if ( ! in_array( $i->kind, self::RELEASE_IDENTIFIERS, true ) ) {
-					$o[] = $i->kind . ' ' . $i->value;
-				}
-			}
-			sort( $o );
-			return implode( ',', $o );
-		};
-		$code_a = $codes( $from->id );
-		$n     = 0;
+		$from_cr   = self::credits( (int) $from->id );
+		$from_code = self::work_codes( (int) $from->id );
+		$n         = 0;
 		foreach ( (array) $ids as $to ) {
 			$to  = (int) $to;
-			$set = array();
-			foreach ( self::SHARED_FIELDS as $f ) {
-				$set[ $f ] = $from->$f;
-			}
-			$old   = self::get( $to );
-			$rlist = $roles_for( $old );
-			$roles = "'" . implode( "','", $rlist ) . "'";
-			$same  = $old;
-			foreach ( $set as $f => $v ) {
-				if ( $old && (string) $old->$f !== (string) $v ) {
-					$same = false;
-				}
-			}
-			if ( $same && self::credit_signature( $shared( self::credits( (int) $from->id ), $rlist ) ) === self::credit_signature( $shared( self::credits( $to ), $rlist ) ) && $code_a === $codes( $to ) ) {
+			$old = self::get( $to );
+			if ( ! $old ) {
 				continue;
 			}
-			$wpdb->update( $t, $set, array( 'id' => $to ) );
-			$wpdb->query( $wpdb->prepare( "DELETE FROM {$cr} WHERE song_id = %d AND role IN ({$roles})", $to ) );
-			$wpdb->query( $wpdb->prepare( "INSERT INTO {$cr} (song_id, role, name, ipi, share, user_id, position) SELECT %d, role, name, ipi, share, user_id, position FROM {$cr} WHERE song_id = %d AND role IN ({$roles})", $to, (int) $from->id ) );
-			$wpdb->query( $wpdb->prepare( "DELETE FROM {$idt} WHERE song_id = %d AND kind NOT IN ({$kinds})", $to ) );
-			$wpdb->query( $wpdb->prepare( "INSERT INTO {$idt} (song_id, kind, value) SELECT %d, kind, value FROM {$idt} WHERE song_id = %d AND kind NOT IN ({$kinds})", $to, (int) $from->id ) );
-			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET revision = revision + 1, updated_at = %s WHERE id = %d", current_time( 'mysql', true ), $to ) );
+			// Fields: take the original's value where the version still held one the original had before.
+			$set = array();
+			foreach ( self::SHARED_FIELDS as $f ) {
+				$mine = (string) $old->$f;
+				if ( $mine !== (string) $from->$f && in_array( $mine, $prior['f'][ $f ] ?? array(), true ) ) {
+					$set[ $f ] = $from->$f;
+				}
+			}
+			// People, a group at a time.
+			$roles   = array();
+			$to_cr   = self::credits( $to );
+			foreach ( $groups as $g => $grp ) {
+				if ( 'writers' === $g && ! empty( $old->own_writers ) ) {
+					continue; // a cover of an outside song keeps its writers and publishers
+				}
+				$mine = $sig( $to_cr, $grp );
+				if ( $mine === $sig( $from_cr, $grp ) ) {
+					continue;
+				}
+				$followed = ( $only_to && 'writers' === $g );
+				foreach ( $prior['c'] ?? array() as $was ) {
+					if ( $mine === $sig( $was, $grp ) ) {
+						$followed = true;
+						break;
+					}
+				}
+				if ( $followed ) {
+					$roles = array_merge( $roles, $grp );
+				}
+			}
+			// Work-level codes.
+			$mine_code  = self::work_codes( $to );
+			$take_codes = $mine_code !== $from_code && in_array( $mine_code, $prior['k'] ?? array(), true );
+			if ( ! $set && ! $roles && ! $take_codes ) {
+				continue;
+			}
+			if ( $set ) {
+				$wpdb->update( $t, $set, array( 'id' => $to ) );
+			}
+			if ( $roles ) {
+				$in = "'" . implode( "','", $roles ) . "'";
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$cr} WHERE song_id = %d AND role IN ({$in})", $to ) ); // phpcs:ignore WordPress.DB
+				$wpdb->query( $wpdb->prepare( "INSERT INTO {$cr} (song_id, role, name, ipi, share, user_id, position) SELECT %d, role, name, ipi, share, user_id, position FROM {$cr} WHERE song_id = %d AND role IN ({$in})", $to, (int) $from->id ) ); // phpcs:ignore WordPress.DB
+				unset( self::$credit_cache[ $to ] );
+			}
+			if ( $take_codes ) {
+				$wpdb->query( $wpdb->prepare( "DELETE FROM {$idt} WHERE song_id = %d AND kind NOT IN ({$kinds})", $to ) ); // phpcs:ignore WordPress.DB
+				$wpdb->query( $wpdb->prepare( "INSERT INTO {$idt} (song_id, kind, value) SELECT %d, kind, value FROM {$idt} WHERE song_id = %d AND kind NOT IN ({$kinds})", $to, (int) $from->id ) ); // phpcs:ignore WordPress.DB
+			}
+			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET revision = revision + 1, updated_at = %s WHERE id = %d", current_time( 'mysql', true ), $to ) ); // phpcs:ignore WordPress.DB
 			Songpress_History::log( $to, 'synced', array( 'from' => $from->serial ) );
-			if ( self::$auto_users && class_exists( 'Songpress_Uploads' ) ) { // the release now has the new writers and shares: work its money out again
+			if ( $roles && self::$auto_users && class_exists( 'Songpress_Uploads' ) ) { // the release now has the new writers and shares: work its money out again
 				Songpress_Uploads::rebuild_song_people( $to, false );
 			}
 			++$n;
@@ -1597,6 +1678,7 @@ class Songpress_Songs {
 		$t       = Songpress_Install::table( 'identifiers' );
 		$dropped = 0;
 		$before  = self::pair_signature( self::identifiers( $song_id ), 'value' );
+		self::remember( self::get( (int) $song_id ), 'k', '', self::work_codes( (int) $song_id ) );
 		$wpdb->delete( $t, array( 'song_id' => $song_id ) );
 		foreach ( $rows as $r ) {
 			$kind  = strtolower( preg_replace( '/[^a-z0-9_]/i', '', sanitize_text_field( $r['kind'] ?? '' ) ) );

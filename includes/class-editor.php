@@ -145,7 +145,7 @@ class Songpress_Editor {
 		$media .= '<div class="spe-audcol">' . self::stream_widget() . self::media_box( 'audio', __( 'Audio', 'songpress' ), 'audio/*', (int) self::f( $song, 'audio_id' ), self::f( $song, 'audio_url' ) ) . '</div>';
 		$media .= '</div></section>';
 		$o .= '<div class="spe-hero">' . $media;
-		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend"><i></i>' . esc_html__( 'Tinted fields belong to this version only. Everything else is shared with every version of the song.', 'songpress' ) . '</span>' ) . '</h3><div class="spe-grid">';
+		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend"><i></i>' . esc_html__( 'Tinted fields belong to this version only. The rest start as the original work\'s and follow it until you change them here. Changes on a version stay on that version.', 'songpress' ) . '</span>' ) . '</h3><div class="spe-grid">';
 		/* The serial number comes first, above the title, always. A saved work shows its own; a new one can be given a number (or left to get the next). */
 		if ( $song && Songpress_Caps::can( 'edit_any' ) ) { // Managers and Administrators can renumber from here; it is saved when you leave the field
 			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input name="serial_edit" id="spe-serial-edit" value="' . esc_attr( (string) $song->serial ) . '" data-was="' . esc_attr( (string) $song->serial ) . '" autocomplete="off" size="10"><small class="spe-help">' . esc_html__( 'A work is 0012, a version of it is 0012-03. Saved when you leave the field.', 'songpress' ) . '</small></label>';
@@ -210,7 +210,7 @@ class Songpress_Editor {
 		if ( $song && ! $root && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // rare: a cover of an outside song has writers of its own
 			$ow  = ! empty( $song->own_writers );
 			$o  .= '<label class="spe-ownw"><input type="checkbox" form="spe-ow-form" name="own_writers" value="1"' . checked( $ow, true, false ) . ' onchange="this.form.submit()"> <b>' . esc_html__( 'This version has its own writers', 'songpress' ) . '</b></label>'
-				. '<p class="spe-help">' . esc_html( $ow ? __( 'This version\'s writers and publishers are its own (for example a cover of an outside song). Changes here stay on this version, and changes on other versions do not reach it. Untick to use the work\'s shared writers again.', 'songpress' ) : __( 'Tick for a cover of an outside song: its writers and publishers stop following the other versions, so you can change them here alone.', 'songpress' ) ) . '</p>';
+				. '<p class="spe-help">' . esc_html( $ow ? __( 'This version\'s writers and publishers are its own (for example a cover of an outside song). Changes to the original work\'s writers do not reach it. Untick to take the original work\'s writers again.', 'songpress' ) : __( 'Changes here always stay on this version. Tick for a cover of an outside song, so changes to the original work\'s writers never reach it either.', 'songpress' ) ) . '</p>';
 		}
 		if ( ! $root ) {
 			$o .= '<div class="spe-own">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false );

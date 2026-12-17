@@ -5,7 +5,7 @@ defined( 'ABSPATH' ) || exit;
  * Quick edits on the phone: the lyrics (all three levels: lyrics, chords and lyrics, ChordPro) and the notes of one work,
  * on a full-screen form with Save and Cancel. Only Writers and above (anyone who can create works), and only on works
  * they can edit: a Writer on the works they are credited on, a Manager on any. Everything else stays on the desktop.
- * Lyrics are shared by every version of a work, so saving them updates the family, as the desktop editor does.
+ * Lyrics saved on an original work reach the versions that still have its words, as the desktop editor does; lyrics saved on a version stay on it.
  */
 class Songpress_PhoneEdit {
 

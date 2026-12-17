@@ -336,6 +336,56 @@ class Songpress_Money {
 		return (float) $wpdb->get_var( "SELECT SUM(amount) FROM {$t} WHERE paid = 1" ); // phpcs:ignore WordPress.DB
 	}
 
+	/**
+	 * Pure: the people totals from each person's earnings and what counts as paid to them (settled quarters in full, plus later payments).
+	 * Returns earned, paid and owed, where owed adds each person's earned less paid, as the person blocks show it.
+	 */
+	public static function totals_of( array $earned, array $paid ) {
+		$owed = 0.0;
+		foreach ( $earned + array_fill_keys( array_keys( $paid ), 0 ) as $k => $v ) {
+			$owed += round( (float) $v - (float) ( $paid[ $k ] ?? 0 ), 2 );
+		}
+		return array( 'earned' => round( array_sum( $earned ), 2 ), 'paid' => round( array_sum( $paid ), 2 ), 'owed' => round( $owed, 2 ) );
+	}
+
+	/** What the Income and accounting blocks add up to: earned by people, paid to them and still owed. The cards at the top use the same figures. */
+	public static function people_totals() {
+		$earned = array();
+		foreach ( self::person_grid() as $r ) {
+			$earned[ $r->person_key ] = ( $earned[ $r->person_key ] ?? 0 ) + (float) $r->total;
+		}
+		return self::totals_of( $earned, self::paid_by_person() );
+	}
+
+	/**
+	 * Pure: income streams where people's shares add up to more than the statements brought in (by more than a dollar).
+	 * $income and $shares are stream => amount; band payouts count as DistroKid. Returns stream => array( income, shares ).
+	 */
+	public static function share_gaps_of( array $income, array $shares ) {
+		$out = array();
+		foreach ( $shares as $src => $amt ) {
+			$in = (float) ( $income[ $src ] ?? 0 );
+			if ( (float) $amt - $in > 1 ) {
+				$out[ $src ] = array( round( $in, 2 ), round( (float) $amt, 2 ) );
+			}
+		}
+		return $out;
+	}
+
+	public static function share_gaps() {
+		global $wpdb;
+		$income = array();
+		foreach ( (array) $wpdb->get_results( 'SELECT src, SUM(amount) AS t FROM ' . self::t( 'earnings' ) . ' GROUP BY src' ) as $r ) { // phpcs:ignore WordPress.DB
+			$income[ (string) $r->src ] = (float) $r->t;
+		}
+		$shares = array();
+		foreach ( self::person_grid() as $r ) {
+			$src            = 'band' === $r->src ? 'distrokid' : (string) $r->src;
+			$shares[ $src ] = ( $shares[ $src ] ?? 0 ) + (float) $r->total;
+		}
+		return self::share_gaps_of( $income, $shares );
+	}
+
 	/** Earnings of one person (by name key), newest quarter first. */
 	public static function my_rows( $key ) {
 		global $wpdb;
@@ -1057,13 +1107,22 @@ class Songpress_Money {
 		if ( $cur && ! in_array( $cur, $qopts, true ) ) {
 			array_unshift( $qopts, $cur );
 		}
-		$te = array_sum( $earned );
-		$tp = array_sum( $paid );
-		$to = array_sum( $owed );
+		$tot = self::totals_of( $earned, $paid ); // the same figures as the cards at the top of the page
+		$te  = $tot['earned'];
+		$tp  = $tot['paid'];
+		$to  = $tot['owed'];
 		$base = Songpress_Editor::list_url();
 		$o  = '<h3>' . esc_html__( 'Income and accounting', 'songpress' ) . '</h3>';
 		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %s: quarter */ __( 'Every quarter up to and including %s is shown as paid in full, for writers, performers and bands. Later quarters are new income.', 'songpress' ), str_replace( '-', ' ', self::band_settled_through() ) ) ) . '</p>';
-		$o .= '<ul class="spm-sum"><li><span>' . esc_html__( 'Earned to date', 'songpress' ) . '</span><b>' . esc_html( self::money( $te ) ) . '</b></li><li><span>' . esc_html__( 'Paid', 'songpress' ) . '</span><b>' . esc_html( self::money( $tp ) ) . '</b></li><li class="spm-due"><span>' . esc_html__( 'Still owed', 'songpress' ) . '</span><b>' . esc_html( self::money( $to ) ) . '</b></li></ul>';
+		$gaps = self::share_gaps();
+		if ( $gaps ) {
+			$bits = array();
+			foreach ( $gaps as $src => $g ) {
+				$bits[] = sprintf( /* translators: 1: income stream, 2: people's shares, 3: statement income */ __( '%1$s: people\'s shares %2$s, statements %3$s', 'songpress' ), ( self::STREAMS[ $src ] ?? ( '' === $src ? __( 'Unknown', 'songpress' ) : $src ) ), self::money( $g[1] ), self::money( $g[0] ) );
+			}
+			$o .= '<p class="spe-note bad">' . esc_html( __( 'People\'s shares add up to more than your statements brought in, so some money is counted twice. Check the shares or old catalog lines for:', 'songpress' ) . ' ' . implode( '; ', $bits ) . '.' ) . '</p>';
+		}
+		$o .= '<ul class="spm-sum"><li><span>' . esc_html__( 'Earned by people', 'songpress' ) . '</span><b>' . esc_html( self::money( $te ) ) . '</b></li><li><span>' . esc_html__( 'Paid', 'songpress' ) . '</span><b>' . esc_html( self::money( $tp ) ) . '</b></li><li class="spm-due"><span>' . esc_html__( 'Still owed', 'songpress' ) . '</span><b>' . esc_html( self::money( $to ) ) . '</b></li></ul>';
 		$keep = array_filter( array( 'allq' => ! empty( $_GET['allq'] ) ? '1' : '', 'qy' => isset( $_GET['qy'] ) ? absint( $_GET['qy'] ) : '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		$o .= '<div class="spe-help spm-tools"><input type="search" class="spm-find" placeholder="' . esc_attr__( 'Find a person', 'songpress' ) . '" aria-label="' . esc_attr__( 'Find a person', 'songpress' ) . '"> '
 			. '<a href="' . esc_url( add_query_arg( array_merge( array( 'sp_page' => 'money', 'totals' => $totals ? '' : '1' ), $keep ), $base ) ) . '">' . esc_html( $totals ? __( 'Break down by stream', 'songpress' ) : __( 'Totals only', 'songpress' ) ) . '</a> · '
@@ -1119,7 +1178,7 @@ class Songpress_Money {
 				$h    = $rowsq[ $q ] ?? null;
 				$mark = '';
 				if ( 0.0 !== (float) $p ) {
-					$full = $v > 0 && $p + 0.01 >= $v;
+					$full = $v > 0 && $left <= 0.005; // green only when nothing is left, so a check mark never sits over money still owed (amber when a cent or more is left)
 					$mark = ' <span class="' . ( $full ? 'spm-ok' : 'spm-part' ) . '" title="' . esc_attr( sprintf( /* translators: 1: amount paid, 2: amount earned */ __( 'Paid %1$s of %2$s', 'songpress' ), self::money( $p ), self::money( $v ) ) ) . '">&#10003;</span>';
 				}
 				$data = ' data-person="' . esc_attr( $names[ $k ] ) . '" data-q="' . esc_attr( $q ) . '" data-left="' . esc_attr( number_format( max( 0, $left ), 2, '.', '' ) ) . '"'
@@ -1140,7 +1199,7 @@ class Songpress_Money {
 			}
 			$o .= '<tr class="spm-tot"><th scope="row">' . esc_html__( 'Total', 'songpress' ) . '</th>';
 			foreach ( $pq as $q ) {
-				$o .= '<td class="n"><b>' . ( $cols[ $q ]['v'] ? esc_html( self::money( $cols[ $q ]['v'] ) ) : '' ) . '</b></td>';
+				$o .= '<td class="n' . ( $cols[ $q ]['v'] ? '' : ' spm-zero' ) . '"><b>' . esc_html( self::money( $cols[ $q ]['v'] ) ) . '</b></td>'; // a quarter with nothing still shows $0.00, so no cell is empty and every row reads in the same columns
 			}
 			$o .= '<td class="n spm-allt"><b>' . esc_html( self::money( $earned[ $k ] ) ) . '</b></td></tr><tr><th scope="row">' . esc_html__( 'Paid', 'songpress' ) . '</th>';
 			foreach ( $pq as $q ) {
@@ -1464,8 +1523,8 @@ class Songpress_Money {
 		}
 		$earned = self::earned_total();
 		$spent  = self::expense_total();
-		$paid   = self::paid_total();
-		$cards = '<ul class="songpress-stats spm-cards"><li>' . esc_html__( 'Earned, all time', 'songpress' ) . '<strong>' . esc_html( self::money( $earned ) ) . '</strong></li><li>' . esc_html__( 'Paid out', 'songpress' ) . '<strong>' . esc_html( self::money( $paid ) ) . '</strong></li><li>' . esc_html__( 'Expenses', 'songpress' ) . '<strong>' . esc_html( self::money( $spent ) ) . '</strong></li></ul>';
+		$people = self::people_totals(); // paid and owed as the Income and accounting blocks count them
+		$cards = '<ul class="songpress-stats spm-cards"><li>' . esc_html__( 'Income, all time', 'songpress' ) . '<strong>' . esc_html( self::money( $earned ) ) . '</strong></li><li>' . esc_html__( 'Paid to people', 'songpress' ) . '<strong>' . esc_html( self::money( $people['paid'] ) ) . '</strong></li><li>' . esc_html__( 'Still owed', 'songpress' ) . '<strong>' . esc_html( self::money( $people['owed'] ) ) . '</strong></li><li>' . esc_html__( 'Expenses', 'songpress' ) . '<strong>' . esc_html( self::money( $spent ) ) . '</strong></li></ul>';
 		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top spm-topcards"><h2>' . esc_html__( 'Money', 'songpress' ) . '</h2><span class="spm-sub">' . esc_html__( 'Money in and out by quarter', 'songpress' ) . '</span>' . $cards . '</div>' . self::notes();
 		if ( ! $qs ) {
 			$o .= '<p class="spe-help">' . esc_html__( 'No earnings loaded yet. Load your old catalog file at the bottom of this page.', 'songpress' ) . '</p>';

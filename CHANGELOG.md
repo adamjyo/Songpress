@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.304
+* Versions keep their own changes: editing a version (its lyrics, story, writers, publishers or label) no longer changes the original work or the other versions. A change on the original still reaches each version that had not been changed on its own; a version that has its own words or writers keeps them.
+* Money: the cards at the top and Income and accounting now use the same figures. The top shows Income, all time (what your statements brought in), Paid to people and Still owed; Income and accounting shows Earned by people, Paid and Still owed, so Paid and Still owed match in both places. When people's shares add up to more than a stream's statements, a note says which stream, so double-counted money can be found.
+* Money: in each person's quarter table a quarter with no income shows $0.00 in the Total row instead of an empty cell, so every row reads in the same columns; a quarter paid a cent short shows the amber partly-paid mark beside the cent still left, instead of a green check.
+
 ## 0.72.303
 * New Calendar page in the side menu: a year of songwriting at a glance, one column per month and a row for each day, with the number of works written that day from each work's Written on date. A work counts once, however many versions it has; archived works are left out. Pick the year from the drop-down (each year shows how many works were written in it) or step with the arrows. Hover a day's number to see its works, and click one to open it in the editor. The top shows the works written that year, the days with writing and the busiest day, and how many works have no Written on date.
 

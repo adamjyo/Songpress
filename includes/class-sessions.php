@@ -1122,7 +1122,7 @@ class Songpress_Sessions {
 			if ( $writers ) {
 				Songpress_Songs::replace_credits( $sid, array_merge( $writers, $keep ) );
 			}
-			Songpress_Songs::sync_shared( $sid ); // the other versions of the work get the lyrics and writers too
+			Songpress_Songs::sync_shared( $sid ); // on an original, its versions that still followed it get the lyrics and writers too
 		}
 		$song = Songpress_Songs::get( $sid );
 		$now  = current_time( 'mysql' );
