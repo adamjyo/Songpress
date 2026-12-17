@@ -121,5 +121,14 @@ check( 'words from a good answer', Songpress_Transcriber::words_from( '{"text":"
 check( 'words from an answer with none', Songpress_Transcriber::words_from( '{"text":"x"}' ), null );
 check( 'words from junk', Songpress_Transcriber::words_from( 'not json' ), null );
 
+// database download: values are written so MySQL reads them back exactly
+require_once __DIR__ . '/../includes/class-dbexport.php';
+check( 'db value null', Songpress_DbExport::value( null ), 'NULL' );
+check( 'db value number', Songpress_DbExport::value( 12 ), "'12'" );
+check( 'db value quotes and slashes', Songpress_DbExport::value( "It's a \\ \"x\"" ), "'It\\'s a \\\\ \\\"x\\\"'" );
+check( 'db value line breaks', Songpress_DbExport::value( "a\nb\r" ), "'a\\nb\\r'" );
+check( 'db value percent kept', Songpress_DbExport::value( '50%' ), "'50%'" );
+check( 'db insert', Songpress_DbExport::insert( 'wp_songpress_songs', array( 'id', 'title' ), array( array( 1, 'A' ), array( 2, null ) ) ), "INSERT INTO `wp_songpress_songs` (`id`,`title`) VALUES\n('1','A'),\n('2',NULL);\n" );
+
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
