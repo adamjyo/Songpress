@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.302
+Stable tag: 0.72.303
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.303 =
+* New Calendar page in the side menu: a year of songwriting at a glance, one column per month and a row for each day, with the number of works written that day from each work's Written on date. A work counts once, however many versions it has; archived works are left out. Pick the year from the drop-down (each year shows how many works were written in it) or step with the arrows. Hover a day's number to see its works, and click one to open it in the editor. The top shows the works written that year, the days with writing and the busiest day, and how many works have no Written on date.
 
 = 0.72.302 =
 * New "Download the database" button on Settings > Upload / Download: saves every SongPress table, with all its rows, as one .sql file you can keep or load into MySQL with phpMyAdmin. Managers only.
@@ -95,6 +98,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.284 =
 * Song editor: a version can have writers of its own (rare: a cover of an outside song). Under Writers in a version's People and splits, tick "This version has its own writers": its writers and publishers stop following the other versions, so you can change them there alone, and changes on other versions no longer reach it. Lyrics, label and everything else stay shared. Untick to take the work's shared writers again. A duplicate of such a version keeps its own writers.
-
-= 0.72.283 =
-* Covers are no longer borrowed: a work shows only its own cover (no more showing another version's cover or an Art studio picture), so only releases have covers. Released versions (a release date, Released status, or an ISRC) that were showing their original work's cover get that cover saved on them once, so they keep it. Removing release info from an original gives its cover only to released versions. The editor's borrowed-cover note from 0.72.282 is gone.

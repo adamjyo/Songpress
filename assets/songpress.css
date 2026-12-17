@@ -2555,3 +2555,45 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .sp-editor .sp-cx-t input[type=checkbox]:checked::after{content:"";position:absolute;left:6px;top:1px;width:6px;height:12px;border:solid #111;border-width:0 3px 3px 0;transform:rotate(45deg)}
 .sp-editor .sp-cx-t td:first-child,.sp-editor .sp-cx-t th:first-child{width:36px;min-width:36px}
 .sp-editor .sp-cx-t input[type=text]{min-width:170px}
+/* Writing calendar: a year of writing, one column per month, a day's count in amber (stronger for more works); hover a count for its works */
+.spcal .spe-top h2{margin-right:0}
+.spcal .spm-topcards .spm-cards{margin-left:auto}
+.spcal-yform{display:inline-flex;align-items:center;gap:6px;margin:0}
+.spcal-ylab{display:inline-flex}
+.spcal-year{appearance:none;-webkit-appearance:none;height:40px;padding:0 34px 0 14px;border-radius:10px;border:1px solid var(--sp-line);background:var(--sp-field) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%23f5a524' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;color:var(--sp-text);font:600 22px "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;color-scheme:dark}
+.spcal-year:hover,.spcal-year:focus{border-color:var(--sp-accent);outline:none}
+.spcal-year option{font-size:15px}
+.sp-app a.spcal-step{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:999px;border:1px solid var(--sp-line);color:var(--sp-text);font-size:20px;line-height:1;text-decoration:none}
+.sp-app a.spcal-step:hover{border-color:var(--sp-accent);color:var(--sp-accent)}
+.spcal-note{margin:0 0 10px}
+.spcal-scroll{overflow-x:auto;padding-bottom:6px}
+.spcal-grid{display:grid;grid-template-columns:repeat(12,minmax(86px,1fr));gap:8px;min-width:1100px}
+.spcal-m{background:var(--sp-card);border:1px solid var(--sp-line);border-radius:14px;padding:6px 6px 8px;min-width:0}
+.spcal-m h3{display:flex;justify-content:space-between;align-items:baseline;margin:2px 4px 6px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--sp-soft);font-weight:600}
+.spcal-m h3 small{color:var(--sp-accent);font:600 13px "Space Grotesk",Inter,sans-serif;letter-spacing:0}
+.spcal-d{position:relative;display:flex;align-items:center;gap:4px;height:27px;padding:0 2px 0 4px;border-radius:7px}
+.spcal-d+.spcal-d{border-top:1px solid var(--sp-line)}
+.spcal-d.we{background:rgba(255,255,255,.025)}
+.spcal-d.td .spcal-dn b{color:var(--sp-accent)}
+.spcal-dn{flex:1;display:flex;align-items:baseline;gap:5px;min-width:0;white-space:nowrap}
+.spcal-dn i{font-style:normal;width:26px;font-size:10px;letter-spacing:.04em;text-transform:uppercase;color:var(--sp-mute)}
+.spcal-dn b{font:500 13px "Space Grotesk",Inter,sans-serif;color:var(--sp-text);font-variant-numeric:tabular-nums}
+.spcal-n{flex:none;width:30px;height:22px}
+button.spcal-n{display:inline-flex;align-items:center;justify-content:center;padding:0;border:0;border-radius:6px;font:700 13px "Space Grotesk",Inter,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;color:var(--sp-text)}
+.spcal-l1{background:color-mix(in srgb,var(--sp-accent) 26%,transparent)}
+.spcal-l2{background:color-mix(in srgb,var(--sp-accent) 48%,transparent)}
+.spcal-l3{background:color-mix(in srgb,var(--sp-accent) 74%,transparent);color:#111!important}
+.spcal-l4{background:var(--sp-accent);color:#111!important}
+button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px}
+.spcal-pop{display:none;position:absolute;z-index:40;top:100%;left:0;width:max-content;min-width:220px;max-width:320px;padding:12px 14px;background:var(--sp-card);border:2px solid var(--sp-accent);border-radius:14px;color:var(--sp-text);font-size:14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.spcal-pop::before{content:"";position:absolute;left:0;right:0;top:-8px;height:8px}
+.spcal-d.up .spcal-pop{top:auto;bottom:100%}
+.spcal-d.up .spcal-pop::before{top:auto;bottom:-8px}
+.spcal-d.r .spcal-pop{left:auto;right:0}
+.spcal-d.has:hover .spcal-pop,.spcal-d.has:focus-within .spcal-pop{display:block}
+.spcal-pop b{display:block;font-size:13px;color:var(--sp-soft);font-weight:600;margin:0 0 6px}
+.spcal-pop ul{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}
+.spcal-pop li{margin:0}
+.sp-app .spcal-pop a{display:block;padding:5px 6px;border-radius:8px;color:var(--sp-text);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-app .spcal-pop a:hover,.sp-app .spcal-pop a:focus{background:var(--sp-chip);color:var(--sp-accent)}
+.spcal-pop .sp-serial{color:var(--sp-accent);font-family:"Space Grotesk",Inter,monospace;font-weight:600;margin-right:4px}

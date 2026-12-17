@@ -1647,6 +1647,27 @@ $cr3 = Songpress_Corrections::apply( array( array( -(int) $nw, 'isrc', 'QZNEW000
 $nv  = $GLOBALS['wpdb']->get_row( "SELECT s.id, s.version_no FROM wp_songpress_identifiers i JOIN wp_songpress_songs s ON s.id = i.song_id WHERE i.value = 'QZNEW0000003'" );
 check( 'an ISRC for an original goes on a new version', array( $cr3['codes'], (int) $nv->version_no > 0, (int) Songpress_Songs::get( $nv->id )->family_id === (int) Songpress_Songs::get( $nw )->family_id ), array( 1, true, true ) );
 
+
+// Writing calendar: works from the database, archived ones left out, and the page for a year
+require_once __DIR__ . '/../includes/class-calendar.php';
+if ( ! class_exists( 'Songpress_Screens', false ) ) { class Songpress_Screens { public static function url( $slug, $args = array() ) { return add_query_arg( array_merge( array( 'sp_page' => $slug ), $args ), 'https://site.test/app/' ); } } }
+$calA = Songpress_Songs::create( array( 'title' => 'Cal <One>', 'writing_date' => '2031-02-03' ), 1 );
+$calB = Songpress_Songs::create( array( 'title' => 'Cal Two', 'writing_date' => 'Feb 3, 2031' ), 1 );
+$calC = Songpress_Songs::create( array( 'title' => 'Cal Gone', 'writing_date' => '2031-02-03' ), 1 );
+$GLOBALS['wpdb']->query( "UPDATE wp_songpress_songs SET archived_at = '2026-01-01 00:00:00' WHERE id = " . (int) $calC );
+$calT = Songpress_Calendar::tally( Songpress_Calendar::rows() );
+check( 'calendar counts dated works, not archived ones', array_column( $calT['days']['2031-02-03'], 'id' ), array( (int) $calA, (int) $calB ) );
+$calH = Songpress_Calendar::page( $calT, 2031, 2026 );
+check( 'calendar shows the day count', false !== strpos( $calH, 'spcal-l2" aria-label="Monday, February 3, 2031: 2 works">2</button>' ), true );
+check( 'calendar hover lists works with editor links, escaped', false !== strpos( $calH, 'href="https://site.test/edit/' . (int) $calA . '"><span class="sp-serial">' ) && false !== strpos( $calH, 'Cal &lt;One&gt;' ), true );
+check( 'calendar has twelve months', substr_count( $calH, '<section class="spcal-m">' ), 12 );
+check( 'calendar has every day of the year', substr_count( $calH, '<div class="spcal-d' ), 365 );
+check( 'calendar leap year has 366 days', substr_count( Songpress_Calendar::page( $calT, 2032, 2026 ), '<div class="spcal-d' ), 366 );
+check( 'calendar empty days stay blank', substr_count( $calH, '<button type="button" class="spcal-n' ), 1 );
+check( 'calendar year menu picks the shown year', false !== strpos( $calH, '<option value="2031" selected>2031 · 2</option>' ), true );
+check( 'calendar month total', false !== strpos( $calH, 'February <small>2</small>' ), true );
+check( 'calendar balanced divs', substr_count( $calH, '<div' ), substr_count( $calH, '</div>' ) );
+
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );

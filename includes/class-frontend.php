@@ -229,6 +229,9 @@ class Songpress_Frontend {
 		if ( Songpress_Caps::can( 'journal' ) && ! Songpress_Caps::is_phone() ) {
 			$nav .= $mk( 'notes', __( 'Notes', 'songpress' ), $svg( '<path d="M6 3h12a1 1 0 011 1v16a1 1 0 01-1 1H6zM6 3v18M10 8h5M10 12h5"/>' ), 'journal' );
 		}
+		if ( Songpress_Caps::can( 'view_all' ) && ! Songpress_Caps::is_phone() ) {
+			$nav .= $mk( 'calendar', __( 'Calendar', 'songpress' ), $svg( '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M14 14h2M8 18h2"/>' ), 'view_all' );
+		}
 		if ( Songpress_Caps::can( 'pitch' ) && ! Songpress_Caps::is_phone() ) {
 			$nav .= $mk( 'pitch', __( 'Pitch', 'songpress' ), $svg( '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' ), 'pitch', Songpress_Pitch::due_count() );
 		}
