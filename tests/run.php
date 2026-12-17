@@ -130,5 +130,45 @@ check( 'db value line breaks', Songpress_DbExport::value( "a\nb\r" ), "'a\\nb\\r
 check( 'db value percent kept', Songpress_DbExport::value( '50%' ), "'50%'" );
 check( 'db insert', Songpress_DbExport::insert( 'wp_songpress_songs', array( 'id', 'title' ), array( array( 1, 'A' ), array( 2, null ) ) ), "INSERT INTO `wp_songpress_songs` (`id`,`title`) VALUES\n('1','A'),\n('2',NULL);\n" );
 
+
+// Writing calendar: reading a written date, and counting works per day
+require_once __DIR__ . '/../includes/class-calendar.php';
+check( 'cal day iso', Songpress_Calendar::day( '2026-03-08' ), '2026-03-08' );
+check( 'cal day slashes y/m/d', Songpress_Calendar::day( '2026/3/8' ), '2026-03-08' );
+check( 'cal day us m/d/y', Songpress_Calendar::day( '3/8/2026' ), '2026-03-08' );
+check( 'cal day short year', Songpress_Calendar::day( '3/8/26' ), '2026-03-08' );
+check( 'cal day month name', Songpress_Calendar::day( 'March 8, 2026' ), '2026-03-08' );
+check( 'cal day name after day', Songpress_Calendar::day( '8th Mar 2026' ), '2026-03-08' );
+check( 'cal day compact', Songpress_Calendar::day( '20260308' ), '2026-03-08' );
+check( 'cal day with time', Songpress_Calendar::day( '2026-03-08 14:22:00' ), '2026-03-08' );
+check( 'cal year alone is not a day', Songpress_Calendar::day( '2019' ), '' );
+check( 'cal month alone is not a day', Songpress_Calendar::day( '2019-05' ), '' );
+check( 'cal impossible day', Songpress_Calendar::day( '2026-02-30' ), '' );
+check( 'cal leap day', Songpress_Calendar::day( '2024-02-29' ), '2024-02-29' );
+check( 'cal empty', Songpress_Calendar::day( '  ' ), '' );
+check( 'cal junk', Songpress_Calendar::day( 'sometime in spring' ), '' );
+check( 'cal levels', array_map( array( 'Songpress_Calendar', 'level' ), array( 0, 1, 2, 3, 4, 6, 7, 20 ) ), array( 0, 1, 2, 2, 3, 3, 4, 4 ) );
+$ct = Songpress_Calendar::tally( array(
+	array( 'id' => 1, 'family_id' => 1, 'version_no' => 0, 'serial' => '0001', 'title' => 'Harbor', 'release_title' => '', 'writing_date' => '2026-03-08' ),
+	array( 'id' => 2, 'family_id' => 1, 'version_no' => 1, 'serial' => '0001-01', 'title' => 'Harbor', 'release_title' => 'Harbor (Live)', 'writing_date' => '2026-03-08' ),
+	array( 'id' => 3, 'family_id' => 2, 'version_no' => 0, 'serial' => '0002', 'title' => 'Second', 'release_title' => '', 'writing_date' => '3/8/2026' ),
+	array( 'id' => 4, 'family_id' => 3, 'version_no' => 0, 'serial' => '0003', 'title' => '', 'release_title' => '', 'writing_date' => '' ),
+	array( 'id' => 5, 'family_id' => 3, 'version_no' => 2, 'serial' => '0003-02', 'title' => '', 'release_title' => 'Found Later', 'writing_date' => '2025-12-31' ),
+	array( 'id' => 6, 'family_id' => 4, 'version_no' => 0, 'serial' => '0004', 'title' => 'Undated', 'release_title' => '', 'writing_date' => '2020' ),
+	array( 'id' => 7, 'family_id' => 5, 'version_no' => 1, 'serial' => '0005-01', 'title' => 'No Original', 'release_title' => '', 'writing_date' => '2026-01-07' ),
+) );
+check( 'cal a work counts once, not once per version', count( $ct['days']['2026-03-08'] ), 2 );
+check( 'cal works on a day are by serial', array_column( $ct['days']['2026-03-08'], 'serial' ), array( '0001', '0002' ) );
+check( 'cal links to the original', $ct['days']['2026-03-08'][0]['id'], 1 );
+check( 'cal original undated takes a version date, links original', array( $ct['days']['2025-12-31'][0]['id'], $ct['days']['2025-12-31'][0]['title'] ), array( 4, 'Found Later' ) );
+check( 'cal no original links the version', $ct['days']['2026-01-07'][0]['id'], 7 );
+check( 'cal years newest first', $ct['years'], array( 2026 => 3, 2025 => 1 ) );
+check( 'cal undated and works', array( $ct['undated'], $ct['works'] ), array( 1, 5 ) );
+check( 'cal days in order', array_keys( $ct['days'] ), array( '2025-12-31', '2026-01-07', '2026-03-08' ) );
+check( 'cal summary', Songpress_Calendar::summary( $ct['days'], 2026 ), array( 'works' => 3, 'days' => 2, 'best' => '2026-03-08', 'most' => 2 ) );
+check( 'cal summary empty year', Songpress_Calendar::summary( $ct['days'], 2019 ), array( 'works' => 0, 'days' => 0, 'best' => '', 'most' => 0 ) );
+check( 'cal year menu', Songpress_Calendar::year_choices( $ct['years'], 2026, 2030 ), array( 2030, 2026, 2025 ) );
+check( 'cal year menu no repeats', Songpress_Calendar::year_choices( $ct['years'], 2026, 2026 ), array( 2026, 2025 ) );
+
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );

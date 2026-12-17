@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.303
+* New Calendar page in the side menu: a year of songwriting at a glance, one column per month and a row for each day, with the number of works written that day from each work's Written on date. A work counts once, however many versions it has; archived works are left out. Pick the year from the drop-down (each year shows how many works were written in it) or step with the arrows. Hover a day's number to see its works, and click one to open it in the editor. The top shows the works written that year, the days with writing and the busiest day, and how many works have no Written on date.
+
 ## 0.72.302
 * New "Download the database" button on Settings > Upload / Download: saves every SongPress table, with all its rows, as one .sql file you can keep or load into MySQL with phpMyAdmin. Managers only.
 

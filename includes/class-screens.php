@@ -214,6 +214,9 @@ class Songpress_Screens {
 		if ( 'journal' === $slug || 'notes' === $slug ) {
 			return Songpress_Journal::render();
 		}
+		if ( 'calendar' === $slug ) {
+			return Songpress_Calendar::render();
+		}
 		if ( 'pitch' === $slug ) {
 			return Songpress_Pitch::render();
 		}
