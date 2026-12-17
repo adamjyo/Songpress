@@ -1156,6 +1156,10 @@ class Songpress_Uploads {
 			}
 		}
 		$o .= '</select> <button class="spe-save" type="submit">' . esc_html__( 'Download CSV', 'songpress' ) . '</button></form>';
+		if ( Songpress_Caps::can( 'settings' ) ) { // the whole database as one .sql file
+			$o .= '<h3>' . esc_html__( 'The database', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Saves every SongPress table, with all its rows, as one .sql file. Keep it somewhere safe, or load it into MySQL with phpMyAdmin. Loading it replaces the SongPress tables there. Pictures and audio stay in the Media Library and are not in this file.', 'songpress' ) . '</p>';
+			$o .= '<p><a class="spe-save" href="' . esc_url( Songpress_DbExport::url() ) . '">' . esc_html__( 'Download the database', 'songpress' ) . '</a></p>';
+		}
 		$o .= '<script>(function(){var s=document.getElementById("spu-type");if(!s)return;function f(){document.querySelectorAll(".spu-panel").forEach(function(p){p.hidden=p.getAttribute("data-t")!==s.value;});}s.addEventListener("change",f);f();})();</script></div>';
 		return $o;
 	}

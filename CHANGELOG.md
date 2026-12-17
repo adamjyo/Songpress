@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.302
+* New "Download the database" button on Settings > Upload / Download: saves every SongPress table, with all its rows, as one .sql file you can keep or load into MySQL with phpMyAdmin. Managers only.
+
 ## 0.72.301
 * Corrections: the tick boxes show in Safari and the Mac app (they were squeezed to nothing), bigger and easier to see; the Value boxes are wider.
 
