@@ -52,6 +52,12 @@ class Songpress_Persons {
 				unset( $out[ $b->name_key ] );
 			}
 		}
+		// A publisher or a label is not a person either ("Progression Music" typed as a writer): it stays off this list,
+		// unless a real login uses that name (someone given a class above Viewer, or an administrator).
+		$firm = Songpress_Profiles::firm_keys();
+		foreach ( $firm as $fk => $x ) {
+			unset( $out[ $fk ] );
+		}
 		$ids = array_map( 'intval', get_users( array( 'meta_key' => Songpress_Caps::META, 'meta_compare' => 'EXISTS', 'fields' => 'ID' ) ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
 		foreach ( get_users( array( 'capability' => 'manage_options', 'fields' => 'ID' ) ) as $a ) {
 			$ids[] = (int) $a;
@@ -62,6 +68,9 @@ class Songpress_Persons {
 				continue;
 			}
 			$k = Songpress_Profiles::key( $u->display_name );
+			if ( isset( $firm[ $k ] ) && in_array( Songpress_Caps::class_of( $u->ID ), array( '', 'viewer' ), true ) ) {
+				continue; // the login made for a publisher's name when it was typed as a writer
+			}
 			if ( ! isset( $out[ $k ] ) ) {
 				$out[ $k ] = array( 'name' => $u->display_name, 'profile' => null, 'user' => null );
 			}
@@ -220,9 +229,10 @@ class Songpress_Persons {
 
 	private static function adopt_box() {
 		$u = wp_get_current_user();
-		$o = '<details class="spe-tidy"><summary>' . esc_html( sprintf( /* translators: %s: the login you are using */ __( 'Be someone else\'s account: you are logged in as %s', 'songpress' ), $u->user_login ) ) . '</summary>'
+		$o = '<details class="spe-tidy" id="sp-adopt"><summary>' . esc_html( sprintf( /* translators: %s: the login you are using */ __( 'Be someone else\'s account: you are logged in as %s', 'songpress' ), $u->user_login ) ) . '</summary>'
 			. '<p class="spe-help">' . esc_html__( 'If you already exist in SongPress under another login (for example adam.page), type that login. Its credits, playlists, favorites and ratings move to the login you are using now, and this login takes that person\'s name.', 'songpress' ) . '</p>'
 			. '<p><input type="text" id="sp-adopt-login" placeholder="adam.page" autocomplete="off"> <button type="button" class="spe-btn" id="sp-adopt-go">' . esc_html__( 'Take over', 'songpress' ) . '</button></p><p class="spe-help" id="sp-adopt-msg" aria-live="polite"></p></details>'
+			. '<script>(function(){var d=document.getElementById("sp-adopt");if(d&&location.hash==="#sp-adopt"){d.open=true;d.scrollIntoView({block:"start"})}})()</script>'
 			. '<script>(function(){var b=document.getElementById("sp-adopt-go"),i=document.getElementById("sp-adopt-login"),m=document.getElementById("sp-adopt-msg"),arm=false,u=' . wp_json_encode( admin_url( 'admin-ajax.php' ) ) . ',n=' . wp_json_encode( wp_create_nonce( 'songpress_adopt' ) ) . ';if(!b)return;'
 			. 'i.addEventListener("input",function(){arm=false;b.textContent="Take over"});'
 			. 'b.addEventListener("click",function(){var f=new FormData();f.append("action","songpress_person_adopt");f.append("n",n);f.append("login",i.value.trim());if(arm)f.append("go","1");m.textContent="Working…";fetch(u,{method:"POST",body:f,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){if(!j||!j.success){m.textContent=(j&&j.data&&j.data.msg)||"Could not do that.";return}if(j.data.preview){arm=true;b.textContent="Yes, take over";m.textContent="This moves "+j.data.name+"\u2019s "+j.data.works+" credited work(s), playlists, favorites and ratings to you. Press again to do it."}else{arm=false;b.textContent="Take over";m.textContent="Done. You are now "+j.data.name+". Reload the app."}}).catch(function(){m.textContent="Could not do that."})});})();</script>';

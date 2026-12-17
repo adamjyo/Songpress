@@ -1688,6 +1688,27 @@ check( 'calendar year menu picks the shown year', false !== strpos( $calH, '<opt
 check( 'calendar month total', false !== strpos( $calH, 'February <small>2</small>' ), true );
 check( 'calendar balanced divs', substr_count( $calH, '<div' ), substr_count( $calH, '</div>' ) );
 
+$bc = array();
+check( 'band names merge across case and spacing', array( Songpress_Money::band_name( 'Adam is Dirt', $bc ), Songpress_Money::band_name( 'Adam Is Dirt', $bc ), Songpress_Money::band_name( "Adam\xC2\xA0is  Dirt ", $bc ) ), array( 'Adam is Dirt', 'Adam is Dirt', 'Adam is Dirt' ) );
+$bc2 = array( Songpress_Profiles::key( 'adam is dirt' ) => 'Adam Is Dirt' );
+check( 'band names use the band profile spelling', Songpress_Money::band_name( 'adam is dirt', $bc2 ), 'Adam Is Dirt' );
+Songpress_Profiles::upsert( 'publisher', 'Progression Music Test', array() );
+check( 'publisher profiles are firms', isset( Songpress_Profiles::firm_keys()[ Songpress_Profiles::key( 'Progression Music Test' ) ] ), true );
+check( 'person profiles are not firms', isset( Songpress_Profiles::firm_keys()[ Songpress_Profiles::key( 'Echo' ) ] ), false );
+if ( ! function_exists( 'selected' ) ) { function selected( $a, $b, $e = true ) { return (string) $a === (string) $b ? ' selected' : ''; } }
+if ( ! function_exists( 'esc_textarea' ) ) { function esc_textarea( $s ) { return htmlspecialchars( (string) $s ); } }
+global $wpdb;
+$mk = Songpress_Money::person_key( 'Money Page Tester' );
+foreach ( array( 1, 2, 3 ) as $mq ) {
+	$wpdb->insert( 'wp_songpress_person_earnings', array( 'person' => 'Money Page Tester', 'person_key' => $mk, 'work_title' => 'W', 'song_id' => 1, 'quarter' => '2025-Q' . $mq, 'src' => 'distrokid', 'amount' => 5 ) );
+	$wpdb->insert( 'wp_songpress_payments', array( 'pay_year' => 2025, 'pay_quarter' => $mq, 'kind' => 'writer', 'party' => 'Money Page Tester', 'party_key' => $mk, 'amount' => 5, 'paid' => 1, 'paid_on' => '2025-12-01', 'notes' => 'n' ) );
+}
+$mph = new ReflectionMethod( 'Songpress_Money', 'people_html' ); $mph->setAccessible( true );
+$mqs = Songpress_Money::quarters();
+$mh  = $mph->invoke( null, $mqs, $mqs[0] );
+check( 'money page has no form per payment', substr_count( $mh, '<form' ) <= 3, true );
+check( 'money page payments open the shared dialog', substr_count( $mh, 'spm-hedit' ) >= 3 && false !== strpos( $mh, 'spm-paybtn' ), true );
+
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );

@@ -12,6 +12,17 @@ class Songpress_Profiles {
 		return strtolower( trim( preg_replace( '/\s+/', ' ', (string) $name ) ) );
 	}
 
+	/** Name keys of every publisher and label in People. key => true. A name kept as a publisher or label is not a person. */
+	public static function firm_keys() {
+		global $wpdb;
+		$out = array();
+		foreach ( (array) $wpdb->get_col( 'SELECT name_key FROM ' . Songpress_Install::table( 'profiles' ) . " WHERE kind IN ('publisher','label')" ) as $k ) { // phpcs:ignore WordPress.DB
+			$out[ (string) $k ] = true;
+		}
+		unset( $out[''] );
+		return $out;
+	}
+
 	/** The old catalog stored photo links in several shapes; return a full URL or ''. */
 	public static function clean_url( $url ) {
 		$url = trim( (string) $url );

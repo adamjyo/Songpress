@@ -2,6 +2,15 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.305
+* Updates are much smaller: seven Python packages (about 77 MB) that were added by mistake in 0.72.268 are gone, and package files can no longer be added to the plugin.
+* Backups: a run of deletes no longer pushes out older backups. SongPress keeps the newest 12, the newest 5 that were not taken before a delete, and the last backup of each of the past 7 days. A backup taken before a delete names the work's serial number.
+* Editor: the serial number on the Basics tab can no longer be changed by typing, so autosave cannot renumber a work by accident. Its Change button opens Versions > Change serial number.
+* Money: bands spelled with different capitals or spaces (like "Adam is Dirt" and "Adam Is Dirt") are counted as one band in Bands and releases, using the band profile's spelling when there is one.
+* Money: the people list is far lighter. Each payment has one edit button that opens the shared payment window, in place of its own forms and menus, so a page with years of payments loads much faster.
+* People: a name that has a publisher or label profile, like a publishing company, is no longer listed as a writer.
+* My songs: a login that is not credited on any works shows a note that points to "Be someone else's account" on the People page, which moves another login's works to it.
+
 ## 0.72.304
 * Versions keep their own changes: editing a version (its lyrics, story, writers, publishers or label) no longer changes the original work or the other versions. A change on the original still reaches each version that had not been changed on its own; a version that has its own words or writers keeps them.
 * Money: the cards at the top and Income and accounting now use the same figures. The top shows Income, all time (what your statements brought in), Paid to people and Still owed; Income and accounting shows Earned by people, Paid and Still owed, so Paid and Still owed match in both places. When people's shares add up to more than a stream's statements, a note says which stream, so double-counted money can be found.

@@ -922,6 +922,9 @@ class Songpress_Frontend {
 		$face = $pf ? Songpress_Profiles::photo_url( $pf ) : '';
 		$out  = '<div class="songpress songpress-profile sp-app">' . ( Songpress_Caps::is_phone() ? self::userbar( 'profile' ) : self::tabs( 'profile', 'top' ) ) . '<div class="songpress-profile-head"><div class="songpress-avatar" aria-hidden="true">' . ( '' !== $face ? '<img src="' . esc_url( $face ) . '" alt="">' : esc_html( $ini ) ) . '</div><div><h2>' . esc_html( $u->display_name ) . '</h2>';
 		$out .= '<p class="songpress-sub">' . esc_html( sprintf( /* translators: %d: number of songs */ _n( 'Credited on %d work', 'Credited on %d works', count( $orig ), 'songpress' ), count( $orig ) ) ) . '</p></div></div>';
+		if ( ! $orig && Songpress_Caps::can( 'members' ) && ! Songpress_Caps::is_phone() ) { // usually a login that was never joined to its person
+			$out .= '<p class="spe-note">' . esc_html__( 'This login is not credited on any works yet. If you are already in SongPress under another login, like adam.page, you can take it over on the People page.', 'songpress' ) . ' <a href="' . esc_url( Songpress_Persons::url() . '#sp-adopt' ) . '">' . esc_html__( 'Open People', 'songpress' ) . '</a></p>';
+		}
 		$out .= '<ul class="songpress-stats"><li>' . esc_html__( 'Works', 'songpress' ) . '<strong>' . count( $orig ) . '</strong></li><li>' . esc_html__( 'Releases', 'songpress' ) . '<strong>' . (int) $rel . '</strong></li></ul>';
 		if ( Songpress_Caps::is_phone() ) {
 			$out .= '<p class="songpress-mycat"><a class="songpress-mycatbtn" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'list', array( 'mine' => 1 ) ) ) . '">' . esc_html__( 'Export my Catalog', 'songpress' ) . '</a></p>';

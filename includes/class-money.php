@@ -1213,36 +1213,19 @@ class Songpress_Money {
 			}
 			$o .= '<td class="n spm-allt"><b>' . esc_html( self::money( max( 0, $ow ) ) ) . '</b></td></tr></tbody></table></div>';
 			$def = '' !== $first ? $first : ( '' !== $sel ? $sel : ( $qopts ? $qopts[0] : '' ) );
-			$o  .= '<div class="spm-foot"><details class="spm-paybox"><summary>' . esc_html__( 'Record a payment', 'songpress' ) . '</summary>'
-				. self::form_open( 'songpress_money_payment', 'spm-pay' ) . '<input type="hidden" name="person" value="' . esc_attr( $names[ $k ] ) . '"><label><span>' . esc_html__( 'Amount', 'songpress' ) . '</span><input class="spm-amt" name="amount" inputmode="decimal" value="' . esc_attr( $ow > 0 ? number_format( $ow, 2, '.', '' ) : '' ) . '" placeholder="0.00" required></label>'
-				. '<label><span>' . esc_html__( 'For quarter', 'songpress' ) . '</span><select name="quarter">';
-			foreach ( $qopts as $q ) {
-				$o .= '<option value="' . esc_attr( $q ) . '"' . selected( $q, $def, false ) . '>' . esc_html( $q ) . '</option>';
+			// One button opens the page's single payment form (the dialog below), so the page does not carry a form per person.
+			$o  .= '<div class="spm-foot"><button type="button" class="spe-btn spm-pcell spm-paybtn" data-person="' . esc_attr( $names[ $k ] ) . '" data-q="' . esc_attr( $def ) . '" data-left="' . esc_attr( number_format( max( 0, $ow ), 2, '.', '' ) ) . '">' . esc_html__( 'Record a payment', 'songpress' ) . '</button>';
+			if ( '' !== $def ) {
+				$dlgq[ $def ] = 1;
 			}
-			$o .= '</select></label><label><span>' . esc_html__( 'Date paid', 'songpress' ) . '</span><input type="date" name="paid_on" value="' . esc_attr( gmdate( 'Y-m-d' ) ) . '"></label><label class="grow"><span>' . esc_html__( 'Note', 'songpress' ) . '</span><input name="notes"></label><button class="spe-save" type="submit">' . esc_html__( 'Pay', 'songpress' ) . '</button></form></details>';
-			$hist = self::payments_of( $k );
+			$hist = array_values( $rowsq );
 			if ( $hist ) {
 				$o .= '<details class="spm-hist"><summary>' . esc_html( sprintf( /* translators: %d: number of payments */ _n( '%d payment', '%d payments', count( $hist ), 'songpress' ), count( $hist ) ) ) . '</summary><ul>';
 				foreach ( $hist as $h ) {
-					$q  = $h->pay_year . '-Q' . $h->pay_quarter;
-					$qs_edit = $qopts;
-					if ( ! in_array( $q, $qs_edit, true ) ) {
-						$qs_edit[] = $q;
-						rsort( $qs_edit );
-					}
-					$qo = '';
-					foreach ( $qs_edit as $qq ) {
-						$qo .= '<option value="' . esc_attr( $qq ) . '"' . selected( $qq, $q, false ) . '>' . esc_html( $qq ) . '</option>';
-					}
+					$q            = $h->pay_year . '-Q' . $h->pay_quarter;
+					$dlgq[ $q ]   = 1;
 					$o .= '<li><span>' . esc_html( $q . ' · ' . ( $h->paid_on ?: '' ) ) . '</span> <b>' . esc_html( self::money( $h->amount ) ) . '</b>' . ( $h->notes ? ' <small>' . esc_html( preg_replace( '/\s+/', ' ', trim( (string) $h->notes ) ) ) . '</small>' : '' ) . ' '
-						. '<details class="spm-edit"><summary title="' . esc_attr__( 'Edit this payment', 'songpress' ) . '" aria-label="' . esc_attr__( 'Edit this payment', 'songpress' ) . '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/></svg></summary>'
-						. self::form_open( 'songpress_money_payment_update', 'spm-editform' ) . '<input type="hidden" name="id" value="' . (int) $h->id . '">'
-						. '<label><span>' . esc_html__( 'Quarter', 'songpress' ) . '</span><select name="quarter">' . $qo . '</select></label>'
-						. '<label><span>' . esc_html__( 'Amount', 'songpress' ) . '</span><input name="amount" inputmode="decimal" value="' . esc_attr( number_format( (float) $h->amount, 2, '.', '' ) ) . '"></label>'
-						. '<label><span>' . esc_html__( 'Date paid', 'songpress' ) . '</span><input type="date" name="paid_on" value="' . esc_attr( (string) $h->paid_on ) . '"></label>'
-						. '<label class="grow"><span>' . esc_html__( 'Note', 'songpress' ) . '</span><textarea name="notes" rows="2">' . esc_textarea( (string) $h->notes ) . '</textarea></label>'
-						. '<button class="spe-save" type="submit">' . esc_html__( 'Save', 'songpress' ) . '</button></form></details> '
-						. self::form_open( 'songpress_money_payment_delete', 'spm-del' ) . '<input type="hidden" name="id" value="' . (int) $h->id . '"><button type="submit" class="spe-btn" title="' . esc_attr__( 'Remove this payment', 'songpress' ) . '">&times;</button></form></li>';
+						. '<button type="button" class="spm-pcell spm-hedit" title="' . esc_attr__( 'Edit or remove this payment', 'songpress' ) . '" aria-label="' . esc_attr__( 'Edit or remove this payment', 'songpress' ) . '" data-person="' . esc_attr( $names[ $k ] ) . '" data-q="' . esc_attr( $q ) . '" data-id="' . (int) $h->id . '" data-amt="' . esc_attr( number_format( (float) $h->amount, 2, '.', '' ) ) . '" data-on="' . esc_attr( (string) $h->paid_on ) . '" data-notes="' . esc_attr( (string) $h->notes ) . '">&#9998;</button></li>'; // a pencil character, not an SVG per row: a long payment history stays light
 				}
 				$o .= '</ul></details>';
 			}
@@ -1767,6 +1750,17 @@ class Songpress_Money {
 		foreach ( (array) $wpdb->get_results( "SELECT song_id, SUM(units) AS t FROM {$st} WHERE song_id > 0 GROUP BY song_id" ) as $r ) { // phpcs:ignore WordPress.DB
 			$str[ (int) $r->song_id ] = (int) $r->t;
 		}
+		// One band however its name was typed on a song: "Adam is Dirt" and "Adam Is Dirt", or an alias, are the band's own name.
+		$canon = array();
+		foreach ( (array) $wpdb->get_results( 'SELECT name, name_key, aliases FROM ' . self::t( 'profiles' ) . " WHERE kind = 'band'" ) as $b ) { // phpcs:ignore WordPress.DB
+			$canon[ (string) $b->name_key ] = (string) $b->name;
+			foreach ( preg_split( '/[,\n]+/', (string) $b->aliases ) as $al ) {
+				$ak = Songpress_Profiles::key( $al );
+				if ( '' !== $ak && ! isset( $canon[ $ak ] ) ) {
+					$canon[ $ak ] = (string) $b->name;
+				}
+			}
+		}
 		$bands = array();
 		foreach ( $rows as $r ) {
 			$id = (int) $r->id;
@@ -1775,7 +1769,10 @@ class Songpress_Money {
 			if ( $c <= 0 && $n <= 0 ) {
 				continue;
 			}
-			$band = '' === trim( (string) $r->band ) ? __( '(no band)', 'songpress' ) : trim( (string) $r->band );
+			$band = self::band_name( (string) $r->band, $canon );
+			if ( '' === $band ) {
+				$band = __( '(no band)', 'songpress' );
+			}
 			$rel  = '' !== trim( (string) $r->release_title ) ? trim( (string) $r->release_title ) : trim( (string) $r->title );
 			$k    = mb_strtolower( $rel );
 			if ( ! isset( $bands[ $band ][ $k ] ) ) {
@@ -1810,6 +1807,22 @@ class Songpress_Money {
 			return $y['cash'] <=> $x['cash'];
 		} );
 		return $out;
+	}
+
+	/**
+	 * Pure: the name a band is listed under. $canon is band name key => the band's own name (aliases included).
+	 * A name with no band record is listed as first typed, matched without case or extra spaces, so two spellings make one band.
+	 */
+	public static function band_name( $typed, array &$canon ) {
+		$typed = trim( preg_replace( '/\s+/u', ' ', str_replace( "\xc2\xa0", ' ', (string) $typed ) ) );
+		$k     = Songpress_Profiles::key( $typed );
+		if ( '' === $k ) {
+			return '';
+		}
+		if ( ! isset( $canon[ $k ] ) ) {
+			$canon[ $k ] = $typed;
+		}
+		return $canon[ $k ];
 	}
 
 	/** Band picker + ring chart of that band's releases. */
