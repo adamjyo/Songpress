@@ -9,7 +9,9 @@ defined( 'ABSPATH' ) || exit;
  */
 class Songpress_Backup {
 
-	const KEEP     = 15;
+	const KEEP       = 12; // the newest backups of any kind
+	const KEEP_OTHER = 5;  // and the newest that were not taken before a delete, so a run of deletes cannot push them out
+	const KEEP_DAYS  = 7;  // and the last backup of each of the past seven days
 	const SKIP     = array( 'audit', 'history', 'session_here', 'statement_lines' ); // statement lines are kept whole, with their files, and never changed by a fix
 	const RISKY    = array( 'songpress_statement', 'songpress_notes_import', 'songpress_person_tidy', 'songpress_person_rename', 'songpress_money_pay_csv', 'songpress_session_delete', 'songpress_delete', 'songpress_agreement_delete', 'songpress_art_delete', 'songpress_make_accounts', 'songpress_link_writers', 'songpress_start_fresh' );
 	const THROTTLE = 600;
@@ -38,7 +40,23 @@ class Songpress_Backup {
 			return;
 		}
 		update_option( 'songpress_last_auto_backup', time() );
-		self::snapshot( 'before ' . str_replace( 'songpress_', '', $act ) );
+		self::snapshot( self::reason_for( $act ) );
+	}
+
+	/** What a backup taken before an admin-post action is called. A deleted work is named by its serial number, so backups before deletes can be told apart. */
+	public static function reason_for( $act, $song = null ) {
+		$act = str_replace( 'songpress_', '', (string) $act );
+		if ( 'delete' === $act ) {
+			if ( null === $song ) {
+				$id   = isset( $_POST['song_id'] ) ? absint( $_POST['song_id'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification -- only names the backup.
+				$song = $id && class_exists( 'Songpress_Songs' ) ? Songpress_Songs::get( $id ) : null;
+			}
+			if ( $song && '' !== (string) $song->serial ) {
+				return 'before deleting ' . $song->serial;
+			}
+			return 'before deleting a work';
+		}
+		return 'before ' . str_replace( '_', ' ', $act );
 	}
 
 	public static function dir() {
@@ -151,9 +169,56 @@ class Songpress_Backup {
 		return array_slice( $names, (int) $keep );
 	}
 
+	/** Pure: was this backup taken before something was deleted? Read from its file name. */
+	public static function is_delete_backup( $name ) {
+		return (bool) preg_match( '/^backup-\d{8}-\d{6}-before-[a-z0-9-]*delet/', (string) $name );
+	}
+
+	/**
+	 * Pure: which backups to remove. Kept: the newest $keep of any kind; the newest $other that were not taken before a
+	 * delete; and the newest backup of each of the last $days days (counted back from the newest backup). So fifteen deletes
+	 * in a row cannot push out yesterday's backup or the one taken before a statement was loaded.
+	 */
+	public static function prune_plan( array $names, $keep = self::KEEP, $other = self::KEEP_OTHER, $days = self::KEEP_DAYS ) {
+		rsort( $names );
+		$names = array_values( $names );
+		$stay  = array();
+		foreach ( array_slice( $names, 0, (int) $keep ) as $n ) {
+			$stay[ $n ] = true;
+		}
+		$left = (int) $other;
+		foreach ( $names as $n ) {
+			if ( $left <= 0 ) {
+				break;
+			}
+			if ( ! self::is_delete_backup( $n ) ) {
+				$stay[ $n ] = true;
+				$left--;
+			}
+		}
+		$newest = $names && preg_match( '/^backup-(\d{8})-/', $names[0], $m ) ? strtotime( $m[1] . ' UTC' ) : 0;
+		$seen   = array();
+		foreach ( $names as $n ) {
+			if ( ! preg_match( '/^backup-(\d{8})-/', $n, $m ) ) {
+				continue;
+			}
+			$day = strtotime( $m[1] . ' UTC' );
+			if ( $newest - $day >= (int) $days * 86400 ) {
+				continue;
+			}
+			if ( ! isset( $seen[ $m[1] ] ) ) {
+				$seen[ $m[1] ] = true;
+				$stay[ $n ]    = true;
+			}
+		}
+		return array_values( array_filter( $names, function ( $n ) use ( $stay ) {
+			return ! isset( $stay[ $n ] );
+		} ) );
+	}
+
 	private static function prune() {
 		$dir = self::dir();
-		foreach ( self::to_prune( array_map( function ( $b ) { return $b['file']; }, self::all() ), self::KEEP ) as $f ) {
+		foreach ( self::prune_plan( array_map( function ( $b ) { return $b['file']; }, self::all() ) ) as $f ) {
 			@unlink( $dir . '/' . $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 			@unlink( $dir . '/' . $f . '.meta' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 		}
@@ -458,7 +523,7 @@ class Songpress_Backup {
 		if ( ! empty( $_GET['b_err'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$o .= '<p class="spe-note bad" role="alert">' . esc_html( sanitize_text_field( wp_unslash( $_GET['b_err'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
-		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %d: how many backups are kept */ __( 'A backup is taken for you before the risky things (loading the old catalog, statements, tidying logins, deleting), at most every ten minutes. The newest %d are kept. Restoring a backup first saves how things are now, so a restore can be undone. The activity log and song history are never rewound.', 'songpress' ), self::KEEP ) ) . '</p>';
+		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: 1: newest kept, 2: newest kept that are not before a delete, 3: days */ __( 'A backup is taken for you before the risky things (loading the old catalog, statements, tidying logins, deleting), at most every ten minutes. Kept: the newest %1$d, the newest %2$d that were not taken before a delete, and the last one of each of the past %3$d days, so a run of deletes cannot push out older backups. Restoring a backup first saves how things are now, so a restore can be undone. The activity log and song history are never rewound.', 'songpress' ), self::KEEP, self::KEEP_OTHER, self::KEEP_DAYS ) ) . '</p>';
 		$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_backup_make', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_backup_make"><button class="spe-save" type="submit">' . esc_html__( 'Back up now', 'songpress' ) . '</button></form>';
 		$all = self::all();
 		if ( $all ) {

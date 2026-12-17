@@ -1695,6 +1695,7 @@ html.sp-np-open .sp-up,html.sp-np-open .sp-ban-pull,html.sp-np-open .sp-rd-pull{
 .sp-shell.sp-phone .sp-main .songpress-tabs-fixed{display:flex!important}
 
 .spe-serial-ro{opacity:.85;cursor:default}
+.spe-serialrow{display:flex;gap:8px;align-items:center}.spe-serialrow .spe-serial-ro{flex:1;min-width:0}
 
 /* Settings page: cards, narrow dark fields */
 .sp-app.spm-testbox,.sp-app.spa-set{max-width:760px;margin:22px 0 0;padding:20px 22px 18px;background:var(--sp-card);border:1px solid var(--sp-line);border-radius:16px;overflow:visible}

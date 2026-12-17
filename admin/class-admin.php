@@ -669,14 +669,7 @@ class Songpress_Admin {
 		}
 		if ( $id ) {
 			Songpress_Songs::update( $id, $data );
-			$want = isset( $_POST['serial_edit'] ) ? trim( sanitize_text_field( wp_unslash( $_POST['serial_edit'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- checked above
-			$cur  = Songpress_Songs::get( $id );
-			if ( '' !== $want && $cur && $want !== (string) $cur->serial && Songpress_Caps::can( 'edit_any' ) ) { // renumbered in the editor
-				$set = Songpress_Songs::set_serial( $id, $want );
-				if ( is_wp_error( $set ) ) { // everything else was saved; say why the number was not changed
-					self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( sprintf( /* translators: %s: why the serial number was refused */ __( 'the serial number. %s Everything else was saved.', 'songpress' ), $set->get_error_message() ) ), 'keep' => 1 ) );
-				}
-			}
+			// The serial number is not saved from here: renumbering is its own form (handle_set_serial), so an autosave can never move a work.
 		} else {
 			$id = Songpress_Songs::create( $data, get_current_user_id() );
 			if ( is_wp_error( $id ) ) {
