@@ -445,6 +445,26 @@ $_GET = array( 'sp_sort' => '' );
 check( 'works sort cleared by the third click', Songpress_Steps::sort(), array( '', 'asc' ) );
 $_GET = array();
 check( 'and stays cleared', Songpress_Steps::sort(), array( '', 'asc' ) );
+// Keeping your place in the Works list: Previous / Next write the remembered sort into the address, and it is still the same list
+$_GET = array( 'sp_sort' => 'title', 'sp_dir' => 'desc' );
+Songpress_Steps::sort();
+$_GET = array();
+$lk_list = Songpress_Steps::list_key();
+preg_match( '~class="spe-ib spe-step next" href="[^"?]*\?([^"]*)"~', Songpress_Steps::nav( $mid, 'https://site.test/works/' ), $lk_m );
+check( 'step nav adds the remembered sort to the address', isset( $lk_m[1] ) && false !== strpos( html_entity_decode( $lk_m[1] ), 'sp_sort=title' ), true );
+parse_str( html_entity_decode( $lk_m[1] ?? '' ), $_GET );
+check( 'list key: back from a work reached by Next names the same list', Songpress_Steps::list_key(), $lk_list );
+$_GET = array( 'sp_sort' => 'title', 'sp_dir' => 'desc', 'sp_song' => '5', 'sp_tab' => 'lyrics', 'sp_saved' => '1' );
+check( 'list key: the open work, editor tab and messages do not change the list', Songpress_Steps::list_key(), $lk_list );
+$_GET = array( 'sp_q' => 'Harbor' );
+check( 'list key: a search is another list', Songpress_Steps::list_key() !== $lk_list, true );
+$_GET = array( 'sp_pg' => '2' );
+check( 'list key: another page is another list', Songpress_Steps::list_key() !== $lk_list, true );
+$_GET = array( 'sp_sort' => 'serial' );
+check( 'list key: another sort is another list', Songpress_Steps::list_key() !== $lk_list, true );
+$_GET = array( 'sp_sort' => '' );
+Songpress_Steps::sort();
+$_GET = array();
 check( 'download sql names real tables', strpos( Songpress_Uploads::sql( 'earnings' ), 'wp_songpress_earnings' ) !== false, true );
 $bad = 0;
 foreach ( array_keys( Songpress_Uploads::DOWNLOADS ) as $k ) {

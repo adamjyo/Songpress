@@ -51,6 +51,12 @@ class Songpress_Editor {
 		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
 	}
 
+	/** Inline script that tells the Works list which work you are on, so Back to Works returns to its row (assets/keep-place.js). */
+	public static function keep_place_js( $id ) {
+		$f = SONGPRESS_DIR . 'assets/keep-place.js';
+		return $id && is_readable( $f ) ? '<script data-sp-work="' . (int) $id . '">' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
+	}
+
 	/** Inline script that lets date boxes take pasted dates in any common format (and keeps a picker button). */
 	public static function date_js() {
 		$f = SONGPRESS_DIR . 'assets/datefields.js';
@@ -184,6 +190,7 @@ class Songpress_Editor {
 			$o .= '<label class="spe-field' . ( $root ? '' : ' spe-own' ) . '"><span>' . esc_html__( 'Status', 'songpress' ) . '</span><select name="stage" id="spe-stage">' . $so . '</select></label>';
 		$o .= self::date_js();
 		$o .= self::delete_js();
+		$o .= self::keep_place_js( $id );
 		$o .= '<script>(function(){var s=document.getElementById("spe-stage"),t=document.querySelector("input[name=title]");if(!s||!t)return;function f(){t.required=s.value.toLowerCase()!=="starter"}s.addEventListener("change",f);f()})()</script>';
 		$tcur = trim( (string) self::f( $song, 'work_type' ) );
 		$to   = '<option value=""></option>';

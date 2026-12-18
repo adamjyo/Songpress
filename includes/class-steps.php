@@ -37,6 +37,24 @@ class Songpress_Steps {
 		return array( '', 'asc' );
 	}
 
+	/**
+	 * Which works list this address shows, for keeping your place in it: search, status filter, stage filter, page size,
+	 * page and sort. The sort is the one in use, so an address with the remembered sort written out (Previous / Next and
+	 * the next work after a delete add it) names the same list as one without it.
+	 */
+	public static function list_key() {
+		$g = function ( $k ) {
+			return isset( $_GET[ $k ] ) ? sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- only names the list.
+		};
+		$status = sanitize_key( $g( 'sp_status' ) );
+		$status = isset( Songpress_Songs::statuses()[ $status ] ) ? $status : '';
+		$len    = absint( $g( 'sp_n' ) );
+		$len    = ( $len >= 100 && $len <= 1000 && 0 === $len % 100 ) ? $len : 100;
+		$pg     = max( 1, absint( $g( 'sp_pg' ) ) );
+		list( $order, $dir ) = self::sort();
+		return implode( '|', array( $g( 'sp_q' ), $status, $g( 'sp_stage' ), $len, $pg, $order, '' === $order ? '' : $dir ) );
+	}
+
 	/** The works list the person came from (its search, status filter and sort ride along in the address): array( ids in order, address parameters to keep, search text, position of $id or false ). */
 	private static function scope( $id ) {
 		static $memo = array(); // the editor asks up to three times per page (Previous / Next, after-delete): read the list once

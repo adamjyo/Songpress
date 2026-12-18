@@ -39,3 +39,4 @@ jobs:
           node tests/writing-tools.js
           node tests/outbox.js
           node tests/delete-guard.js
+          node tests/keep-place.js
