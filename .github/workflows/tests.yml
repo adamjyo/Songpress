@@ -41,3 +41,4 @@ jobs:
           node tests/delete-guard.js
           node tests/keep-place.js
           node tests/editor-player.js
+          node tests/step-guard.js

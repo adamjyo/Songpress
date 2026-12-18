@@ -133,6 +133,12 @@ class Songpress_Steps {
 			. $link( $ids[ $at - 1 ] ?? 0, 'prev', '<svg class="spe-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>', __( 'Previous', 'songpress' ) )
 			. '<span class="spe-steppos">' . esc_html( sprintf( /* translators: 1: position, 2: how many works in the list */ __( '%1$d of %2$d', 'songpress' ), $at + 1, $n ) ) . ( '' !== $q ? ' <em>' . esc_html( sprintf( /* translators: %s: search words */ __( 'for "%s"', 'songpress' ), $q ) ) . '</em>' : '' ) . '</span>'
 			. $link( $ids[ $at + 1 ] ?? 0, 'next', '<svg class="spe-ico" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>', __( 'Next', 'songpress' ) )
-			. '</nav><script>(function(){var f=document.querySelector(".spe-form"),d=false;if(!f)return;f.addEventListener("input",function(){d=true});f.addEventListener("submit",function(){d=false});document.addEventListener("click",function(e){var a=e.target.closest&&e.target.closest(".spe-stepnav a");if(a&&d&&!window.confirm("' . esc_js( __( 'You have changes that are not saved. Leave without saving?', 'songpress' ) ) . '"))e.preventDefault()})}());</script>';
+			. '</nav>' . self::guard_js();
+	}
+
+	/** Inline script for Previous / Next: asks before leaving only while the work has changes the autosave has not saved (assets/step-guard.js). */
+	public static function guard_js() {
+		$f = SONGPRESS_DIR . 'assets/step-guard.js';
+		return is_readable( $f ) ? '<script data-ask="' . esc_attr__( 'You have changes that are not saved. Leave without saving?', 'songpress' ) . '">' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
 	}
 }

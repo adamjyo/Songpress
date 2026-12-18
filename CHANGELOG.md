@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.310
+* Editor: Previous and Next no longer ask "You have changes that are not saved. Leave without saving?" once the work says Saved. They counted any typing as unsaved and only a Save button press cleared it, but the editor saves by itself, so the question kept coming after every autosave. They now ask the autosave, so they ask only while a change is still being saved or could not be saved. They also work the same on a normal page load and while music plays in the player bar, and Cancel now keeps you on the work in both cases (with music playing, Cancel used to move to the next work anyway).
+
 ## 0.72.309
 * Editor: the play button in Art and audio now plays the track in the player bar on the desktop, like a song from the Works list, so it keeps playing as you move around the app. Before, the editor played the file on its own, which stopped and hid the player bar. While the bar plays that file, the editor's player shows the same play or pause, time and playhead, and dragging the playhead moves the bar. On a phone the editor still plays the file itself.
 
