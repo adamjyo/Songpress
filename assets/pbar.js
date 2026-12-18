@@ -1,7 +1,7 @@
 /* SongPress desktop player bar, and the page moves that keep it playing.
    The bar runs the full width of the window while a song is loaded, on every page but Radio (Radio has its own player on top).
    Moving around the app swaps the page in place instead of reloading it, so the music never stops; it stops only when
-   a page starts audio of its own (a session, a recording, a work's own player, the ChordPRO tool). Loaded once, before the page. */
+   a page starts audio of its own (a session, a recording, the ChordPRO tool). A work's editor plays through the bar (assets/editor-player.js). Loaded once, before the page. */
 (function () {
   'use strict';
   var SPP = window.SPP; if (!SPP || window.SPPD) return;

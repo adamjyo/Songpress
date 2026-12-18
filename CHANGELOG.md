@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.309
+* Editor: the play button in Art and audio now plays the track in the player bar on the desktop, like a song from the Works list, so it keeps playing as you move around the app. Before, the editor played the file on its own, which stopped and hid the player bar. While the bar plays that file, the editor's player shows the same play or pause, time and playhead, and dragging the playhead moves the bar. On a phone the editor still plays the file itself.
+
 ## 0.72.308
 * Works list: going back from the editor keeps your place while a song is playing in the player bar too. The app swaps pages in place to keep the music going, and that swap removed the part that notes where you were in the list, so from the second trip on the list started at the top.
 

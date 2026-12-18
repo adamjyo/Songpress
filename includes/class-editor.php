@@ -327,7 +327,7 @@ class Songpress_Editor {
 		if ( $song ) {
 			$o .= self::versions_panel( $song );
 		}
-		$o .= '</div></div>' . self::autosave_script() . self::script() . self::player_script() . '</div>';
+		$o .= '</div></div>' . self::autosave_script() . self::script() . self::player_script( $song ) . '</div>';
 		return $o;
 	}
 
@@ -1006,18 +1006,19 @@ class Songpress_Editor {
 			. '<em class="spe-wavmsg" aria-live="polite"></em></span>';
 	}
 
-	/** The audio player: play and pause, a playhead you can drag, and the length. Built from the plain audio element so it looks the same in every browser. */
-	private static function player_script() {
-		$cfg = wp_json_encode( array( 'play' => __( 'Play', 'songpress' ), 'pause' => __( 'Pause', 'songpress' ), 'head' => __( 'Playhead', 'songpress' ) ) );
-		return '<script>(function(){var C=' . $cfg . ';var P=\'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>\',Q=\'<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>\';'
-			. 'function fmt(s){if(!isFinite(s)||s<0)s=0;var m=Math.floor(s/60),x=Math.floor(s%60);return m+":"+(x<10?"0":"")+x}'
-			. 'function mk(p){var au=p.querySelector("audio");if(!au||p.querySelector(".spe-ap"))return;au.controls=false;au.preload="metadata";var w=document.createElement("div");w.className="spe-ap";w.innerHTML=\'<button type="button" class="spe-ap-b"></button><input type="range" class="spe-ap-r" min="0" max="1000" value="0" step="1"><span class="spe-ap-t">0:00 / 0:00</span>\';p.appendChild(w);'
-			. 'var b=w.querySelector(".spe-ap-b"),r=w.querySelector(".spe-ap-r"),t=w.querySelector(".spe-ap-t"),drag=false;r.setAttribute("aria-label",C.head);'
-			. 'function ico(){var pl=!au.paused;b.innerHTML=pl?Q:P;b.setAttribute("aria-label",pl?C.pause:C.play)}function upd(){var d=au.duration;t.textContent=fmt(au.currentTime)+" / "+fmt(d);if(!drag&&isFinite(d)&&d>0)r.value=Math.round(au.currentTime/d*1000)}'
-			. 'ico();b.addEventListener("click",function(e){e.stopPropagation();if(au.paused){au.play()}else{au.pause()}});'
-			. 'au.addEventListener("play",ico);au.addEventListener("pause",ico);au.addEventListener("ended",function(){ico();upd()});au.addEventListener("timeupdate",upd);au.addEventListener("loadedmetadata",upd);au.addEventListener("durationchange",upd);'
-			. 'r.addEventListener("input",function(e){e.stopPropagation();drag=true;var d=au.duration;if(isFinite(d)&&d>0){au.currentTime=r.value/1000*d;t.textContent=fmt(au.currentTime)+" / "+fmt(d)}});r.addEventListener("change",function(e){e.stopPropagation();drag=false});r.addEventListener("click",function(e){e.stopPropagation()});upd()}'
-			. 'window.speAP=mk;document.querySelectorAll(".spe-player").forEach(mk)})()</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON and a fixed script.
+	/** The audio player: play and pause, a playhead you can drag, and the length (assets/editor-player.js). On the desktop it plays through the player bar. */
+	private static function player_script( $song = null ) {
+		$f = SONGPRESS_DIR . 'assets/editor-player.js';
+		if ( ! is_readable( $f ) ) {
+			return '';
+		}
+		$track = array(
+			'id' => $song ? (int) $song->id : 0,
+			't'  => $song ? Songpress_Songs::display_title( $song ) : '',
+			'b'  => $song && class_exists( 'Songpress_Radio' ) ? Songpress_Radio::by( $song ) : '',
+		);
+		$i = array( 'play' => __( 'Play', 'songpress' ), 'pause' => __( 'Pause', 'songpress' ), 'head' => __( 'Playhead', 'songpress' ) );
+		return '<script data-sp-track="' . esc_attr( wp_json_encode( $track ) ) . '" data-sp-i="' . esc_attr( wp_json_encode( $i ) ) . '">' . file_get_contents( $f ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
 	}
 
 	private static function script() {
