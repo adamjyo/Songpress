@@ -40,6 +40,17 @@ class Songpress_Editor {
 		return $song ? (string) $song->$name : '';
 	}
 
+	/** What a delete button says while the server backs up and deletes, which can take half a minute on a big catalog. */
+	public static function deleting_text() {
+		return __( 'Deleting… saving a backup first', 'songpress' );
+	}
+
+	/** Inline script for the delete buttons: two clicks on the trash icon, then "Deleting…" until the next page opens. */
+	public static function delete_js() {
+		$f = SONGPRESS_DIR . 'assets/delete-guard.js';
+		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
+	}
+
 	/** Inline script that lets date boxes take pasted dates in any common format (and keeps a picker button). */
 	public static function date_js() {
 		$f = SONGPRESS_DIR . 'assets/datefields.js';
@@ -107,7 +118,7 @@ class Songpress_Editor {
 		if ( $song && Songpress_Caps::can( 'delete' ) ) {
 			$ask  = __( 'Delete this song? This cannot be undone.', 'songpress' );
 			$lab  = 0 === (int) $song->version_no ? __( 'Delete this work', 'songpress' ) : __( 'Delete this version', 'songpress' );
-			$del  = '<form method="post" class="spe-topdel" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" onsubmit="' . esc_attr( "var b=this.querySelector('button');if(b.dataset.armed==='1')return true;b.dataset.armed='1';b.classList.add('armed');b.querySelector('.spe-delt').hidden=false;setTimeout(function(){b.dataset.armed='';b.classList.remove('armed');b.querySelector('.spe-delt').hidden=true},4000);return false" ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
+			$del  = '<form method="post" class="spe-topdel spe-del" data-confirm="2" data-again="' . esc_attr__( 'Click again to delete', 'songpress' ) . '" data-busy-text="' . esc_attr( self::deleting_text() ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
 				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
 				. '<button type="submit" class="spe-ib danger" title="' . esc_attr( $lab ) . '" aria-label="' . esc_attr( $lab ) . '">' . self::ico( 'trash' ) . '<span class="spe-delt" hidden>' . esc_html( __( 'Click again to delete', 'songpress' ) ) . '</span></button></form>';
 		}
@@ -172,6 +183,7 @@ class Songpress_Editor {
 			}
 			$o .= '<label class="spe-field' . ( $root ? '' : ' spe-own' ) . '"><span>' . esc_html__( 'Status', 'songpress' ) . '</span><select name="stage" id="spe-stage">' . $so . '</select></label>';
 		$o .= self::date_js();
+		$o .= self::delete_js();
 		$o .= '<script>(function(){var s=document.getElementById("spe-stage"),t=document.querySelector("input[name=title]");if(!s||!t)return;function f(){t.required=s.value.toLowerCase()!=="starter"}s.addEventListener("change",f);f()})()</script>';
 		$tcur = trim( (string) self::f( $song, 'work_type' ) );
 		$to   = '<option value=""></option>';
@@ -935,7 +947,7 @@ class Songpress_Editor {
 			$o   .= '<h4>' . esc_html__( 'Delete', 'songpress' ) . '</h4><p class="spe-help">' . esc_html( 0 === (int) $song->version_no
 				? __( 'This removes this original work, its credits, codes, links and earnings. Its versions stay. This cannot be undone.', 'songpress' )
 				: __( 'This removes the song, its credits, codes, links, history and earnings. This cannot be undone.', 'songpress' ) ) . ' ' . esc_html__( 'A backup is saved first. Files in the Media Library stay, and the serial number is never given to another work.', 'songpress' ) . '</p>';
-			$o   .= '<form method="post" class="spe-inline" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
+			$o   .= '<form method="post" class="spe-inline spe-del" data-busy-text="' . esc_attr( self::deleting_text() ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
 				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
 				. '<button type="submit" class="spe-btn danger">' . esc_html( 0 === (int) $song->version_no ? __( 'Delete this work', 'songpress' ) : __( 'Delete this version', 'songpress' ) ) . '</button></form>';
 		}
@@ -973,7 +985,7 @@ class Songpress_Editor {
 			. 'f.addEventListener("input",soon);f.addEventListener("change",soon);f.addEventListener("click",function(e){if(e.target.closest("button"))soon()});'
 			. 'f.addEventListener("submit",function(e){e.preventDefault();save()});'
 			. 'setInterval(function(){var n=snap();if(!busy&&n!==last&&n!==bad)soon()},2000);'
-			. 'window.addEventListener("pagehide",function(){if(snap()!==last&&navigator.sendBeacon){var d=new FormData(f);d.set("action","songpress_autosave");navigator.sendBeacon(C.ajax,d)}});'
+			. 'window.addEventListener("pagehide",function(){if(window.spDeleting)return;if(snap()!==last&&navigator.sendBeacon){var d=new FormData(f);d.set("action","songpress_autosave");navigator.sendBeacon(C.ajax,d)}});'
 			. '})()</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON and a fixed script.
 	}
 

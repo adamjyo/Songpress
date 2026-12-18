@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.305
+Stable tag: 0.72.306
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.306 =
+* Editor: Delete this work now shows that it is working. After the second click on the trash icon (or one click on Delete on the Versions tab) the button reads "Deleting… saving a backup first" and stays that way until the next work opens, instead of going back to a plain trash icon after four seconds while the delete was still running. Extra clicks while it runs send nothing more.
+* Backups are much faster on a big catalog: each table is read page by page from the last row seen, instead of skipping rows from the start every time. Every delete takes a backup first, so deletes no longer wait about half a minute.
+* Editor: a last autosave that arrives after its work was deleted no longer writes credits or other details for the deleted work.
 
 = 0.72.305 =
 * Updates are much smaller: seven Python packages (about 77 MB) that were added by mistake in 0.72.268 are gone, and package files can no longer be added to the plugin.
@@ -103,6 +108,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.287 =
 * Works list: a work whose status is Taken Down shows Taken Down in red, even when it has a release date or an ISRC. Before, its release date made it show Released.
-
-= 0.72.286 =
-* Songwriter royalties (MLC, ASCAP, BMI, CCLI) stay on the original work. They are the song's own money, matched by title, not a release's. 0.72.285 had moved them onto versions as if they were sales, and made a new version for money alone (like 0013-02). On update, once (backup first): those royalties go back to their original, and a version 0.72.285 made that is then left with no ISRC, no money and no edits is removed (what it held is kept in the original's history). Only DistroKid sales money now counts as a release's money. An original with its release info removed shows its versions' income plus its own royalties.

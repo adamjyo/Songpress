@@ -652,7 +652,10 @@ class Songpress_Admin {
 		}
 		if ( $id ) {
 			$current = Songpress_Songs::get( $id );
-			if ( $current && (int) $current->revision !== absint( $_POST['revision'] ?? 0 ) ) {
+			if ( ! $current ) { // deleted while the editor was open (its last autosave can arrive after the delete): write nothing for it
+				self::back( 'songpress', array( 'err' => rawurlencode( __( 'This work was deleted, so these changes were not saved.', 'songpress' ) ) ) );
+			}
+			if ( (int) $current->revision !== absint( $_POST['revision'] ?? 0 ) ) {
 				self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( __( 'Someone else saved this song while you had it open, so your changes were not saved. This page now shows their version. Make your changes again if you still need them.', 'songpress' ) ) ) );
 			}
 		}

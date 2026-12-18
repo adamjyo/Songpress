@@ -1036,6 +1036,40 @@ $bad = Songpress_Backup::dir() . '/backup-20200101-000000-old.json.gz';
 file_put_contents( $bad, gzencode( json_encode( array( 'v' => 1, 'db' => '1', 'tables' => array( 'songs' => array( 'cols' => array(), 'rows' => array() ) ) ) ) ) );
 check( 'a backup from another database version is refused', array( Songpress_Backup::restore( 'backup-20200101-000000-old.json.gz' )[0], (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs' ) ), array( false, $songs_before ) );
 check( 'a missing backup is refused', Songpress_Backup::restore( 'backup-20200101-000001-none.json.gz' )[0], false );
+// A backup reads big tables page by page from the last id seen (not with OFFSET, which made every delete wait about half a minute).
+$sp_ids = function ( $file, $t ) {
+	$ids = array();
+	foreach ( gzfile( Songpress_Backup::dir() . '/' . $file ) as $line ) {
+		$j = json_decode( $line, true );
+		if ( isset( $j['t'], $j['cols'] ) ) {
+			$cols[ $j['t'] ] = $j['cols'];
+		} elseif ( isset( $j['t'], $j['rows'] ) && $t === $j['t'] ) {
+			foreach ( $j['rows'] as $r ) {
+				$ids[] = (int) $r[ array_search( 'id', $cols[ $t ], true ) ];
+			}
+		}
+	}
+	return $ids;
+};
+$gap = (int) $wpdb->get_var( 'SELECT id FROM wp_songpress_songs ORDER BY id LIMIT 1 OFFSET 2' );
+$wpdb->query( 'DELETE FROM wp_songpress_credits WHERE song_id = ' . $gap );
+$wpdb->query( 'DELETE FROM wp_songpress_songs WHERE id = ' . $gap );
+$want_ids = array_map( 'intval', $wpdb->get_col( 'SELECT id FROM wp_songpress_songs ORDER BY id' ) );
+$want_cr  = array_map( 'intval', $wpdb->get_col( 'SELECT id FROM wp_songpress_credits ORDER BY id' ) );
+Songpress_Backup::$chunk = 2;
+$bf2 = Songpress_Backup::snapshot( 'Test small pages' );
+Songpress_Backup::$chunk = Songpress_Backup::CHUNK;
+check( 'a backup in small pages keeps every row once, across a gap in the ids', array( count( $want_ids ) > 4, $sp_ids( $bf2, 'songs' ) === $want_ids, $sp_ids( $bf2, 'credits' ) === $want_cr ), array( true, true, true ) );
+$m2 = current( array_filter( Songpress_Backup::all(), function ( $b ) use ( $bf2 ) { return $b['file'] === $bf2; } ) );
+check( 'a backup in small pages counts every row', array( $m2['counts']['songs'], $m2['counts']['credits'] ), array( count( $want_ids ), count( $want_cr ) ) );
+$wpdb->query( 'DELETE FROM wp_songpress_songs' );
+$wpdb->query( 'DELETE FROM wp_songpress_credits' );
+$rr2 = Songpress_Backup::restore( $bf2 );
+check( 'a backup in small pages restores whole', array( $rr2[0], array_map( 'intval', $wpdb->get_col( 'SELECT id FROM wp_songpress_songs ORDER BY id' ) ) === $want_ids, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_songpress_credits' ) ), array( true, true, count( $want_cr ) ) );
+$wpdb->query( 'DELETE FROM wp_songpress_songs' );
+$wpdb->query( 'DELETE FROM wp_songpress_credits' );
+Songpress_Backup::restore( $bf );
+check( 'the catalog is back as it was for the tests after this', (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs' ), $songs_before );
 
 // Name check
 check( 'names: normalize drops case, the, accents and punctuation', array( Songpress_Names::normalize( 'The Café-Band!' ), Songpress_Names::normalize( '  A  Song ' ) ), array( 'cafeband', 'song' ) );

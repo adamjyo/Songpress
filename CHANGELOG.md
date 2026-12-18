@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.306
+* Editor: Delete this work now shows that it is working. After the second click on the trash icon (or one click on Delete on the Versions tab) the button reads "Deleting… saving a backup first" and stays that way until the next work opens, instead of going back to a plain trash icon after four seconds while the delete was still running. Extra clicks while it runs send nothing more.
+* Backups are much faster on a big catalog: each table is read page by page from the last row seen, instead of skipping rows from the start every time. Every delete takes a backup first, so deletes no longer wait about half a minute.
+* Editor: a last autosave that arrives after its work was deleted no longer writes credits or other details for the deleted work.
+
 ## 0.72.305
 * Updates are much smaller: seven Python packages (about 77 MB) that were added by mistake in 0.72.268 are gone, and package files can no longer be added to the plugin.
 * Backups: a run of deletes no longer pushes out older backups. SongPress keeps the newest 12, the newest 5 that were not taken before a delete, and the last backup of each of the past 7 days. A backup taken before a delete names the work's serial number.

@@ -38,3 +38,4 @@ jobs:
           node tests/transcriber.js
           node tests/writing-tools.js
           node tests/outbox.js
+          node tests/delete-guard.js

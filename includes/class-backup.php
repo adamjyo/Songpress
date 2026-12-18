@@ -75,6 +75,9 @@ class Songpress_Backup {
 	/** Rows read and written at a time. A snapshot never holds more than this in memory, however big the tables are. */
 	const CHUNK = 400;
 
+	/** Rows read per query while backing up. Tests make it small to cross many pages. */
+	public static $chunk = self::CHUNK;
+
 	/**
 	 * Take a snapshot. Returns the file name, or '' if it could not be written.
 	 * Written as it is read, a table in slices (one JSON line each) straight into the compressed file, so a large catalog
@@ -113,11 +116,20 @@ class Songpress_Backup {
 				continue;
 			}
 			gzwrite( $gz, wp_json_encode( array( 't' => $t, 'cols' => $cols ) ) . "\n" );
-			$order  = in_array( 'id', $cols, true ) ? 'id' : $cols[0];
+			// Tables with an id are read page by page from the last id seen. Skipping rows with OFFSET made each page
+			// slower than the last, so a backup of a big catalog took about half a minute, and every delete waits for one.
+			$key    = array_search( 'id', $cols, true );
+			$order  = false !== $key ? 'id' : $cols[0];
+			$chunk  = max( 1, (int) self::$chunk );
 			$offset = 0;
+			$last   = 0;
 			$count  = 0;
 			while ( true ) {
-				$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tn} ORDER BY {$order} LIMIT %d OFFSET %d", self::CHUNK, $offset ), ARRAY_N ); // phpcs:ignore WordPress.DB
+				if ( false !== $key ) {
+					$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tn} WHERE id > %d ORDER BY id LIMIT %d", $last, $chunk ), ARRAY_N ); // phpcs:ignore WordPress.DB
+				} else {
+					$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$tn} ORDER BY {$order} LIMIT %d OFFSET %d", $chunk, $offset ), ARRAY_N ); // phpcs:ignore WordPress.DB
+				}
 				if ( '' !== (string) $wpdb->last_error ) {
 					$ok = false;
 					break 2;
@@ -127,8 +139,11 @@ class Songpress_Backup {
 				}
 				gzwrite( $gz, wp_json_encode( array( 't' => $t, 'rows' => $rows ) ) . "\n" );
 				$count  += count( $rows );
-				$offset += self::CHUNK;
-				$done    = count( $rows ) < self::CHUNK;
+				$offset += $chunk;
+				$done    = count( $rows ) < $chunk;
+				if ( false !== $key ) {
+					$last = (int) $rows[ count( $rows ) - 1 ][ $key ];
+				}
 				unset( $rows );
 				$wpdb->flush();
 				if ( $done ) {
