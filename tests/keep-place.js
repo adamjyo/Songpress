@@ -21,7 +21,7 @@ function tab(ss) {
     addEventListener: function (t, fn) { if (t === 'load') win.loads.push(fn); },
     settle: function () { [win.frames, win.timers, win.loads].forEach(function (q) { while (q.length) q.shift()(); }); } };
   win.document = { readyState: 'loading', height: 0, list: null, clicks: [],
-    addEventListener: function (t, fn) { if (t === 'click') win.document.clicks.push(fn); },
+    addEventListener: function (t, fn) { if (t === 'click' && win.document.clicks.indexOf(fn) === -1) win.document.clicks.push(fn); }, // like a browser: the same listener once
     querySelector: function (sel) { return sel === '.songpress-list' ? win.document.list : null; },
     querySelectorAll: function (sel) {
       var m = /sp_song=(\d+)/.exec(sel), out = [];
@@ -58,7 +58,6 @@ function marked(list) { return list.rows.filter(function (r) { return r.classLis
 var ids = []; for (var i = 1; i <= 300; i++) ids.push(i);
 var KEY = '||all|100|1|title|asc'; // the server's name for "all works, sorted by title"
 
-P.listening = false;
 var ss = store(), w = tab(ss);
 // straight there and back
 var L = showList(w, '', KEY, ids);
@@ -103,6 +102,27 @@ showEditor(w, 56);
 L = showList(w, '?sp_q=harbor', 'harbor||all|100|1|title|asc', ids);
 check('a different list starts at the top', w.scrollY, 0);
 check('a different list marks nothing', marked(L), []);
+
+// with a song in the player bar, pages swap in place and each swap takes away the old page's listeners
+function swapTo(win, show) { win.document.clicks = []; return show(); }
+L = showList(w, '', KEY, ids);
+w.scrollTo(0, 3000);
+click(w, L, 60);
+swapTo(w, function () { showEditor(w, 60); });
+L = swapTo(w, function () { return showList(w, '', KEY, ids); });
+check('player bar: first trip back keeps the place', w.scrollY, 3000);
+w.scrollTo(0, 6000);
+click(w, L, 120);
+swapTo(w, function () { showEditor(w, 120); });
+L = swapTo(w, function () { return showList(w, '', KEY, ids); });
+check('player bar: second trip back keeps the place too, not the top', w.scrollY, 6000);
+check('player bar: second trip marks the work', marked(L), [120]);
+w.scrollTo(0, 9000);
+click(w, L, 170);
+swapTo(w, function () { showEditor(w, 170); showEditor(w, 171); });
+L = swapTo(w, function () { return showList(w, '?sp_sort=serial', KEY, ids); });
+check('player bar: third trip, after Next, lands on the next work', marked(L), [171]);
+check('one listener per page, not one per visit', w.document.clicks.length, 1);
 
 // pure parts
 check('sp_song=1 is not sp_song=12', P.workId('https://x/?sp_song=12&a=1'), '12');

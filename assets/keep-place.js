@@ -47,17 +47,18 @@
     try { store = win.sessionStorage; } catch (e) { return; }
     if (!store) return;
     var work = script && script.getAttribute && script.getAttribute('data-sp-work');
-    if (!api.listening) {
-      api.listening = true;
-      doc.addEventListener('click', function (e) {
-        var a = e.target && e.target.closest && e.target.closest('a[href]'), list = a && a.closest('.songpress-list');
-        if (!list) return;
-        var id = workId(a.href);
-        if (!id) return;
-        var r = a.closest('li') || a;
-        filed(store, listKey(list, win.location.pathname), win.scrollY, id, r.getBoundingClientRect().top, Date.now());
-      }, true);
-    }
+    /* Every page adds the one listener again. A browser ignores the same listener added twice, and while a song plays the
+       player bar swaps pages in place and takes away the listeners the old page added, this one included. */
+    api.win = win; api.store = store;
+    if (!api.click) api.click = function (e) {
+      var w = api.win, a = e.target && e.target.closest && e.target.closest('a[href]'), list = a && a.closest('.songpress-list');
+      if (!list) return;
+      var id = workId(a.href);
+      if (!id) return;
+      var r = a.closest('li') || a;
+      filed(api.store, listKey(list, w.location.pathname), w.scrollY, id, r.getBoundingClientRect().top, Date.now());
+    };
+    doc.addEventListener('click', api.click, true);
     if (work) { opened(store, work, Date.now()); return; }
     var list = doc.querySelector('.songpress-list');
     if (!list) return;
@@ -75,7 +76,7 @@
     if (doc.readyState !== 'complete') win.addEventListener('load', put, { once: true }); // covers and fonts can still move the rows
   }
 
-  var api = (root && root.SPKeepPlace) || { K: K, listKey: listKey, workId: workId, filed: filed, opened: opened, take: take, target: target, rowFor: rowFor, boot: boot, listening: false };
+  var api = (root && root.SPKeepPlace) || { K: K, listKey: listKey, workId: workId, filed: filed, opened: opened, take: take, target: target, rowFor: rowFor, boot: boot };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   if (!root || !root.document) return;
   root.SPKeepPlace = api;

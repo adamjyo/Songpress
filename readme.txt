@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.307
+Stable tag: 0.72.308
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.308 =
+* Works list: going back from the editor keeps your place while a song is playing in the player bar too. The app swaps pages in place to keep the music going, and that swap removed the part that notes where you were in the list, so from the second trip on the list started at the top.
 
 = 0.72.307 =
 * Works list: going back from the editor returns you to where you were in the list again. Using Previous or Next in the editor, or deleting a work (which opens the next one), wrote your saved sort into the address, so the list no longer recognised itself and started at the top. The list now comes back with the row of the work you were last on where the row you opened was.
@@ -105,7 +108,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.289 =
 * ISRCs are now the rule for sales money. On update, once (backups first): a version 0.72.285 made for an original's ISRC is merged into the version whose DistroKid sales already carry that ISRC (0013-02 into 0013-01), money, codes and links moving over. Then every DistroKid line goes to the work holding its ISRC, with its money and people's shares; a version with no ISRC gets the one on its sales; an original's lines go to its only version without an ISRC. ISRCs on DistroKid statements that no work holds, and ISRCs typed on more than one work, are listed on Settings > Health under ISRC check, with a Check ISRCs now button. The check also runs after every DistroKid statement upload.
-
-= 0.72.288 =
-* Song editor: a new Money tab (for people who may see money) shows where a work's money came from: totals by source and by quarter, the song titles the statements used, and each DistroKid store line with its ISRC. A DistroKid line whose ISRC no version of the song has is marked in red: it was matched by title alone.
-

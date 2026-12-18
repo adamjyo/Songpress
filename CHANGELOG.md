@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.308
+* Works list: going back from the editor keeps your place while a song is playing in the player bar too. The app swaps pages in place to keep the music going, and that swap removed the part that notes where you were in the list, so from the second trip on the list started at the top.
+
 ## 0.72.307
 * Works list: going back from the editor returns you to where you were in the list again. Using Previous or Next in the editor, or deleting a work (which opens the next one), wrote your saved sort into the address, so the list no longer recognised itself and started at the top. The list now comes back with the row of the work you were last on where the row you opened was.
 
