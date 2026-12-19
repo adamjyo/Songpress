@@ -4,7 +4,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The song editor, inside the SongPress front-end app (no WordPress admin screens).
  * Phones get the short form: title, status, cover art, audio, lyrics, writers.
- * Wide screens get every section as a tab. Saving reuses the same handlers as the admin form
+ * Wide screens get every section on one page, all open (assets/editor-sections.js). Saving reuses the same handlers as the admin form
  * (admin-post.php), which send you back here when the form carries sp_return.
  */
 class Songpress_Editor {
@@ -166,7 +166,7 @@ class Songpress_Editor {
 		/* The serial number comes first, above the title, always. A saved work shows its own; a new one can be given a number (or left to get the next). */
 		if ( $song && Songpress_Caps::can( 'edit_any' ) ) { // shown, not typed into: renumbering is its own step in Versions, so one stray edit cannot move a work
 			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><span class="spe-serialrow"><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro"> <button type="button" class="spe-btn" id="spe-serial-go">' . esc_html__( 'Change…', 'songpress' ) . '</button></span><small class="spe-help">' . esc_html__( 'A work is 0012, a version of it is 0012-03. Change it in Versions, with its own button.', 'songpress' ) . '</small></label>';
-			$o .= '<script>(function(){var b=document.getElementById("spe-serial-go");if(!b)return;b.addEventListener("click",function(){var t=document.querySelector(\'.spe-tabbar button[data-k="versions"]\');if(t)t.click();var p=document.querySelector(\'.spe-panel[data-panel="versions"]\');if(p)p.classList.remove("closed");var i=document.getElementById("spe-serial-change");if(i){i.scrollIntoView({block:"center"});i.focus();i.select()}})})()</script>';
+			$o .= '<script>(function(){var b=document.getElementById("spe-serial-go");if(!b)return;b.addEventListener("click",function(){var p=document.querySelector(\'.spe-panel[data-panel="versions"]\');if(p)p.classList.remove("closed");var i=document.getElementById("spe-serial-change");if(i){i.scrollIntoView({block:"center"});i.focus();i.select()}})})()</script>';
 		} elseif ( $song ) {
 			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro"></label>';
 		} elseif ( Songpress_Caps::can( 'edit_any' ) ) {
@@ -327,7 +327,7 @@ class Songpress_Editor {
 		if ( $song ) {
 			$o .= self::versions_panel( $song );
 		}
-		$o .= '</div></div>' . self::autosave_script() . self::script() . self::player_script( $song ) . '</div>';
+		$o .= '</div></div>' . self::autosave_script() . self::script() . self::sections_script() . self::player_script( $song ) . '</div>';
 		return $o;
 	}
 
@@ -1022,13 +1022,17 @@ class Songpress_Editor {
 		return '<script data-sp-track="' . esc_attr( wp_json_encode( $track ) ) . '" data-sp-i="' . esc_attr( wp_json_encode( $i ) ) . '">' . file_get_contents( $f ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
 	}
 
+	/** Every section of the editor shows on one page, with no tabs (assets/editor-sections.js). */
+	private static function sections_script() {
+		$f = SONGPRESS_DIR . 'assets/editor-sections.js';
+		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
+	}
+
 	private static function script() {
 		$cfg = wp_json_encode( array( 'url' => admin_url( 'admin-ajax.php' ), 'nonce' => wp_create_nonce( 'songpress_upload' ) ) );
 		$js  = <<<'JS'
 (function(){
 var root=document.getElementById("spe");if(!root)return;
-var panels=root.querySelector(".spe-panels"),want=panels.getAttribute("data-on")||"";
-root.querySelectorAll(".spe-panel.adv").forEach(function(p){if(p.getAttribute("data-panel")!==want)p.classList.add("closed");var h=p.querySelector("h3");if(h)h.addEventListener("click",function(){p.classList.toggle("closed");});});
 function total(){var g=root.querySelector(".spe-group[data-role=writer]"),o=root.querySelector(".sp-total");if(!g||!o)return;var s=0,any=false;g.querySelectorAll("input[name$='[share]']").forEach(function(i){var v=parseFloat(i.value);if(!isNaN(v)){s+=v;any=true;}});o.textContent=any?"Writer shares: "+(Math.round(s*100)/100)+"%"+(Math.abs(s-100)>0.05?" (should be 100)":""):"";}
 root.addEventListener("input",function(e){if(e.target.name&&/\[share\]$/.test(e.target.name))total();});
 root.addEventListener("click",function(e){
@@ -1080,21 +1084,6 @@ root.addEventListener("dragleave",function(e){if(files(e)){n=Math.max(0,n-1);if(
 root.addEventListener("dragover",function(e){if(files(e))e.preventDefault();});
 root.addEventListener("drop",function(e){if(!files(e))return;e.preventDefault();n=0;root.classList.remove("dropping");var l=[].slice.call(e.dataTransfer.files),p=Promise.resolve();l.forEach(function(f){p=p.then(function(){return send(f);});});});
 total();
-/* Tabs: one button per section, in page order; only the picked section shows. Every field stays in the one form, so saving is unchanged. */
-(function(){
-var list=[].slice.call(root.querySelectorAll(".spe-panels .spe-panel[data-panel]"));if(list.length<3)return;
-var names={media:"basics"},groups=[],seen={};
-list.forEach(function(p){var k=names[p.getAttribute("data-panel")]||p.getAttribute("data-panel");p.setAttribute("data-tab",k);if(!seen[k]){seen[k]=1;var h=p.querySelector("h3"),t=h?(h.childNodes[0]&&h.childNodes[0].nodeType===3?h.childNodes[0].textContent:h.textContent):k;groups.push({k:k,t:String(t).trim()});}});
-var basics=list.filter(function(p){return p.getAttribute("data-panel")==="basics"})[0];if(basics){groups.forEach(function(g){if(g.k==="basics"){var h=basics.querySelector("h3");if(h&&h.childNodes[0])g.t=String(h.childNodes[0].textContent).trim();}});}
-var bar=document.createElement("div");bar.className="spe-tabbar";bar.setAttribute("role","tablist");
-groups.forEach(function(g){var b=document.createElement("button");b.type="button";b.setAttribute("role","tab");b.setAttribute("data-k",g.k);b.textContent=g.t;bar.appendChild(b);});
-panels.parentNode.insertBefore(bar,panels);root.classList.add("spe-tabbed");
-var key="spe-tab",pick=function(k,keep){if(!seen[k])k=groups[0].k;list.forEach(function(p){p.classList.toggle("spe-off",p.getAttribute("data-tab")!==k);p.classList.remove("closed");});[].forEach.call(bar.children,function(b){b.setAttribute("aria-selected",b.getAttribute("data-k")===k?"true":"false");b.tabIndex=b.getAttribute("data-k")===k?0:-1;});if(keep!==false){try{sessionStorage.setItem(key,k)}catch(e){}}};
-bar.addEventListener("click",function(e){var b=e.target.closest("button[data-k]");if(b)pick(b.getAttribute("data-k"));});
-bar.addEventListener("keydown",function(e){if(e.key!=="ArrowRight"&&e.key!=="ArrowLeft")return;var bs=[].slice.call(bar.children),i=bs.indexOf(document.activeElement);if(i<0)return;var n=bs[(i+(e.key==="ArrowRight"?1:bs.length-1))%bs.length];n.focus();n.click();e.preventDefault();});
-var start=want&&want!=="basics"?want:"";try{start=start||sessionStorage.getItem(key)||""}catch(e){}
-pick(names[start]||start||groups[0].k,false);
-})();
 })();
 JS;
 		return '<script>var CFG=' . $cfg . ';' . $js . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON from wp_json_encode and a fixed script.

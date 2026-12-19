@@ -42,3 +42,4 @@ jobs:
           node tests/keep-place.js
           node tests/editor-player.js
           node tests/step-guard.js
+          node tests/editor-sections.js

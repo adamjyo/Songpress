@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.311
+* Editor: every section of a work is on one page again, all open, so there are no tabs to switch between. Art and audio and Basics stay side by side at the top, then People and splits, Publishing and Release (Release first on a version), Notation, Links (on a version), Money, Story and notes, and Versions, and you scroll to reach them. Sections that used to start folded (before the tabs came in 0.72.271) now start open too. Saving, Delete, Previous and Next, playing through the player bar and the Works list keeping its place all work as before.
+
 ## 0.72.310
 * Editor: Previous and Next no longer ask "You have changes that are not saved. Leave without saving?" once the work says Saved. They counted any typing as unsaved and only a Save button press cleared it, but the editor saves by itself, so the question kept coming after every autosave. They now ask the autosave, so they ask only while a change is still being saved or could not be saved. They also work the same on a normal page load and while music plays in the player bar, and Cancel now keeps you on the work in both cases (with music playing, Cancel used to move to the next work anyway).
 

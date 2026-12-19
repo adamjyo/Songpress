@@ -205,11 +205,7 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spe-tabs{display:none}
 .spe-panel{margin:0 0 16px;padding:16px 18px;background:var(--sp-card);border:1px solid var(--sp-line);border-radius:14px}
 .spe-panel h3{margin:0 0 12px;font:600 13px "Space Grotesk",Inter,system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--sp-soft)}
-.spe-panel.adv>h3{cursor:pointer;display:flex;align-items:center;justify-content:space-between;margin:0}
-.spe-panel.adv>h3:after{content:"\25BE";color:var(--sp-mute);font-size:14px}
-.spe-panel.adv:not(.closed)>h3{margin:0 0 12px}
-.spe-panel.adv.closed>h3:after{content:"\25B8"}
-.spe-panel.adv.closed>*:not(h3){display:none!important}
+.spe-panel.adv>h3{display:flex;align-items:center;justify-content:space-between;margin:0 0 12px}
 .spe-tools{display:flex;gap:8px;flex-wrap:wrap;flex:1 1 100%}
 .spe-tools .spe-btn{height:34px;padding:0 12px;font-size:13px}
 .spe-panel h4{margin:16px 0 6px;font-size:14px;color:var(--sp-soft)}
@@ -2508,21 +2504,13 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 /* Works: the number reads quieter than the title */
 .songpress-rowlink .songpress-serial{color:var(--sp-mute);font-family:ui-monospace,Menlo,Consolas,monospace!important;font-size:14px;font-weight:600}
 .songpress-rowlink .songpress-title{font-size:17px}
-/* Song editor: a big title with its status, a Saved check, and tabs in place of one long page */
+/* Song editor: a big title with its status and a Saved check; every section shows on one page */
 .sp-editor .spe-top h2{font-size:28px!important;line-height:1.15}
 .spe-stpill{display:inline-flex;align-items:center;height:26px;padding:0 10px;margin-left:10px;border-radius:7px;font:700 12px/1 Inter,system-ui,sans-serif!important;letter-spacing:.06em;text-transform:uppercase;vertical-align:middle;background:var(--sp-chip);color:var(--sp-soft);border:1px solid var(--sp-line)}
 .spe-stpill.good{background:rgba(95,211,154,.15);color:var(--sp-good);border-color:transparent}
 .spe-stpill.acc{background:rgba(245,165,36,.15);color:var(--sp-accent);border-color:transparent}
 .spe-saved{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 6px;font-size:15px;font-weight:600;color:var(--sp-good);white-space:nowrap}
 .spe-saved[hidden]{display:none}
-.spe-tabbar{display:flex;flex-wrap:wrap;gap:2px;border-bottom:1px solid var(--sp-line);margin:0 0 18px}
-.spe-tabbar button{background:none;border:0;border-bottom:3px solid transparent;margin-bottom:-1px;padding:12px 16px;color:var(--sp-mute);font:600 16px/1.2 Inter,system-ui,sans-serif!important;cursor:pointer;border-radius:0}
-.spe-tabbar button:hover{color:var(--sp-text)}
-.spe-tabbar button[aria-selected=true]{color:var(--sp-text);border-bottom-color:var(--sp-accent)}
-.spe-tabbed .spe-panel.spe-off{display:none!important}
-.spe-tabbed .spe-hero:not(:has(.spe-panel:not(.spe-off))){display:none}
-.spe-tabbed .spe-panel.adv.closed>*:not(h3){display:revert}
-.spe-tabbed .spe-panel.adv>h3{cursor:default}
 .sp-editor .spe-field>span,.sp-editor .spe-field>label{font-size:14px}
 .sp-editor .spe-field input:not([type=checkbox]):not([type=radio]),.sp-editor .spe-field select{min-height:46px;font-size:17px}
 /* Settings: reading choices first, switches for on/off, and Save always in reach at the bottom right */
