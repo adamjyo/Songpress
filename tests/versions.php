@@ -1269,6 +1269,27 @@ $gm2 = Songpress_Songs::get( $v3 );
 check( 'set_serial: a work becomes a version of another', array( $mr2, (int) $gm2->version_no, (int) $gm2->family_id === (int) Songpress_Songs::get( $v1 )->family_id ), array( '0001-09', 9, true ) );
 check( 'set_serial: a work with versions keeps its family when renumbered', is_wp_error( Songpress_Songs::set_serial( $v0, '0001-08' ) ), true );
 
+// the serial box in Basics saves through its own ajax call (Songpress_Admin::handle_set_serial_ajax), not the autosave
+class SP_Json_Answer extends Exception { public $ok; public $data; public function __construct( $ok, $data ) { parent::__construct( 'json' ); $this->ok = $ok; $this->data = $data; } }
+if ( ! function_exists( 'check_ajax_referer' ) ) { function check_ajax_referer( $a ) { $GLOBALS['sp_ajax_nonce'] = $a; return true; } }
+if ( ! function_exists( 'wp_send_json_success' ) ) { function wp_send_json_success( $d = null ) { throw new SP_Json_Answer( true, $d ); } }
+if ( ! function_exists( 'wp_send_json_error' ) ) { function wp_send_json_error( $d = null, $code = null ) { throw new SP_Json_Answer( false, $d ); } }
+function sp_serial_ajax( $id, $serial ) {
+	$_POST = array( 'song_id' => $id, 'serial' => $serial );
+	try { Songpress_Admin::handle_set_serial_ajax(); } catch ( SP_Json_Answer $a ) { return array( $a->ok, $a->data ); }
+	return null;
+}
+$sa = sp_serial_ajax( $v3, '0001-10' );
+check( 'serial box: a free number is saved', $sa, array( true, array( 'serial' => '0001-10' ) ) );
+check( 'serial box: checks its own nonce', $GLOBALS['sp_ajax_nonce'] ?? '', 'songpress_set_serial' );
+check( 'serial box: the work has the new number', Songpress_Songs::get( $v3 )->serial, '0001-10' );
+$sb = sp_serial_ajax( $v3, '0001-01' );
+check( 'serial box: a taken number is refused with its message and the number it still has', $sb, array( false, array( 'msg' => '0001-01 is already taken.', 'serial' => '0001-10' ) ) );
+$sc = sp_serial_ajax( $v3, 'abc' );
+check( 'serial box: junk is refused and nothing moves', array( $sc[0], $sc[1]['serial'], Songpress_Songs::get( $v3 )->serial ), array( false, '0001-10', '0001-10' ) );
+check( 'serial box: back to where it was', sp_serial_ajax( $v3, '0001-09' ), array( true, array( 'serial' => '0001-09' ) ) );
+$_POST = array();
+
 // duplicate a version
 $wpdb_ = $GLOBALS['wpdb'];
 $wpdb_->update( 'wp_songpress_songs', array( 'album' => 'Dup Album', 'status' => 'released' ), array( 'id' => $v1 ) );

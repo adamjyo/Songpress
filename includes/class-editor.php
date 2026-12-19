@@ -164,9 +164,8 @@ class Songpress_Editor {
 		$o .= '<div class="spe-hero">' . $media;
 		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend"><i></i>' . esc_html__( 'Tinted fields belong to this version only. The rest start as the original work\'s and follow it until you change them here. Changes on a version stay on that version.', 'songpress' ) . '</span>' ) . '</h3><div class="spe-grid">';
 		/* The serial number comes first, above the title, always. A saved work shows its own; a new one can be given a number (or left to get the next). */
-		if ( $song && Songpress_Caps::can( 'edit_any' ) ) { // shown, not typed into: renumbering is its own step in Versions, so one stray edit cannot move a work
-			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><span class="spe-serialrow"><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro"> <button type="button" class="spe-btn" id="spe-serial-go">' . esc_html__( 'Change…', 'songpress' ) . '</button></span><small class="spe-help">' . esc_html__( 'A work is 0012, a version of it is 0012-03. Change it in Versions, with its own button.', 'songpress' ) . '</small></label>';
-			$o .= '<script>(function(){var b=document.getElementById("spe-serial-go");if(!b)return;b.addEventListener("click",function(){var p=document.querySelector(\'.spe-panel[data-panel="versions"]\');if(p)p.classList.remove("closed");var i=document.getElementById("spe-serial-change");if(i){i.scrollIntoView({block:"center"});i.focus();i.select()}})})()</script>';
+		if ( $song && Songpress_Caps::can( 'edit_any' ) ) { // typed into directly: saved on its own when you leave the box or press Enter (assets/editor-serial.js), never by the autosave
+			$o .= self::serial_box( $song );
 		} elseif ( $song ) {
 			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro"></label>';
 		} elseif ( Songpress_Caps::can( 'edit_any' ) ) {
@@ -327,7 +326,7 @@ class Songpress_Editor {
 		if ( $song ) {
 			$o .= self::versions_panel( $song );
 		}
-		$o .= '</div></div>' . self::autosave_script() . self::script() . self::sections_script() . self::player_script( $song ) . '</div>';
+		$o .= '</div></div>' . self::autosave_script() . self::serial_script() . self::script() . self::sections_script() . self::player_script( $song ) . '</div>';
 		return $o;
 	}
 
@@ -938,8 +937,7 @@ class Songpress_Editor {
 			$o .= '<p class="spe-help">' . esc_html__( 'Duplicate version makes a full copy of this one as the next version: release details, art, audio and everyone credited. The ISRC, UPC and streaming links are left off.', 'songpress' ) . '</p>' . self::post_form( 'songpress_dup_version', 'songpress_dup_version', $id, array(), __( 'Duplicate version', 'songpress' ) );
 		}
 		if ( Songpress_Caps::can( 'edit_any' ) ) {
-			$o .= '<h4>' . esc_html__( 'Serial number', 'songpress' ) . '</h4><p class="spe-help">' . esc_html__( 'A work is 0012 and its versions are 0012-01, 0012-02. Change the number to move this song: give a version a plain number like 0300 to make it a work of its own, or 0012-04 to make it a version of 0012.', 'songpress' ) . '</p>';
-			$o .= '<form method="post" class="spe-inline" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_set_serial', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_set_serial"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"><input type="text" name="serial" id="spe-serial-change" value="' . esc_attr( $song->serial ) . '" size="10" aria-label="' . esc_attr__( 'Serial number', 'songpress' ) . '"> <button type="submit" class="spe-btn">' . esc_html__( 'Change serial number', 'songpress' ) . '</button></form>';
+			$o .= '<h4>' . esc_html__( 'Serial number', 'songpress' ) . '</h4><p class="spe-help">' . esc_html__( 'To change this song\'s number, type it in the Serial number box at the top of Basics. A work is 0012 and its versions are 0012-01, 0012-02: give a version a plain number like 0300 to make it a work of its own, or 0012-04 to make it a version of 0012.', 'songpress' ) . '</p>';
 		}
 		if ( Songpress_Songs::ARCHIVING && Songpress_Caps::can( 'archive' ) ) {
 			$archived = ! empty( $song->archived_at );
@@ -1023,6 +1021,25 @@ class Songpress_Editor {
 	}
 
 	/** Every section of the editor shows on one page, with no tabs (assets/editor-sections.js). */
+	/** The serial number box at the top of Basics, typed into directly by Managers and Administrators. */
+	private static function serial_box( $song ) {
+		$cfg = wp_json_encode( array(
+			'ajax'    => admin_url( 'admin-ajax.php' ),
+			'nonce'   => wp_create_nonce( 'songpress_set_serial' ),
+			'saving'  => __( 'Saving the new number…', 'songpress' ),
+			'saved'   => __( 'Saved', 'songpress' ),
+			'failed'  => __( 'Not saved.', 'songpress' ),
+			'offline' => __( 'Not saved. Check the connection and try again.', 'songpress' ),
+		) );
+		$serial = (string) $song->serial;
+		return '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input id="spe-serial" class="spe-serial-in" value="' . esc_attr( $serial ) . '" data-was="' . esc_attr( $serial ) . '" data-song="' . (int) $song->id . '" data-sp="' . esc_attr( $cfg ) . '" size="10" autocomplete="off" spellcheck="false"><small class="spe-serialmsg" id="spe-serial-msg" aria-live="polite"></small><small class="spe-help">' . esc_html__( 'Type a new number, then press Enter or click outside the box to save it. Esc puts the old number back. A work is 0012, a version of it is 0012-03: a plain number like 0300 makes a version a work of its own, and 0012-04 makes this a version of 0012.', 'songpress' ) . '</small></label>';
+	}
+
+	private static function serial_script() {
+		$f = SONGPRESS_DIR . 'assets/editor-serial.js';
+		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
+	}
+
 	private static function sections_script() {
 		$f = SONGPRESS_DIR . 'assets/editor-sections.js';
 		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.

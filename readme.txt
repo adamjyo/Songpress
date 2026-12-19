@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.311
+Stable tag: 0.72.312
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.312 =
+* Editor: you can type a new serial number straight into the Serial number box at the top of Basics. Press Enter or click outside the box and it is saved; Esc puts the old number back. A number that is taken, or is not a serial, shows why beside the box and the old number comes back. The Change button and the second box with its Change serial number button in Versions are gone. The number is still saved on its own, not by the autosave, so a number you are halfway through typing is never saved. After a change the page loads again with the new number (in place while music plays in the player bar). Managers and Administrators only, as before.
 
 = 0.72.311 =
 * Editor: every section of a work is on one page again, all open, so there are no tabs to switch between. Art and audio and Basics stay side by side at the top, then People and splits, Publishing and Release (Release first on a version), Notation, Links (on a version), Money, Story and notes, and Versions, and you scroll to reach them. Sections that used to start folded (before the tabs came in 0.72.271) now start open too. Saving, Delete, Previous and Next, playing through the player bar and the Works list keeping its place all work as before.
@@ -105,6 +108,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.293 =
 * Leftover versions are cleaned up once on update (backup first): a version with money but no ISRC, no store lines, no audio and no edits, in a song where exactly one other version is the release, is merged into that release (0013-02 into 0013-01): its money moves over and it is deleted.
-
-= 0.72.292 =
-* Statement uploads keep the song title each statement used on people's lines, so the Money tab's "Song titles on the statements" and the Misc income check see the real statement titles from now on (before, they saved the work's own title).

@@ -14,6 +14,7 @@ class Songpress_Admin {
 		add_action( 'admin_post_songpress_clear_release', array( __CLASS__, 'handle_clear_release' ) );
 		add_action( 'admin_post_songpress_own_writers', array( __CLASS__, 'handle_own_writers' ) );
 		add_action( 'admin_post_songpress_set_serial', array( __CLASS__, 'handle_set_serial' ) );
+		add_action( 'wp_ajax_songpress_set_serial_ajax', array( __CLASS__, 'handle_set_serial_ajax' ) );
 		add_action( 'admin_post_songpress_settings', array( __CLASS__, 'handle_settings' ) );
 		add_action( 'admin_post_songpress_export', array( __CLASS__, 'handle_export' ) );
 		add_action( 'wp_ajax_songpress_upload', array( 'Songpress_Media', 'ajax_upload' ) );
@@ -672,7 +673,7 @@ class Songpress_Admin {
 		}
 		if ( $id ) {
 			Songpress_Songs::update( $id, $data );
-			// The serial number is not saved from here: renumbering is its own form (handle_set_serial), so an autosave can never move a work.
+			// The serial number is not saved from here: the Basics box saves it on its own (handle_set_serial_ajax), so an autosave can never move a work.
 		} else {
 			$id = Songpress_Songs::create( $data, get_current_user_id() );
 			if ( is_wp_error( $id ) ) {
@@ -789,6 +790,21 @@ class Songpress_Admin {
 			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $r->get_error_message() ) ) );
 		}
 		self::back( 'songpress-song', array( 'song' => $id, 'saved' => 1 ) );
+	}
+
+	/** The serial number box in Basics (assets/editor-serial.js): changes the number on its own, outside the autosave. Answers with the serial the work has now. */
+	public static function handle_set_serial_ajax() {
+		check_ajax_referer( 'songpress_set_serial' );
+		$id = absint( $_POST['song_id'] ?? 0 );
+		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) || ! Songpress_Caps::can( 'edit_any' ) ) {
+			wp_send_json_error( array( 'msg' => __( 'Not allowed.', 'songpress' ) ), 403 );
+		}
+		$r   = Songpress_Songs::set_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
+		$now = Songpress_Songs::get( $id );
+		if ( is_wp_error( $r ) ) {
+			wp_send_json_error( array( 'msg' => $r->get_error_message(), 'serial' => $now ? (string) $now->serial : '' ) );
+		}
+		wp_send_json_success( array( 'serial' => $now ? (string) $now->serial : (string) $r ) );
 	}
 
 	public static function handle_dup_version() {

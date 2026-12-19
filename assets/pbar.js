@@ -127,7 +127,7 @@
       if (!swap(h, url, push)) location.href = url;
     }).catch(function () { if (my === navId) location.href = url; });
   }
-  window.SPGO = function (u) { var x = new URL(u, location.href); if (SPP.active() && ok(x)) go(x.href, true); else location.href = x.href; }; // the rail's "where you were" links use this
+  window.SPGO = function (u, stay) { var x = new URL(u, location.href); if (SPP.active() && ok(x)) go(x.href, !stay); else if (stay && x.href === location.href) location.reload(); else location.href = x.href; }; // the rail's "where you were" links use this; stay: load the same page again without a new history entry (the editor after a serial change)
   document.addEventListener('click', function (e) {
     if (e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || !SPP.active()) return;
     var a = e.target.closest && e.target.closest('a[href]'); if (!a || !inPage(a)) return;
