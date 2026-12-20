@@ -31,6 +31,7 @@ jobs:
         run: |
           php tests/run.php
           php tests/versions.php
+          php tests/photochart-page.php
       - name: JavaScript tests
         run: |
           node tests/session-merge.js
@@ -45,3 +46,4 @@ jobs:
           node tests/editor-sections.js
           node tests/editor-serial.js
           node tests/radio-borrow.js
+          node tests/photochart.js

@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.313
+Stable tag: 0.72.314
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.314 =
+* ChordPro tool: Photo to ChordPro. A new Photo or file → ChordPro button reads a chord chart, lead sheet or lyric sheet and puts it in the editor as ChordPro: chords in brackets inside the words, the title and other details at the top, and verses, choruses and bridges marked where the page labels them. It takes up to 3 photos for a song that runs over several pages, a PDF (its first 3 pages, drawn as pictures in the browser with PDF.js, which now ships in assets/vendor/pdfjs), a Word file (.docx, whose text is sent) or a Pages file. A Pages file is read from the preview Pages keeps inside it: every page when it holds a PDF preview, otherwise only the first page, so for a Pages file of several pages export it to PDF in Pages first. Old Word files (.doc) are not read. On a phone a Camera button takes the photo straight away. Check the chart against the original, then save it as usual; nothing is saved by itself. It is in the ChordPro tool, the work editor's ChordPro box and the Transcriber, for anyone logged in who can use the Transcriber. It uses Groq's vision model with the same Groq key as the Transcriber (SongPress Settings), so no new key is needed. The pictures or text are made in the browser, sent to Groq to be read and not kept on the site.
 
 = 0.72.313 =
 * Phone app: tapping the caret above the bottom tabs now opens the full player for any song playing from the Works list. Songs that are not released yet are not in Radio, so the tap only loaded the Radio page and the full player never opened. Radio now takes the Works list you were playing from as its queue, opens on the song that is playing, and plays the rest of that list after it. The same happens if the page reloads while the song plays.
@@ -102,10 +105,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Statements are kept whole: every line of every DistroKid, MLC, ASCAP and CCLI statement you load is stored with all of its columns (also ones SongPress does not use yet), its file name and line number, and the file itself is kept in SongPress's private folder. Loading a quarter again replaces that quarter's lines.
 * Reconcile has "Rebuild from kept statements": it redoes the money from the stored lines, as if every statement were loaded again, then reconciles. No re-uploading after fixing titles, ISRCs or Other titles. The Reconcile table shows how many lines each source keeps.
 * Statement columns with a repeated or blank header, and cells past the header row, are no longer dropped.
-
-= 0.72.294 =
-* New Settings > Reconcile page. Step 1 loads statements again, several files at once (pick the source, choose all its files); each quarter replaces what that source held, so reloading everything is safe. Step 2, Reconcile everything, takes a backup and runs every money check on the whole catalog: DistroKid lines to the work holding their ISRC, ISRCs learned by versions, songwriter money for another song's title to Misc income, leftover versions merged into their release. Then it lists what is left for you.
-* Duplicate works at The MLC: MLC uploads now keep each line's MLC Song Code and ISWC. Reconcile lists works that appear under more than one song code (same ISWC, or the same SongPress work) and codes whose ISWC is missing or differs from SongPress, with a ready-to-copy message to The MLC saying which code to keep, which to merge and which ISWCs to correct. Reload your MLC statements once to fill it.
-* Statement uploads on Upload / Download also take several files at once; their lines load together, so files for the same quarter add up.
-* The old catalog file import (S&P Catalog .sqlite) is removed: the Import screen, the setup step, the whole-database loader and the importers behind them. Data already brought in stays in the database.
-

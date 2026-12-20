@@ -352,6 +352,7 @@
   ed.addEventListener('input', update);
 
   var SAMPLE = '{title: Harbor Lights}\n{artist: Example}\n{key: G}\n\n{start_of_verse}\n[G]Walking down to the [D]water at night\n[Em]Every window [C]glowing gold\n{end_of_verse}\n\n{start_of_chorus}\n[C]Harbor lights, [G]take me home\n[D]Harbor lights, [G]I am not alone\n{end_of_chorus}\n';
+  window.SPChordTool = { convert: convert, SAMPLE: SAMPLE }; /* for the photo reader (photochart.js) */
   var embedded = document.body.getAttribute('data-embed') === '1';
   var saved = '';
   if (!embedded) { try { saved = localStorage.getItem('songpress_chordtool') || ''; } catch (e) {} }
