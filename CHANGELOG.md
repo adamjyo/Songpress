@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.314
+* ChordPro tool: Photo to ChordPro. A new Photo → ChordPro button reads a photo of a chord chart, lead sheet or lyric sheet (up to 3 photos for a song that runs over several pages) and puts it in the editor as ChordPro: chords in brackets inside the words, the title and other details at the top, and verses, choruses and bridges marked where the page labels them. On a phone a Camera button takes the photo straight away. Check the chart against the photo, then save it as usual; nothing is saved by itself. It is in the ChordPro tool, the work editor's ChordPro box and the Transcriber, for anyone logged in who can use the Transcriber. It uses Groq's vision model with the same Groq key as the Transcriber (SongPress Settings), so no new key is needed. The photo is shrunk in the browser, sent to Groq to be read and not kept on the site.
+
 ## 0.72.313
 * Phone app: tapping the caret above the bottom tabs now opens the full player for any song playing from the Works list. Songs that are not released yet are not in Radio, so the tap only loaded the Radio page and the full player never opened. Radio now takes the Works list you were playing from as its queue, opens on the song that is playing, and plays the rest of that list after it. The same happens if the page reloads while the song plays.
 

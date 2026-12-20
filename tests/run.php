@@ -121,6 +121,45 @@ check( 'words from a good answer', Songpress_Transcriber::words_from( '{"text":"
 check( 'words from an answer with none', Songpress_Transcriber::words_from( '{"text":"x"}' ), null );
 check( 'words from junk', Songpress_Transcriber::words_from( 'not json' ), null );
 
+// photo to ChordPro: the pure parts of the photo reader
+require_once __DIR__ . '/../includes/class-photochart.php';
+check( 'photo sniff jpeg', Songpress_PhotoChart::sniff( "\xFF\xD8\xFF\xE0rest" ), 'image/jpeg' );
+check( 'photo sniff png', Songpress_PhotoChart::sniff( "\x89PNG\r\n\x1A\nrest" ), 'image/png' );
+check( 'photo sniff webp', Songpress_PhotoChart::sniff( 'RIFF1234WEBPVP8 ' ), 'image/webp' );
+check( 'photo sniff refuses a gif', Songpress_PhotoChart::sniff( 'GIF89a...' ), '' );
+check( 'photo sniff refuses php named .jpg', Songpress_PhotoChart::sniff( '<?php echo 1;' ), '' );
+check( 'photo sniff refuses svg', Songpress_PhotoChart::sniff( '<svg xmlns="http://www.w3.org/2000/svg"/>' ), '' );
+check( 'photo sniff refuses nothing', Songpress_PhotoChart::sniff( '' ), '' );
+$pb = Songpress_PhotoChart::body( array( array( 'mime' => 'image/jpeg', 'bytes' => 'abc' ) ) );
+check( 'photo body model', $pb['model'], 'qwen/qwen3.8-27b' );
+check( 'photo body system prompt first', array( $pb['messages'][0]['role'], false !== strpos( $pb['messages'][0]['content'], 'ChordPro' ) ), array( 'system', true ) );
+check( 'photo body sends the picture as a data address', $pb['messages'][1]['content'][1], array( 'type' => 'image_url', 'image_url' => array( 'url' => 'data:image/jpeg;base64,YWJj' ) ) );
+check( 'photo body hides the thinking', $pb['reasoning_format'], 'hidden' );
+$four = array_fill( 0, 4, array( 'mime' => 'image/png', 'bytes' => 'x' ) );
+$pb4  = Songpress_PhotoChart::body( $four );
+check( 'photo body at most three pictures', count( $pb4['messages'][1]['content'] ), 4 );
+check( 'photo body says pages in order', false !== strpos( $pb4['messages'][1]['content'][0]['text'], 'pages of one song' ), true );
+check( 'photo prompt asks for inline chords', false !== strpos( Songpress_PhotoChart::prompt(), '[G]Amazing [C]grace' ), true );
+check( 'photo prompt asks for sections', false !== strpos( Songpress_PhotoChart::prompt(), '{start_of_chorus}' ), true );
+check( 'photo content from an answer', Songpress_PhotoChart::content_from( '{"choices":[{"message":{"role":"assistant","content":"{title: X}"}}]}' ), '{title: X}' );
+check( 'photo content from an error', Songpress_PhotoChart::content_from( '{"error":{"message":"bad"}}' ), null );
+check( 'photo content from junk', Songpress_PhotoChart::content_from( 'nope' ), null );
+check( 'photo clean plain', Songpress_PhotoChart::clean( "{title: Harbor}\r\n\r\n[G]Walking   \r\n" ), "{title: Harbor}\n\n[G]Walking" );
+check( 'photo clean code fence', Songpress_PhotoChart::clean( "```chordpro\n{title: A}\n[C]la\n```" ), "{title: A}\n[C]la" );
+check( 'photo clean thinking', Songpress_PhotoChart::clean( "<think>the chord is G</think>\n{title: A}" ), '{title: A}' );
+check( 'photo clean cut-off thinking', Songpress_PhotoChart::clean( "so the chord is G</think>\n[G]la" ), '[G]la' );
+check( 'photo clean talk before', Songpress_PhotoChart::clean( "Here is the song in ChordPro:\n{title: A}" ), '{title: A}' );
+check( 'photo clean keeps a first lyric line', Songpress_PhotoChart::clean( "Here comes the sun:\n[G]la" ), "Here comes the sun:\n[G]la" );
+check( 'photo clean keeps a lyric starting Sure', Songpress_PhotoChart::clean( "Sure, I loved you\n[G]la" ), "Sure, I loved you\n[G]la" );
+check( 'photo clean drops a sure', Songpress_PhotoChart::clean( "Sure! Here it is.\n{title: A}" ), '{title: A}' );
+check( 'photo clean squeezes blank runs', Songpress_PhotoChart::clean( "a\n\n\n\nb" ), "a\n\nb" );
+check( 'photo clean no song', Songpress_PhotoChart::clean( 'NO_SONG' ), '' );
+check( 'photo clean no song with dot', Songpress_PhotoChart::clean( " no_song.\n" ), '' );
+check( 'photo clean empty', Songpress_PhotoChart::clean( '' ), '' );
+check( 'photo files one', Songpress_PhotoChart::files( array( 'tmp_name' => '/t/a', 'size' => 5, 'error' => 0 ) ), array( array( 'tmp_name' => '/t/a', 'size' => 5, 'error' => 0 ) ) );
+check( 'photo files several', Songpress_PhotoChart::files( array( 'tmp_name' => array( '/t/a', '/t/b' ), 'size' => array( 5, 6 ), 'error' => array( 0, 1 ) ) ), array( array( 'tmp_name' => '/t/a', 'size' => 5, 'error' => 0 ), array( 'tmp_name' => '/t/b', 'size' => 6, 'error' => 1 ) ) );
+check( 'photo files none', Songpress_PhotoChart::files( null ), array() );
+
 // database download: values are written so MySQL reads them back exactly
 require_once __DIR__ . '/../includes/class-dbexport.php';
 check( 'db value null', Songpress_DbExport::value( null ), 'NULL' );

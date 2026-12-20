@@ -1,0 +1,86 @@
+<?php
+// Checks that the ChordPro tool shows Photo to ChordPro only to someone logged in who may use it, in the plain tool, the
+// work editor's tool (embed) and the Transcriber, and never in the sheet view. Run: php tests/photochart-page.php
+define( 'ABSPATH', '/' );
+define( 'SONGPRESS_URL', '/wp-content/plugins/songpress/' );
+define( 'SONGPRESS_VERSION', '9.9.9' );
+$GLOBALS['sp_in'] = false;
+function __( $s ) { return $s; }
+function esc_html__( $s ) { return htmlspecialchars( $s ); }
+function esc_attr__( $s ) { return htmlspecialchars( $s, ENT_QUOTES ); }
+function esc_html( $s ) { return htmlspecialchars( (string) $s ); }
+function esc_attr( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES ); }
+function esc_url( $s ) { return (string) $s; }
+function wp_json_encode( $v ) { return json_encode( $v ); }
+function wp_kses_post( $s ) { return $s; }
+function nocache_headers() {}
+function get_bloginfo() { return 'Site'; }
+function get_option( $k, $d = false ) { return 'songpress_groq_key' === $k ? 'gsk_test' : $d; }
+function wp_parse_args( $a, $d ) { return array_merge( $d, $a ); }
+function absint( $n ) { return abs( (int) $n ); }
+function add_query_arg( $k, $v, $u ) { return $u . '?' . $k . '=' . $v; }
+function home_url( $p ) { return 'https://site.test' . $p; }
+function admin_url( $p ) { return '/wp-admin/' . $p; }
+function wp_create_nonce( $a ) { return 'nonce-' . $a; }
+function is_user_logged_in() { return $GLOBALS['sp_in']; }
+function songpress_public_donate_link() { return ''; }
+class Songpress_Caps { static function can( $p ) { return $GLOBALS['sp_in']; } }
+class Songpress_Screens { static function url( $s ) { return '/settings'; } }
+class Songpress_Access { static function app_url() { return '/app'; } }
+class Songpress_Transcriber {
+	const KEY = 'songpress_groq_key';
+	static function can_use() { return is_user_logged_in() && Songpress_Caps::can( 'edit_own' ); }
+	static function has_key() { return true; }
+	static function panel() { return '<section id="ct-tr"></section>'; }
+	static function config() { return array(); }
+}
+require __DIR__ . '/../includes/class-chordtool.php';
+require __DIR__ . '/../includes/class-photochart.php';
+
+$fail = 0; $n = 0;
+function check( $name, $got, $want ) {
+	global $fail, $n; $n++;
+	if ( $got !== $want ) { $fail++; echo "FAIL $name\n  got:  " . var_export( $got, true ) . "\n  want: " . var_export( $want, true ) . "\n"; }
+}
+// render() ends with exit, so each page is drawn by a second run of this file: php tests/photochart-page.php IN TR QUERY
+if ( isset( $argv[1] ) ) {
+	$GLOBALS['sp_in'] = '1' === $argv[1];
+	parse_str( $argv[3] ?? '', $_GET );
+	@Songpress_ChordTool::render( '1' === $argv[2] ); // phpcs:ignore -- header() in the CLI
+}
+function page( $in, $tr, $get = array() ) {
+	return (string) shell_exec( escapeshellarg( PHP_BINARY ) . ' ' . escapeshellarg( __FILE__ ) . ' ' . ( $in ? '1' : '0' ) . ' ' . ( $tr ? '1' : '0' ) . ' ' . escapeshellarg( http_build_query( $get ) ) );
+}
+function has( $h, $s ) { return false !== strpos( $h, $s ); }
+
+$out = page( false, false );
+check( 'logged out: no photo button', has( $out, 'id="ct-photo"' ), false );
+check( 'logged out: no camera button', has( $out, 'id="ct-camera"' ), false );
+check( 'logged out: no photo script', has( $out, 'photochart.js' ), false );
+check( 'logged out: no nonce on the page', has( $out, 'nonce-songpress_photo' ), false );
+check( 'logged out: says it never leaves the browser', has( $out, 'Works in your browser only.' ), true );
+
+$in = page( true, false );
+check( 'logged in: photo button takes several pictures', has( $in, '<input type="file" id="ct-photo" accept="image/*" multiple hidden>' ), true );
+check( 'logged in: camera button opens the back camera', has( $in, '<input type="file" id="ct-camera" accept="image/*" capture="environment" hidden>' ), true );
+check( 'logged in: plain words on the button', has( $in, 'Photo → ChordPro' ), true );
+check( 'logged in: config before the script', strpos( $in, 'window.SP_PHOTO=' ) < strpos( $in, 'photochart.js?v=9.9.9' ), true );
+check( 'logged in: after the chord tool script', strpos( $in, 'chordtool.js?v=' ) < strpos( $in, 'photochart.js?v=' ), true );
+check( 'logged in: has its own nonce', has( $in, '"nonce":"nonce-songpress_photo"' ), true );
+check( 'logged in: never the key', has( $in, 'gsk_test' ), false );
+check( 'logged in: a place for messages', has( $in, 'id="ct-photomsg"' ), true );
+check( 'logged in: says the photo goes to Groq', has( $in, 'sends the photo to Groq' ), true );
+
+$em = page( true, false, array( 'embed' => '1' ) );
+check( 'work editor tool: photo button', has( $em, 'id="ct-photo"' ), true );
+
+$tr = page( true, true );
+check( 'transcriber: photo icon button', has( $tr, 'class="ct-b ct-ib ct-photo"' ), true );
+check( 'transcriber: camera icon button', has( $tr, 'class="ct-b ct-ib ct-cam"' ), true );
+check( 'transcriber: photo script', has( $tr, 'photochart.js' ), true );
+
+$sv = page( true, false, array( 'sheet' => '1' ) );
+check( 'sheet view: no photo buttons', has( $sv, 'id="ct-photo"' ), false );
+
+echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
+exit( $fail ? 1 : 0 );

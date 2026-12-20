@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/adamjyo/Songpress
  * GitHub Plugin URI: adamjyo/Songpress
  * Description:       A song catalog manager. Keep every song and every version under one serial number, share your catalog, and see your own works.
- * Version:           0.72.313
+ * Version:           0.72.314
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Adam Page
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SONGPRESS_VERSION', '0.72.313' );
+define( 'SONGPRESS_VERSION', '0.72.314' );
 define( 'SONGPRESS_DB_VERSION', '39' );
 define( 'SONGPRESS_FILE', __FILE__ );
 define( 'SONGPRESS_DIR', plugin_dir_path( __FILE__ ) );
@@ -75,6 +75,7 @@ require_once SONGPRESS_DIR . 'includes/class-shareplays.php';
 require_once SONGPRESS_DIR . 'includes/class-chordtool.php';
 require_once SONGPRESS_DIR . 'includes/class-export.php';
 require_once SONGPRESS_DIR . 'includes/class-transcriber.php';
+require_once SONGPRESS_DIR . 'includes/class-photochart.php';
 require_once SONGPRESS_DIR . 'includes/class-radio.php';
 require_once SONGPRESS_DIR . 'includes/class-reactions.php';
 require_once SONGPRESS_DIR . 'includes/class-usage.php';
@@ -124,6 +125,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_ChordTool::init();
 		Songpress_Export::init();
 		Songpress_Transcriber::init();
+		Songpress_PhotoChart::init();
 		Songpress_Radio::init();
 		Songpress_Reactions::init();
 		Songpress_Usage::init();
