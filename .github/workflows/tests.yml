@@ -44,3 +44,4 @@ jobs:
           node tests/step-guard.js
           node tests/editor-sections.js
           node tests/editor-serial.js
+          node tests/radio-borrow.js

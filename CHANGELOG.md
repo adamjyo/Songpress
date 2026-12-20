@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.313
+* Phone app: tapping the caret above the bottom tabs now opens the full player for any song playing from the Works list. Songs that are not released yet are not in Radio, so the tap only loaded the Radio page and the full player never opened. Radio now takes the Works list you were playing from as its queue, opens on the song that is playing, and plays the rest of that list after it. The same happens if the page reloads while the song plays.
+
 ## 0.72.312
 * Editor: you can type a new serial number straight into the Serial number box at the top of Basics. Press Enter or click outside the box and it is saved; Esc puts the old number back. A number that is taken, or is not a serial, shows why beside the box and the old number comes back. The Change button and the second box with its Change serial number button in Versions are gone. The number is still saved on its own, not by the autosave, so a number you are halfway through typing is never saved. After a change the page loads again with the new number (in place while music plays in the player bar). Managers and Administrators only, as before.
 

@@ -1,8 +1,35 @@
 /* SongPress Radio. One page holds every playlist, so the music keeps playing while you move between lists and the Now Playing page.
    Lists: All releases, Recent releases, Favorites (built in), then yours and the ones shared with you.
    Edits (rename, share, add, remove, reorder, delete) save through admin-ajax. */
+
+/* A song started on the phone's Works list that Radio does not have (not released yet, say): the Works list becomes the
+   queue, so the full player can open on it. items: the list's songs { id, url, title, artist, art } in order; idx: the one
+   the list says is playing; cur: the address the audio element plays; T: Radio's tracks. Gives the tracks to add (only
+   songs Radio lacks), the queue's ids and the current id, or null when no song of the list is the one playing. */
+(function (root) {
+  'use strict';
+  function abs(u, base) { try { return new URL(u, base).href; } catch (e) { return String(u || ''); } }
+  function borrow(items, idx, cur, T, base) {
+    if (!items || !items.length || !cur) return null;
+    var want = abs(cur, base), tracks = {}, ids = [], hit = 0, anon = 0;
+    items.forEach(function (it, i) {
+      if (!it || !it.url) return;
+      var id = +it.id > 0 ? +it.id : --anon; // a row with no work id still plays, under an id of its own
+      if (ids.indexOf(id) < 0) {
+        ids.push(id);
+        if (!(T && T[id] && T[id].s)) tracks[id] = { t: it.title || '', b: it.artist || '', a: it.art || '', s: it.url };
+      }
+      if (abs(it.url, base) === want && (!hit || i === idx)) hit = id;
+    });
+    return hit ? { tracks: tracks, ids: ids, id: hit } : null;
+  }
+  if (typeof module === 'object' && module.exports) { module.exports = { borrow: borrow }; return; }
+  if (root) root.SPRD_BORROW = borrow;
+})(typeof window !== 'undefined' ? window : null);
+
 (function () {
   'use strict';
+  if (typeof window === 'undefined') return;
   var C = window.SP_RADIO, root = document.getElementById('sp-rd');
   if (!C || !root) return;
   if (window.SPRD_DESTROY) { try { window.SPRD_DESTROY(); } catch (e) {} } // a Radio page opened in place of an earlier one: that one lets go first
@@ -429,12 +456,16 @@
         if (!mine) { var al = byK('all') || L[0]; if (al) SPP.adopt(al.k, al.ids, lid, al.name); }
         if (Q.pos >= 0) { claim(); meta(); ui(true); if (!snap && !mine) openNP(); return; }
       }
-      return; // a track that is not in Radio's lists keeps playing as it is
+      // not in Radio's lists (a work not released yet): the Works list it came from becomes the queue, so the full player still opens
+      var wq = window.SPBAN && window.SPBAN.queue ? window.SPBAN.queue() : null, b = wq && window.SPRD_BORROW ? window.SPRD_BORROW(wq.items, wq.idx, cur, T, location.href) : null;
+      if (b) { SPP.add(b.tracks); SPP.adopt('', b.ids, b.id, ''); if (Q.pos >= 0) { claim(); meta(); ui(true); if (!snap) openNP(); } }
+      return; // anything else keeps playing as it is
     }
     var d = null; try { d = JSON.parse(sessionStorage.getItem('sp_np') || 'null'); sessionStorage.removeItem('sp_np'); } catch (e) {}
     if (!d || !d.url || Date.now() - d.ts > 120000) return;
     var id = 0; if (d.id && T[d.id] && T[d.id].s) id = +d.id;
     if (!id) Object.keys(T).forEach(function (k) { if (!id && T[k].s && abs(T[k].s) === abs(d.url)) id = +k; });
+    if (!id && d.title && window.SPRD_BORROW) { var sb = window.SPRD_BORROW([{ id: d.id, url: d.url, title: d.title, artist: d.artist, art: d.art }], 0, d.url, T, location.href); if (sb) { SPP.add(sb.tracks); id = sb.id; } } // a work Radio does not have
     if (!id) return;
     var l = byK('all') || L[0]; if (!l) return;
     SPP.adopt(l.k, l.ids, id, l.name);

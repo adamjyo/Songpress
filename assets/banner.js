@@ -98,7 +98,7 @@
     try {
       if (!au || !au.src || au.ended || !current.title) return;
       var id = current.id || 0;
-      sessionStorage.setItem('sp_np', JSON.stringify({ url: au.currentSrc || au.src, id: id, t: au.currentTime || 0, playing: !au.paused, ts: Date.now() }));
+      sessionStorage.setItem('sp_np', JSON.stringify({ url: au.currentSrc || au.src, id: id, title: current.title || '', artist: current.artist || '', art: current.art || '', t: au.currentTime || 0, playing: !au.paused, ts: Date.now() }));
     } catch (e) {}
   }
   window.addEventListener('pagehide', remember);
@@ -110,7 +110,14 @@
     h('play', function () { if (au) au.play(); }); h('pause', function () { window.SPUSERPAUSE = Date.now(); if (au) au.pause(); }); h('nexttrack', function () { move(1); }); h('previoustrack', function () { move(-1); });
   }
   bindMS();
-  window.SPBAN = { hide: function () { if (bar) { bar.hidden = true; bar.classList.remove('in'); } if (pull) pull.hidden = true; } };
+  window.SPBAN = {
+    hide: function () { if (bar) { bar.hidden = true; bar.classList.remove('in'); } if (pull) pull.hidden = true; },
+    // what the Works list is playing, for Radio's full player to take over (Radio only has released works)
+    queue: function () {
+      if (!own || own !== window.SPAU || single || window.SPCTL !== 'banner' || !list.length) return null;
+      return { idx: idx, items: list.map(function (it) { return { id: it.id, url: it.url, title: it.title, artist: it.artist, art: it.art }; }) };
+    }
+  };
 
 
   /* the up-caret: on every phone screen, just above the tab bar, while a song is loaded; it opens the full player */
