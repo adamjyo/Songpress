@@ -61,15 +61,16 @@ check( 'logged out: no nonce on the page', has( $out, 'nonce-songpress_photo' ),
 check( 'logged out: says it never leaves the browser', has( $out, 'Works in your browser only.' ), true );
 
 $in = page( true, false );
-check( 'logged in: photo button takes several pictures', has( $in, '<input type="file" id="ct-photo" accept="image/*" multiple hidden>' ), true );
+check( 'logged in: photo button takes several pictures, PDFs, Pages and Word files', has( $in, '<input type="file" id="ct-photo" accept="image/*,.pdf,application/pdf,.pages,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>' ), true );
 check( 'logged in: camera button opens the back camera', has( $in, '<input type="file" id="ct-camera" accept="image/*" capture="environment" hidden>' ), true );
-check( 'logged in: plain words on the button', has( $in, 'Photo → ChordPro' ), true );
+check( 'logged in: plain words on the button', has( $in, 'Photo or file → ChordPro' ), true );
+check( 'logged in: the browser is told where the PDF reader is', has( $in, 'assets\\/vendor\\/pdfjs\\/' ), true );
 check( 'logged in: config before the script', strpos( $in, 'window.SP_PHOTO=' ) < strpos( $in, 'photochart.js?v=9.9.9' ), true );
 check( 'logged in: after the chord tool script', strpos( $in, 'chordtool.js?v=' ) < strpos( $in, 'photochart.js?v=' ), true );
 check( 'logged in: has its own nonce', has( $in, '"nonce":"nonce-songpress_photo"' ), true );
 check( 'logged in: never the key', has( $in, 'gsk_test' ), false );
 check( 'logged in: a place for messages', has( $in, 'id="ct-photomsg"' ), true );
-check( 'logged in: says the photo goes to Groq', has( $in, 'sends the photo to Groq' ), true );
+check( 'logged in: says the photo or document goes to Groq', has( $in, 'sends the photo or document to Groq' ), true );
 
 $em = page( true, false, array( 'embed' => '1' ) );
 check( 'work editor tool: photo button', has( $em, 'id="ct-photo"' ), true );

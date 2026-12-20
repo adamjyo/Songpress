@@ -15,9 +15,20 @@ check('fit a big landscape photo', P.fitSize(4032, 3024, 2000), { w: 2000, h: 15
 check('fit a big portrait photo', P.fitSize(3024, 4032, 2000), { w: 1500, h: 2000 });
 check('a small photo is not enlarged', P.fitSize(800, 600, 2000), { w: 800, h: 600 });
 var f = function (name, type) { return { name: name, type: type }; };
-check('pick pictures only', P.pick([f('a.jpg', 'image/jpeg'), f('b.pdf', 'application/pdf'), f('c.heic', '')], 3).files.map(function (x) { return x.name; }), ['a.jpg', 'c.heic']);
-check('pick counts what it skipped', P.pick([f('b.pdf', 'application/pdf')], 3).skipped, 1);
-check('pick at most three', P.pick([1, 2, 3, 4].map(function (i) { return f(i + '.png', 'image/png'); }), 3), { files: [f('1.png', 'image/png'), f('2.png', 'image/png'), f('3.png', 'image/png')], skipped: 0, extra: 1 });
+check('kind of each file', ['a.JPG', 'b.pdf', 'c.pages', 'd.docx', 'e.doc', 'f.heic', 'g.txt'].map(function (x) { return P.kind(f(x, '')); }), ['image', 'pdf', 'pages', 'docx', 'doc', 'image', '']);
+check('kind from the type when the name says nothing', [P.kind(f('scan', 'application/pdf')), P.kind(f('x', 'image/png'))], ['pdf', 'image']);
+var pk = P.pick([f('a.jpg', 'image/jpeg'), f('b.pdf', 'application/pdf'), f('c.txt', 'text/plain'), f('d.doc', '')]);
+check('pick keeps photos and PDFs in order', pk.files.map(function (x) { return x.file.name + ':' + x.kind; }), ['a.jpg:image', 'b.pdf:pdf']);
+check('pick counts what it skipped and old Word files', [pk.skipped, pk.doc, pk.word, pk.mixed], [1, 1, null, false]);
+check('one Word file alone is read as text', P.pick([f('song.docx', '')]).word.name, 'song.docx');
+check('a Word file with photos is refused', P.pick([f('song.docx', ''), f('a.jpg', 'image/jpeg')]).mixed, true);
+check('two Word files are refused', P.pick([f('a.docx', ''), f('b.docx', '')]).mixed, true);
+var wx = '<w:document><w:body><w:p><w:r><w:t>{title: Harbor}</w:t></w:r></w:p>'
+  + '<w:p><w:r><w:t xml:space="preserve">G       C</w:t></w:r></w:p>'
+  + '<w:p><w:r><w:t>Walking </w:t></w:r><w:del><w:r><w:delText>gone</w:delText></w:r></w:del><w:r><w:tab/><w:t>down &amp; out</w:t><w:br/><w:t>&#233;t&#xE9;</w:t></w:r></w:p>'
+  + '<w:p/><w:p/><w:p/><w:p><w:r><w:instrText>PAGE</w:instrText><w:t>end</w:t></w:r></w:p></w:body></w:document>';
+check('Word text keeps lines, spaces and tabs', P.docxText(wx), '{title: Harbor}\nG       C\nWalking \tdown & out\n\u00e9t\u00e9\n\nend');
+check('Word text with no paragraphs is empty', P.docxText('<w:document/>'), '');
 check('inline chords need no converting', P.needsConvert('[G]Amazing [C]grace'), false);
 check('chords over words need converting', P.needsConvert('G      C\nAmazing grace'), true);
 check('slash and seventh chords count as a chord line', P.needsConvert('G/B  F#m7  Bbsus4\nla la la'), true);
@@ -25,6 +36,32 @@ check('words alone need no converting', P.needsConvert('Amazing grace\nhow sweet
 check('empty editor is blank', P.blankish('  \n', 'x'), true);
 check('the example chart is blank', P.blankish('{title: Ex}\n', '{title: Ex}'), true);
 check('a real chart is not blank', P.blankish('{title: Mine}', '{title: Ex}'), false);
+
+/* a small zip, as a .docx or .pages file is: entries [name, text, deflate?] */
+var zlib = require('zlib');
+function zip(entries) {
+  var parts = [], cen = [], off = 0;
+  entries.forEach(function (e) {
+    var name = Buffer.from(e[0]), raw = Buffer.from(e[1]), data = e[2] ? zlib.deflateRawSync(raw) : raw;
+    var h = Buffer.alloc(30); h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(e[2] ? 8 : 0, 8);
+    h.writeUInt32LE(data.length, 18); h.writeUInt32LE(raw.length, 22); h.writeUInt16LE(name.length, 26);
+    var c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt16LE(e[2] ? 8 : 0, 10);
+    c.writeUInt32LE(data.length, 20); c.writeUInt32LE(raw.length, 24); c.writeUInt16LE(name.length, 28); c.writeUInt32LE(off, 42);
+    parts.push(h, name, data); cen.push(c, name); off += 30 + name.length + data.length;
+  });
+  var cd = Buffer.concat(cen), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(entries.length, 8); end.writeUInt16LE(entries.length, 10); end.writeUInt32LE(cd.length, 12); end.writeUInt32LE(off, 16);
+  var b = Buffer.concat(parts.concat([cd, end]));
+  return b.buffer.slice(b.byteOffset, b.byteOffset + b.length);
+}
+var td = function (u) { return u ? new TextDecoder().decode(u) : u; };
+var zipped = zip([['[Content_Types].xml', '<x/>', true], ['word/document.xml', wx, true], ['QuickLook/Thumbnail.jpg', 'JPEGDATA', false]]);
+var zipRuns = [
+  P.unzip(zipped, 'word/document.xml').then(function (u) { check('unzip a deflated file', td(u), wx); }),
+  P.unzip(zipped, 'QuickLook/Thumbnail.jpg').then(function (u) { check('unzip a stored file', td(u), 'JPEGDATA'); }),
+  P.unzip(zipped, 'QuickLook/Preview.pdf').then(function (u) { check('unzip a missing file gives null', u, null); }),
+  P.unzip(new ArrayBuffer(40), 'word/document.xml').then(function (u) { check('not a zip gives null', u, null); })
+];
 
 /* the browser part, in a pretend page */
 function page(opts) {
@@ -47,7 +84,7 @@ function page(opts) {
     FormData: function () { var e = []; this.entries = e; this.append = function (k, v, name) { e.push([k, typeof v === 'string' ? v : 'blob:' + name]); }; },
     Image: function () { var me = this; Object.defineProperty(me, 'src', { set: function () { me.naturalWidth = 4000; me.naturalHeight = 3000; setTimeout(function () { opts.undecodable ? me.onerror() : me.onload(); }, 0); } }); },
     fetch: function (url, o) { posted.push({ url: url, body: o.body.entries }); return Promise.resolve({ status: 200, json: function () { return Promise.resolve(opts.answer); } }); },
-    Promise: Promise, setTimeout: setTimeout
+    Promise: Promise, setTimeout: setTimeout, TextDecoder: TextDecoder, Blob: Blob, Response: Response, DecompressionStream: DecompressionStream, Uint8Array: Uint8Array, DataView: DataView
   };
   win.document = {
     getElementById: function (id) { return els[id] || null; },
@@ -112,7 +149,43 @@ runs.push((function () {
 })());
 runs.push((function () {
   var p = page({ answer: good });
-  return p.pick([{ name: 'a.pdf', type: 'application/pdf' }]).then(function () { check('not a picture: nothing sent', p.posted.length, 0); });
+  return p.pick([{ name: 'notes.txt', type: 'text/plain' }]).then(function () { check('not something it reads: nothing sent, says what it takes', [p.posted.length, /a PDF, a Pages file or a Word/.test(p.els['ct-photomsg'].textContent)], [0, true]); });
+})());
+runs.push((function () {
+  var p = page({ answer: good });
+  return p.pick([{ name: 'old.doc', type: 'application/msword' }]).then(function () { check('old Word file: nothing sent, says to save as .docx', [p.posted.length, /\.docx/.test(p.els['ct-photomsg'].textContent)], [0, true]); });
+})());
+var file = function (name, buf) { return { name: name, type: '', arrayBuffer: function () { return Promise.resolve(buf); } }; };
+runs.push((function () {
+  var p = page({ answer: good });
+  return p.pick([file('song.docx', zipped)]).then(function () {
+    check('a Word file posts its text, no pictures', p.posted[0] && p.posted[0].body, [['action', 'songpress_photo_chart'], ['n', 'N1'], ['text', P.docxText(wx)]]);
+    check('a Word file fills the editor and says to check against the document', [p.els['ct-text'].value.slice(0, 15), /against the document/.test(p.els['ct-photomsg'].textContent)], ['{title: Harbor}', true]);
+  });
+})());
+runs.push((function () {
+  var p = page({ answer: good });
+  return p.pick([file('broken.docx', new ArrayBuffer(10))]).then(function () { check('a Word file that will not open: nothing sent, says so', [p.posted.length, /Word file could not be opened/.test(p.els['ct-photomsg'].textContent)], [0, true]); });
+})());
+runs.push((function () {
+  var p = page({ answer: good });
+  return p.pick([file('song.docx', zipped), jpg]).then(function () { check('a Word file with photos: nothing sent', [p.posted.length, /on its own/.test(p.els['ct-photomsg'].textContent)], [0, true]); });
+})());
+runs.push((function () {
+  var pages = zip([['Index/Document.iwa', 'x', true], ['preview.jpg', 'JPEGDATA', false]]);
+  var p = page({ answer: good });
+  return p.pick([file('song.pages', pages)]).then(function () {
+    check('a Pages file without a PDF preview sends its first-page picture', p.posted[0] && p.posted[0].body.slice(2), [['photo[]', 'blob:page1.jpg']]);
+    check('and says to export to PDF for every page', /Export To > PDF/.test(p.els['ct-photomsg'].textContent), true);
+  });
+})());
+runs.push((function () {
+  var p = page({ answer: good });
+  return p.pick([file('empty.pages', zip([['Index/Document.iwa', 'x', true]]))]).then(function () { check('a Pages file with no preview: nothing sent, says to export', [p.posted.length, /no preview/.test(p.els['ct-photomsg'].textContent)], [0, true]); });
+})());
+runs.push((function () {
+  var p = page({ answer: good, cfg: { ajax: '/a', nonce: 'N', hasKey: true, count: 3 } });
+  return p.pick([file('song.pdf', new ArrayBuffer(10))]).then(function () { check('a PDF with no PDF reader set: nothing sent, says so', [p.posted.length, /PDF could not be opened/.test(p.els['ct-photomsg'].textContent)], [0, true]); });
 })());
 runs.push((function () {
   var p = page({ answer: good, undecodable: true });
@@ -128,7 +201,7 @@ runs.push((function () {
   return Promise.resolve();
 })());
 
-Promise.all(runs).then(function () {
+Promise.all(runs.concat(zipRuns)).then(function () {
   console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
   process.exit(bad ? 1 : 0);
 });

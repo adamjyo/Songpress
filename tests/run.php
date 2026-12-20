@@ -159,6 +159,15 @@ check( 'photo clean empty', Songpress_PhotoChart::clean( '' ), '' );
 check( 'photo files one', Songpress_PhotoChart::files( array( 'tmp_name' => '/t/a', 'size' => 5, 'error' => 0 ) ), array( array( 'tmp_name' => '/t/a', 'size' => 5, 'error' => 0 ) ) );
 check( 'photo files several', Songpress_PhotoChart::files( array( 'tmp_name' => array( '/t/a', '/t/b' ), 'size' => array( 5, 6 ), 'error' => array( 0, 1 ) ) ), array( array( 'tmp_name' => '/t/a', 'size' => 5, 'error' => 0 ), array( 'tmp_name' => '/t/b', 'size' => 6, 'error' => 1 ) ) );
 check( 'photo files none', Songpress_PhotoChart::files( null ), array() );
+check( 'photo text keeps lines and tabs', Songpress_PhotoChart::text_in( "  G\tC\r\nWalking down\r\n " ), "G\tC\nWalking down" );
+check( 'photo text drops control characters', Songpress_PhotoChart::text_in( "a\x00b\x07c\x1Bd\x7F" ), 'abcd' );
+check( 'photo text keeps accents', Songpress_PhotoChart::text_in( "\u{00E9}t\u{00E9}" ), "\u{00E9}t\u{00E9}" );
+check( 'photo text is capped', strlen( Songpress_PhotoChart::text_in( str_repeat( 'a', Songpress_PhotoChart::MAX_TEXT + 50 ) ) ), Songpress_PhotoChart::MAX_TEXT );
+check( 'photo text empty', Songpress_PhotoChart::text_in( " \n\t" ), '' );
+$pt = Songpress_PhotoChart::body_text( "G  C\nla la" );
+check( 'photo document body sends text, no pictures', $pt['messages'][1]['content'], "Write the song in this document in ChordPro. The document's text:\n\nG  C\nla la" );
+check( 'photo document body same model and prompt', array( $pt['model'], $pt['messages'][0]['content'] ), array( Songpress_PhotoChart::MODEL, Songpress_PhotoChart::prompt() ) );
+check( 'photo prompt explains chords over words in a document', false !== strpos( Songpress_PhotoChart::prompt(), 'plain text of a document' ), true );
 
 // database download: values are written so MySQL reads them back exactly
 require_once __DIR__ . '/../includes/class-dbexport.php';

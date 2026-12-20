@@ -20,6 +20,7 @@ class Songpress_PhotoChart {
 	const MAX        = 4000000; // bytes per photo, after the browser has shrunk it (usually well under 1 MB)
 	const MAX_PHOTOS = 3;       // the model takes at most three pictures in one request
 	const NO_SONG    = 'NO_SONG';
+	const MAX_TEXT   = 40000;   // characters of a Word document's text
 
 	public static function init() {
 		add_action( 'wp_ajax_songpress_photo_chart', array( __CLASS__, 'ajax' ) );
@@ -37,6 +38,7 @@ class Songpress_PhotoChart {
 			'settings' => Songpress_Caps::can( 'settings' ) ? Songpress_Screens::url( 'settings' ) : '',
 			'max'      => self::MAX,
 			'count'    => self::MAX_PHOTOS,
+			'pdfjs'    => SONGPRESS_URL . 'assets/vendor/pdfjs/',
 		);
 	}
 
@@ -68,6 +70,8 @@ class Songpress_PhotoChart {
 			'- If a word cannot be read, write your best guess followed by (?).',
 			'- Several photos are pages of one song, in order.',
 			'',
+			'Sometimes you get the plain text of a document instead of a photo. Then a line made only of chord names sits above the lyric line it belongs to: put each chord before the syllable under it, going by the spaces and tabs that line it up. Everything above still applies.',
+			'',
 			'Answer with the ChordPro text only: no explanation and no code fences. If there is no song in the photo, answer only ' . self::NO_SONG . '.',
 		) );
 	}
@@ -88,6 +92,24 @@ class Songpress_PhotoChart {
 			'max_completion_tokens' => 8000,
 			'reasoning_format'      => 'hidden',
 		);
+	}
+
+	/** A Word document's text as sent from the browser: plain lines, no control characters, at most MAX_TEXT characters. */
+	public static function text_in( $raw ) {
+		$t = str_replace( array( "\r\n", "\r" ), "\n", (string) $raw );
+		if ( function_exists( 'mb_check_encoding' ) && ! mb_check_encoding( $t, 'UTF-8' ) ) {
+			$t = mb_convert_encoding( $t, 'UTF-8', 'UTF-8' );
+		}
+		$t = preg_replace( '/[\x00-\x08\x0B-\x1F\x7F]/u', '', $t );
+		$t = trim( (string) $t );
+		return function_exists( 'mb_substr' ) ? mb_substr( $t, 0, self::MAX_TEXT ) : substr( $t, 0, self::MAX_TEXT );
+	}
+
+	/** The request for a document's text in place of pictures. */
+	public static function body_text( $text ) {
+		$b = self::body( array() );
+		$b['messages'][1]['content'] = "Write the song in this document in ChordPro. The document's text:\n\n" . $text;
+		return $b;
 	}
 
 	/** The picture type from its first bytes: image/jpeg, image/png or image/webp, else ''. Never trusts the name or the browser. */
@@ -165,7 +187,13 @@ class Songpress_PhotoChart {
 			wp_send_json_error( array( 'msg' => __( 'No Groq key is set yet. A manager can add it in SongPress Settings (the same key the Transcriber uses).', 'songpress' ), 'nokey' => true ) );
 		}
 		$files = self::files( $_FILES['photo'] ?? null ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-		if ( ! $files ) {
+		$doc   = ! $files && isset( $_POST['text'] ) ? self::text_in( wp_unslash( $_POST['text'] ) ) : null; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		if ( null !== $doc ) {
+			if ( '' === $doc ) {
+				wp_send_json_error( array( 'msg' => __( 'There was nothing to read in that document.', 'songpress' ) ) );
+			}
+			$files = array();
+		} elseif ( ! $files ) {
 			wp_send_json_error( array( 'msg' => __( 'The photo did not arrive. It may be larger than the server allows.', 'songpress' ) ) );
 		}
 		if ( count( $files ) > self::MAX_PHOTOS ) {
@@ -189,9 +217,9 @@ class Songpress_PhotoChart {
 		$res = wp_remote_post( self::ENDPOINT, array(
 			'timeout' => 150,
 			'headers' => array( 'Authorization' => 'Bearer ' . $key, 'Content-Type' => 'application/json' ),
-			'body'    => wp_json_encode( self::body( $images ) ),
+			'body'    => wp_json_encode( null !== $doc ? self::body_text( $doc ) : self::body( $images ) ),
 		) );
-		unset( $images, $bytes );
+		unset( $images, $bytes, $doc );
 		if ( is_wp_error( $res ) ) {
 			wp_send_json_error( array( 'msg' => sprintf( /* translators: %s: error */ __( 'Could not reach the photo reader: %s', 'songpress' ), $res->get_error_message() ) ) );
 		}
@@ -214,9 +242,9 @@ class Songpress_PhotoChart {
 		}
 		$pro = self::clean( $text );
 		if ( '' === $pro ) {
-			wp_send_json_error( array( 'msg' => __( 'No song was found in that photo. Try a closer, straighter, well-lit photo of the page.', 'songpress' ) ) );
+			wp_send_json_error( array( 'msg' => __( 'No song was found. For a photo, try a closer, straighter, well-lit photo of the page.', 'songpress' ) ) );
 		}
-		Songpress_Audit::log( 'tools', 'Read a song from a photo', '', array( 'photos' => count( $files ) ) );
+		Songpress_Audit::log( 'tools', $files ? 'Read a song from a photo' : 'Read a song from a document', '', array( 'photos' => count( $files ) ) );
 		wp_send_json_success( array( 'chordpro' => $pro ) );
 	}
 }
