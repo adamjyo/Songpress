@@ -129,5 +129,7 @@ check( 'sheet view: chord shapes load before the tool', false !== strpos( $sv, '
 check( 'sheet view: no diagram editor', has( $sv, 'id="ct-dged"' ), false );
 check( 'sheet view: its own diagrams', substr_count( $sv, 'id="ct-diagrams"' ), 1 );
 
+check( 'sheet: a blank row between the heading and the first section', has( $sv, '#ct-sheet .sh-head{margin:0 0 26pt}#ct-sheet .sh-head>p:last-child{margin-bottom:0}' ), true );
+
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
