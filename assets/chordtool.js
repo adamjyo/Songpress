@@ -87,8 +87,7 @@
       if (d) {
         var k = d[1].toLowerCase(), a = (d[2] || '').trim();
         if (k === 'title' || k === 't') meta.title = a;
-        else if (/^(authors?|writers?)$/.test(k)) { if (a) meta.by.push(a); }
-        else if (/^(subtitle|st|artist|composer|lyricist|words|music)$/.test(k)) { if (a) meta.by.push(a); }
+        else if (/^(authors?|writers?|subtitle|st|artist|composer|lyricist|words|music)$/.test(k)) { a.split(/\s*[,|]\s*/).forEach(function (x) { if (x) meta.by.push(x); }); } /* one name at a time, shown with " | " between */
         else if (k === 'key') meta.key = a;
         else if (k === 'tempo') meta.tempo = a;
         else if (k === 'time') meta.time = a;
@@ -112,17 +111,17 @@
       if (line.trim() === '') { if (cur && !cur.lines.length) return; if (!cur) return; add('<div class="gap"></div>'); return; }
       add(renderLine(line));
     });
-    var C = window.SP_SHEET || {};
-    if (!meta.title && C.title) meta.title = C.title;
-    if (!meta.by.length && C.by) meta.by = [C.by];
-    if (!meta.key && C.key) { var km = /^([A-G][#b]?)(.*)$/.exec(C.key); meta.key = TR.n && km ? shift(km[1], TR.n) + km[2] : C.key; }
-    if (!meta.tempo && C.tempo) meta.tempo = C.tempo;
-    if (!meta.time && C.time) meta.time = C.time;
+    var C = window.SP_SHEET || {}; /* a chart that belongs to a work: the work's details win, and the chart's fill what the work leaves empty */
+    if (C.title) meta.title = C.title;
+    if (C.by) meta.by = String(C.by).split(/\s*[,|]\s*/).filter(Boolean);
+    if (C.key) { var km = /^([A-G][#b]?)(.*)$/.exec(C.key); meta.key = TR.n && km ? shift(km[1], TR.n) + km[2] : C.key; }
+    if (C.tempo && String(C.tempo) !== '0') meta.tempo = C.tempo;
+    if (C.time) meta.time = C.time;
     meta.by = meta.by.filter(function (x, i, a) { return a.indexOf(x) === i; });
     var firstC = 0, by = meta.by.join(' | '), mt = [];
-    if (meta.key) mt.push('Key - ' + meta.key);
+    if (meta.time) mt.push('Time - ' + meta.time); /* the third row: time signature, tempo, key */
     if (meta.tempo) mt.push('Tempo - ' + meta.tempo);
-    if (meta.time) mt.push('Time - ' + meta.time);
+    if (meta.key) mt.push('Key - ' + meta.key);
     var num = (meta.ccli || C.ccli) ? 'CCLI Song # ' + (meta.ccli || C.ccli) : ((meta.iswc || C.iswc) ? 'ISWC ' + (meta.iswc || C.iswc) : '');
     var foot = [];
     if (num) foot.push(esc(num));
@@ -364,6 +363,7 @@
     else if (a === 'print') printSheet();
     else if (a === 'clear') { if (!ed.value || window.confirm('Clear the chart?')) setText(''); }
     else if (a === 'sample') setText(SAMPLE);
+    else if (a === 'fromwork' && window.SPSections) setText(window.SPSections.fromWork(ed.value, window.SP_SHEET || {}));
     else if (a === 'chord') insert('[]');
     else if (a === 'copy') { var t = ed.value; if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function () { ed.select(); }); else ed.select(); }
   });
