@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.314
+Stable tag: 0.72.315
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,15 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.315 =
+* ChordPro tool: three columns. The chart box is on the left, a narrow middle column holds the sections, the short codes and the chord diagrams, and the preview on the right is the printable chord sheet itself, the same page Print chord sheet and Chord sheet (PDF) make for a work. Text in the chart box is smaller to make room. On a phone it is one column: chart box, middle column, then the sheet.
+* Sections: drag Verse 1, Verse 2, Chorus, Bridge, Verse 3, Refrain, New column or New page into the chart, or tap one to put it in at the cursor. Select some lines first and the section wraps them. They are written as ChordPro short codes: {sov: Verse 1} … {eov}, {soc: Chorus} … {eoc}, {sob: Bridge} … {eob}, {colb} and {np}. ChordPro has no refrain section, so Refrain is a verse labelled Refrain.
+* All ChordPro directives: every directive from chordpro.org is listed by its short code (open on a wide screen) and goes in the same way. ChordPro uses {cb} for both a column break and a comment box, so the tool writes {colb} for a column break; a bare {cb} is read as a column break and {cb: text} as a boxed comment. The chart view, the sheet, the print and the PDF now read the short codes, comment boxes, highlights, {np}/{npp} and {chorus} (a repeat of the chorus).
+* Credits: signed in, pick a name from the writers and performers lists to put it in the chart. Writer writes {authors}, Composer {composer}, Lyricist {lyricist} and Performer {artist}; a band always writes {artist}. A second name joins the same line.
+* Toolbar: the buttons over the tool are now an icon toolbar in groups (Transpose, Edit, Convert, File, More), with a short caption under each icon (captions fold away on a phone). The Verse, Chorus and Bridge buttons are gone from it, and from the Transcriber's toolbar; they are in the middle column. The help line and the ChordPro reference under the chart box are gone from the tool (the work editor keeps its reference).
+* Chord diagrams fixed: slash chords (G/B, D/F#, C/G, Am/G and the rest) were drawn as the plain chord with the wrong bass note; barre chords from the nut (F, Bb, Fm) had no barre line; Cm, Gm, B and Bm were drawn stretched from the nut out to the 5th fret instead of as barres at the 3rd or 2nd fret; and many chords (add9, 6, 9, dim, aug, sus, 7sus4, m7b5, 5 and more) had no diagram. Every chord now plays only its own notes with the right lowest note, which a new test checks for 901 chord names.
+* Chord diagrams you can change: tap a diagram in the middle column to open it, tap the strings and frets to change the shape, set the starting fret, and Save to chart. The shape is saved in the chart as a ChordPro {define} line, so the sheet, the print and the PDF use it, and other ChordPro apps read it too. Back to the standard shape takes the line out.
 
 = 0.72.314 =
 * ChordPro tool: Photo to ChordPro. A new Photo or file → ChordPro button reads a chord chart, lead sheet or lyric sheet and puts it in the editor as ChordPro: chords in brackets inside the words, the title and other details at the top, and verses, choruses and bridges marked where the page labels them. It takes up to 3 photos for a song that runs over several pages, a PDF (its first 3 pages, drawn as pictures in the browser with PDF.js, which now ships in assets/vendor/pdfjs), a Word file (.docx, whose text is sent) or a Pages file. A Pages file is read from the preview Pages keeps inside it: every page when it holds a PDF preview, otherwise only the first page, so for a Pages file of several pages export it to PDF in Pages first. Old Word files (.doc) are not read. On a phone a Camera button takes the photo straight away. Check the chart against the original, then save it as usual; nothing is saved by itself. It is in the ChordPro tool, the work editor's ChordPro box and the Transcriber, for anyone logged in who can use the Transcriber. It uses Groq's vision model with the same Groq key as the Transcriber (SongPress Settings), so no new key is needed. The pictures or text are made in the browser, sent to Groq to be read and not kept on the site.
@@ -101,7 +110,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * ISWCs from your ASCAP works list (Reconcile, step 3): load the Works export from ASCAP Member Access. ASCAP's ISWC is taken as the right one: works without one get it, works with a different one are corrected on every version, and the ASCAP work ID is filled in where missing (backup first). Titles not found, and ASCAP titles used by more than one work, are listed. The list is kept whole like statements.
 * The MLC message also asks to correct the ISWC on the song code that is kept when it differs from SongPress's.
 
-= 0.72.295 =
-* Statements are kept whole: every line of every DistroKid, MLC, ASCAP and CCLI statement you load is stored with all of its columns (also ones SongPress does not use yet), its file name and line number, and the file itself is kept in SongPress's private folder. Loading a quarter again replaces that quarter's lines.
-* Reconcile has "Rebuild from kept statements": it redoes the money from the stored lines, as if every statement were loaded again, then reconciles. No re-uploading after fixing titles, ISRCs or Other titles. The Reconcile table shows how many lines each source keeps.
-* Statement columns with a repeated or blank header, and cells past the header row, are no longer dropped.

@@ -5,6 +5,7 @@
   var ed = $('ct-text'), pv = $('ct-preview'), diag = $('ct-diagrams');
   var SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   var FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+  var CH = window.SPChords, diagram = CH.diagram; /* assets/chord-shapes.js */
   var IDX = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
   var useFlats = false;
   var TR = { n: 0, fl: false }; /* sheet view: semitones to transpose by, and whether to spell with flats */
@@ -58,7 +59,8 @@
         else if (k === 'subtitle' || k === 'st' || k === 'artist') out.push('<p class="sub">' + esc(a) + '</p>');
         else if (/^(authors?|writers?)$/.test(k)) out.push('<p class="sub">' + esc(a) + '</p>');
         else if (k === 'key' || k === 'capo' || k === 'tempo' || k === 'time') out.push('<span class="meta">' + esc(k[0].toUpperCase() + k.slice(1)) + ': ' + esc(a) + '</span> ');
-        else if (k === 'comment' || k === 'c' || k === 'comment_italic' || k === 'ci') out.push('<p class="comment">' + esc(a) + '</p>');
+        else if (k === 'comment' || k === 'c' || k === 'comment_italic' || k === 'ci' || k === 'comment_box' || k === 'highlight' || (k === 'cb' && a)) out.push('<p class="comment">' + esc(a) + '</p>');
+        else if (k === 'chorus') out.push('<p class="comment">' + esc(a || 'Chorus') + '</p>');
         else if (SEC[k] || EXTRA.test(k)) { if (!SEC[k]) SEC[k] = k.replace(/^start_of_/, '').replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); if (open) out.push('</section>'); open = true; out.push('<section class="sec ' + SEC[k].toLowerCase() + '"><h4>' + esc(a || SEC[k]) + '</h4>'); }
         else if (/^(end_of_|eo)/.test(k) && k !== 'end_of_tab' && k !== 'eot') { if (open) { out.push('</section>'); open = false; } }
         else if (k === 'start_of_tab' || k === 'sot') { tab = true; out.push('<pre class="tab">'); }
@@ -93,9 +95,10 @@
         else if (k === 'ccli' || k === 'ccli_song') meta.ccli = a.replace(/^#\s*/, '');
         else if (k === 'iswc') meta.iswc = a;
         else if (k === 'copyright') meta.copy = a;
-        else if (/^(column_break|colb)$/.test(k)) { pending = 'col'; if (cur && cur.lines.length) open(''); }
-        else if (/^(new_page|np)$/.test(k)) { pending = 'page'; if (cur && cur.lines.length) open(''); }
-        else if (/^(comment|c|comment_italic|ci)$/.test(k)) add('<p class="sh-note">' + esc(a) + '</p>');
+        else if (/^(column_break|colb)$/.test(k) || (k === 'cb' && !a)) { pending = 'col'; if (cur && cur.lines.length) open(''); } /* chordpro.org gives cb to both column_break and comment_box: a bare {cb} is a break, {cb: text} a box */
+        else if (/^(new_page|np|new_physical_page|npp)$/.test(k)) { pending = 'page'; if (cur && cur.lines.length) open(''); }
+        else if (/^(comment|c|comment_italic|ci|comment_box|cb|highlight)$/.test(k)) add('<p class="sh-note' + (/^(comment_box|cb)$/.test(k) ? ' sh-box' : '') + '">' + esc(a) + '</p>');
+        else if (k === 'chorus') { var lc = a || 'Chorus'; cur = null; open(lc); add('<p class="sh-note">' + esc('(repeat)') + '</p>'); cur = null; }
         else if (/^start_of_/.test(k) && k !== 'start_of_tab') {
           var kind = k.replace(/^start_of_/, '').replace(/_/g, ' ');
           if (kind === 'chorus' || kind === 'soc') kind = 'chorus';
@@ -130,7 +133,8 @@
       h += '<section class="sh-sec"' + (sc.brk ? ' data-brk="' + sc.brk + '"' : '') + (!firstC && /^chorus/i.test(sc.label) && (firstC = i + 1) ? ' data-chorus="1"' : '') + '>' + (sc.label ? '<h4>' + esc(sc.label.toUpperCase()) + '</h4>' : '') + sc.lines.join('') + '</section>';
     });
     var rail = '', nd = 0;
-    chordsIn(text).forEach(function (c) { var f = lookup(c); if (f) { rail += '<figure>' + diagram(c, f.f, f.base) + '</figure>'; nd++; } });
+    var defs = CH.defsIn(text);
+    chordsIn(text).forEach(function (c) { var f = CH.lookup(c, defs); if (f) { rail += '<figure>' + diagram(c, f.f, f.base) + '</figure>'; nd++; } });
     h += '</div>' + (nd ? '<aside class="sh-rail' + (nd > 9 ? ' sh-rail2' : '') + '" aria-label="Chord diagrams">' + rail + '</aside>' : '') + '<footer class="sh-foot">' + foot.join('<br>') + '</footer>';
     return h;
   }
@@ -237,7 +241,7 @@
     text.split(/\r\n|\r|\n/).forEach(function (line) {
       if (/^\s*#/.test(line)) return;
       var d = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i.exec(line);
-      if (d) { var k = d[1].toLowerCase(); if (k === 'title' || k === 't') out.push(d[2] || ''); else if (k === 'comment' || k === 'c') out.push('[' + (d[2] || '') + ']'); else if (SEC[k]) out.push('[' + (d[2] || SEC[k]) + ']'); return; }
+      if (d) { var k = d[1].toLowerCase(); if (k === 'title' || k === 't') out.push(d[2] || ''); else if (/^(comment|c|comment_italic|ci|comment_box|highlight)$/.test(k) || (k === 'cb' && d[2])) out.push('[' + (d[2] || '') + ']'); else if (k === 'chorus') out.push('[' + (d[2] || 'Chorus') + ']'); else if (SEC[k]) out.push('[' + (d[2] || SEC[k]) + ']'); return; }
       var re = /\[([^\]]*)\]/g, last = 0, m, chords = '', words = '';
       while ((m = re.exec(line))) {
         words += line.slice(last, m.index); last = re.lastIndex;
@@ -251,60 +255,85 @@
     return out.join('\n');
   }
 
-  /* guitar chord diagrams: frets low E to high e, -1 muted, 0 open; base fret 1 */
-  var G = { C: [-1, 3, 2, 0, 1, 0], D: [-1, -1, 0, 2, 3, 2], E: [0, 2, 2, 1, 0, 0], F: [1, 3, 3, 2, 1, 1], G: [3, 2, 0, 0, 0, 3], A: [-1, 0, 2, 2, 2, 0], B: [-1, 2, 4, 4, 4, 2],
-    Am: [-1, 0, 2, 2, 1, 0], Bm: [-1, 2, 4, 4, 3, 2], Cm: [-1, 3, 5, 5, 4, 3], Dm: [-1, -1, 0, 2, 3, 1], Em: [0, 2, 2, 0, 0, 0], Fm: [1, 3, 3, 1, 1, 1], Gm: [3, 5, 5, 3, 3, 3],
-    A7: [-1, 0, 2, 0, 2, 0], B7: [-1, 2, 1, 2, 0, 2], C7: [-1, 3, 2, 3, 1, 0], D7: [-1, -1, 0, 2, 1, 2], E7: [0, 2, 0, 1, 0, 0], G7: [3, 2, 0, 0, 0, 1],
-    Cmaj7: [-1, 3, 2, 0, 0, 0], Fmaj7: [-1, -1, 3, 2, 1, 0], Am7: [-1, 0, 2, 0, 1, 0], Dm7: [-1, -1, 0, 2, 1, 1], Em7: [0, 2, 0, 0, 0, 0],
-    Asus4: [-1, 0, 2, 2, 3, 0], Dsus4: [-1, -1, 0, 2, 3, 3], Dsus2: [-1, -1, 0, 2, 3, 0], Asus2: [-1, 0, 2, 2, 0, 0], Gsus4: [3, 3, 0, 0, 1, 3], Cadd9: [-1, 3, 2, 0, 3, 0], Bb: [-1, 1, 3, 3, 3, 1] };
-  var ENH = { 'C#': 'Db', 'D#': 'Eb', 'F#': 'Gb', 'G#': 'Ab', 'A#': 'Bb' };
-  function diagram(name, f, base) {
-    base = base || 1;
-    var s = '<svg viewBox="0 0 60 78" width="60" height="78"><text x="30" y="11" text-anchor="middle" class="dn">' + esc(name) + '</text>';
-    for (var i = 0; i < 6; i++) s += '<line x1="' + (10 + i * 8) + '" y1="20" x2="' + (10 + i * 8) + '" y2="70" class="ds"/>';
-    for (var j = 0; j <= 5; j++) s += '<line x1="10" y1="' + (20 + j * 10) + '" x2="50" y2="' + (20 + j * 10) + '" class="ds' + (j === 0 && base === 1 ? ' nut' : '') + '"/>';
-    if (base > 1) s += '<text x="1" y="30" class="dx" style="font-size:7px">' + base + 'fr</text>';
-    var ones = []; f.forEach(function (v, i) { if (v === 1) ones.push(i); });
-    if (base > 1 && ones.length >= 2) s += '<line x1="' + (10 + ones[0] * 8) + '" y1="25" x2="' + (10 + ones[ones.length - 1] * 8) + '" y2="25" class="db"/>';
-    f.forEach(function (v, i) {
-      var x = 10 + i * 8;
-      if (v < 0) s += '<text x="' + x + '" y="17" text-anchor="middle" class="dx">x</text>';
-      else if (v === 0) s += '<circle cx="' + x + '" cy="15" r="2.4" class="do"/>';
-      else if (!(base > 1 && v === 1 && ones.length >= 2)) s += '<circle cx="' + x + '" cy="' + (15 + v * 10) + '" r="3.6" class="dd"/>';
-    });
-    return s + '</svg>';
-  }
-  /* any root: an E-shape or A-shape barre chord, frets relative to the barre (1 = the barre fret) */
-  var BAR = {
-    E: { '': [1, 3, 3, 2, 1, 1], m: [1, 3, 3, 1, 1, 1], '7': [1, 3, 1, 2, 1, 1], m7: [1, 3, 1, 1, 1, 1], maj7: [1, 3, 2, 2, 1, 1], sus4: [1, 3, 3, 3, 1, 1] },
-    A: { '': [-1, 1, 3, 3, 3, 1], m: [-1, 1, 3, 3, 2, 1], '7': [-1, 1, 3, 1, 3, 1], m7: [-1, 1, 3, 1, 2, 1], maj7: [-1, 1, 3, 2, 3, 1], sus4: [-1, 1, 3, 3, 4, 1], sus2: [-1, 1, 3, 3, 1, 1] }
-  };
-  function barre(p) {
-    var q = p.q === 'min' ? 'm' : p.q, pc = IDX[p.root];
-    if (pc === undefined) return null;
-    var fE = (pc - 4 + 12) % 12, fA = (pc - 9 + 12) % 12, ce = BAR.E[q] && fE > 0 ? fE : 99, ca = BAR.A[q] && fA > 0 ? fA : 99;
-    if (ce === 99 && ca === 99) return null;
-    return ce <= ca ? { f: BAR.E[q], base: ce } : { f: BAR.A[q], base: ca };
-  }
+  /* guitar chord diagrams: assets/chord-shapes.js (the built-in shapes and the chart's own {define} lines) */
   function chordsIn(text) {
     var seen = {}, list = [], re = /\[([^\]]+)\]/g, m;
     while ((m = re.exec(text))) { if (!seen[m[1]]) { seen[m[1]] = 1; list.push(m[1]); } }
     return list;
   }
-  function lookup(c) {
-    var p = parseChord(c); if (!p) return null;
-    var r = ENH[p.root] || p.root, q = p.q.replace('min', 'm').replace('maj7', 'maj7');
-    var g = G[r + q];
-    return g ? { f: g, base: 1 } : barre(p);
-  }
+
 
   function update() {
     var t = ed.value;
     pv.innerHTML = render(t);
-    var cs = chordsIn(t), h = '';
-    cs.forEach(function (c) { var f = lookup(c); if (f) h += '<figure>' + diagram(c, f.f, f.base) + '</figure>'; });
-    diag.innerHTML = $('ct-showdiag').checked ? h : '';
-    if (document.body.getAttribute('data-embed') !== '1') { try { localStorage.setItem('songpress_chordtool', t); } catch (e) {} }
+    var cs = chordsIn(t), h = '', defs = CH.defsIn(t), dged = !!$('ct-dged');
+    cs.forEach(function (c) {
+      var f = CH.lookup(c, defs);
+      if (dged) h += '<button type="button" class="ct-dg' + (f && f.own ? ' ct-dgown' : '') + '" data-dg="' + esc(c) + '" title="' + esc('Change the ' + c + ' diagram') + '">' + diagram(c, f ? f.f : [-1, -1, -1, -1, -1, -1], f ? f.base : 1) + '</button>';
+      else if (f) h += '<figure>' + diagram(c, f.f, f.base) + '</figure>';
+    });
+    if (diag) diag.innerHTML = $('ct-showdiag').checked ? h : '';
+    if (document.body.getAttribute('data-embed') !== '1' && document.body.getAttribute('data-sheetview') !== '1') { try { localStorage.setItem('songpress_chordtool', t); } catch (e) {} }
+    if (sf) { clearTimeout(sfT); sfT = setTimeout(sendSheet, 120); }
+  }
+  /* the preview is the printable sheet in a frame (the sheet view), fed the chart as it is typed */
+  var sf = $('ct-sheetframe'), sfReady = false, sfT = 0;
+  function sendSheet() { if (sf && sfReady && sf.contentWindow) sf.contentWindow.postMessage({ spChart: ed.value }, location.origin); }
+  if (sf) window.addEventListener('message', function (e) {
+    if (e.origin !== location.origin || !e.data || e.source !== sf.contentWindow) return;
+    if (e.data.spSheetReady) { sfReady = true; sendSheet(); }
+    if (typeof e.data.spSheetH === 'number') sf.style.height = Math.max(420, e.data.spSheetH) + 'px';
+  });
+
+  /* the chord diagram editor: tap a chord in the middle column, change its shape, and it is saved in the chart as
+     {define: Name base-fret N frets …}, which the sheet, print and PDF use in place of the built-in shape */
+  var dg = $('ct-dged'), dgName = '', dgF = null, dgBase = 1;
+  function dgDraw() {
+    var w = 170, h = 214, x0 = 25, gx = 24, y0 = 44, gy = 32, s = '<svg viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" class="ct-dgsvg">';
+    for (var i = 0; i < 6; i++) s += '<line x1="' + (x0 + i * gx) + '" y1="' + y0 + '" x2="' + (x0 + i * gx) + '" y2="' + (y0 + 5 * gy) + '" class="ds"/>';
+    for (var j = 0; j <= 5; j++) s += '<line x1="' + x0 + '" y1="' + (y0 + j * gy) + '" x2="' + (x0 + 5 * gx) + '" y2="' + (y0 + j * gy) + '" class="ds' + (j === 0 && dgBase === 1 ? ' nut' : '') + '"/>';
+    if (dgBase > 1) s += '<text x="' + (x0 + 5 * gx + 8) + '" y="' + (y0 + gy / 2 + 4) + '" class="dx" style="font-size:12px">' + dgBase + 'fr</text>';
+    var bar = CH.barreOf(dgF);
+    if (bar) s += '<line x1="' + (x0 + bar[0] * gx) + '" y1="' + (y0 + gy / 2) + '" x2="' + (x0 + bar[1] * gx) + '" y2="' + (y0 + gy / 2) + '" class="db" style="stroke-width:16"/>';
+    dgF.forEach(function (v, i) {
+      var x = x0 + i * gx;
+      if (v < 0) s += '<text x="' + x + '" y="' + (y0 - 12) + '" text-anchor="middle" class="dx" style="font-size:15px">x</text>';
+      else if (v === 0) s += '<circle cx="' + x + '" cy="' + (y0 - 17) + '" r="6" class="do" style="stroke-width:2"/>';
+      else if (!(bar && v === 1 && i >= bar[0] && i <= bar[1])) s += '<circle cx="' + x + '" cy="' + (y0 + (v - 0.5) * gy) + '" r="9" class="dd"/>';
+      s += '<rect class="hit" data-s="' + i + '" data-f="0" x="' + (x - gx / 2) + '" y="0" width="' + gx + '" height="' + y0 + '"><title>' + 'String ' + (6 - i) + ': open or not played' + '</title></rect>';
+      for (var k = 1; k <= 5; k++) s += '<rect class="hit" data-s="' + i + '" data-f="' + k + '" x="' + (x - gx / 2) + '" y="' + (y0 + (k - 1) * gy) + '" width="' + gx + '" height="' + gy + '"/>';
+    });
+    $('ct-dggrid').innerHTML = s + '</svg>';
+    $('ct-dgbase').textContent = dgBase;
+    var nn = CH.notesOf({ f: dgF, base: dgBase }).filter(function (x) { return x; });
+    $('ct-dgtones').textContent = nn.length ? 'Notes, low to high: ' + nn.join(' ') : 'No strings played';
+  }
+  function dgOpen(name) {
+    var defs = CH.defsIn(ed.value), L = CH.lookup(name, defs) || { f: [-1, -1, -1, -1, -1, -1], base: 1 };
+    dgName = name; dgF = L.f.slice(); dgBase = L.base || 1;
+    $('ct-dgname').textContent = name;
+    $('ct-dgreset').hidden = !(defs[name]);
+    dgDraw();
+    if (dg.showModal) dg.showModal(); else dg.setAttribute('open', '');
+  }
+  if (dg) {
+    if (diag) diag.addEventListener('click', function (e) { var b = e.target.closest && e.target.closest('[data-dg]'); if (b) dgOpen(b.getAttribute('data-dg')); });
+    $('ct-dggrid').addEventListener('click', function (e) {
+      var r = e.target.closest && e.target.closest('.hit'); if (!r) return;
+      var i = +r.getAttribute('data-s'), f = +r.getAttribute('data-f');
+      if (f === 0) dgF[i] = dgF[i] === 0 ? -1 : 0;
+      else dgF[i] = dgF[i] === f ? 0 : f;
+      dgDraw();
+    });
+    dg.addEventListener('click', function (e) {
+      var b = e.target.closest && e.target.closest('[data-dgbase]'); if (!b) return;
+      dgBase = Math.max(1, Math.min(20, dgBase + parseInt(b.getAttribute('data-dgbase'), 10))); dgDraw();
+    });
+    dg.addEventListener('close', function () {
+      var v = dg.returnValue; dg.returnValue = '';
+      if (v === 'save') setText(CH.setDef(ed.value, dgName, { f: dgF, base: dgBase }));
+      else if (v === 'reset') setText(CH.setDef(ed.value, dgName, null));
+    });
   }
 
   /* actions */
@@ -335,9 +364,6 @@
     else if (a === 'print') printSheet();
     else if (a === 'clear') { if (!ed.value || window.confirm('Clear the chart?')) setText(''); }
     else if (a === 'sample') setText(SAMPLE);
-    else if (a === 'chorus') insert('\n{start_of_chorus}\n\n{end_of_chorus}\n');
-    else if (a === 'verse') insert('\n{start_of_verse}\n\n{end_of_verse}\n');
-    else if (a === 'bridge') insert('\n{start_of_bridge}\n\n{end_of_bridge}\n');
     else if (a === 'chord') insert('[]');
     else if (a === 'copy') { var t = ed.value; if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function () { ed.select(); }); else ed.select(); }
   });

@@ -55,7 +55,7 @@ class Songpress_Export {
 			if ( '' !== $t && '#' === $t[0] ) {
 				continue;
 			}
-			if ( preg_match( '/^\{\s*(?:c|comment|soc|start_of_chorus|sov|start_of_verse|sob|start_of_bridge)\b[^}:]*:?\s*([^}]*)\}$/i', $t, $m ) ) {
+			if ( preg_match( '/^\{\s*(?:c|comment|ci|comment_italic|cb|comment_box|highlight|soc|start_of_chorus|sov|start_of_verse|sob|start_of_bridge)\b[^}:]*:?\s*([^}]*)\}$/i', $t, $m ) ) {
 				if ( '' !== trim( $m[1] ) ) {
 					$out[] = '[' . trim( $m[1] ) . ']';
 				}

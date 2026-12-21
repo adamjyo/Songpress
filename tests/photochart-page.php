@@ -4,6 +4,7 @@
 define( 'ABSPATH', '/' );
 define( 'SONGPRESS_URL', '/wp-content/plugins/songpress/' );
 define( 'SONGPRESS_VERSION', '9.9.9' );
+define( 'SONGPRESS_DIR', dirname( __DIR__ ) . '/' );
 $GLOBALS['sp_in'] = false;
 function __( $s ) { return $s; }
 function esc_html__( $s ) { return htmlspecialchars( $s ); }
@@ -24,7 +25,8 @@ function admin_url( $p ) { return '/wp-admin/' . $p; }
 function wp_create_nonce( $a ) { return 'nonce-' . $a; }
 function is_user_logged_in() { return $GLOBALS['sp_in']; }
 function songpress_public_donate_link() { return ''; }
-class Songpress_Caps { static function can( $p ) { return $GLOBALS['sp_in']; } }
+class Songpress_Caps { static function can( $p ) { return $GLOBALS['sp_in']; } static function can_see_song( $id ) { return false; } }
+class Songpress_Editor { static function credit_names() { return array( 'people' => array( 'Adam Page', 'Jo <Smith>' ), 'bands' => array( 'Octobear' ) ); } }
 class Songpress_Screens { static function url( $s ) { return '/settings'; } }
 class Songpress_Access { static function app_url() { return '/app'; } }
 class Songpress_Transcriber {
@@ -63,7 +65,7 @@ check( 'logged out: says it never leaves the browser', has( $out, 'Works in your
 $in = page( true, false );
 check( 'logged in: photo button takes several pictures, PDFs, Pages and Word files', has( $in, '<input type="file" id="ct-photo" accept="image/*,.pdf,application/pdf,.pages,.docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" multiple hidden>' ), true );
 check( 'logged in: camera button opens the back camera', has( $in, '<input type="file" id="ct-camera" accept="image/*" capture="environment" hidden>' ), true );
-check( 'logged in: plain words on the button', has( $in, 'Photo or file → ChordPro' ), true );
+check( 'logged in: plain words on the button', has( $in, '<span class="ct-cap">Photo or file</span>' ), true );
 check( 'logged in: the browser is told where the PDF reader is', has( $in, 'assets\\/vendor\\/pdfjs\\/' ), true );
 check( 'logged in: config before the script', strpos( $in, 'window.SP_PHOTO=' ) < strpos( $in, 'photochart.js?v=9.9.9' ), true );
 check( 'logged in: after the chord tool script', strpos( $in, 'chordtool.js?v=' ) < strpos( $in, 'photochart.js?v=' ), true );
@@ -82,6 +84,50 @@ check( 'transcriber: photo script', has( $tr, 'photochart.js' ), true );
 
 $sv = page( true, false, array( 'sheet' => '1' ) );
 check( 'sheet view: no photo buttons', has( $sv, 'id="ct-photo"' ), false );
+
+// the section palette (Verse 1 … New page) is the middle column, between the chart box and the preview, in the tool,
+// the work editor's tool and the Transcriber; the preview is the printable chord sheet itself
+foreach ( array( 'tool' => $out, 'work editor tool' => $em, 'transcriber' => $tr ) as $w => $h ) {
+	check( "$w: three columns", has( $h, '<main class="ct-main ct-3col">' ), true );
+	check( "$w: section palette in the middle column, after the chart box", has( $h, '<aside class="ct-pal"><div class="sp-secpal" data-for="ct-text"' ) && strpos( $h, '<textarea id="ct-text"' ) < strpos( $h, 'class="ct-pal"' ), true );
+	check( "$w: its script once", substr_count( $h, 'window.SPSections = root.SPSections' ) + substr_count( $h, 'root.SPSections = root.SPSections' ), 1 );
+	check( "$w: all directives open beside the editor on a wide screen", has( $h, '<details class="sp-secpal-all" data-open-wide="1">' ), true );
+}
+check( 'tool: the preview is the printable sheet', has( $out, '<iframe id="ct-sheetframe"' ) && has( $out, '&sheet=1&nobar=1' ), true );
+check( 'tool: the preview comes after the palette', strpos( $out, 'class="ct-pal"' ) < strpos( $out, 'id="ct-sheetframe"' ), true );
+check( 'work editor tool: the sheet shows that work', (bool) preg_match( '/id="ct-sheetframe"[^>]*src="[^"]*&sheet=1&nobar=1&song=7"/', page( true, false, array( 'embed' => '1', 'song' => '7' ) ) ), true );
+check( 'tool: one column on a phone', has( $out, '@media(max-width:860px){.ct-main.ct-3col{grid-template-columns:1fr}' ), true );
+check( 'tool: smaller text in the chart box', has( $out, '.ct-3col #ct-text{font-size:12.5px' ), true );
+check( 'palette: the eight sections in order', preg_match_all( '/data-sec="([a-z0-9]+)"/', $out, $m ) ? implode( ',', array_slice( $m[1], 0, 8 ) ) : '', 'verse1,verse2,chorus,bridge,verse3,refrain,column,page' );
+check( 'palette: chips can be dragged and reached by keyboard', has( $out, 'role="button" tabindex="0" draggable="true" data-sec="verse1" title="{sov: Verse 1}"' ), true );
+check( 'palette: room for every directive', has( $out, '<summary>All ChordPro directives</summary><div class="sp-secpal-all-list"></div></details>' ), true );
+check( 'logged out: no writers list (the tool is public)', has( $out, '<div class="sp-secpal-who"' ) || has( $out, 'Adam Page' ), false );
+check( 'logged in: credits picker', has( $in, '<select class="sp-secpal-role"' ) && has( $in, '<option value="authors">Writer {authors}</option>' ) && has( $in, '<option value="artist">Performer {artist}</option>' ), true );
+check( 'logged in: writers from the writers list, escaped', has( $in, '<optgroup label="Writers"><option value="Adam Page">Adam Page</option><option value="Jo &lt;Smith&gt;">Jo &lt;Smith&gt;</option></optgroup>' ), true );
+check( 'logged in: bands always write {artist}', has( $in, '<option value="Octobear" data-dir="artist">Octobear</option>' ), true );
+check( 'palette: new column and new page short codes', has( $out, 'title="{colb}">New column' ) && has( $out, 'title="{np}">New page' ), true );
+// the toolbar over the tool: icons with short captions, in groups, with no section buttons (they are in the middle column)
+check( 'toolbar: an icon toolbar', has( $out, '<div class="ct-bar ct-tbar" role="toolbar" aria-label="ChordPro tools">' ), true );
+check( 'toolbar: grouped', preg_match_all( '/<div class="ct-grp" role="group" aria-label="([A-Za-z]+)">/', $out, $g ) ? implode( ',', $g[1] ) : '', 'Transpose,Edit,Convert,File,More' );
+check( 'toolbar: each button an icon over a caption, words in the tooltip', has( $out, 'data-ct="print" title="Print / Save PDF" aria-label="Print / Save PDF"><svg' ) && has( $out, '<span class="ct-cap">Print / PDF</span></button>' ), true );
+check( 'toolbar: flats is a toggle that keeps its checkbox', has( $out, '<label class="ct-tb ct-tog" title="Spell chords with flats"><input type="checkbox" id="ct-flats">' ), true );
+foreach ( array( 'tool' => $out, 'work editor tool' => $em, 'transcriber' => $tr ) as $w => $h ) {
+	check( "$w: no Verse, Chorus or Bridge buttons in the toolbar", (bool) preg_match( '/data-ct="(verse|chorus|bridge)"/', $h ), false );
+}
+check( 'tool: no help line or reference under the chart box', has( $out, 'Write chords in square brackets' ) || has( $out, 'ChordPro reference' ), false );
+check( 'toolbar: captions fold away on a phone', has( $out, '@media(max-width:640px){' ) && has( $out, '.ct-cap{display:none}' ), true );
+check( 'sheet view: no palette', has( $sv, 'class="sp-secpal"' ), false );
+
+// chord diagrams: shown in the middle column, each one a button that opens the diagram editor; the shapes load first
+foreach ( array( 'tool' => $out, 'work editor tool' => $em, 'transcriber' => $tr ) as $w => $h ) {
+	check( "$w: diagrams in the middle column", strpos( $h, 'class="ct-pal"' ) < strpos( $h, 'id="ct-diagrams"' ) && strpos( $h, 'id="ct-diagrams"' ) < strpos( $h, 'transcriber' === $w ? 'id="tr-sheet"' : 'id="ct-sheetframe"' ), true );
+	check( "$w: the diagram editor", has( $h, '<dialog id="ct-dged"' ) && has( $h, 'id="ct-dggrid"' ) && has( $h, 'Save to chart' ), true );
+	check( "$w: chord shapes load before the tool", false !== strpos( $h, 'chord-shapes.js?v=' ) && strpos( $h, 'chord-shapes.js?v=' ) < strpos( $h, 'chordtool.js?v=' ), true );
+	check( "$w: one diagram list", substr_count( $h, 'id="ct-diagrams"' ), 1 );
+}
+check( 'sheet view: chord shapes load before the tool', false !== strpos( $sv, 'chord-shapes.js?v=' ) && strpos( $sv, 'chord-shapes.js?v=' ) < strpos( $sv, 'chordtool.js?v=' ), true );
+check( 'sheet view: no diagram editor', has( $sv, 'id="ct-dged"' ), false );
+check( 'sheet view: its own diagrams', substr_count( $sv, 'id="ct-diagrams"' ), 1 );
 
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
