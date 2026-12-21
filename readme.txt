@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.318
+Stable tag: 0.72.319
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.319 =
+* Chord sheet: when a chart's chords are in another key than the work, the key now reads "Key - G (Originally Bb)" on the third row (Time - 6/8 | Tempo - 72 | Key - G (Originally Bb)), in place of a separate "Transposed from Bb". When the two are the same key, only the Key shows.
 
 = 0.72.318 =
 * Chord sheet: the Key on the third row is the key the chords are in, and it moves with transposing. For a chart that belongs to a work, the work's key is shown after it as "Transposed from Bb" whenever the two differ (Time - 6/8 | Tempo - 72 | Key - G | Transposed from Bb); when they are the same key (Bb and A# count as the same), only the Key shows. The chord key is the chart's own {key}; a chart with no {key} takes it from its chords (the first or last chord, whichever is played more).
@@ -105,6 +108,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.300 =
 * Corrections: each version in the ISRC drop-down shows its ISRC (or "no ISRC"), status, release date and release title. Each code row also shows what the uploads say: the title and artist there, the quarters, how many lines, and what was paid.
-
-= 0.72.299 =
-* New Settings > Corrections tab: everything Reconcile found in your uploads that your works lack, ready to fix. Codes (ISRC, ISWC, MLC song code, ASCAP work ID, CCLI number) can be edited before applying; an ISRC goes on the version you pick, or on a new Released version. Songs not in SongPress become a new work with their codes, or an Other title of the work number you type. Only ticked rows change, a backup is taken first, and each change is written to the work's history. Reconcile links to it.
