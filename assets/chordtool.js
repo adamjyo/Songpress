@@ -156,7 +156,7 @@
     cols.parentNode.replaceChild(wrap, cols); wrap.appendChild(G);
     secs.forEach(function (x) { A.appendChild(x); });
     var hs = secs.map(function (x) { return x.offsetHeight + 21; });
-    var head = sh.querySelector('.sh-head'), avail1 = 900 - (head ? head.offsetHeight + 20 : 0), availN = 900;
+    var head = sh.querySelector('.sh-head'), avail1 = 900 - (head ? head.offsetHeight + 36 : 0) /* the heading and the blank row under it */, availN = 900;
     var ch = -1; secs.forEach(function (x, i) { if (ch < 0 && x.getAttribute('data-chorus')) ch = i; });
     var total = hs.reduce(function (a, b) { return a + b; }, 0);
     function range(i, j) { var t = 0; for (var k = i; k < j; k++) t += hs[k]; return t; }

@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.315
+Stable tag: 0.72.316
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.316 =
+* Chord sheet: a blank row between the heading (title, writers and key line) and the first section, on the preview, the print and the PDF. It is the same gap whether or not the chart has a key, tempo or time. Picking a writer (or composer, lyricist or performer) in the ChordPro tool also leaves a blank line between the details at the top of the chart and the song.
 
 = 0.72.315 =
 * ChordPro tool: three columns. The chart box is on the left, a narrow middle column holds the sections, the short codes and the chord diagrams, and the preview on the right is the printable chord sheet itself, the same page Print chord sheet and Chord sheet (PDF) make for a work. Text in the chart box is smaller to make room. On a phone it is one column: chart box, middle column, then the sheet.
@@ -104,9 +107,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.297 =
 * Reconcile step 4 takes the works list from the MLC Portal (all works, CSV or TSV): song code, title, ISWC and ISRCs, kept whole like statements. It says what The MLC holds now, so the duplicate check covers works that never paid, and its ISWCs win over older statement lines. A new works list replaces the last one.
-
-= 0.72.296 =
-* Reconcile shows progress: loading statements, Rebuild from kept statements and Reconcile everything run step by step (one source quarter at a time, then each check) with a progress bar, the step being done, and time left. Uploads show how much of the files has been sent. If a run stops, Reconcile offers Continue.
-* ISWCs from your ASCAP works list (Reconcile, step 3): load the Works export from ASCAP Member Access. ASCAP's ISWC is taken as the right one: works without one get it, works with a different one are corrected on every version, and the ASCAP work ID is filled in where missing (backup first). Titles not found, and ASCAP titles used by more than one work, are listed. The list is kept whole like statements.
-* The MLC message also asks to correct the ISWC on the song code that is kept when it differs from SongPress's.
-

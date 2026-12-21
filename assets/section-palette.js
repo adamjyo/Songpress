@@ -137,6 +137,7 @@
     }
     var add = '{' + dir + ': ' + name + '}';
     lines.splice(last + 1, 0, add);
+    if (last + 2 < lines.length && !/^\s*$/.test(lines[last + 2])) lines.splice(last + 2, 0, ''); /* a blank row between the credits and the song */
     for (i = 0; i <= last + 1; i++) pos += lines[i].length + 1;
     if (text === '') lines = [add, ''];
     return { text: lines.join('\n'), caret: pos - 1 };

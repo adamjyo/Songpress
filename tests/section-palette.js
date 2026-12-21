@@ -89,7 +89,10 @@ check('{writers: } counts as the writers line', S.credit('{writers: A}\n', 'auth
 check('composer', S.credit('{t: X}\n', 'composer', 'Al').text, '{t: X}\n{composer: Al}\n');
 check('lyricist', S.credit('{t: X}\n', 'lyricist', 'Al').text, '{t: X}\n{lyricist: Al}\n');
 check('performer', S.credit('', 'artist', 'Octobear').text, '{artist: Octobear}\n');
-check('no details yet: first line', S.credit('[G]hello', 'composer', 'Al').text, '{composer: Al}\n[G]hello');
+check('no details yet: first line, then a blank row', S.credit('[G]hello', 'composer', 'Al').text, '{composer: Al}\n\n[G]hello');
+check('a blank row between the writers and the song', S.credit('{t: X}\n{key: G}\n[G]hello', 'authors', 'Al').text, '{t: X}\n{key: G}\n{authors: Al}\n\n[G]hello');
+check('no second blank row when one is there', S.credit('{t: X}\n\n[G]hello', 'authors', 'Al').text, '{t: X}\n{authors: Al}\n\n[G]hello');
+check('the cursor stays on the writers line', S.credit('{t: X}\n[G]hello', 'authors', 'Al').caret, '{t: X}\n{authors: Al}'.length);
 check('an unknown role does nothing', S.credit('a', 'nope', 'Al').text, 'a');
 
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
