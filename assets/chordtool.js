@@ -142,7 +142,7 @@
     if (meta.time) mt.push('Time - ' + meta.time); /* the third row: time signature, tempo, key */
     if (meta.tempo) mt.push('Tempo - ' + meta.tempo);
     if (meta.key) mt.push('Key - ' + meta.key);
-    if (meta.orig && !sameKey(meta.orig, meta.key)) mt.push('Originally in the Key of ' + meta.orig);
+    if (meta.orig && !sameKey(meta.orig, meta.key)) mt.push('Transposed from ' + meta.orig);
     var num = (meta.ccli || C.ccli) ? 'CCLI Song # ' + (meta.ccli || C.ccli) : ((meta.iswc || C.iswc) ? 'ISWC ' + (meta.iswc || C.iswc) : '');
     var foot = [];
     if (num) foot.push(esc(num));
