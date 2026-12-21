@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.317
+Stable tag: 0.72.318
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.318 =
+* Chord sheet: the Key on the third row is the key the chords are in, and it moves with transposing. For a chart that belongs to a work, the work's key is shown after it as "Originally in the Key of Bb" whenever the two differ (Time - 6/8 | Tempo - 72 | Key - G | Originally in the Key of Bb); when they are the same key (Bb and A# count as the same), only the Key shows. The chord key is the chart's own {key}; a chart with no {key} takes it from its chords (the first or last chord, whichever is played more).
+* From work no longer writes the work's key into the chart, since the chart's {key} is the key its chords are in. It still writes {t}, {authors}, {time} and {tempo}.
 
 = 0.72.317 =
 * Chord sheet heading: the title on the first row, the writers on the second and the time signature, tempo and key on the third, each separated by " | " (Time - 6/8 | Tempo - 72 | Key - G). The chart itself stays in ChordPro; the " | " is only how the sheet shows it. For a chart that belongs to a work, the title, writers, time signature, tempo and key come from the work's information and win over the chart's own; where the work has none (no tempo, say), the chart's own is used. A chart with no work shows its own, and writers written as "A, B" in the chart show as A | B.
@@ -104,8 +108,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.299 =
 * New Settings > Corrections tab: everything Reconcile found in your uploads that your works lack, ready to fix. Codes (ISRC, ISWC, MLC song code, ASCAP work ID, CCLI number) can be edited before applying; an ISRC goes on the version you pick, or on a new Released version. Songs not in SongPress become a new work with their codes, or an Other title of the work number you type. Only ticked rows change, a backup is taken first, and each change is written to the work's history. Reconcile links to it.
-
-= 0.72.298 =
-* Load a whole folder on Reconcile: pick the folder with all your statements and works lists (subfolders too). SongPress tells each file apart by its columns and name (DistroKid, MLC, ASCAP and CCLI statements; ASCAP, MLC and CCLI works lists), sends the files a few at a time, fixes codes from the works lists, saves the money and reconciles, all with a progress bar. Files it cannot tell are skipped and listed; a quarter in a file name (2025 Q3) is used for PDFs and files without dates.
-* CCLI works list (Reconcile step 5): CCLI's song number is taken as the right one; missing numbers are added and different ones corrected on every version. Titles CCLI lists under more than one number are listed as likely duplicates.
-* New "In your uploads but not in SongPress": songs on any kept statement or works list that match no work (with where they were found, codes and money), and codes the uploads give a work that it lacks (ISRC, ISWC, MLC song code, ASCAP work ID, CCLI number). Nothing is added for you.

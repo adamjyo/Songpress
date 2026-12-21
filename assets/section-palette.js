@@ -143,12 +143,12 @@
     return { text: lines.join('\n'), caret: pos - 1 };
   }
 
-  /* the work's own title, writers, time signature, tempo and key, written over the chart's (the work's empty fields leave the chart's as they are) */
+  /* the work's own title, writers, time signature and tempo, written over the chart's (the work's empty fields leave the chart's as they are) */
   function fromWork(text, w) {
     text = String(text || '').replace(/\r\n?/g, '\n');
     w = w || {};
     var by = String(w.by || '').split(/\s*\|\s*/).filter(function (x) { return x !== ''; }).join(', ');
-    var want = [['t', /^(title|t)$/, w.title], ['authors', /^(authors?|writers?)$/, by], ['time', /^time$/, w.time], ['tempo', /^tempo$/, w.tempo], ['key', /^key$/, w.key]]
+    var want = [['t', /^(title|t)$/, w.title], ['authors', /^(authors?|writers?)$/, by], ['time', /^time$/, w.time], ['tempo', /^tempo$/, w.tempo]] /* not the key: the chart's {key} is the key its chords are in, and the work's key shows on the sheet as the original */
       .map(function (x) { return [x[0], x[1], String(x[2] == null ? '' : x[2]).trim()]; })
       .filter(function (x) { return x[2] !== '' && x[2] !== '0'; });
     if (!want.length) return text;
