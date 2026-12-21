@@ -152,6 +152,8 @@ class Songpress_Editor {
 		$artist_html   = $artist_hidden;
 		// The original work holds only what every version shares. Everything else is entered on a version.
 		$root = 0 === $version; // a work of its own always looks like one; release details belong to versions
+		// A version follows its original's key, tempo, time signature, words, charts, writers and publishers until it is ticked Unique.
+		$follows = $song && ! $root && ! Songpress_Songs::is_unique( $song );
 		// Cover art and an audio player sit beside Basics on every work, the original included.
 		$media  = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="media"><h3>' . esc_html__( 'Art and audio', 'songpress' ) . '</h3><p class="spe-drop" id="spe-msg" aria-live="polite"></p><div class="spe-grid">';
 		if ( $song && Songpress_Media::is_rollup( $song ) ) { // no release, so no cover: its versions carry the covers
@@ -162,7 +164,7 @@ class Songpress_Editor {
 		$media .= '<div class="spe-audcol">' . self::stream_widget() . self::media_box( 'audio', __( 'Audio', 'songpress' ), 'audio/*', (int) self::f( $song, 'audio_id' ), self::f( $song, 'audio_url' ) ) . '</div>';
 		$media .= '</div></section>';
 		$o .= '<div class="spe-hero">' . $media;
-		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend"><i></i>' . esc_html__( 'Tinted fields belong to this version only. The rest start as the original work\'s and follow it until you change them here. Changes on a version stay on that version.', 'songpress' ) . '</span>' ) . '</h3><div class="spe-grid">';
+		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend"><i></i>' . esc_html( $follows ? __( 'Tinted fields belong to this version only. The key, tempo, time signature, words, charts, writers and publishers follow the original work: tick Unique beside Release to make them this version\'s own.', 'songpress' ) : __( 'Tinted fields belong to this version only. This version is Unique: its key, tempo, time signature, words, charts, writers and publishers are its own. Changes on a version stay on that version.', 'songpress' ) ) . '</span>' ) . '</h3><div class="spe-grid">';
 		/* The serial number comes first, above the title, always. A saved work shows its own; a new one can be given a number (or left to get the next). */
 		if ( $song && Songpress_Caps::can( 'edit_any' ) ) { // typed into directly: saved on its own when you leave the box or press Enter (assets/editor-serial.js), never by the autosave
 			$o .= self::serial_box( $song );
@@ -203,6 +205,7 @@ class Songpress_Editor {
 				$o .= '<option value="' . esc_attr( $gn ) . '">';
 			}
 			$o .= '</datalist>';
+			$o .= self::key_tempo_time( $song, '' ); // the work's key, tempo and time signature: every version follows them unless it is Unique
 		}
 		$o .= self::input( 'writing_date', __( 'Written on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"', 'adv' );
 		$o .= '<label class="spe-field wide adv"><span>' . esc_html__( 'Other titles', 'songpress' ) . '</span><textarea name="alt_titles" rows="2">' . esc_textarea( self::f( $song, 'alt_titles' ) ) . '</textarea></label>';
@@ -224,12 +227,7 @@ class Songpress_Editor {
 		$before = $o; // the panels from here down to Release are built apart, so a version can show them in its own order
 		$o      = '';
 		$o .= '<section class="spe-panel simple" data-panel="people"><h3>' . esc_html__( 'People and splits', 'songpress' ) . '</h3>';
-		$o .= self::credit_group( 'writer', __( 'Writers', 'songpress' ), __( 'Add writer', 'songpress' ), $by_role['writer'], 4, true, true, true );
-		if ( $song && ! $root && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // rare: a cover of an outside song has writers of its own
-			$ow  = ! empty( $song->own_writers );
-			$o  .= '<label class="spe-ownw"><input type="checkbox" form="spe-ow-form" name="own_writers" value="1"' . checked( $ow, true, false ) . ' onchange="this.form.submit()"> <b>' . esc_html__( 'This version has its own writers', 'songpress' ) . '</b></label>'
-				. '<p class="spe-help">' . esc_html( $ow ? __( 'This version\'s writers and publishers are its own (for example a cover of an outside song). Changes to the original work\'s writers do not reach it. Untick to take the original work\'s writers again.', 'songpress' ) : __( 'Changes here always stay on this version. Tick for a cover of an outside song, so changes to the original work\'s writers never reach it either.', 'songpress' ) ) . '</p>';
-		}
+		$o .= self::inherited( $follows, self::credit_group( 'writer', __( 'Writers', 'songpress' ), __( 'Add writer', 'songpress' ), $by_role['writer'], 4, true, true, true ) );
 		if ( ! $root ) {
 			$o .= '<div class="spe-own">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false );
 			$o .= self::credit_group( 'producer', __( 'Producers', 'songpress' ), __( 'Add producer', 'songpress' ), $by_role['producer'], 1, false, true, false ) . '</div>';
@@ -243,14 +241,14 @@ class Songpress_Editor {
 		/* Publishing: the numbers, then who publishes and who releases it. Shared by every version except the ISRC. */
 		$o .= '<section class="spe-panel simple" data-panel="publishing"><h3>' . esc_html__( 'Publishing', 'songpress' ) . '</h3>';
 		$o .= self::code_fields( $song ? Songpress_Songs::identifiers( $id ) : array(), $root, $song );
-		$o .= self::credit_group( 'publisher', __( 'Publishers', 'songpress' ), __( 'Add publisher', 'songpress' ), $by_role['publisher'], 1, false, true, true );
+		$o .= self::inherited( $follows, self::credit_group( 'publisher', __( 'Publishers', 'songpress' ), __( 'Add publisher', 'songpress' ), $by_role['publisher'], 1, false, true, true ) );
 		$o .= '</section>';
 
 		/* Release: everything that belongs to one recording or release, so only versions have it. */
 		$legacy = $song && 0 === $version && ( '' !== self::f( $song, 'artist' ) . self::f( $song, 'album' ) . self::f( $song, 'release_title' ) . self::f( $song, 'release_date' ) );
-		$rel    = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="release"><h3 class="spe-relh">' . esc_html__( 'Release', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'create' ) ) ? ' <button type="submit" form="spe-nv-form" class="spe-nvbtn" title="' . esc_attr__( 'Create a new version of this work', 'songpress' ) . '" aria-label="' . esc_attr__( 'Create a version', 'songpress' ) . '">+</button>' : '' ) . ( ( $song && $version > 0 ) ? self::wav_tools() : '' ) . '</h3>';
+		$rel    = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="release"><h3 class="spe-relh">' . esc_html__( 'Release', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'create' ) ) ? ' <button type="submit" form="spe-nv-form" class="spe-nvbtn" title="' . esc_attr__( 'Create a new version of this work', 'songpress' ) . '" aria-label="' . esc_attr__( 'Create a version', 'songpress' ) . '">+</button>' : '' ) . ( ( $song && $version > 0 ) ? self::unique_tick( $song ) . self::wav_tools() : '' ) . '</h3>';
 		if ( $song && $version > 0 ) {
-			$rel .= '<p class="spe-help">' . esc_html__( 'These belong to this version only: a new version gets its own release name, band, key, tempo and genre. The ISRC, DistroKid and UPC numbers are here.', 'songpress' ) . '</p>';
+			$rel .= '<p class="spe-help">' . esc_html( $follows ? __( 'These belong to this version only: its release name, band, genre and the ISRC, DistroKid and UPC numbers. The key, tempo and time signature follow the original work unless this version is Unique.', 'songpress' ) : __( 'These belong to this version only: its release name, band, genre, key, tempo, time signature and the ISRC, DistroKid and UPC numbers. Nothing here reaches the original work or the other versions.', 'songpress' ) ) . '</p>';
 			if ( $legacy ) {
 				$rel .= '<p class="spe-note warn">' . esc_html__( 'This is the original work, which should not have release information. It came from the old catalog. Add a version and enter it there.', 'songpress' ) . '</p>';
 			}
@@ -261,7 +259,7 @@ class Songpress_Editor {
 				$rel .= '<option value="' . esc_attr( $gn ) . '">';
 			}
 			$rel .= '</datalist>';
-			$rel .= self::input( 'musical_key', __( 'Key', 'songpress' ), $song ) . self::input( 'tempo', __( 'Tempo (BPM)', 'songpress' ), $song ) . self::time_select( $song ) . self::input( 'format', __( 'Format', 'songpress' ), $song ) . self::input( 'production_date', __( 'Produced on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) . self::isrc_fields( $song ? Songpress_Songs::identifiers( $id ) : array() ) . '</div>';
+			$rel .= self::key_tempo_time( $song, 'spe-own', $follows ) . self::input( 'format', __( 'Format', 'songpress' ), $song ) . self::input( 'production_date', __( 'Produced on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) . self::isrc_fields( $song ? Songpress_Songs::identifiers( $id ) : array() ) . '</div>';
 		} else {
 			$rel .= self::held_release_box( $song ) . self::released_list( $song );
 		}
@@ -284,9 +282,13 @@ class Songpress_Editor {
 		$ph = function ( $level ) use ( $lv ) {
 			return ! empty( $lv[ $level ] ) && 'own' !== $lv[ $level ][1] && '' !== $lv[ $level ][0] ? ' placeholder="' . esc_attr( $lv[ $level ][0] ) . '"' : '';
 		};
-		$o .= '<label class="spe-field"><span>' . esc_html__( 'Lyrics', 'songpress' ) . '</span><textarea class="spe-chart" name="lyrics" rows="14"' . $ph( 'lyrics' ) . '>' . esc_textarea( self::f( $song, 'lyrics' ) ) . '</textarea>' . $hint( 'lyrics' ) . '</label>';
-		$o .= '<label class="spe-field adv"><span>' . esc_html__( 'Chords and lyrics', 'songpress' ) . '</span><textarea class="spe-chart" name="chords_lyrics" rows="14"' . $ph( 'chords_lyrics' ) . '>' . esc_textarea( self::f( $song, 'chords_lyrics' ) ) . '</textarea>' . $hint( 'chords_lyrics' ) . '</label>';
-		$o .= '<label class="spe-field adv"><span class="spe-lbrow">ChordPro <button type="button" class="spe-toolico" id="spe-cp-open" title="' . esc_attr__( 'Open the ChordPro tool', 'songpress' ) . '" aria-label="' . esc_attr__( 'Open the ChordPro tool', 'songpress' ) . '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button> <button type="button" class="spe-toolico" id="spe-tr-open" title="' . esc_attr__( 'Open the Transcriber: listen to a recording and write the chords', 'songpress' ) . '" aria-label="' . esc_attr__( 'Open the Transcriber', 'songpress' ) . '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4M21 12h0"/></svg></button></span><textarea class="spe-chart" name="chordpro" id="spe-chordpro" rows="14" data-tool="' . esc_url( Songpress_ChordTool::url() . '&embed=1' . ( $song ? '&song=' . (int) $song->id : '' ) ) . '" data-tr="' . esc_url( Songpress_Transcriber::url( array( 'embed' => 1 ) ) ) . '">' . esc_textarea( self::f( $song, 'chordpro' ) ) . '</textarea></label>' . Songpress_ChordTool::sections_html( 'spe-chordpro' ) . Songpress_ChordTool::reference_html( 'spe-chordpro' ) . self::sheet_preview( $song ) . self::chordpro_popup() . '</section>';
+		$ro = $follows ? ' readonly' : '';
+		if ( $follows ) {
+			$o .= '<p class="spe-help spe-inherit-note">' . esc_html__( 'The words and charts follow the original work. Tick Unique beside Release to give this version its own (a rewrite, or another artist\'s version).', 'songpress' ) . '</p>';
+		}
+		$o .= '<label class="spe-field"><span>' . esc_html__( 'Lyrics', 'songpress' ) . '</span><textarea class="spe-chart" name="lyrics" rows="14"' . $ro . $ph( 'lyrics' ) . '>' . esc_textarea( self::f( $song, 'lyrics' ) ) . '</textarea>' . $hint( 'lyrics' ) . '</label>';
+		$o .= '<label class="spe-field adv"><span>' . esc_html__( 'Chords and lyrics', 'songpress' ) . '</span><textarea class="spe-chart" name="chords_lyrics" rows="14"' . $ro . $ph( 'chords_lyrics' ) . '>' . esc_textarea( self::f( $song, 'chords_lyrics' ) ) . '</textarea>' . $hint( 'chords_lyrics' ) . '</label>';
+		$o .= '<label class="spe-field adv"><span class="spe-lbrow">ChordPro <button type="button" class="spe-toolico" id="spe-cp-open" title="' . esc_attr__( 'Open the ChordPro tool', 'songpress' ) . '" aria-label="' . esc_attr__( 'Open the ChordPro tool', 'songpress' ) . '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg></button> <button type="button" class="spe-toolico" id="spe-tr-open" title="' . esc_attr__( 'Open the Transcriber: listen to a recording and write the chords', 'songpress' ) . '" aria-label="' . esc_attr__( 'Open the Transcriber', 'songpress' ) . '"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2M7 8v8M11 4v16M15 8v8M19 10v4M21 12h0"/></svg></button></span><textarea class="spe-chart" name="chordpro" id="spe-chordpro" rows="14"' . $ro . ' data-tool="' . esc_url( Songpress_ChordTool::url() . '&embed=1' . ( $song ? '&song=' . (int) $song->id : '' ) ) . '" data-tr="' . esc_url( Songpress_Transcriber::url( array( 'embed' => 1 ) ) ) . '">' . esc_textarea( self::f( $song, 'chordpro' ) ) . '</textarea></label>' . Songpress_ChordTool::sections_html( 'spe-chordpro' ) . Songpress_ChordTool::reference_html( 'spe-chordpro' ) . self::sheet_preview( $song ) . self::chordpro_popup() . '</section>';
 
 		/* Links: streaming, store and video links belong to one version. */
 		if ( ! $root ) {
@@ -312,8 +314,8 @@ class Songpress_Editor {
 		$o .= '</section>';
 
 		$o .= '</form>';
-		if ( $song && 0 !== (int) $song->version_no && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the "own writers" tick in People submits this
-			$o .= '<form method="post" id="spe-ow-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_own_writers', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_own_writers"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
+		if ( $song && 0 !== (int) $song->version_no && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the Unique tick beside Release submits this
+			$o .= '<form method="post" id="spe-uq-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_unique', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_unique"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
 		}
 		if ( $song && 0 === (int) $song->version_no && ! Songpress_Media::is_rollup( $song ) && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the Remove release info button submits this
 			$o .= '<form method="post" id="spe-cr-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_clear_release', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_clear_release"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
@@ -389,6 +391,7 @@ class Songpress_Editor {
 			. 'document.getElementById("spe-cp-open").addEventListener("click",open);var tp=document.getElementById("spe-cp-top");if(tp)tp.addEventListener("click",open);var tr=document.getElementById("spe-tr-open");if(tr)tr.addEventListener("click",function(){open(ed.getAttribute("data-tr"));});'
 			. 'window.addEventListener("message",function(e){if(e.origin!==location.origin||!e.data)return;var d=e.data;'
 			. 'if(d.type==="ct-ready"){ready=true;send();}'
+			. 'else if(d.type==="ct-save"&&ed.readOnly){if(String(d.text||"")!==ed.value){alert(' . wp_json_encode( __( 'This version follows the original work\'s chart, so the change was not kept. Tick Unique beside Release to give this version a chart of its own, or change the chart on the original work.', 'songpress' ) ) . ');}close();}'
 			. 'else if(d.type==="ct-save"){ed.value=String(d.text||"");ed.dispatchEvent(new Event("input",{bubbles:true}));close();}'
 			. 'else if(d.type==="ct-cancel"){close();}'
 			. 'else if(d.type==="ct-direct"){direct=true;box.hidden=true;ed.focus();}});'
@@ -437,13 +440,46 @@ class Songpress_Editor {
 	}
 
 	/** The time signature as a dropdown: the common ones, a blank to clear it, and whatever the work already has. */
-	private static function time_select( $song ) {
+	private static function time_select( $song, $class = 'spe-own' ) {
 		$cur = trim( (string) self::f( $song, 'time_signature' ) );
 		$o   = '<option value=""></option>';
 		foreach ( Songpress_Songs::merge_options( Songpress_Songs::TIME_SIGNATURES, array( $cur ) ) as $ts ) {
 			$o .= '<option value="' . esc_attr( $ts ) . '"' . selected( strtolower( $cur ), strtolower( $ts ), false ) . '>' . esc_html( $ts ) . '</option>';
 		}
-		return '<label class="spe-field spe-own"><span>' . esc_html__( 'Time signature', 'songpress' ) . '</span><select name="time_signature">' . $o . '</select></label>';
+		return '<label class="spe-field ' . esc_attr( $class ) . '"><span>' . esc_html__( 'Time signature', 'songpress' ) . '</span><select name="time_signature">' . $o . '</select></label>';
+	}
+
+	/**
+	 * Key, tempo and time signature. On the original work (Basics) and a Unique version (Release) they are typed in. On a version that
+	 * follows its original they show the original's values, greyed and not sent with the save.
+	 */
+	private static function key_tempo_time( $song, $class, $follows = false ) {
+		if ( ! $follows ) {
+			return self::input( 'musical_key', __( 'Key', 'songpress' ), $song, '', $class ) . self::input( 'tempo', __( 'Tempo (BPM)', 'songpress' ), $song, '', $class ) . self::time_select( $song, $class );
+		}
+		$o = '';
+		foreach ( array( 'musical_key' => __( 'Key', 'songpress' ), 'tempo' => __( 'Tempo (BPM)', 'songpress' ), 'time_signature' => __( 'Time signature', 'songpress' ) ) as $f => $label ) {
+			$o .= '<label class="spe-field spe-inherit"><span>' . esc_html( $label ) . '</span><input value="' . esc_attr( self::f( $song, $f ) ) . '" readonly tabindex="-1" title="' . esc_attr__( 'From the original work. Tick Unique beside Release to change it on this version.', 'songpress' ) . '"></label>';
+		}
+		return $o . '<small class="spe-help wide">' . esc_html__( 'Key, tempo and time signature come from the original work. Tick Unique beside Release to change them on this version.', 'songpress' ) . '</small>';
+	}
+
+	/** Writers or publishers on a version that follows its original: shown, but greyed and not sent with the save. */
+	private static function inherited( $follows, $html ) {
+		if ( ! $follows ) {
+			return $html;
+		}
+		return '<fieldset class="spe-inherit" disabled>' . $html . '<small class="spe-help">' . esc_html__( 'From the original work. Tick Unique beside Release to give this version its own (another artist\'s cut, a lease, a rewrite).', 'songpress' ) . '</small></fieldset>';
+	}
+
+	/** The Unique tick beside a version's Release heading. */
+	private static function unique_tick( $song ) {
+		if ( ! Songpress_Caps::can_edit_song( (int) $song->id ) ) {
+			return Songpress_Songs::is_unique( $song ) ? ' <span class="spe-uniqbadge">' . esc_html__( 'Unique', 'songpress' ) . '</span>' : '';
+		}
+		$on  = Songpress_Songs::is_unique( $song );
+		$ask = __( 'Untick Unique? This version will take the original work\'s key, tempo, time signature, words, charts, writers and publishers again. Its own words stay in the lyric history.', 'songpress' );
+		return ' <label class="spe-uniq" title="' . esc_attr__( 'Unique: this version keeps its own key, tempo, time signature, words, charts, writers and publishers, for a rewrite, another artist\'s cut or a leased song. Unticked, it follows the original work.', 'songpress' ) . '"><input type="checkbox" form="spe-uq-form" name="unique" value="1"' . checked( $on, true, false ) . ' onchange="if(this.checked||confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')){this.form.submit()}else{this.checked=true}"> ' . esc_html__( 'Unique', 'songpress' ) . '</label>';
 	}
 
 	/** The ISRC, DistroKid and UPC numbers belong to one recording or release, so they sit with the Release details. A second value gets its own field labelled "Alt". */
@@ -930,7 +966,7 @@ class Songpress_Editor {
 				continue;
 			}
 			$bits = array_filter( array( $v->release_date, $v->artist, $v->album, $v->genre, $v->musical_key, '' !== (string) $v->tempo ? $v->tempo . ' BPM' : '', $v->format ), 'strlen' );
-			$li  .= '<li><a href="' . esc_url( self::edit_url( $v->id ) ) . '"><span class="songpress-serial">' . esc_html( $v->serial ) . '</span> <b>' . esc_html( '' !== (string) $v->release_title ? $v->release_title : Songpress_Songs::display_title( $v ) ) . '</b></a>' . ( $bits ? '<small class="spe-help">' . esc_html( implode( ' · ', $bits ) ) . '</small>' : '' ) . '</li>';
+			$li  .= '<li><a href="' . esc_url( self::edit_url( $v->id ) ) . '"><span class="songpress-serial">' . esc_html( $v->serial ) . '</span> <b>' . esc_html( '' !== (string) $v->release_title ? $v->release_title : Songpress_Songs::display_title( $v ) ) . '</b></a>' . ( Songpress_Songs::is_unique( $v ) ? ' <span class="spe-uniqbadge">' . esc_html__( 'Unique', 'songpress' ) . '</span>' : '' ) . ( $bits ? '<small class="spe-help">' . esc_html( implode( ' · ', $bits ) ) . '</small>' : '' ) . '</li>';
 		}
 		if ( '' === $li ) {
 			return '';
@@ -944,11 +980,11 @@ class Songpress_Editor {
 		$res = Songpress_Songs::query( array( 'family_id' => (int) $song->family_id, 'per_page' => 100, 'archived' => 'any' ) );
 		$o  .= '<h4>' . esc_html__( 'This song and its versions', 'songpress' ) . '</h4><ul class="spe-versions">';
 		foreach ( $res['rows'] as $v ) {
-			$o .= '<li><a href="' . esc_url( self::edit_url( $v->id ) ) . '"><span class="songpress-serial">' . esc_html( $v->serial ) . '</span> ' . esc_html( Songpress_Songs::display_title( $v ) ) . '</a>' . ( $v->archived_at ? ' <em>' . esc_html__( '(archived)', 'songpress' ) . '</em>' : '' ) . ( (int) $v->id === $id ? ' <em>' . esc_html__( '(this one)', 'songpress' ) . '</em>' : '' ) . '</li>';
+			$o .= '<li><a href="' . esc_url( self::edit_url( $v->id ) ) . '"><span class="songpress-serial">' . esc_html( $v->serial ) . '</span> ' . esc_html( Songpress_Songs::display_title( $v ) ) . '</a>' . ( Songpress_Songs::is_unique( $v ) ? ' <span class="spe-uniqbadge">' . esc_html__( 'Unique', 'songpress' ) . '</span>' : '' ) . ( $v->archived_at ? ' <em>' . esc_html__( '(archived)', 'songpress' ) . '</em>' : '' ) . ( (int) $v->id === $id ? ' <em>' . esc_html__( '(this one)', 'songpress' ) . '</em>' : '' ) . '</li>';
 		}
 		$o .= '</ul>';
 		if ( Songpress_Caps::can( 'create' ) ) {
-			$o .= '<p class="spe-help">' . esc_html__( 'A version is a new recording, arrangement or release of this song. It gets the next number, like 0012-01. Writers and splits start as a copy of this one. Performers and producers start empty. Nothing you change on a version affects the original or the other versions.', 'songpress' ) . '</p>';
+			$o .= '<p class="spe-help">' . esc_html__( 'A version is a new recording, arrangement or release of this song. It gets the next number, like 0012-01. It follows this work\'s key, tempo, time signature, words, charts, writers and publishers until you tick Unique beside its Release heading. Performers and producers are always its own and start empty. Nothing you change on a version affects the original or the other versions.', 'songpress' ) . '</p>';
 			$o .= self::post_form( 'songpress_new_version', 'songpress_new_version', $id, array(), __( 'Add a version', 'songpress' ) );
 			$o .= '<p class="spe-help">' . esc_html__( 'Duplicate version makes a full copy of this one as the next version: release details, art, audio and everyone credited. The ISRC, UPC and streaming links are left off.', 'songpress' ) . '</p>' . self::post_form( 'songpress_dup_version', 'songpress_dup_version', $id, array(), __( 'Duplicate version', 'songpress' ) );
 		}

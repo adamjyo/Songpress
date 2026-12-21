@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.319
+Stable tag: 0.72.320
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,14 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.320 =
+* Works editor: the original work now shows its Key, Tempo and Time signature in Basics. Every version follows them, and also follows the original's lyrics, chords and lyrics, ChordPro chart, writers and publishers, so the chord sheet heading of a version shows the original's key, tempo, time and writers.
+* A Unique tick beside a version's Release heading makes that version independent: its key, tempo, time signature, words, charts, writers and publishers become its own, for a rewrite, another artist's cut or a leased song. Its performers, producers and release details were already its own. Nothing on a unique version reaches the original or the other versions, and changes on the original no longer reach it. Unticking it (after a question) takes the original's details again; its own words stay in the lyric history.
+* On a version that is not unique, those details show greyed with a note to tick Unique, and the save never changes them. If the chord tool, a session or the phone editor gives a version its own words, chart, key or writers, it is ticked Unique by itself so the change stays on that version.
+* The Versions list and the released versions on the original work mark unique versions with a Unique label.
+* The older "This version has its own writers" tick is now part of Unique. Versions that had it ticked are unique.
+* Once, on update: versions whose key, tempo, time signature, words, charts, writers or publishers already differed from their original's are ticked Unique, so nothing on them is lost (a backup is taken first). Every other version takes the original's values where it had none.
 
 = 0.72.319 =
 * Chord sheet: when a chart's chords are in another key than the work, the key now reads "Key - G (Originally Bb)" on the third row (Time - 6/8 | Tempo - 72 | Key - G (Originally Bb)), in place of a separate "Transposed from Bb". When the two are the same key, only the Key shows.
@@ -106,5 +114,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.301 =
 * Corrections: the tick boxes show in Safari and the Mac app (they were squeezed to nothing), bigger and easier to see; the Value boxes are wider.
 
-= 0.72.300 =
-* Corrections: each version in the ISRC drop-down shows its ISRC (or "no ISRC"), status, release date and release title. Each code row also shows what the uploads say: the title and artist there, the quarters, how many lines, and what was paid.

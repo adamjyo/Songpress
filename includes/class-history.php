@@ -71,6 +71,12 @@ class Songpress_History {
 				return '' !== (string) ( $d['date'] ?? '' ) ? sprintf( /* translators: %s: date */ __( 'Released (release date %s)', 'songpress' ), $d['date'] ) : __( 'Released', 'songpress' );
 			case 'synced':
 				return sprintf( /* translators: %s: serial number */ __( 'Shared details updated from %s', 'songpress' ), (string) ( $d['from'] ?? '' ) );
+			case 'unique_on':
+			case 'own_writers_on':
+				return ! empty( $d['catch_up'] ) ? __( 'Marked Unique, because its key, words or writers already differed from the original work', 'songpress' ) : ( ! empty( $d['field'] ) ? __( 'Marked Unique, because it was given its own key, words or writers', 'songpress' ) : __( 'Marked Unique', 'songpress' ) );
+			case 'unique_off':
+			case 'own_writers_off':
+				return __( 'Unique unticked: follows the original work again', 'songpress' );
 			case 'archived':
 				return __( 'Archived', 'songpress' );
 			case 'restored':
