@@ -135,6 +135,7 @@
       if (!meta.key) meta.key = keyOf(text) || (function () { var km = /^([A-G][#b]?)(.*)$/.exec(C.key); return TR.n && km ? shift(km[1], TR.n) + km[2] : C.key; }());
       meta.orig = String(C.key).trim();
     }
+    if (!meta.key) meta.key = keyOf(text); /* no key on the work or in the chart: the key the chords are in */
     if (C.tempo && String(C.tempo) !== '0') meta.tempo = C.tempo;
     if (C.time) meta.time = C.time;
     meta.by = meta.by.filter(function (x, i, a) { return a.indexOf(x) === i; });

@@ -25,15 +25,30 @@ function admin_url( $p ) { return '/wp-admin/' . $p; }
 function wp_create_nonce( $a ) { return 'nonce-' . $a; }
 function is_user_logged_in() { return $GLOBALS['sp_in']; }
 function songpress_public_donate_link() { return ''; }
-class Songpress_Caps { static function can( $p ) { return $GLOBALS['sp_in']; } static function can_see_song( $id ) { return 8 === $id; } }
+class Songpress_Caps { static function can( $p ) { return $GLOBALS['sp_in']; } static function can_see_song( $id ) { return in_array( $id, array( 8, 9, 11 ), true ); } }
 class Songpress_Songs {
-	static function get( $id ) { return (object) array( 'id' => $id, 'family_id' => 0, 'chordpro' => '', 'musical_key' => 'Bb', 'tempo' => '72', 'time_signature' => '6/8', 'title' => 'Harbor <Lights>' ); }
+	static function get( $id ) {
+		if ( 9 === $id ) { // a version that follows its original and has no key, tempo or time of its own
+			return (object) array( 'id' => 9, 'family_id' => 5, 'version_no' => 1, 'own_writers' => 0, 'chordpro' => '', 'musical_key' => '', 'tempo' => '', 'time_signature' => '', 'title' => 'All My Heart' );
+		}
+		if ( 11 === $id ) { // a Unique version with its own key and no tempo or time
+			return (object) array( 'id' => 11, 'family_id' => 5, 'version_no' => 2, 'own_writers' => 1, 'chordpro' => '', 'musical_key' => 'C', 'tempo' => '', 'time_signature' => '', 'title' => 'All My Heart' );
+		}
+		if ( 10 === $id ) {
+			return (object) array( 'id' => 10, 'family_id' => 5, 'version_no' => 0, 'own_writers' => 0, 'chordpro' => '', 'musical_key' => 'Bb', 'tempo' => '68', 'time_signature' => '4/4', 'title' => 'All My Heart' );
+		}
+		return (object) array( 'id' => $id, 'family_id' => 0, 'chordpro' => '', 'musical_key' => 'Bb', 'tempo' => '72', 'time_signature' => '6/8', 'title' => 'Harbor <Lights>' );
+	}
+	static function is_unique( $s ) { return $s && 0 !== (int) $s->version_no && ! empty( $s->own_writers ); }
 	static function display_title( $s ) { return $s->title; }
 	static function authors_line( $id, $x ) { return 'Adam Page, Jo Smith'; }
 	static function identifiers( $id ) { return array(); }
 	static function by_token( $t ) { return null; }
 }
 function wp_get_attachment_url( $id ) { return ''; }
+class Songpress_Install { static function table( $t ) { return 'wp_sp_' . $t; } }
+class SP_Test_DB { function prepare( $q, ...$a ) { return vsprintf( str_replace( '%d', '%d', $q ), $a ); } function get_var( $q ) { return false !== strpos( $q, 'family_id = 5' ) ? 10 : null; } }
+$GLOBALS['wpdb'] = new SP_Test_DB();
 function sanitize_text_field( $s ) { return $s; }
 function wp_unslash( $s ) { return $s; }
 class Songpress_Editor { static function credit_names() { return array( 'people' => array( 'Adam Page', 'Jo <Smith>' ), 'bands' => array( 'Octobear' ) ); } }
@@ -150,6 +165,11 @@ check( 'work editor tool for a work you cannot see: no From work', has( $em, 'da
 check( 'plain tool: no From work', has( $in, 'data-ct="fromwork"' ), false );
 $ws = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '8' ) );
 check( 'sheet for a work: its details', has( $ws, '"title":"Harbor \u003CLights\u003E"' ), true );
+// a version follows its original's key, tempo and time (0.72.320); a Unique one keeps its own and takes only what it lacks
+$vs = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '9' ) );
+check( 'sheet for a version that follows: the original work\'s key, tempo and time', has( $vs, '"key":"Bb","tempo":"68","time":"4\/4"' ), true );
+$us = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '11' ) );
+check( 'sheet for a Unique version: its own key, the original\'s tempo and time where it has none', has( $us, '"key":"C","tempo":"68","time":"4\/4"' ), true );
 
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
