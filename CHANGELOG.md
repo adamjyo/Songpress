@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.317
+* Chord sheet heading: the title on the first row, the writers on the second and the time signature, tempo and key on the third, each separated by " | " (Time - 6/8 | Tempo - 72 | Key - G). For a chart that belongs to a work, the title, writers, time signature, tempo and key come from the work's information and win over the chart's own; where the work has none (no tempo, say), the chart's own is used. A chart with no work shows its own, and writers written as "A, B" in the chart show as A | B.
+* Work editor's ChordPro tool: a From work button in the toolbar puts the work's title, writers, time signature, tempo and key at the top of the chart as {title}, {authors}, {time}, {tempo} and {key}, replacing the chart's own lines for those, with a blank row before the song. A key change later in the song is left alone.
+* The work's details on the tool's page are now written so a title or chart can never break out of the page's script.
+
 ## 0.72.316
 * Chord sheet: a blank row between the heading (title, writers and key line) and the first section, on the preview, the print and the PDF. It is the same gap whether or not the chart has a key, tempo or time. Picking a writer (or composer, lyricist or performer) in the ChordPro tool also leaves a blank line between the details at the top of the chart and the song.
 

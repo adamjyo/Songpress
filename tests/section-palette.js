@@ -95,5 +95,20 @@ check('no second blank row when one is there', S.credit('{t: X}\n\n[G]hello', 'a
 check('the cursor stays on the writers line', S.credit('{t: X}\n[G]hello', 'authors', 'Al').caret, '{t: X}\n{authors: Al}'.length);
 check('an unknown role does nothing', S.credit('a', 'nope', 'Al').text, 'a');
 
+// the work's details put at the top of the chart
+var W = { title: 'Harbor', by: 'Adam Page | Jo Smith', time: '6/8', tempo: '72', key: 'G' };
+check('from work: title, writers, time, tempo, key in order, then a blank row',
+  S.fromWork('{t: Old}\n{key: A}\n{artist: Octobear}\n{sov: Verse 1}\nx\n{eov}', W),
+  '{title: Harbor}\n{authors: Adam Page, Jo Smith}\n{time: 6/8}\n{tempo: 72}\n{key: G}\n{artist: Octobear}\n\n{sov: Verse 1}\nx\n{eov}');
+check('from work: an empty chart', S.fromWork('', W), '{title: Harbor}\n{authors: Adam Page, Jo Smith}\n{time: 6/8}\n{tempo: 72}\n{key: G}\n');
+check('from work: what the work lacks stays as the chart has it',
+  S.fromWork('{title: Old}\n{tempo: 90}\n\n[G]la', { title: 'New', tempo: '', key: '' }), '{title: New}\n{tempo: 90}\n\n[G]la');
+check('from work: a tempo of 0 is no tempo', S.fromWork('{tempo: 90}\n[G]la', { tempo: '0' }), '{tempo: 90}\n[G]la');
+check('from work: a key change in the song is left alone',
+  S.fromWork('{key: A}\n\n[A]la\n{key: B}\n[B]la', { key: 'G' }), '{key: G}\n\n[A]la\n{key: B}\n[B]la');
+check('from work: writers lines of every spelling are replaced', S.fromWork('{writers: X}\n{author: Y}\n[G]la', { by: 'Z' }), '{authors: Z}\n\n[G]la');
+check('from work: running it twice changes nothing more', S.fromWork(S.fromWork('{t: Old}\n[G]la', W), W), S.fromWork('{t: Old}\n[G]la', W));
+check('from work: nothing from the work leaves the chart alone', S.fromWork('{t: A}\n[G]la', {}), '{t: A}\n[G]la');
+
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

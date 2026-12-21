@@ -143,7 +143,36 @@
     return { text: lines.join('\n'), caret: pos - 1 };
   }
 
-  var api = { ITEMS: ITEMS, GROUPS: GROUPS, ALL: ALL, item: item, block: block, snap: snap, place: place, dropPoint: dropPoint, allHtml: allHtml, credit: credit };
+  /* the work's own title, writers, time signature, tempo and key, written over the chart's (the work's empty fields leave the chart's as they are) */
+  function fromWork(text, w) {
+    text = String(text || '').replace(/\r\n?/g, '\n');
+    w = w || {};
+    var by = String(w.by || '').split(/\s*\|\s*/).filter(function (x) { return x !== ''; }).join(', ');
+    var want = [['title', /^(title|t)$/, w.title], ['authors', /^(authors?|writers?)$/, by], ['time', /^time$/, w.time], ['tempo', /^tempo$/, w.tempo], ['key', /^key$/, w.key]]
+      .map(function (x) { return [x[0], x[1], String(x[2] == null ? '' : x[2]).trim()]; })
+      .filter(function (x) { return x[2] !== '' && x[2] !== '0'; });
+    if (!want.length) return text;
+    var lines = text === '' ? [] : text.split('\n'), i, m, end = 0;
+    for (i = 0; i < lines.length; i++) { /* the details at the top of the chart */
+      if (/^\s*(#.*)?$/.test(lines[i])) continue;
+      m = /^\s*\{\s*([a-z_]+)\s*(?::.*)?\}\s*$/i.exec(lines[i]);
+      if (m && (HEAD.test(m[1].toLowerCase()) || /^(define|chord)$/i.test(m[1]))) { end = i + 1; continue; }
+      break;
+    }
+    var head = lines.slice(0, end), rest = lines.slice(end);
+    head = head.filter(function (l) {
+      var d = /^\s*\{\s*([a-z_]+)/.exec(l); if (!d) return true;
+      var k = d[1].toLowerCase(); return !want.some(function (x) { return x[1].test(k); });
+    });
+    while (head.length && /^\s*$/.test(head[0])) head.shift();
+    var top = want.map(function (x) { return '{' + x[0] + ': ' + x[2] + '}'; });
+    head = top.concat(head);
+    while (head.length && /^\s*$/.test(head[head.length - 1])) head.pop();
+    while (rest.length && /^\s*$/.test(rest[0])) rest.shift();
+    return head.join('\n') + (rest.length ? '\n\n' + rest.join('\n') : '\n');
+  }
+
+  var api = { fromWork: fromWork, ITEMS: ITEMS, GROUPS: GROUPS, ALL: ALL, item: item, block: block, snap: snap, place: place, dropPoint: dropPoint, allHtml: allHtml, credit: credit };
 
   /* the browser side: wire a palette (.sp-secpal) to its textarea */
   function attach(pal, ta) {

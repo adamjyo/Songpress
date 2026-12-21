@@ -218,12 +218,15 @@ class Songpress_ChordTool {
 			'copy'     => 'M9 9h11v11H9zM5 15V5a1 1 0 011-1h10',
 			'sample'   => 'M12 3l2.5 6 6.5.5-5 4.3 1.6 6.4L12 17l-5.6 3.2L8 13.8 3 9.5 9.5 9z',
 			'clear'    => 'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
+			'work'     => 'M6 3h9l4 4v14H6zM14 3v5h5M9 12h7M9 16h7',
 			'photo'    => 'M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 5M15.5 8.5a1 1 0 100 2 1 1 0 000-2z',
 			'camera'   => 'M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 100 7 3.5 3.5 0 000-7z',
 		);
 		$svg = function ( $k ) use ( $ico ) {
 			return '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' . $ico[ $k ] . '"/></svg>';
 		};
+		$wcfg  = $sheetview ? array() : self::sheet_config();
+		$work  = $embed && ! empty( $wcfg['title'] ) && isset( $_GET['song'] ); // phpcs:ignore WordPress.Security.NonceVerification -- the work editor's tool, for a work this user can see
 		$ph    = $sheetview ? null : Songpress_PhotoChart::config(); // Photo to ChordPro: only for someone logged in who may use the site's Groq key
 		$photo = '';
 		if ( $ph ) {
@@ -259,7 +262,7 @@ class Songpress_ChordTool {
 			};
 			echo '<div class="ct-bar ct-tbar" role="toolbar" aria-label="' . esc_attr__( 'ChordPro tools', 'songpress' ) . '">'; // phpcs:ignore WordPress.Security.EscapeOutput
 			echo $grp( __( 'Transpose', 'songpress' ), $tb( 'down', __( 'Transpose down a half step', 'songpress' ), 'down', __( 'Down', 'songpress' ) ) . $tb( 'up', __( 'Transpose up a half step', 'songpress' ), 'up', __( 'Up', 'songpress' ) ) . '<label class="ct-tb ct-tog" title="' . esc_attr__( 'Spell chords with flats', 'songpress' ) . '"><input type="checkbox" id="ct-flats"><span class="ct-ic" aria-hidden="true">&flat;</span><span class="ct-cap">' . esc_html__( 'Flats', 'songpress' ) . '</span></label>' ) // phpcs:ignore WordPress.Security.EscapeOutput
-				. $grp( __( 'Edit', 'songpress' ), $tb( 'chord', __( 'Chord: wrap the selection in [ ]', 'songpress' ), 'chord', __( 'Chord', 'songpress' ) ) )
+				. $grp( __( 'Edit', 'songpress' ), $tb( 'chord', __( 'Chord: wrap the selection in [ ]', 'songpress' ), 'chord', __( 'Chord', 'songpress' ) ) . ( $work ? $tb( 'fromwork', __( "Put the work's title, writers, time signature, tempo and key at the top of the chart", 'songpress' ), 'work', __( 'From work', 'songpress' ) ) : '' ) )
 				. $grp( __( 'Convert', 'songpress' ), $tb( 'convert', __( 'Chords over words → ChordPro', 'songpress' ), 'convert', __( 'To ChordPro', 'songpress' ) ) . $tb( 'plain', __( 'Show as chords over words', 'songpress' ), 'plain', __( 'Chords over words', 'songpress' ) ) . $photo )
 				. $grp( __( 'File', 'songpress' ), '<label class="ct-tb" title="' . esc_attr__( 'Open a .pro, .cho or .txt file', 'songpress' ) . '" aria-label="' . esc_attr__( 'Open file', 'songpress' ) . '">' . $svg( 'open' ) . '<span class="ct-cap">' . esc_html__( 'Open', 'songpress' ) . '</span><input type="file" id="ct-open" accept=".pro,.cho,.chordpro,.crd,.txt" hidden></label>' . $tb( 'save', __( 'Save .pro', 'songpress' ), 'save', '.pro' ) . $tb( 'savetxt', __( 'Save .txt', 'songpress' ), 'save', '.txt' ) . $tb( 'savehtml', __( 'Save .html', 'songpress' ), 'save', '.html' ) . $tb( 'print', __( 'Print / Save PDF', 'songpress' ), 'print', __( 'Print / PDF', 'songpress' ) ) . $tb( 'copy', __( 'Copy', 'songpress' ), 'copy', __( 'Copy', 'songpress' ) ) )
 				. $grp( __( 'More', 'songpress' ), $tb( 'sample', __( 'Load an example chart', 'songpress' ), 'sample', __( 'Example', 'songpress' ) ) . $tb( 'clear', __( 'Clear the chart', 'songpress' ), 'clear', __( 'Clear', 'songpress' ), ' ct-danger' ) );
@@ -291,7 +294,7 @@ class Songpress_ChordTool {
 		}
 		echo '<div id="ct-plainbox" class="ct-modal" hidden><div><textarea id="ct-plain" readonly rows="18"></textarea><p>' . $b( 'closeplain', 'Close' ) . '</p></div></div>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		echo '<footer class="ct-foot">' . wp_kses_post( songpress_public_donate_link() ) . '</footer>';
-		echo '<script>window.SP_SHEET=' . wp_json_encode( self::sheet_config() ) . ';</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON.
+		echo '<script>window.SP_SHEET=' . wp_json_encode( self::sheet_config(), JSON_HEX_TAG | JSON_HEX_AMP ) . ';</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON.
 		echo '<script src="' . esc_url( SONGPRESS_URL . 'assets/chord-shapes.js?v=' . SONGPRESS_VERSION ) . '"></script>';
 		echo '<script src="' . esc_url( SONGPRESS_URL . 'assets/chordtool.js?v=' . SONGPRESS_VERSION ) . '"></script>';
 		if ( $ph ) {

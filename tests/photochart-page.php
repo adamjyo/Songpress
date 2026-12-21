@@ -12,7 +12,7 @@ function esc_attr__( $s ) { return htmlspecialchars( $s, ENT_QUOTES ); }
 function esc_html( $s ) { return htmlspecialchars( (string) $s ); }
 function esc_attr( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES ); }
 function esc_url( $s ) { return (string) $s; }
-function wp_json_encode( $v ) { return json_encode( $v ); }
+function wp_json_encode( $v, $f = 0 ) { return json_encode( $v, $f ); }
 function wp_kses_post( $s ) { return $s; }
 function nocache_headers() {}
 function get_bloginfo() { return 'Site'; }
@@ -25,7 +25,17 @@ function admin_url( $p ) { return '/wp-admin/' . $p; }
 function wp_create_nonce( $a ) { return 'nonce-' . $a; }
 function is_user_logged_in() { return $GLOBALS['sp_in']; }
 function songpress_public_donate_link() { return ''; }
-class Songpress_Caps { static function can( $p ) { return $GLOBALS['sp_in']; } static function can_see_song( $id ) { return false; } }
+class Songpress_Caps { static function can( $p ) { return $GLOBALS['sp_in']; } static function can_see_song( $id ) { return 8 === $id; } }
+class Songpress_Songs {
+	static function get( $id ) { return (object) array( 'id' => $id, 'family_id' => 0, 'chordpro' => '', 'musical_key' => 'G', 'tempo' => '72', 'time_signature' => '6/8', 'title' => 'Harbor <Lights>' ); }
+	static function display_title( $s ) { return $s->title; }
+	static function authors_line( $id, $x ) { return 'Adam Page, Jo Smith'; }
+	static function identifiers( $id ) { return array(); }
+	static function by_token( $t ) { return null; }
+}
+function wp_get_attachment_url( $id ) { return ''; }
+function sanitize_text_field( $s ) { return $s; }
+function wp_unslash( $s ) { return $s; }
 class Songpress_Editor { static function credit_names() { return array( 'people' => array( 'Adam Page', 'Jo <Smith>' ), 'bands' => array( 'Octobear' ) ); } }
 class Songpress_Screens { static function url( $s ) { return '/settings'; } }
 class Songpress_Access { static function app_url() { return '/app'; } }
@@ -130,6 +140,16 @@ check( 'sheet view: no diagram editor', has( $sv, 'id="ct-dged"' ), false );
 check( 'sheet view: its own diagrams', substr_count( $sv, 'id="ct-diagrams"' ), 1 );
 
 check( 'sheet: a blank row between the heading and the first section', has( $sv, '#ct-sheet .sh-head{margin:0 0 26pt}#ct-sheet .sh-head>p:last-child{margin-bottom:0}' ), true );
+
+// a chart that belongs to a work: the work's details go to the sheet, and the work editor's tool can put them in the chart
+$wk = page( true, false, array( 'embed' => '1', 'song' => '8' ) );
+check( 'work editor tool: From work button', has( $wk, 'data-ct="fromwork"' ) && has( $wk, '<span class="ct-cap">From work</span>' ), true );
+check( 'work editor tool: the work\'s details on the page, escaped', has( $wk, '"title":"Harbor \u003CLights\u003E"' ) && ! has( $wk, 'Harbor <Lights>' ), true );
+check( 'work editor tool: writers, time, tempo and key', has( $wk, '"by":"Adam Page | Jo Smith","key":"G","tempo":"72","time":"6\/8"' ), true );
+check( 'work editor tool for a work you cannot see: no From work', has( $em, 'data-ct="fromwork"' ), false );
+check( 'plain tool: no From work', has( $in, 'data-ct="fromwork"' ), false );
+$ws = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '8' ) );
+check( 'sheet for a work: its details', has( $ws, '"title":"Harbor \u003CLights\u003E"' ), true );
 
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
