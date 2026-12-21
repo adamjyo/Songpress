@@ -27,6 +27,23 @@
     if (!p) return c;
     return shift(p.root, n) + p.q + (p.bass ? '/' + shift(p.bass, n) : '');
   }
+  /* two ways of writing the same key (Bb and A#, Am and A minor) */
+  function sameKey(a, b) {
+    var re = /^\s*([A-G][#b]?)\s*(m(?!aj)|min|minor)?/i, x = re.exec(String(a || '')), y = re.exec(String(b || ''));
+    if (!x || !y) return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+    var nx = IDX[x[1].charAt(0).toUpperCase() + x[1].slice(1)], ny = IDX[y[1].charAt(0).toUpperCase() + y[1].slice(1)];
+    return nx === ny && !!x[2] === !!y[2];
+  }
+  /* a chart with no {key}: the key its chords are in, taken as the first or last chord (a song nearly always starts or ends on it), whichever is played more */
+  function keyOf(t) {
+    var cs = [], m, re = /\[([A-G][#b]?)(m(?!aj))?[^\]]*\]/g;
+    while ((m = re.exec(t))) cs.push(m[1] + (m[2] || ''));
+    if (!cs.length) return '';
+    var a = cs[0], z = cs[cs.length - 1];
+    if (a === z) return a;
+    var n = function (c) { return cs.filter(function (x) { return x === c; }).length; };
+    return n(z) > n(a) ? z : a;
+  }
   function transText(t, n) {
     return t.replace(/\[([^\]]+)\]/g, function (a, c) { return '[' + transChord(c, n) + ']'; })
       .replace(/(\{\s*(?:key|k)\s*:\s*)([A-G][#b]?)(m?)/gi, function (a, h, r, mi) { return h + shift(r, n) + mi; });
@@ -114,7 +131,10 @@
     var C = window.SP_SHEET || {}; /* a chart that belongs to a work: the work's details win, and the chart's fill what the work leaves empty */
     if (C.title) meta.title = C.title;
     if (C.by) meta.by = String(C.by).split(/\s*[,|]\s*/).filter(Boolean);
-    if (C.key) { var km = /^([A-G][#b]?)(.*)$/.exec(C.key); meta.key = TR.n && km ? shift(km[1], TR.n) + km[2] : C.key; }
+    if (C.key) { /* the Key is the key the chords are in (the chart's own {key}, moved with any transposing); the work's key is the original */
+      if (!meta.key) meta.key = keyOf(text) || (function () { var km = /^([A-G][#b]?)(.*)$/.exec(C.key); return TR.n && km ? shift(km[1], TR.n) + km[2] : C.key; }());
+      meta.orig = String(C.key).trim();
+    }
     if (C.tempo && String(C.tempo) !== '0') meta.tempo = C.tempo;
     if (C.time) meta.time = C.time;
     meta.by = meta.by.filter(function (x, i, a) { return a.indexOf(x) === i; });
@@ -122,6 +142,7 @@
     if (meta.time) mt.push('Time - ' + meta.time); /* the third row: time signature, tempo, key */
     if (meta.tempo) mt.push('Tempo - ' + meta.tempo);
     if (meta.key) mt.push('Key - ' + meta.key);
+    if (meta.orig && !sameKey(meta.orig, meta.key)) mt.push('Transposed from ' + meta.orig);
     var num = (meta.ccli || C.ccli) ? 'CCLI Song # ' + (meta.ccli || C.ccli) : ((meta.iswc || C.iswc) ? 'ISWC ' + (meta.iswc || C.iswc) : '');
     var foot = [];
     if (num) foot.push(esc(num));

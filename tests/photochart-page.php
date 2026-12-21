@@ -27,7 +27,7 @@ function is_user_logged_in() { return $GLOBALS['sp_in']; }
 function songpress_public_donate_link() { return ''; }
 class Songpress_Caps { static function can( $p ) { return $GLOBALS['sp_in']; } static function can_see_song( $id ) { return 8 === $id; } }
 class Songpress_Songs {
-	static function get( $id ) { return (object) array( 'id' => $id, 'family_id' => 0, 'chordpro' => '', 'musical_key' => 'G', 'tempo' => '72', 'time_signature' => '6/8', 'title' => 'Harbor <Lights>' ); }
+	static function get( $id ) { return (object) array( 'id' => $id, 'family_id' => 0, 'chordpro' => '', 'musical_key' => 'Bb', 'tempo' => '72', 'time_signature' => '6/8', 'title' => 'Harbor <Lights>' ); }
 	static function display_title( $s ) { return $s->title; }
 	static function authors_line( $id, $x ) { return 'Adam Page, Jo Smith'; }
 	static function identifiers( $id ) { return array(); }
@@ -145,7 +145,7 @@ check( 'sheet: a blank row between the heading and the first section', has( $sv,
 $wk = page( true, false, array( 'embed' => '1', 'song' => '8' ) );
 check( 'work editor tool: From work button', has( $wk, 'data-ct="fromwork"' ) && has( $wk, '<span class="ct-cap">From work</span>' ), true );
 check( 'work editor tool: the work\'s details on the page, escaped', has( $wk, '"title":"Harbor \u003CLights\u003E"' ) && ! has( $wk, 'Harbor <Lights>' ), true );
-check( 'work editor tool: writers, time, tempo and key', has( $wk, '"by":"Adam Page | Jo Smith","key":"G","tempo":"72","time":"6\/8"' ), true );
+check( 'work editor tool: writers, time, tempo and key', has( $wk, '"by":"Adam Page | Jo Smith","key":"Bb","tempo":"72","time":"6\/8"' ), true );
 check( 'work editor tool for a work you cannot see: no From work', has( $em, 'data-ct="fromwork"' ), false );
 check( 'plain tool: no From work', has( $in, 'data-ct="fromwork"' ), false );
 $ws = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '8' ) );
