@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.320
+Stable tag: 0.72.321
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.321 =
+* Chord sheet and From work: a version now takes the original work's key, tempo and time signature (set in its Basics since 0.72.320). A Unique version keeps its own and takes the original's only where it has none, so the third row (Time | Tempo | Key) and From work's {time} and {tempo} come back. When neither the work nor the chart has a key, the sheet shows the key the chords are in.
 
 = 0.72.320 =
 * Works editor: the original work now shows its Key, Tempo and Time signature in Basics. Every version follows them, and also follows the original's lyrics, chords and lyrics, ChordPro chart, writers and publishers, so the chord sheet heading of a version shows the original's key, tempo, time and writers.
@@ -110,7 +113,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.302 =
 * New "Download the database" button on Settings > Upload / Download: saves every SongPress table, with all its rows, as one .sql file you can keep or load into MySQL with phpMyAdmin. Managers only.
-
-= 0.72.301 =
-* Corrections: the tick boxes show in Safari and the Mac app (they were squeezed to nothing), bigger and easier to see; the Value boxes are wider.
-

@@ -167,6 +167,22 @@ class Songpress_ChordTool {
 			$cfg['key']   = (string) $s->musical_key;
 			$cfg['tempo'] = (string) $s->tempo;
 			$cfg['time']  = (string) $s->time_signature;
+			// A version follows its original's key, tempo and time signature (0.72.320): when it has none of its own, or still
+			// follows, the original work's values head the sheet.
+			if ( (int) $s->family_id && (int) ( $s->version_no ?? 0 ) > 0 ) {
+				global $wpdb;
+				$rid  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE family_id = %d AND version_no = 0 LIMIT 1', (int) $s->family_id ) );
+				$orig = ( $rid && $rid !== (int) $s->id ) ? Songpress_Songs::get( $rid ) : null;
+				if ( $orig ) {
+					$own = Songpress_Songs::is_unique( $s );
+					foreach ( array( 'key' => 'musical_key', 'tempo' => 'tempo', 'time' => 'time_signature' ) as $k => $f ) {
+						$v = trim( (string) $orig->$f );
+						if ( '' !== $v && '0' !== $v && ( ! $own || '' === trim( $cfg[ $k ] ) || '0' === trim( $cfg[ $k ] ) ) ) {
+							$cfg[ $k ] = $v;
+						}
+					}
+				}
+			}
 		}
 		if ( $ids ) {
 			foreach ( $ids as $sid ) {
