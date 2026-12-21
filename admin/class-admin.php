@@ -13,6 +13,7 @@ class Songpress_Admin {
 		add_action( 'admin_post_songpress_dup_version', array( __CLASS__, 'handle_dup_version' ) );
 		add_action( 'admin_post_songpress_clear_release', array( __CLASS__, 'handle_clear_release' ) );
 		add_action( 'admin_post_songpress_own_writers', array( __CLASS__, 'handle_own_writers' ) );
+		add_action( 'admin_post_songpress_unique', array( __CLASS__, 'handle_unique' ) );
 		add_action( 'admin_post_songpress_set_serial', array( __CLASS__, 'handle_set_serial' ) );
 		add_action( 'wp_ajax_songpress_set_serial_ajax', array( __CLASS__, 'handle_set_serial_ajax' ) );
 		add_action( 'admin_post_songpress_settings', array( __CLASS__, 'handle_settings' ) );
@@ -611,7 +612,7 @@ class Songpress_Admin {
 				continue;
 			}
 			Songpress_Songs::update( $id, array( $field => $value ) );
-			if ( in_array( $field, Songpress_Songs::SHARED_FIELDS, true ) ) {
+			if ( in_array( $field, Songpress_Songs::SHARED_FIELDS, true ) || in_array( $field, Songpress_Songs::INHERITED_FIELDS, true ) ) {
 				Songpress_Songs::sync_shared( $id );
 			}
 			++$done;
@@ -640,7 +641,7 @@ class Songpress_Admin {
 		}
 		echo '<h3>' . esc_html__( 'This song and its versions', 'songpress' ) . '</h3><ul>';
 		foreach ( $res['rows'] as $v ) {
-			echo '<li><a href="' . esc_url( self::url( 'songpress-song', array( 'song' => (int) $v->id ) ) ) . '"><span class="sp-serial">' . esc_html( $v->serial ) . '</span> ' . esc_html( $v->title ) . '</a>' . ( $v->archived_at ? ' ' . esc_html__( '(archived)', 'songpress' ) : '' ) . ( (int) $v->id === $current ? ' ' . esc_html__( '(this one)', 'songpress' ) : '' ) . '</li>';
+			echo '<li><a href="' . esc_url( self::url( 'songpress-song', array( 'song' => (int) $v->id ) ) ) . '"><span class="sp-serial">' . esc_html( $v->serial ) . '</span> ' . esc_html( $v->title ) . '</a>' . ( Songpress_Songs::is_unique( $v ) ? ' <span class="spe-uniqbadge">' . esc_html__( 'Unique', 'songpress' ) . '</span>' : '' ) . ( $v->archived_at ? ' ' . esc_html__( '(archived)', 'songpress' ) : '' ) . ( (int) $v->id === $current ? ' ' . esc_html__( '(this one)', 'songpress' ) : '' ) . '</li>';
 		}
 		echo '</ul>';
 	}
@@ -661,6 +662,12 @@ class Songpress_Admin {
 			}
 		}
 		$data = Songpress_Songs::sanitize( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized per field inside.
+		// A version that follows its original shows the original's key, tempo, time, words, charts, writers and publishers greyed: they
+		// are never saved from here, so a stray edit or an old autosave cannot change them. Ticking Unique makes them its own.
+		$follows = $id && ! empty( $current ) && 0 !== (int) $current->version_no && ! Songpress_Songs::is_unique( $current );
+		if ( $follows ) {
+			$data = array_diff_key( $data, array_flip( Songpress_Songs::INHERITED_FIELDS ) );
+		}
 		// Removing a library item also forgets the old outside link, so Remove really removes it.
 		if ( ! empty( $_POST['art_clear'] ) && '1' === $_POST['art_clear'] && empty( $data['art_id'] ) ) {
 			$data['art_url'] = '';
@@ -690,6 +697,23 @@ class Songpress_Admin {
 		$rows    = array();
 		$unknown = array();
 		$posted = isset( $_POST['credits'] ) && is_array( $_POST['credits'] ) ? wp_unslash( $_POST['credits'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each field sanitized in replace_credits().
+		// A version that follows its original keeps the writers and publishers it has (the original's). So does a version whose form
+		// sent no writers or publishers at all (greyed boxes are not sent), so a save from a page shown before Unique was ticked
+		// cannot empty them.
+		$keep_wp = array();
+		foreach ( Songpress_Songs::OWN_WRITER_ROLES as $role ) {
+			if ( $follows || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) ) ) {
+				$keep_wp[] = $role;
+				unset( $posted[ $role ] );
+			}
+		}
+		if ( $keep_wp ) {
+			foreach ( Songpress_Songs::credits( $id ) as $c ) {
+				if ( in_array( $c->role, $keep_wp, true ) ) {
+					$posted[ $c->role ][] = array( 'name' => $c->name, 'ipi' => $c->ipi, 'share' => null === $c->share ? '' : (string) $c->share, 'user_id' => (int) $c->user_id );
+				}
+			}
+		}
 		foreach ( array( 'writer', 'publisher', 'label', 'performer', 'producer' ) as $role ) {
 			foreach ( ( isset( $posted[ $role ] ) && is_array( $posted[ $role ] ) ) ? $posted[ $role ] : array() as $r ) {
 				if ( ! is_array( $r ) ) {
@@ -842,6 +866,17 @@ class Songpress_Admin {
 		}
 		Songpress_Songs::set_own_writers( $id, ! empty( $_POST['own_writers'] ) );
 		self::back( 'songpress-song', array( 'song' => $id, 'saved' => 1, 'tab' => 'people' ) );
+	}
+
+	/** The Unique tick beside a version's Release heading. */
+	public static function handle_unique() {
+		check_admin_referer( 'songpress_unique' );
+		$id = absint( $_POST['song_id'] ?? 0 );
+		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		Songpress_Songs::set_unique( $id, ! empty( $_POST['unique'] ) );
+		self::back( 'songpress-song', array( 'song' => $id, 'saved' => 1 ) );
 	}
 
 	public static function handle_new_version() {
