@@ -39,6 +39,8 @@ class Songpress_ChordPro {
 					case 'authors':
 					case 'writer':
 					case 'writers':
+					case 'composer':
+					case 'lyricist':
 						$out .= '<p class="sp-cp-sub">' . self::h( $arg ) . '</p>';
 						break;
 					case 'key':
@@ -51,7 +53,17 @@ class Songpress_ChordPro {
 					case 'c':
 					case 'comment_italic':
 					case 'ci':
+					case 'comment_box':
+					case 'highlight':
 						$out .= '<p class="sp-cp-comment">' . self::h( $arg ) . '</p>';
+						break;
+					case 'cb': // a bare {cb} is a column break; {cb: text} is a comment box
+						if ( '' !== trim( (string) $arg ) ) {
+							$out .= '<p class="sp-cp-comment">' . self::h( $arg ) . '</p>';
+						}
+						break;
+					case 'chorus': // repeat the chorus
+						$out .= '<p class="sp-cp-comment">' . self::h( '' !== trim( (string) $arg ) ? $arg : 'Chorus' ) . '</p>';
 						break;
 					case 'start_of_chorus':
 					case 'soc':
@@ -145,8 +157,10 @@ class Songpress_ChordPro {
 				$a = $m[2] ?? '';
 				if ( 'title' === $k || 't' === $k ) {
 					$out[] = $a;
-				} elseif ( in_array( $k, array( 'comment', 'c', 'ci', 'comment_italic' ), true ) ) {
+				} elseif ( in_array( $k, array( 'comment', 'c', 'ci', 'comment_italic', 'comment_box', 'highlight' ), true ) || ( 'cb' === $k && '' !== trim( $a ) ) ) {
 					$out[] = '[' . $a . ']';
+				} elseif ( 'chorus' === $k ) {
+					$out[] = '[' . ( '' !== $a ? $a : 'Chorus' ) . ']';
 				} elseif ( in_array( $k, array( 'start_of_chorus', 'soc' ), true ) ) {
 					$out[] = '[' . ( '' !== $a ? $a : 'Chorus' ) . ']';
 				} elseif ( in_array( $k, array( 'start_of_verse', 'sov' ), true ) ) {

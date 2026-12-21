@@ -591,6 +591,22 @@ class Songpress_Editor {
 		return self::$pick_cache[ $kind ];
 	}
 
+	/** The writers list (people) and the performers list (bands and artists), as the work editor's drop-downs show them, for the ChordPro tool's credit picker. */
+	public static function credit_names() {
+		global $wpdb;
+		$people = array_map( 'strval', array_keys( self::pick_profiles( 'person' ) ) );
+		$bands  = array();
+		foreach ( (array) $wpdb->get_col( 'SELECT name FROM ' . Songpress_Install::table( 'profiles' ) . " WHERE kind = 'band' ORDER BY name" ) as $n ) { // phpcs:ignore WordPress.DB
+			$bands[] = trim( (string) $n );
+		}
+		foreach ( (array) Songpress_Artists::all() as $a ) {
+			$bands[] = trim( (string) $a->name );
+		}
+		$bands = array_values( array_unique( array_filter( $bands, 'strlen' ) ) );
+		natcasesort( $bands );
+		return array( 'people' => $people, 'bands' => array_values( $bands ) );
+	}
+
 	/** Script for the writer, publisher and performer drop-downs; printed once per page. */
 	private static function people_list() {
 		if ( self::$pick_done ) {

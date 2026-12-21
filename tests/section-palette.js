@@ -11,15 +11,38 @@ function check(name, got, want) {
 var it = S.item;
 
 check('the chips, in order', S.ITEMS.map(function (x) { return x.label; }), ['Verse 1', 'Verse 2', 'Chorus', 'Bridge', 'Verse 3', 'Refrain', 'New column', 'New page']);
-check('verse 1 tags', S.block(it('verse1')), '{start_of_verse: Verse 1}\n\n{end_of_verse}\n');
-check('verse 2 tags', S.block(it('verse2')), '{start_of_verse: Verse 2}\n\n{end_of_verse}\n');
-check('verse 3 tags', S.block(it('verse3')), '{start_of_verse: Verse 3}\n\n{end_of_verse}\n');
-check('chorus tags', S.block(it('chorus')), '{start_of_chorus: Chorus}\n\n{end_of_chorus}\n');
-check('bridge tags', S.block(it('bridge')), '{start_of_bridge: Bridge}\n\n{end_of_bridge}\n');
-check('refrain is a labelled verse', S.block(it('refrain')), '{start_of_verse: Refrain}\n\n{end_of_verse}\n');
-check('new column', S.block(it('column')), '{column_break}\n');
-check('new page', S.block(it('page')), '{new_page}\n');
-check('every start tag has a matching end', S.ITEMS.filter(function (x) { return x.end; }).every(function (x) { return x.end === x.start.replace('start_of_', 'end_of_').replace(/:.*\}/, '}'); }), true);
+check('verse 1 tags', S.block(it('verse1')), '{sov: Verse 1}\n\n{eov}\n');
+check('verse 2 tags', S.block(it('verse2')), '{sov: Verse 2}\n\n{eov}\n');
+check('verse 3 tags', S.block(it('verse3')), '{sov: Verse 3}\n\n{eov}\n');
+check('chorus tags', S.block(it('chorus')), '{soc: Chorus}\n\n{eoc}\n');
+check('bridge tags', S.block(it('bridge')), '{sob: Bridge}\n\n{eob}\n');
+check('refrain is a labelled verse', S.block(it('refrain')), '{sov: Refrain}\n\n{eov}\n');
+check('new column', S.block(it('column')), '{colb}\n');
+check('new page', S.block(it('page')), '{np}\n');
+check('every start short code has its matching end', S.ITEMS.filter(function (x) { return x.end; }).every(function (x) { return x.end === x.start.replace(/^\{so/, '{eo').replace(/:.*\}/, '}'); }), true);
+
+// every directive on chordpro.org's directives page, with its short code where it has one
+var names = S.ALL.map(function (d) { return d.name; });
+check('all the groups, in the page order', S.GROUPS.map(function (g) { return g[0]; }).slice(0, 4), ['Preamble', 'Meta-data', 'Formatting', 'Environments']);
+['title', 'subtitle', 'artist', 'composer', 'lyricist', 'copyright', 'key', 'tempo', 'time', 'capo', 'comment', 'comment_italic', 'comment_box', 'highlight', 'start_of_chorus', 'chorus', 'start_of_verse', 'start_of_bridge', 'start_of_tab', 'start_of_grid', 'define', 'chord', 'transpose', 'new_page', 'new_physical_page', 'column_break', 'columns', 'textfont', 'chordsize', 'pagetype', 'x_'].forEach(function (d) { check('has ' + d, names.indexOf(d) > -1, true); });
+function d(name) { return S.ALL.filter(function (x) { return x.name === name; })[0]; }
+check('title writes t', d('title').start, '{t: }');
+check('subtitle writes st', d('subtitle').start, '{st: }');
+check('comment writes c', d('comment').start, '{c: }');
+check('comment_italic writes ci', d('comment_italic').start, '{ci: }');
+check('comment_box writes cb', d('comment_box').start, '{cb: }');
+check('chorus env writes soc … eoc', [d('start_of_chorus').start, d('start_of_chorus').end], ['{soc}', '{eoc}']);
+check('tab env writes sot … eot', [d('start_of_tab').start, d('start_of_tab').end], ['{sot}', '{eot}']);
+check('grid env writes sog … eog', [d('start_of_grid').start, d('start_of_grid').end], ['{sog}', '{eog}']);
+check('new_page writes np', d('new_page').start, '{np}');
+check('new_physical_page writes npp', d('new_physical_page').start, '{npp}');
+check('column_break writes colb', d('column_break').start, '{colb}');
+check('a directive with no short code keeps its name', d('artist').start, '{artist: }');
+r = S.place('a\n', d('title'), 0);
+check('a directive that takes a value: cursor after the colon', [r.text, r.caret], ['{t: }\na\n', 4]);
+r = S.place('', d('x_'), 0);
+check('a custom extension: cursor after x_', r.caret, 3);
+check('the all-directives panel lists them all', (S.allHtml().match(/data-sec="d-/g) || []).length, S.ALL.length);
 
 check('snap at a line start stays', S.snap('ab\ncd', 3), 3);
 check('snap near the start of a line goes above it', S.snap('abcdef\nxy', 1), 0);
@@ -28,31 +51,46 @@ check('snap at the end of the last line', S.snap('abc', 2), 3);
 check('snap past the end', S.snap('abc', 99), 3);
 
 var r = S.place('', it('verse1'), 0);
-check('into an empty box', r.text, '{start_of_verse: Verse 1}\n\n{end_of_verse}\n');
-check('cursor on the empty line inside', r.caret, '{start_of_verse: Verse 1}\n'.length);
+check('into an empty box', r.text, '{sov: Verse 1}\n\n{eov}\n');
+check('cursor on the empty line inside', r.caret, '{sov: Verse 1}\n'.length);
 
 var song = '{title: Harbor}\n\nWalking down\nto the water\n';
 r = S.place(song, it('chorus'), song.length);
-check('at the end, after an empty line already there', r.text, '{title: Harbor}\n\nWalking down\nto the water\n\n{start_of_chorus: Chorus}\n\n{end_of_chorus}\n');
+check('at the end, after an empty line already there', r.text, '{title: Harbor}\n\nWalking down\nto the water\n\n{soc: Chorus}\n\n{eoc}\n');
 r = S.place('{title: Harbor}\nWalking', it('bridge'), 23);
-check('at the end of a last line with no newline', r.text, '{title: Harbor}\nWalking\n\n{start_of_bridge: Bridge}\n\n{end_of_bridge}\n');
+check('at the end of a last line with no newline', r.text, '{title: Harbor}\nWalking\n\n{sob: Bridge}\n\n{eob}\n');
 r = S.place(song, it('verse2'), song.indexOf('Walking') + 2);
-check('in the middle of a line, it goes above, with gaps', r.text, '{title: Harbor}\n\n{start_of_verse: Verse 2}\n\n{end_of_verse}\n\nWalking down\nto the water\n');
+check('in the middle of a line, it goes above, with gaps', r.text, '{title: Harbor}\n\n{sov: Verse 2}\n\n{eov}\n\nWalking down\nto the water\n');
 
 var sel = song.indexOf('Walking') + 3, selEnd = song.indexOf('water') + 2;
 r = S.place(song, it('verse1'), sel, selEnd);
-check('selected lines are wrapped whole', r.text, '{title: Harbor}\n\n{start_of_verse: Verse 1}\nWalking down\nto the water\n{end_of_verse}\n');
+check('selected lines are wrapped whole', r.text, '{title: Harbor}\n\n{sov: Verse 1}\nWalking down\nto the water\n{eov}\n');
 check('cursor after a wrapped section', r.caret, r.text.length);
 r = S.place('a\nb\nc', it('chorus'), 2, 4);
-check('a selection ending at a line start takes only the lines before it', r.text, 'a\n\n{start_of_chorus: Chorus}\nb\n{end_of_chorus}\n\nc');
+check('a selection ending at a line start takes only the lines before it', r.text, 'a\n\n{soc: Chorus}\nb\n{eoc}\n\nc');
 r = S.place('a\nb', it('column'), 2, 3);
-check('a break does not wrap; it goes above the line', r.text, 'a\n{column_break}\nb');
+check('a break does not wrap; it goes above the line', r.text, 'a\n{colb}\nb');
 r = S.place('a\n\nb', it('page'), 2);
-check('a break on an empty line', r.text, 'a\n{new_page}\n\nb');
+check('a break on an empty line', r.text, 'a\n{np}\n\nb');
 
 check('drop point: inserted in the middle', S.dropPoint('ab\ncd', 'ab\nXXcd'), 3);
 check('drop point: at the end', S.dropPoint('ab', 'abXX'), 2);
 check('drop point: nothing changed', S.dropPoint('ab', 'ab'), 2);
+
+// credits picked from the writers and performers lists
+var top = '{t: Harbor}\n{key: G}\n\n{sov: Verse 1}\nx\n{eov}\n';
+r = S.credit(top, 'authors', 'Adam Page');
+check('a writer goes under the other details at the top', r.text, '{t: Harbor}\n{key: G}\n{authors: Adam Page}\n\n{sov: Verse 1}\nx\n{eov}\n');
+check('cursor at the end of that line', r.caret, '{t: Harbor}\n{key: G}\n{authors: Adam Page}'.length);
+r = S.credit(r.text, 'authors', 'Jo Smith');
+check('a second writer joins the same line', r.text.split('\n')[2], '{authors: Adam Page, Jo Smith}');
+check('a name already there is left alone', S.credit(r.text, 'authors', 'adam page').text, r.text);
+check('{writers: } counts as the writers line', S.credit('{writers: A}\n', 'authors', 'B').text, '{writers: A, B}\n');
+check('composer', S.credit('{t: X}\n', 'composer', 'Al').text, '{t: X}\n{composer: Al}\n');
+check('lyricist', S.credit('{t: X}\n', 'lyricist', 'Al').text, '{t: X}\n{lyricist: Al}\n');
+check('performer', S.credit('', 'artist', 'Octobear').text, '{artist: Octobear}\n');
+check('no details yet: first line', S.credit('[G]hello', 'composer', 'Al').text, '{composer: Al}\n[G]hello');
+check('an unknown role does nothing', S.credit('a', 'nope', 'Al').text, 'a');
 
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

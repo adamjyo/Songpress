@@ -48,3 +48,4 @@ jobs:
           node tests/radio-borrow.js
           node tests/photochart.js
           node tests/section-palette.js
+          node tests/chord-shapes.js
