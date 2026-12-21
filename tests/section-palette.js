@@ -54,17 +54,17 @@ var r = S.place('', it('verse1'), 0);
 check('into an empty box', r.text, '{sov: Verse 1}\n\n{eov}\n');
 check('cursor on the empty line inside', r.caret, '{sov: Verse 1}\n'.length);
 
-var song = '{title: Harbor}\n\nWalking down\nto the water\n';
+var song = '{t: Harbor}\n\nWalking down\nto the water\n';
 r = S.place(song, it('chorus'), song.length);
-check('at the end, after an empty line already there', r.text, '{title: Harbor}\n\nWalking down\nto the water\n\n{soc: Chorus}\n\n{eoc}\n');
-r = S.place('{title: Harbor}\nWalking', it('bridge'), 23);
-check('at the end of a last line with no newline', r.text, '{title: Harbor}\nWalking\n\n{sob: Bridge}\n\n{eob}\n');
+check('at the end, after an empty line already there', r.text, '{t: Harbor}\n\nWalking down\nto the water\n\n{soc: Chorus}\n\n{eoc}\n');
+r = S.place('{t: Harbor}\nWalking', it('bridge'), 23);
+check('at the end of a last line with no newline', r.text, '{t: Harbor}\nWalking\n\n{sob: Bridge}\n\n{eob}\n');
 r = S.place(song, it('verse2'), song.indexOf('Walking') + 2);
-check('in the middle of a line, it goes above, with gaps', r.text, '{title: Harbor}\n\n{sov: Verse 2}\n\n{eov}\n\nWalking down\nto the water\n');
+check('in the middle of a line, it goes above, with gaps', r.text, '{t: Harbor}\n\n{sov: Verse 2}\n\n{eov}\n\nWalking down\nto the water\n');
 
 var sel = song.indexOf('Walking') + 3, selEnd = song.indexOf('water') + 2;
 r = S.place(song, it('verse1'), sel, selEnd);
-check('selected lines are wrapped whole', r.text, '{title: Harbor}\n\n{sov: Verse 1}\nWalking down\nto the water\n{eov}\n');
+check('selected lines are wrapped whole', r.text, '{t: Harbor}\n\n{sov: Verse 1}\nWalking down\nto the water\n{eov}\n');
 check('cursor after a wrapped section', r.caret, r.text.length);
 r = S.place('a\nb\nc', it('chorus'), 2, 4);
 check('a selection ending at a line start takes only the lines before it', r.text, 'a\n\n{soc: Chorus}\nb\n{eoc}\n\nc');
@@ -99,10 +99,10 @@ check('an unknown role does nothing', S.credit('a', 'nope', 'Al').text, 'a');
 var W = { title: 'Harbor', by: 'Adam Page | Jo Smith', time: '6/8', tempo: '72', key: 'G' };
 check('from work: title, writers, time, tempo, key in order, then a blank row',
   S.fromWork('{t: Old}\n{key: A}\n{artist: Octobear}\n{sov: Verse 1}\nx\n{eov}', W),
-  '{title: Harbor}\n{authors: Adam Page, Jo Smith}\n{time: 6/8}\n{tempo: 72}\n{key: G}\n{artist: Octobear}\n\n{sov: Verse 1}\nx\n{eov}');
-check('from work: an empty chart', S.fromWork('', W), '{title: Harbor}\n{authors: Adam Page, Jo Smith}\n{time: 6/8}\n{tempo: 72}\n{key: G}\n');
+  '{t: Harbor}\n{authors: Adam Page, Jo Smith}\n{time: 6/8}\n{tempo: 72}\n{key: G}\n{artist: Octobear}\n\n{sov: Verse 1}\nx\n{eov}');
+check('from work: an empty chart', S.fromWork('', W), '{t: Harbor}\n{authors: Adam Page, Jo Smith}\n{time: 6/8}\n{tempo: 72}\n{key: G}\n');
 check('from work: what the work lacks stays as the chart has it',
-  S.fromWork('{title: Old}\n{tempo: 90}\n\n[G]la', { title: 'New', tempo: '', key: '' }), '{title: New}\n{tempo: 90}\n\n[G]la');
+  S.fromWork('{title: Old}\n{tempo: 90}\n\n[G]la', { title: 'New', tempo: '', key: '' }), '{t: New}\n{tempo: 90}\n\n[G]la');
 check('from work: a tempo of 0 is no tempo', S.fromWork('{tempo: 90}\n[G]la', { tempo: '0' }), '{tempo: 90}\n[G]la');
 check('from work: a key change in the song is left alone',
   S.fromWork('{key: A}\n\n[A]la\n{key: B}\n[B]la', { key: 'G' }), '{key: G}\n\n[A]la\n{key: B}\n[B]la');
