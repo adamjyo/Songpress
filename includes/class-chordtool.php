@@ -64,6 +64,39 @@ class Songpress_ChordTool {
 		return $o . '</details><script>(function(){var t=document.getElementById(' . wp_json_encode( $target ) . '),r=document.currentScript.previousElementSibling;if(!t||!r)return;r.addEventListener("click",function(e){var b=e.target.closest("[data-ins]");if(!b)return;var v=b.getAttribute("data-ins"),a=t.selectionStart||0,z=t.selectionEnd||0,pre=t.value.slice(0,a),line=a>0&&pre.charAt(pre.length-1)!=="\n"&&/^[{#]/.test(v);var ins=(line?"\n":"")+v+(/^[{]/.test(v)&&v.indexOf(": }")<0?"\n":"");t.value=pre+ins+t.value.slice(z);var c=pre.length+ins.length-(v.indexOf(": }")>-1?1:0);t.focus();t.setSelectionRange(c,c);t.dispatchEvent(new Event("input",{bubbles:true}))})})()</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped parts and a fixed script.
 	}
 
+	/**
+	 * The section palette over a ChordPro box: Verse 1, Verse 2, Chorus, Bridge, Verse 3, Refrain, New column, New page.
+	 * Drag one into the box, or tap it to put it in at the cursor (selected lines are wrapped). The tags are the official
+	 * ChordPro ones that SongSelect's ChordPro files are read with; see assets/section-palette.js.
+	 */
+	public static function sections_html( $target ) {
+		static $script = false;
+		$items = array(
+			array( 'verse1', __( 'Verse 1', 'songpress' ), '{start_of_verse: Verse 1}' ),
+			array( 'verse2', __( 'Verse 2', 'songpress' ), '{start_of_verse: Verse 2}' ),
+			array( 'chorus', __( 'Chorus', 'songpress' ), '{start_of_chorus: Chorus}' ),
+			array( 'bridge', __( 'Bridge', 'songpress' ), '{start_of_bridge: Bridge}' ),
+			array( 'verse3', __( 'Verse 3', 'songpress' ), '{start_of_verse: Verse 3}' ),
+			array( 'refrain', __( 'Refrain', 'songpress' ), '{start_of_verse: Refrain}' ),
+			array( 'column', __( 'New column', 'songpress' ), '{column_break}' ),
+			array( 'page', __( 'New page', 'songpress' ), '{new_page}' ),
+		);
+		$o = '<div class="sp-secpal" data-for="' . esc_attr( $target ) . '" role="group" aria-label="' . esc_attr__( 'Song sections', 'songpress' ) . '"><span class="sp-secpal-h">' . esc_html__( 'Sections', 'songpress' ) . '</span>';
+		foreach ( $items as $i ) {
+			$o .= '<span class="sp-secpal-chip' . ( in_array( $i[0], array( 'column', 'page' ), true ) ? ' sp-secpal-brk' : '' ) . '" role="button" tabindex="0" draggable="true" data-sec="' . esc_attr( $i[0] ) . '" title="' . esc_attr( $i[2] ) . '">' . esc_html( $i[1] ) . '</span>';
+		}
+		$o .= '<span class="sp-secpal-hint">' . esc_html__( 'Drag one into the chart, or tap to add it at the cursor. Select lines first to wrap them.', 'songpress' ) . '</span></div>';
+		if ( ! $script ) {
+			$f = SONGPRESS_DIR . 'assets/section-palette.js';
+			if ( is_readable( $f ) ) {
+				$script = true;
+				$o     .= '<style>.sp-secpal{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 8px}.sp-secpal-h{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;opacity:.75;margin-right:2px}.sp-secpal-chip{display:inline-block;padding:5px 11px;border:1px solid #f5a52499;border-radius:99px;font-size:13px;line-height:1.3;cursor:grab;user-select:none;-webkit-user-select:none;touch-action:manipulation}.sp-secpal-chip:hover,.sp-secpal-chip:focus-visible{border-color:#f5c04a;color:#f5c04a;outline:none}.sp-secpal-chip:active{cursor:grabbing}.sp-secpal-brk{border-style:dashed}.sp-secpal-hint{flex-basis:100%;font-size:12px;opacity:.65}.sp-secpal-over{outline:2px dashed #f5c04a;outline-offset:2px}</style>'
+					. '<script>' . file_get_contents( $f ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions
+			}
+		}
+		return $o . '<script>(function(){var p=document.currentScript.previousElementSibling;while(p&&!(p.classList&&p.classList.contains("sp-secpal")))p=p.previousElementSibling;function go(){var t=document.getElementById(' . wp_json_encode( $target ) . ');if(window.SPSections&&p&&t)window.SPSections.attach(p,t)}if(document.getElementById(' . wp_json_encode( $target ) . '))go();else document.addEventListener("DOMContentLoaded",go)})()</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped parts and fixed scripts.
+	}
+
 	/** Sheet settings (Settings > Chord sheet) and, when opened from a work, that work's numbers. Nothing private: the page is public. */
 	public static function sheet_config() {
 		$o   = wp_parse_args( (array) get_option( 'songpress_sheet', array() ), array( 'publisher' => '', 'logo_id' => 0 ) );
@@ -194,7 +227,7 @@ class Songpress_ChordTool {
 			echo Songpress_Transcriber::panel(); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside.
 		echo $tools; // phpcs:ignore WordPress.Security.EscapeOutput -- built above from escaped parts.
 		}
-		echo '<main class="ct-main"><section class="ct-edit"><textarea id="ct-text" spellcheck="false" aria-label="' . esc_attr__( 'ChordPro text', 'songpress' ) . '"></textarea><p class="ct-help">' . esc_html__( 'Write chords in square brackets before the word they fall on: [G]Walking down to the [D]water. Directives go in braces: {title: Name}, {key: G}, {start_of_chorus} … {end_of_chorus}, {comment: Slowly}.', 'songpress' ) . '</p>' . self::reference_html( 'ct-text' ) . '</section>';
+		echo '<main class="ct-main"><section class="ct-edit">' . ( $sheetview ? '' : self::sections_html( 'ct-text' ) ) . '<textarea id="ct-text" spellcheck="false" aria-label="' . esc_attr__( 'ChordPro text', 'songpress' ) . '"></textarea><p class="ct-help">' . esc_html__( 'Write chords in square brackets before the word they fall on: [G]Walking down to the [D]water. Directives go in braces: {title: Name}, {key: G}, {start_of_chorus} … {end_of_chorus}, {comment: Slowly}.', 'songpress' ) . '</p>' . self::reference_html( 'ct-text' ) . '</section>';
 		if ( $tr ) { // the Transcriber shows the printable sheet itself, the same one the work editor and Print / Save PDF use
 			echo '<section class="ct-view"><iframe id="tr-sheet" title="' . esc_attr__( 'Chord sheet', 'songpress' ) . '" src="' . esc_url( self::url() . '&sheet=1' ) . '" style="width:100%;height:900px;border:0;border-radius:10px;background:#2a2d33"></iframe><div id="ct-preview" hidden></div><div id="ct-diagrams" hidden></div></section></main>';
 		} else {

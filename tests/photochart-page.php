@@ -4,6 +4,7 @@
 define( 'ABSPATH', '/' );
 define( 'SONGPRESS_URL', '/wp-content/plugins/songpress/' );
 define( 'SONGPRESS_VERSION', '9.9.9' );
+define( 'SONGPRESS_DIR', dirname( __DIR__ ) . '/' );
 $GLOBALS['sp_in'] = false;
 function __( $s ) { return $s; }
 function esc_html__( $s ) { return htmlspecialchars( $s ); }
@@ -82,6 +83,16 @@ check( 'transcriber: photo script', has( $tr, 'photochart.js' ), true );
 
 $sv = page( true, false, array( 'sheet' => '1' ) );
 check( 'sheet view: no photo buttons', has( $sv, 'id="ct-photo"' ), false );
+
+// the section palette (Verse 1 … New page) sits over the chart box in the tool, the work editor's tool and the Transcriber
+foreach ( array( 'tool' => $out, 'work editor tool' => $em, 'transcriber' => $tr ) as $w => $h ) {
+	check( "$w: section palette over the chart box", has( $h, '<div class="sp-secpal" data-for="ct-text"' ) && strpos( $h, 'class="sp-secpal"' ) < strpos( $h, '<textarea id="ct-text"' ), true );
+	check( "$w: its script once", substr_count( $h, 'window.SPSections = root.SPSections' ) + substr_count( $h, 'root.SPSections = root.SPSections' ), 1 );
+}
+check( 'palette: the eight sections in order', preg_match_all( '/data-sec="([a-z0-9]+)"/', $out, $m ) ? implode( ',', array_slice( $m[1], 0, 8 ) ) : '', 'verse1,verse2,chorus,bridge,verse3,refrain,column,page' );
+check( 'palette: chips can be dragged and reached by keyboard', has( $out, 'role="button" tabindex="0" draggable="true" data-sec="verse1" title="{start_of_verse: Verse 1}"' ), true );
+check( 'palette: new column and new page tags', has( $out, 'title="{column_break}">New column' ) && has( $out, 'title="{new_page}">New page' ), true );
+check( 'sheet view: no palette', has( $sv, 'class="sp-secpal"' ), false );
 
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );

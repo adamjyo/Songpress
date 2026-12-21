@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.314
+Stable tag: 0.72.315
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.315 =
+* ChordPro tool: a Sections palette over the chart box. Drag Verse 1, Verse 2, Chorus, Bridge, Verse 3, Refrain, New column or New page into the chart, or tap one to put it in at the cursor (that is how it works on a phone). Select some lines first and the section wraps them. A section always lands on whole lines, with an empty line around it. The tags are the official ChordPro ones that CCLI SongSelect's ChordPro files are read with: {start_of_verse: Verse 1} … {end_of_verse}, {start_of_chorus: Chorus} … {end_of_chorus}, {start_of_bridge: Bridge} … {end_of_bridge}, {column_break} and {new_page}. ChordPro has no refrain section, so Refrain is a verse labelled Refrain, which every ChordPro reader shows. The palette is in the ChordPro tool, the Transcriber and the work editor's ChordPro box.
 
 = 0.72.314 =
 * ChordPro tool: Photo to ChordPro. A new Photo or file → ChordPro button reads a chord chart, lead sheet or lyric sheet and puts it in the editor as ChordPro: chords in brackets inside the words, the title and other details at the top, and verses, choruses and bridges marked where the page labels them. It takes up to 3 photos for a song that runs over several pages, a PDF (its first 3 pages, drawn as pictures in the browser with PDF.js, which now ships in assets/vendor/pdfjs), a Word file (.docx, whose text is sent) or a Pages file. A Pages file is read from the preview Pages keeps inside it: every page when it holds a PDF preview, otherwise only the first page, so for a Pages file of several pages export it to PDF in Pages first. Old Word files (.doc) are not read. On a phone a Camera button takes the photo straight away. Check the chart against the original, then save it as usual; nothing is saved by itself. It is in the ChordPro tool, the work editor's ChordPro box and the Transcriber, for anyone logged in who can use the Transcriber. It uses Groq's vision model with the same Groq key as the Transcriber (SongPress Settings), so no new key is needed. The pictures or text are made in the browser, sent to Groq to be read and not kept on the site.
@@ -101,7 +104,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * ISWCs from your ASCAP works list (Reconcile, step 3): load the Works export from ASCAP Member Access. ASCAP's ISWC is taken as the right one: works without one get it, works with a different one are corrected on every version, and the ASCAP work ID is filled in where missing (backup first). Titles not found, and ASCAP titles used by more than one work, are listed. The list is kept whole like statements.
 * The MLC message also asks to correct the ISWC on the song code that is kept when it differs from SongPress's.
 
-= 0.72.295 =
-* Statements are kept whole: every line of every DistroKid, MLC, ASCAP and CCLI statement you load is stored with all of its columns (also ones SongPress does not use yet), its file name and line number, and the file itself is kept in SongPress's private folder. Loading a quarter again replaces that quarter's lines.
-* Reconcile has "Rebuild from kept statements": it redoes the money from the stored lines, as if every statement were loaded again, then reconciles. No re-uploading after fixing titles, ISRCs or Other titles. The Reconcile table shows how many lines each source keeps.
-* Statement columns with a repeated or blank header, and cells past the header row, are no longer dropped.

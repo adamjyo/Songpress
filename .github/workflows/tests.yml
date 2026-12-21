@@ -47,3 +47,4 @@ jobs:
           node tests/editor-serial.js
           node tests/radio-borrow.js
           node tests/photochart.js
+          node tests/section-palette.js
