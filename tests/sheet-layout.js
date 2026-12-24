@@ -25,5 +25,10 @@ var src = /var JOINED = [^\n]+\n\s*function std\(text\) \{\n[^\n]+\n\s*\}/.exec(
 var std = new Function(src + '; return std;')();
 check('std splits a line of tags', std('{time: 4/4} | {tempo: 76} | {key: G}') === '{time: 4/4}\n{tempo: 76}\n{key: G}');
 check('std leaves lyrics alone', std('[G]la | la\n{c: a | b}') === '[G]la | la\n{c: a | b}');
+// the copyright lines (0.72.329): every {copyright} tag prints, or with none the work's own; © added once
+var cm = new Function(/function copyMark\(l\) \{[^\n]+\}/.exec(js)[0] + '; return copyMark;')();
+check('© is added to a year and owner', cm('2008 Octobear Studios') === '© 2008 Octobear Studios');
+check('© is not doubled', cm('© 2008 A') === '© 2008 A' && cm('(c) 2008 A') === '(c) 2008 A' && cm('(C) 2008 A') === '(C) 2008 A' && cm('Copyright 2008 A') === 'Copyright 2008 A');
+check('a name that only starts like Copyright still gets ©', cm('Copyrighted Music Co') === '© Copyrighted Music Co');
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

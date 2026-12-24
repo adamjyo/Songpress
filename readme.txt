@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.328
+Stable tag: 0.72.329
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.329 =
+* Chord sheet: copyright lines follow chordpro.org's {copyright: year owner}. From work writes one {copyright} line for each publisher on the work, with the year from Written on (a full date gives its year), in place of any copyright lines typed in the chart. A version that follows its original work takes the original's year and publishers when it has none of its own. With no Written on date the line is the publisher alone; with no publisher, From work leaves the chart's own copyright lines as they are.
+* The footer prints every {copyright} line, each with a © in front unless it already starts with ©, (c) or Copyright. A chart with no {copyright} line shows the work's own publishers and year. The publisher information in Settings > Chord sheet now prints only on a sheet with no copyright line.
+* The work's CCLI song number prints in the footer under the copyright lines, as "CCLI Song # 1234567". From work writes it into the chart as {meta: ccli 1234567}, the standard's form for a name it has no tag of its own for, in place of a {ccli: } line; a plain {ccli: } still prints. With a number in both the chart and the work it prints once. No number, no line.
 
 = 0.72.328 =
 * Chords can be written as chord grids ({sog} … {eog}), with bar lines and repeats, and they move with the key. {image: …} shows a picture, and the font, size and colour tags change the look of titles, chords and words.
@@ -117,6 +122,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.309 =
 * Editor: the play button in Art and audio now plays the track in the player bar on the desktop, like a song from the Works list, so it keeps playing as you move around the app. Before, the editor played the file on its own, which stopped and hid the player bar. While the bar plays that file, the editor's player shows the same play or pause, time and playhead, and dragging the playhead moves the bar. On a phone the editor still plays the file itself.
-
-= 0.72.308 =
-* Works list: going back from the editor keeps your place while a song is playing in the player bar too. The app swaps pages in place to keep the music going, and that swap removed the part that notes where you were in the list, so from the second trip on the list started at the top.

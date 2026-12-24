@@ -93,6 +93,7 @@
     return '<pre class="sh-tab" data-l="' + at + '" style="font-size:' + Math.min(size || 8.5, Math.floor(w / (long * 0.61) * 10) / 10) + 'pt' + (css ? ';' + esc(css) : '') + '">' + esc(out.join('\n')) + '</pre>';
   }
 
+  function copyMark(l) { l = String(l).trim(); return /^(©|\(c\)|copyright\b)/i.test(l) ? l : '© ' + l; }
   var NOTE = /^(comment|comment_italic|comment_box|highlight)$/, CODE = /^start_of_(abc|ly|svg)$/;
   var SIZES = {}; /* the pictures seen so far, by address: { w, h } in pixels, 0 for one that would not load */
   var seenImgs = [];
@@ -160,7 +161,7 @@
         else if (k === 'time') { if (!song.time) song.time = a; else if (music()) change('Time', a, e); }
         else if (k === 'capo') { if (!song.capo) song.capo = a; else if (music()) change('Capo', a, e); }
         else if (k === 'titles') song.align = /^(center|right)$/.test(a) ? a : '';
-        else if (k === 'ccli' || k === 'ccli_song') song.ccli = a.replace(/^#\s*/, '');
+        else if (k === 'ccli' || k === 'ccli_song') song.ccli = a.replace(/^(ccli\s*)?(song\s*)?(#|no\.?|number)?\s*/i, ''); /* {meta: ccli 1234567}, the standard's form, or a plain {ccli: } */
         else if (k === 'iswc') song.iswc = a;
         else if (k === 'copyright') { if (a && copy.indexOf(a) < 0) copy.push(a); }
         else if (k === 'columns') { var nc = Math.max(1, Math.min(6, parseInt(a, 10) || 2)); if (nc !== (cols || 2)) { cols = nc; anyCols = true; if (cur) { if (cur.lines.length) open(''); else cur.cols = cols; } } }
@@ -220,9 +221,13 @@
     }
     var firstC = 0, num = (first.ccli || C.ccli) ? 'CCLI Song # ' + (first.ccli || C.ccli) : ((first.iswc || C.iswc) ? 'ISWC ' + (first.iswc || C.iswc) : '');
     var foot = [];
-    if (num) foot.push(esc(num));
-    if (C.publisher) C.publisher.split(/\r?\n/).forEach(function (l) { if (l.trim()) foot.push(esc(l.trim())); });
-    copy.forEach(function (c) { foot.push(esc(c)); });
+    /* copyright lines: the chart's {copyright: year owner} tags, or with none the work's own (Written on year and publishers);
+       each gets a © on the sheet unless it already starts with ©, (c) or Copyright. The publisher information in Settings
+       prints only on a sheet with no copyright line. */
+    var cps = copy.length ? copy : (C.copyright || []);
+    cps.forEach(function (l) { foot.push(esc(copyMark(l))); });
+    if (!cps.length && C.publisher) C.publisher.split(/\r?\n/).forEach(function (l) { if (l.trim()) foot.push(esc(l.trim())); });
+    if (num) foot.push(esc(num)); /* the CCLI song number (or with none the ISWC) under the copyright lines, once: the chart's, or else the work's */
     if (mode === 'bottom' && nd) { cur = null; open(''); add('<div class="sh-chd">' + figs + '</div>'); }
     var h = '<header class="sh-head"' + sty(first.align ? 'text-align:' + first.align : '') + '>' + (C.logo ? '<img class="sh-logo" src="' + esc(C.logo) + '" alt="">' : '') + heading(first) + (mode === 'top' && nd ? '<div class="sh-chd">' + figs + '</div>' : '') + '</header><div class="sh-cols">';
     secs.forEach(function (sc, i) {

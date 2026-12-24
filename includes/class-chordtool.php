@@ -28,8 +28,8 @@ class Songpress_ChordTool {
 				array( '{time: }', '', __( 'Time signature, for example 4/4', 'songpress' ) ),
 				array( '{capo: }', '', __( 'Capo fret (shows beside the key)', 'songpress' ) ),
 				array( '{transpose: }', '', __( 'Show the chords from here on so many half steps up (2) or down (-2)', 'songpress' ) ),
-				array( '{copyright: }', '', __( 'Copyright line for the foot of the sheet', 'songpress' ) ),
-				array( '{ccli: }', '', __( 'CCLI song number (SongPress; the work\'s own number is used if you leave it out)', 'songpress' ) ),
+				array( '{copyright: }', '', __( 'Year and owner, one tag per owner (From work writes one per publisher); the sheet prints it at the foot with ©', 'songpress' ) ),
+				array( '{meta: ccli }', '', __( 'CCLI song number, printed under the copyright lines (the standard has no CCLI tag, so it goes in {meta}; From work writes the work\'s number, a plain {ccli: } still works)', 'songpress' ) ),
 				array( '{meta: iswc }', '', __( 'ISWC (the standard has no ISWC tag, so it goes in {meta}; used when there is no CCLI number)', 'songpress' ) ),
 			),
 			__( 'Sections', 'songpress' ) => array(
@@ -194,6 +194,9 @@ class Songpress_ChordTool {
 				}
 			}
 		}
+		if ( $s ) {
+			$cfg['copyright'] = self::copyright_lines( $s );
+		}
 		if ( $ids ) {
 			foreach ( $ids as $sid ) {
 				foreach ( (array) Songpress_Songs::identifiers( $sid ) as $r ) {
@@ -205,6 +208,51 @@ class Songpress_ChordTool {
 			}
 		}
 		return $cfg;
+	}
+
+	/**
+	 * The work's copyright lines, as chordpro.org's {copyright: year owner}: the year the work was written (Written on, a full
+	 * date gives its year) and each publisher on the work, one line per publisher, in the order they were entered. A version
+	 * that follows its original work (not ticked Unique) and has no publishers or writing date of its own takes the original's.
+	 * With no writing date a line is the publisher alone; with no publisher there is no line.
+	 */
+	public static function copyright_lines( $s ) {
+		$pubs = function ( $id ) {
+			$o = array();
+			foreach ( (array) Songpress_Songs::credits( (int) $id ) as $c ) {
+				$n = trim( (string) $c->name );
+				if ( 'publisher' === $c->role && '' !== $n && ! in_array( strtolower( $n ), array_map( 'strtolower', $o ), true ) ) {
+					$o[] = $n;
+				}
+			}
+			return $o;
+		};
+		$year = self::year_of( $s->writing_date ?? '' );
+		$who  = $pubs( $s->id );
+		if ( (int) ( $s->family_id ?? 0 ) && (int) ( $s->version_no ?? 0 ) > 0 && ! Songpress_Songs::is_unique( $s ) && ( '' === $year || ! $who ) ) {
+			global $wpdb;
+			$rid  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE family_id = %d AND version_no = 0 LIMIT 1', (int) $s->family_id ) );
+			$orig = ( $rid && $rid !== (int) $s->id ) ? Songpress_Songs::get( $rid ) : null;
+			if ( $orig ) {
+				if ( '' === $year ) {
+					$year = self::year_of( $orig->writing_date ?? '' );
+				}
+				if ( ! $who ) {
+					$who = $pubs( $orig->id );
+				}
+			}
+		}
+		return array_map(
+			function ( $p ) use ( $year ) {
+				return trim( $year . ' ' . $p );
+			},
+			$who
+		);
+	}
+
+	/** The year in a date as typed: 2008, 2008-05-14, 5/14/2008 or May 2008 all give 2008; no year gives ''. */
+	public static function year_of( $d ) {
+		return preg_match( '/(?<!\d)(1[89]\d\d|2\d\d\d)(?!\d)/', (string) $d, $m ) ? $m[1] : '';
 	}
 
 	public static function url() {

@@ -53,9 +53,9 @@ check('a tab too wide for its column goes on under itself, broken at a bar line'
 check('a tab with no end still prints', sheet('{title: A}\n{sot}\ne|-0-|'), ['A', 'e|-0-|']);
 check('plain text: a tab as typed', T.plain('{title: A}\n{sot}\ne|-[0]-|\n{eot}\nla'), 'A\ne|-[0]-|\nla');
 
-/* 5. every copyright line */
-check('two copyright tags, both at the foot', sheet('{title: A}\n{copyright: 2020 Adam}\n{copyright: 2021 Bob}\nla'), ['A', 'la', '2020 Adam', '2021 Bob']);
-check('the same line twice prints once', sheet('{title: A}\n{copyright: 2020 Adam}\n{copyright: 2020 Adam}\nla'), ['A', 'la', '2020 Adam']);
+/* 5. every copyright line, with the © SongPress adds (0.72.329) */
+check('two copyright tags, both at the foot', sheet('{title: A}\n{copyright: 2020 Adam}\n{copyright: 2021 Bob}\nla'), ['A', 'la', '© 2020 Adam', '© 2021 Bob']);
+check('the same line twice prints once', sheet('{title: A}\n{copyright: 2020 Adam}\n{copyright: 2020 Adam}\nla'), ['A', 'la', '© 2020 Adam']);
 
 /* 6. {transpose}, {capo}, {columns}, {diagrams} */
 check('{transpose} moves the chords and the key', sheet('{title: A}\n{key: G}\n{transpose: 2}\n[G]la [D/F#]lo'), ['A', 'Key - A', 'Ala E/G#lo']);
@@ -124,7 +124,7 @@ check('a subtitle that only names a writer prints once', sheet('{title: A}\n{sub
 check('a note above the words has no star, never moves and has no diagram', [sheet('{title: A}\n{transpose: 2}\n[*Slowly]la [*A]lo'), /<svg/.test(T.sheet('[*Slowly]la [*A]lo'))], [['A', 'Slowlyla Alo'], false]);
 check('plain text: the note, and joined lines', T.plain('[*Slowly]la \\\n  lo'), 'Slowly\nla lo');
 var two = sheet('{title: A}\n{composer: X}\n{key: G}\n{copyright: 2020 X}\n{sov}\n[G]la\n{eov}\n{new_song}\n{title: B}\n{composer: Y}\n{key: D}\n{copyright: 2021 Y}\n{sov}\n[D]lo\n{eov}');
-check('{new_song}: each song has its own heading and counts from one', two, ['A', 'X', 'Key - G', 'VERSE 1', 'Gla', 'B', 'Y', 'Key - D', 'VERSE 1', 'Dlo', '2020 X', '2021 Y']);
+check('{new_song}: each song has its own heading and counts from one', two, ['A', 'X', 'Key - G', 'VERSE 1', 'Gla', 'B', 'Y', 'Key - D', 'VERSE 1', 'Dlo', '© 2020 X', '© 2021 Y']);
 check('{new_song} starts a page, and one at the very top changes nothing', [T.sheet('{t: A}\n[G]a\n{ns}\n{t: B}\n[G]b').match(/data-brk="\w+"/g), sheet('{ns}\n{t: A}\n[G]a')], [['data-brk="page"'], ['A', 'Key - G', 'Ga']]);
 check('plain text: {new_song}', T.plain('{t: A}\nla\n{ns}\n{t: B}\nlo'), 'A\nla\n\nB\nlo');
 
@@ -132,6 +132,15 @@ check('plain text: {new_song}', T.plain('{t: A}\nla\n{ns}\n{t: B}\nlo'), 'A\nla\
 check('{chord} shows one diagram where it stands and defines nothing', [sheet('{title: A}\nla\n{chord: Am}\nlo'), (T.sheet('{title: A}\n{chord: G base-fret 1 frets 3 2 0 0 3 3}\n[G]lo').match(/<svg/g) || []).length], [['A', 'la', 'lo'], 2]);
 check('the words link back to the code: line and chord', T.sheet('{title: A}\n[G]la [C]lo').match(/data-[lc]="\d+"/g), ['data-l="1"', 'data-c="0"', 'data-c="6"']);
 check('joined lines link by line only', T.sheet('{title: A}\n[G]la \\\n[C]lo').match(/data-[lc]="\d+"/g), ['data-l="1"']);
+
+/* the footer's copyright and CCLI lines (0.72.329): the chart's, or else the work's; © once; the Settings text only with no copyright line; CCLI under them */
+function foot(t, cfg) { var h = L.load(cfg).sheet(t), m = /<footer class="sh-foot">([\s\S]*?)<\/footer>/.exec(h); return m ? m[1].split('<br>') : []; }
+check('the work\'s copyright lines when the chart has none', foot('{title: A}\nla', { copyright: ['2008 Octobear Studios', '2008 Red Beard Music'] }), ['© 2008 Octobear Studios', '© 2008 Red Beard Music']);
+check('the chart\'s copyright lines win over the work\'s', foot('{title: A}\n{copyright: (C) 2009 Other}\nla', { copyright: ['2008 Octobear Studios'] }), ['(C) 2009 Other']);
+check('the Settings text only with no copyright line', [foot('{title: A}\nla', { publisher: 'All rights reserved.' }), foot('{title: A}\n{copyright: 2008 X}\nla', { publisher: 'All rights reserved.' })], [['All rights reserved.'], ['© 2008 X']]);
+check('the CCLI song number under the copyright lines', foot('{title: A}\n{meta: ccli 7012345}\nla', { copyright: ['2008 X'] }), ['© 2008 X', 'CCLI Song # 7012345']);
+check('the same CCLI number in the chart and the work prints once', foot('{title: A}\n{ccli: CCLI Song # 7012345}\nla', { ccli: '7012345' }), ['CCLI Song # 7012345']);
+check('the work\'s CCLI number alone, and no number no line', [foot('{title: A}\nla', { ccli: '999' }), foot('{title: A}\nla', {})], [['CCLI Song # 999'], ['']]);
 
 /* already right, and to stay so */
 check('Adam\'s own style', sheet('{t: Harbor}\n{composer: Ann}\n{composer: Bob}\n{time: 4/4}\n{tempo: 76}\n{key: G}\n\n{sov: Verse 1}\n[G]la\n{eov}\n{colb}\n{soc: Chorus}\nlo\n{eoc}\n{c: x2}'), ['Harbor', 'Ann | Bob', 'Time - 4/4 | Tempo - 76 | Key - G', 'VERSE 1', 'Gla', 'CHORUS', 'lo', 'x2']);
