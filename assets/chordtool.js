@@ -62,19 +62,27 @@
       return '<span class="cb"><i>' + (s[0] ? esc(s[0]) : '&nbsp;') + '</i><b>' + (s[1] === '' ? '&nbsp;' : esc(s[1])) + '</b></span>';
     }).join('') + '</div>';
   }
+  /* chordpro.org: one directive to a line. A line of tags such as "{time: 4/4} | {tempo: 76} | {key: G}" is read as
+     those tags, one per line, and .pro and Copy write them that way (assets/section-palette.js has the same). */
+  var JOINED = /^\s*\{[^{}\n]*\}(?:[ \t]*\|?[ \t]*\{[^{}\n]*\})+\s*$/;
+  function std(text) {
+    return String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').map(function (l) { return JOINED.test(l) ? l.match(/\{[^{}\n]*\}/g).join('\n') : l; }).join('\n');
+  }
+  /* {meta: composer Adam Page} is the same as {composer: Adam Page} */
+  function metaKV(k, a) { if (k !== 'meta') return [k, a]; var m = /^\s*([A-Za-z_]+)[\s:]+(.*)$/.exec(a || ''); return m ? [m[1].toLowerCase(), m[2].trim()] : [k, a]; }
   var EXTRA = /^start_of_(intro|instrumental|outro|tag|prechorus|pre_chorus|ending|interlude|refrain|part)$/;
   var SEC = { start_of_chorus: 'Chorus', soc: 'Chorus', start_of_verse: 'Verse', sov: 'Verse', start_of_bridge: 'Bridge', sob: 'Bridge' };
   function render(text) {
     var out = [], tab = false, open = false;
-    text.split(/\r\n|\r|\n/).forEach(function (line) {
+    std(text).split(/\r\n|\r|\n/).forEach(function (line) {
       if (tab) { if (/^\s*\{\s*(end_of_tab|eot)\s*\}/i.test(line)) { tab = false; out.push('</pre>'); } else out.push(esc(line) + '\n'); return; }
       if (/^\s*#/.test(line)) return;
       var d = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i.exec(line);
       if (d) {
-        var k = d[1].toLowerCase(), a = d[2] || '';
+        var kv = metaKV(d[1].toLowerCase(), d[2] || ''), k = kv[0], a = kv[1];
         if (k === 'title' || k === 't') out.push('<h1>' + esc(a) + '</h1>');
         else if (k === 'subtitle' || k === 'st' || k === 'artist') out.push('<p class="sub">' + esc(a) + '</p>');
-        else if (/^(authors?|writers?)$/.test(k)) out.push('<p class="sub">' + esc(a) + '</p>');
+        else if (/^(authors?|writers?|composer|lyricist)$/.test(k)) out.push('<p class="sub">' + esc(a) + '</p>');
         else if (k === 'key' || k === 'capo' || k === 'tempo' || k === 'time') out.push('<span class="meta">' + esc(k[0].toUpperCase() + k.slice(1)) + ': ' + esc(a) + '</span> ');
         else if (k === 'comment' || k === 'c' || k === 'comment_italic' || k === 'ci' || k === 'comment_box' || k === 'highlight' || (k === 'cb' && a)) out.push('<p class="comment">' + esc(a) + '</p>');
         else if (k === 'chorus') out.push('<p class="comment">' + esc(a || 'Chorus') + '</p>');
@@ -98,11 +106,12 @@
     var pending = '';
     function open(label) { cur = { label: label, lines: [], brk: pending }; pending = ''; secs.push(cur); }
     function add(html) { (cur || (open(''), cur)).lines.push(html); }
+    text = std(text);
     text.split(/\r\n|\r|\n/).forEach(function (line) {
       if (/^\s*#/.test(line)) return;
       var d = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i.exec(line);
       if (d) {
-        var k = d[1].toLowerCase(), a = (d[2] || '').trim();
+        var kv = metaKV(d[1].toLowerCase(), (d[2] || '').trim()), k = kv[0], a = kv[1];
         if (k === 'title' || k === 't') meta.title = a;
         else if (/^(authors?|writers?|subtitle|st|artist|composer|lyricist|words|music)$/.test(k)) { a.split(/\s*[,|]\s*/).forEach(function (x) { if (x) meta.by.push(x); }); } /* one name at a time, shown with " | " between */
         else if (k === 'key') meta.key = a;
@@ -164,7 +173,7 @@
     var cols = sh.querySelector('.sh-cols');
     if (!cols) return;
     var secs = [].slice.call(cols.querySelectorAll('.sh-sec'));
-    if (!secs.length) return;
+    if (!secs.length) { pageOne(sh, cols); return; }
     var old = sh.style.cssText, hidden = sh.offsetHeight === 0;
     if (hidden) sh.style.cssText = 'display:block;position:absolute;left:-9999px;top:0;width:816px;padding:48px 58px 72px;box-sizing:border-box;transform:none';
     var wrap = document.createElement('div'); wrap.className = 'sh-pages';
@@ -176,7 +185,8 @@
     cols.parentNode.replaceChild(wrap, cols); wrap.appendChild(G);
     secs.forEach(function (x) { A.appendChild(x); });
     var hs = secs.map(function (x) { return x.offsetHeight + 21; });
-    var head = sh.querySelector('.sh-head'), avail1 = 900 - (head ? head.offsetHeight + 36 : 0) /* the heading and the blank row under it */, availN = 900;
+    var head = sh.querySelector('.sh-head'), foot = sh.querySelector('.sh-foot');
+    var avail1 = 900 - (head ? head.offsetHeight + 36 : 0) /* the heading and the blank row under it */ - Math.max(0, (foot ? foot.offsetHeight + 14 : 0) - 56) /* a copyright block taller than the room kept for it */, availN = 900;
     var ch = -1; secs.forEach(function (x, i) { if (ch < 0 && x.getAttribute('data-chorus')) ch = i; });
     var total = hs.reduce(function (a, b) { return a + b; }, 0);
     function range(i, j) { var t = 0; for (var k = i; k < j; k++) t += hs[k]; return t; }
@@ -219,7 +229,18 @@
       if (!pi && rail) g.appendChild(rail);
       wrap.appendChild(g);
     });
+    pageOne(sh, wrap.firstChild);
     if (hidden) sh.style.cssText = old;
+  }
+  /* page one: the heading, the first page's columns and the copyright lines, which sit at the foot of the page (a short song too) and never over the lyrics: on a page that is full they follow the last line */
+  function pageOne(sh, first) {
+    var head = sh.querySelector('.sh-head'), foot = sh.querySelector('.sh-foot');
+    if (!foot || sh.querySelector('.sh-pg1')) return;
+    var p = document.createElement('div'); p.className = 'sh-pg1';
+    sh.insertBefore(p, head || first || sh.firstChild);
+    if (head) p.appendChild(head);
+    if (first) p.appendChild(first);
+    p.appendChild(foot);
   }
   function printSheet() {
     /* the SongPress Mac app prints from 0.7.0; an older one ignores the request, so say how to get it */
@@ -262,7 +283,7 @@
   /* ChordPro to chords over lyrics (plain text) */
   function toPlain(text) {
     var out = [];
-    text.split(/\r\n|\r|\n/).forEach(function (line) {
+    std(text).split(/\r\n|\r|\n/).forEach(function (line) {
       if (/^\s*#/.test(line)) return;
       var d = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i.exec(line);
       if (d) { var k = d[1].toLowerCase(); if (k === 'title' || k === 't') out.push(d[2] || ''); else if (/^(comment|c|comment_italic|ci|comment_box|highlight)$/.test(k) || (k === 'cb' && d[2])) out.push('[' + (d[2] || '') + ']'); else if (k === 'chorus') out.push('[' + (d[2] || 'Chorus') + ']'); else if (SEC[k]) out.push('[' + (d[2] || SEC[k]) + ']'); return; }
@@ -382,7 +403,7 @@
     else if (a === 'convert') setText(convert(ed.value));
     else if (a === 'plain') { $('ct-plain').value = toPlain(ed.value); $('ct-plainbox').hidden = false; }
     else if (a === 'closeplain') $('ct-plainbox').hidden = true;
-    else if (a === 'save') download(titleOf() + '.pro', ed.value);
+    else if (a === 'save') download(titleOf() + '.pro', std(ed.value));
     else if (a === 'savetxt') download(titleOf() + '.txt', toPlain(ed.value));
     else if (a === 'savehtml') download(titleOf() + '.html', '<!doctype html><meta charset="utf-8"><title>' + esc(titleOf()) + '</title><style>' + document.getElementById('ct-printcss').textContent + '</style><div class="chart">' + pv.innerHTML + '</div>', 'text/html');
     else if (a === 'print') printSheet();
@@ -390,7 +411,7 @@
     else if (a === 'sample') setText(SAMPLE);
     else if (a === 'fromwork' && window.SPSections) setText(window.SPSections.fromWork(ed.value, window.SP_SHEET || {}));
     else if (a === 'chord') insert('[]');
-    else if (a === 'copy') { var t = ed.value; if (navigator.clipboard) navigator.clipboard.writeText(t).catch(function () { ed.select(); }); else ed.select(); }
+    else if (a === 'copy') { var t = ed.value; if (navigator.clipboard) navigator.clipboard.writeText(std(t)).catch(function () { ed.select(); }); else ed.select(); }
   });
   $('ct-open').addEventListener('change', function () {
     var f = this.files[0]; if (!f) return;

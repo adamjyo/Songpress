@@ -118,7 +118,7 @@
     var last = -1;
     for (i = 0; i < lines.length; i++) {
       if (/^\s*(#.*)?$/.test(lines[i])) continue;
-      if (/^\s*\{\s*(title|t|sorttitle|subtitle|st|artist|sortartist|authors?|writers?|composer|lyricist|copyright|album|year|key|time|tempo|duration|capo|ccli|ccli_song|iswc|meta|define|chord)\b[^}]*\}\s*$/i.test(lines[i])) { last = i; continue; }
+      if (/^\s*\{\s*(title|t|sorttitle|subtitle|st|artist|sortartist|authors?|writers?|composer|lyricist|copyright|album|year|key|time|tempo|duration|capo|ccli|ccli_song|iswc|meta|define|chord)\b[^}]*\}\s*$/i.test(lines[i]) || /^\s*\{[^{}]*\}(?:[ \t]*\|?[ \t]*\{[^{}]*\})+\s*$/.test(lines[i])) { last = i; continue; } /* a line of tags counts too */
       break;
     }
     lines.splice(last + 1, 0, defLine(name, L));

@@ -10,7 +10,22 @@ class Songpress_ChordPro {
 		return htmlspecialchars( (string) $s, ENT_QUOTES, 'UTF-8' );
 	}
 
+	/**
+	 * chordpro.org: one directive to a line. A line of tags such as "{time: 4/4} | {tempo: 76} | {key: G}", typed the way
+	 * the sheet shows them, is read as those tags, one per line. Pure.
+	 */
+	public static function standard( $text ) {
+		$lines = preg_split( '/\r\n|\r|\n/', (string) $text );
+		foreach ( $lines as $i => $line ) {
+			if ( preg_match( '/^\s*\{[^{}]*\}(?:[ \t]*\|?[ \t]*\{[^{}]*\})+\s*$/', $line ) && preg_match_all( '/\{[^{}]*\}/', $line, $m ) ) {
+				$lines[ $i ] = implode( "\n", $m[0] );
+			}
+		}
+		return implode( "\n", $lines );
+	}
+
 	public static function render( $text ) {
+		$text    = self::standard( $text );
 		$out     = '';
 		$section = '';
 		$tab     = false;
@@ -25,6 +40,10 @@ class Songpress_ChordPro {
 			if ( preg_match( '/^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i', $line, $m ) ) {
 				$d   = strtolower( $m[1] );
 				$arg = isset( $m[2] ) ? $m[2] : '';
+				if ( 'meta' === $d && preg_match( '/^\s*([A-Za-z_]+)[\s:]+(.*)$/', $arg, $mm ) ) { // {meta: composer Adam Page}
+					$d   = strtolower( $mm[1] );
+					$arg = trim( $mm[2] );
+				}
 				switch ( $d ) {
 					case 'title':
 					case 't':
@@ -148,6 +167,7 @@ class Songpress_ChordPro {
 	/** ChordPro to chords over words: each chord sits on the line above, at the column of the word it falls on. Pure. */
 	public static function to_chords_lyrics( $text ) {
 		$out = array();
+		$text = self::standard( $text );
 		foreach ( preg_split( '/\r\n|\r|\n/', (string) $text ) as $line ) {
 			if ( preg_match( '/^\s*#/', $line ) ) {
 				continue;
@@ -188,6 +208,7 @@ class Songpress_ChordPro {
 	/** ChordPro to plain lyrics: no chords, no directives; sections become blank-line breaks. Pure. */
 	public static function to_lyrics( $text ) {
 		$out = array();
+		$text = self::standard( $text );
 		foreach ( preg_split( '/\r\n|\r|\n/', (string) $text ) as $line ) {
 			if ( preg_match( '/^\s*#/', $line ) ) {
 				continue;

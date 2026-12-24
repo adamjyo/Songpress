@@ -127,7 +127,7 @@ check( 'palette: the eight sections in order', preg_match_all( '/data-sec="([a-z
 check( 'palette: chips can be dragged and reached by keyboard', has( $out, 'role="button" tabindex="0" draggable="true" data-sec="verse1" title="{sov: Verse 1}"' ), true );
 check( 'palette: room for every directive', has( $out, '<summary>All ChordPro directives</summary><div class="sp-secpal-all-list"></div></details>' ), true );
 check( 'logged out: no writers list (the tool is public)', has( $out, '<div class="sp-secpal-who"' ) || has( $out, 'Adam Page' ), false );
-check( 'logged in: credits picker', has( $in, '<select class="sp-secpal-role"' ) && has( $in, '<option value="authors">Writer {authors}</option>' ) && has( $in, '<option value="artist">Performer {artist}</option>' ), true );
+check( 'logged in: credits picker', has( $in, '<select class="sp-secpal-role"' ) && has( $in, '<option value="composer">Writer {composer}</option>' ) && ! has( $in, '{authors}' ) && has( $in, '<option value="artist">Performer {artist}</option>' ), true );
 check( 'logged in: writers from the writers list, escaped', has( $in, '<optgroup label="Writers"><option value="Adam Page">Adam Page</option><option value="Jo &lt;Smith&gt;">Jo &lt;Smith&gt;</option></optgroup>' ), true );
 check( 'logged in: bands always write {artist}', has( $in, '<option value="Octobear" data-dir="artist">Octobear</option>' ), true );
 check( 'palette: new column and new page short codes', has( $out, 'title="{colb}">New column' ) && has( $out, 'title="{np}">New page' ), true );
