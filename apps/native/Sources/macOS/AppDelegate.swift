@@ -220,7 +220,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigati
 
     /// Every download (a Sessions bounce, a stems zip, an export) asks where it goes and lets you rename it, like a Save window.
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
-        askWhereToSave(suggestedFilename.isEmpty ? "download" : suggestedFilename, over: front) { url in
+        askWhereToSave(suggestedFilename.isEmpty ? "download" : suggestedFilename, over: window) { url in
             // the Save window already asked to replace it
             if let u = url, FileManager.default.fileExists(atPath: u.path) { try? FileManager.default.removeItem(at: u) }
             completionHandler(url)
