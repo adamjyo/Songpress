@@ -15,26 +15,29 @@ func fact(_ name: String, _ v: Any?) { print("fact  \(name): \(v ?? "nil")") }
 
 UserDefaults.standard.removePersistentDomain(forName: Bundle.main.bundleIdentifier!)
 let app = NSApplication.shared
-let delegate = AppDelegate()
+/// The app, except that its Save window answers itself: that window is another program's, and the build Macs can't press it.
+let folder = FileManager.default.temporaryDirectory.appendingPathComponent("songpress-test-\(UUID().uuidString)")
+try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+var saves: [String] = []     // the file name every Save window offered
+final class TriedApp: AppDelegate {
+    override func askWhereToSave(_ name: String, over w: NSWindow?, done: @escaping (URL?) -> Void) {
+        saves.append(name)
+        done(folder.appendingPathComponent(name))
+    }
+}
+let delegate = TriedApp()
 app.delegate = delegate
 app.setActivationPolicy(.regular)
 delegate.pendingLink = site
 
 // ---------- the person at the Mac: answers windows as they come up ----------
 var dialogs: [String] = []   // the text of every question the app asked
-var saves: [String] = []     // the file name every Save window offered
 var press = ""               // the button to press; empty presses the first (default) one
 func all<T: NSView>(_ v: NSView?, _ t: T.Type) -> [T] {
     guard let v = v else { return [] }
     return (v as? T).map { [$0] } ?? [] + v.subviews.flatMap { all($0, t) }
 }
-var handled = Set<ObjectIdentifier>()
 let robot = Timer(timeInterval: 0.15, repeats: true) { _ in
-    for w in NSApp.windows {
-        if let p = w.attachedSheet as? NSSavePanel, !handled.contains(ObjectIdentifier(p)) {
-            handled.insert(ObjectIdentifier(p)); saves.append(p.nameFieldStringValue); p.ok(nil)
-        }
-    }
     guard let m = NSApp.modalWindow, m.isVisible else { return }
     let buttons = all(m.contentView, NSButton.self).filter { !$0.title.isEmpty }
     let text = all(m.contentView, NSTextField.self).map { $0.stringValue }.joined(separator: " | ")
@@ -96,7 +99,7 @@ func menuItem(_ title: String, in m: NSMenu? = NSApp.mainMenu) -> NSMenuItem? {
     return NSApp.sendAction(a, to: i.target, from: i)
 }
 func saved(_ name: String) -> Bool {
-    let u = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].appendingPathComponent(name)
+    let u = folder.appendingPathComponent(name)
     defer { try? FileManager.default.removeItem(at: u) }
     return (try? String(contentsOf: u, encoding: .utf8))?.contains(name) == true
 }
@@ -211,6 +214,6 @@ let start = Timer(timeInterval: 0.5, repeats: true) { t in
     guard !dialogs.isEmpty, NSApp.modalWindow == nil else { return }
     t.invalidate(); tests()
 }
-DispatchQueue.main.asyncAfter(deadline: .now() + 180) { print("FAIL  took too long"); exit(1) }
+DispatchQueue.global().asyncAfter(deadline: .now() + 120) { print("FAIL  took too long"); exit(1) }
 RunLoop.main.add(start, forMode: .default)
 app.run()
