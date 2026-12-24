@@ -32,6 +32,12 @@ the app captures each armed track's input itself, then the page encodes the take
 in a browser. Measure the headphone delay once in the app (the same Measure button); it is kept apart from your
 browser's.
 
+## Printing and PDFs
+
+Print / Save PDF buttons (the chord sheet in the work editor, the ChordPRO tool, exports and agreements) open the
+Mac's Print window, from 0.7.0. To save a PDF, choose **PDF > Save as PDF** at the bottom left of the Print window.
+A chord sheet inside the work editor prints on its own, without the rest of the page.
+
 ## Sites and signing in
 
 Each time the app opens it asks which site to open. Type just the site's name (like yoursite.com): the app opens SongPress at /songpress there. Sites you have signed in to are in the drop-down (newest first);

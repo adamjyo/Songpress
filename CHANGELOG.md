@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.323
+* Print / Save PDF works in the SongPress Mac app (0.7.0): the work editor's chord sheet, the ChordPRO tool, exports and agreements open the Mac's Print window, where PDF > Save as PDF saves a PDF. The app ignored these buttons before. On an older app, the chord sheet's button says to update it (SongPress > Check for Updates…). A printed chord sheet is transposed the same as on screen.
+
 ## 0.72.322
 * Stats: four totals at the top of the page, as on DistroKid's own stats page: streams over the last 365, 90, 30 and 7 days, with the change from the period before it on the last three. They come from the daily figures imported from the DistroKid stats page and count back from the latest day imported, which is named under them. A total with days missing says how many of its days are in, and shows no change.
 * Stats: Plays and sales by month, Streams per day (latest 30 days) and Streams by service are gone. The chart still shows plays and streams by day, week, month and quarter, for each service.

@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     var bridge: Bridge!
     let pages = PageStore()
     let updater = Updater()
+    let printer = Printer()
     var signIn: SignIn!
     var offlineURL: URL? // the page on screen is the kept copy of this address
     let siteKey = "siteURL", lastKey = "lastURL"
@@ -37,6 +38,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         webView.allowsMagnification = true
         if #available(macOS 13.3, *) { webView.isInspectable = true } // Safari > Develop can inspect the page
         bridge.webView = webView
+        bridge.onPrint = { [weak self] args, mainFrame, done in
+            guard let self = self else { done("SongPress is closing."); return }
+            if mainFrame {
+                self.printer.printPage(self.webView, in: self.window, done: done)
+            } else {
+                let html = args["html"] as? String ?? ""
+                guard !html.isEmpty else { done("There is nothing to print."); return }
+                self.printer.printCopy(html: html, base: (args["base"] as? String).flatMap(URL.init(string:)), in: self.window, done: done)
+            }
+        }
         signIn.webView = webView
 
         window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
