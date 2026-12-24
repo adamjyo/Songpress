@@ -1084,7 +1084,7 @@ class Songpress_Sessions {
 			$plain          = trim( preg_replace( '/[ \t]{2,}/', ' ', preg_replace( '/\[[^\]\n]{1,12}\]/', '', $lyrics ) ) );
 			$data['lyrics'] = sanitize_textarea_field( $plain );
 			if ( $plain !== $lyrics ) {
-				$data['chordpro'] = sanitize_textarea_field( $lyrics );
+				$data['chordpro'] = Songpress_Markup::clean( $lyrics );
 			}
 		}
 		if ( '' !== (string) $s->audio_url ) {

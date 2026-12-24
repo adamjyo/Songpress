@@ -10,6 +10,7 @@ check('one syllable, many vowels', W.syllables('through'), 1);
 check('ends in y', W.syllables('easy'), 2);
 check('chords are not sung', W.lineSyllables('[G]Walked along the [C]river'), 6);
 check('a chord line counts nothing', W.lineSyllables('G   C   D/F#  Em'), 0);
+check('markup is not sung', W.lineSyllables('Walked <span color="red">along</span> the <b>[C]riv</b>er'), 6);
 check('section tags are not sung', W.lineSyllables('{chorus} oh my'), 2);
 check('same text, no changes', W.diff('a\nb', 'a\nb').map(d => d[0]).join(''), '==');
 check('a changed line', W.diff('a\nb\nc', 'a\nx\nc'), [['=', 'a'], ['-', 'b'], ['+', 'x'], ['=', 'c']]);

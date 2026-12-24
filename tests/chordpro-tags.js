@@ -43,6 +43,7 @@ check('plain text has no attributes', T.attrs('Verse 1'), null);
 // reading a chart
 function kinds(t) { return T.read(t).map(function (e) { return e.tag ? e.tag.name + (e.tag.value ? '=' + e.tag.value : '') : (e.raw ? e.raw + ':' : '') + e.text; }); }
 check('notes are left out, tags and lines come in order', kinds('# x\n{t: A}\n[G]la\n\n[C]lo'), ['title=A', '[G]la', '', '[C]lo']);
+check('a # that is not first on its line is words, as in the standard', kinds(' #1 hit\n\t# x'), [' #1 hit', '\t# x']);
 check('a line of tags is its tags', kinds('{time: 4/4} | {key: G}'), ['time=4/4', 'key=G']);
 check('a tab is as typed until its end', kinds('{sot}\ne|--0--|\n{c: x}\n# y\n[G]\n{eot}\n[G]la'), ['start_of_tab', 'tab:e|--0--|', 'tab:{c: x}', 'tab:# y', 'tab:[G]', 'end_of_tab', '[G]la']);
 check('tags for another instrument are left out', kinds('{comment-ukulele: x}\n{define-ukulele: G frets 0 2 3 2}\n[G]la'), ['[G]la']);

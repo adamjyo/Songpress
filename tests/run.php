@@ -40,13 +40,32 @@ check( 'sql no placeholder', strpos( implode( '', $st ), '{' ), false );
 // ChordPro rendering
 if ( ! defined( 'ABSPATH' ) ) { define( 'ABSPATH', '/x/' ); }
 require_once __DIR__ . '/../includes/class-chordpro.php';
-$cp = Songpress_ChordPro::render( "{title: My Song}\n{key: G}\n# hidden\n{soc}\n[G]Hello [C]world\n{eoc}\nplain line\n[Am]\n<b>x</b>" );
+$cp = Songpress_ChordPro::render( "{title: My Song}\n{key: G}\n# hidden\n{soc}\n[G]Hello [C]world\n{eoc}\nplain line\n[Am]\n<script>x</script>" );
 check( 'chordpro title', false !== strpos( $cp, '<h3 class="sp-cp-title">My Song</h3>' ), true );
 check( 'chordpro chord above words', false !== strpos( $cp, '<span class="sp-cp-ch">C</span><span class="sp-cp-ly">world</span>' ), true );
 check( 'chordpro chorus wraps', false !== strpos( $cp, '<div class="sp-cp-chorus">' ), true );
 check( 'chordpro comment hidden', false === strpos( $cp, 'hidden' ), true );
 check( 'chordpro chord with no words', false !== strpos( $cp, '<span class="sp-cp-ch">Am</span><span class="sp-cp-ly">&nbsp;</span>' ), true );
-check( 'chordpro escapes html', false === strpos( $cp, '<b>' ), true );
+check( 'chordpro escapes html', false === strpos( $cp, '<script' ), true );
+$cp = Songpress_ChordPro::render( "{t: <i>My</i> Song}\n #1 in line\n[<b>G</b>]He<b>llo [C]wo</b>rld\n{c: <span color=\"red\">slow</span>}\n{sov: <u>One</u>}\n<sym sharp/>I <3 you & me\n<span color=\"red;x:y\">z</span>\n<b>open\n{sot}\n<b>tab</b>\n{eot}" );
+check( 'a line is a note only when # comes first, as in the standard', false !== strpos( $cp, '<span class="sp-cp-ly"> #1 in line</span>' ), true );
+check( 'markup in words, across a chord', false !== strpos( $cp, '<span class="sp-cp-ly">He<span style="font-weight:700">llo </span></span></span><span class="sp-cp-seg"><span class="sp-cp-ch">C</span><span class="sp-cp-ly"><span style="font-weight:700">wo</span>rld</span>' ), true );
+check( 'markup round a chord', false !== strpos( $cp, '<span class="sp-cp-ch"><span style="font-weight:700">G</span></span>' ), true );
+check( 'markup in the title, a comment and a label', array( false !== strpos( $cp, '<h3 class="sp-cp-title"><span style="font-style:italic">My</span> Song</h3>' ), false !== strpos( $cp, '<p class="sp-cp-comment"><span style="color:red">slow</span></p>' ), false !== strpos( $cp, '<p class="sp-cp-label"><span style="text-decoration:underline">One</span></p>' ) ), array( true, true, true ) );
+check( 'a lone < is a letter and still escaped', false !== strpos( $cp, 'I &lt;3 you &amp; me' ), true );
+check( 'a colour cannot carry other styles', false === strpos( $cp, 'x:y' ), true );
+check( 'markup ends with its line', false !== strpos( $cp, '<span style="font-weight:700">open</span></span>' ), true );
+check( 'guitar tab is as typed', false !== strpos( $cp, '&lt;b&gt;tab&lt;/b&gt;' ), true );
+$mk = "{t: <i>My</i> Song}\n[<b>G</b>]He<b>llo [C]wo</b>rld\n{c: <u>slow</u>}\n{soc: <s>All</s>}\nla";
+check( 'chords over words has no markup in it', Songpress_ChordPro::to_chords_lyrics( $mk ), "My Song\nG     C\nHello world\n[slow]\n[All]\nla" );
+check( 'nor do plain lyrics', Songpress_ChordPro::to_lyrics( $mk ), "Hello world\n\nla" );
+check( 'nor lyrics out of chords over words', Songpress_ChordPro::chords_lyrics_to_lyrics( "G\n<b>Hello</b> world" ), 'Hello world' );
+if ( ! function_exists( 'sanitize_textarea_field' ) ) { // as WordPress does it: tags and %xx go
+	function sanitize_textarea_field( $s ) { return trim( preg_replace( '/%[a-f0-9]{2}/i', '', strip_tags( preg_replace( '/<(?=[^a-z\/!])/i', '&lt;', (string) $s ) ) ) ); }
+}
+$mk = "[<b>G</b>]He<span size=\"120%\" color='#ff0000'>llo</span> <sym sharp/><SUP>x</SUP>\n{c: <i>slow</i>}";
+check( 'saving a chart keeps its markup', Songpress_Markup::clean( $mk ), $mk );
+check( 'and nothing else that looks like html', Songpress_Markup::clean( "a<script>b</script><a href=\"x\">c</a><b onclick=\"x\">d</b>\u{E000}0\u{E001}" ), 'abcd</b>0' );
 check( 'chordpro balanced divs', substr_count( $cp, '<div' ), substr_count( $cp, '</div>' ) );
 
 require_once __DIR__ . '/../includes/class-media.php';

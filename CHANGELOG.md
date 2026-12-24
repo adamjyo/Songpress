@@ -2,6 +2,15 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.330
+* The chord sheet preview can be typed in, and the code follows as you type; the code still changes the preview. It works in the ChordPro tool, under the ChordPro box in the work editor and in the Transcriber, in the Mac app too. Undo (Command-Z) goes back through both sides in order.
+* Chords: click the chord row and add or take away spaces to move a chord. It lands on the letter nearest under it, past the end of the words when it is moved that far. Type a new chord in the row, or change a chord's name. A chord never jumps over its neighbour.
+* Words, the title, section headings, comments and guitar tab can be typed in on the sheet as well. Return splits a line and Backspace joins two, and the chords go with their words. Lines nobody touches stay exactly as they were in the code.
+* Bold, italic, underline, strikethrough, raised and lowered letters, bigger and smaller, four colors and two highlights: select words or a chord and use the small bar, or Command-B, Command-I and Command-U. They are saved as ChordPro's own markup, such as <b>loves</b>, and show in the preview, print, PDF, .html and on the web page. Plain text, lyrics and exports leave the markup out.
+* Saving a work keeps ChordPro markup in its chart. It used to be taken out.
+* A line is a hidden note only when # is its very first character, as chordpro.org has it. A line with a space before the # shows.
+* The code box stays in view while a long sheet scrolls.
+
 ## 0.72.329
 * Chord sheet: copyright lines follow chordpro.org's {copyright: year owner}. From work writes one {copyright} line for each publisher on the work, with the year from Written on (a full date gives its year), in place of any copyright lines typed in the chart. A version that follows its original work takes the original's year and publishers when it has none of its own. With no Written on date the line is the publisher alone; with no publisher, From work leaves the chart's own copyright lines as they are.
 * The footer prints every {copyright} line, each with a © in front unless it already starts with ©, (c) or Copyright. A chart with no {copyright} line shows the work's own publishers and year. The publisher information in Settings > Chord sheet now prints only on a sheet with no copyright line.

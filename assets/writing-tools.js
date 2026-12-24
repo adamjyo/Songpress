@@ -19,7 +19,7 @@
 
   /* ChordPro chords ([G]) and section tags ({chorus}) are not sung. A line that is only chords counts nothing. */
   function lineSyllables(line) {
-    var t = String(line || '').replace(/\[[^\]]*\]/g, '').replace(/\{[^}]*\}/g, '');
+    var t = String(line || '').replace(/\[[^\]]*\]/g, '').replace(/\{[^}]*\}/g, '').replace(/<\/?[a-z][^<>]*>/gi, ''); /* chords, tags and <b> are not sung */
     if (/^\s*([A-G][#b]?(m|maj|min|sus|dim|aug|add)?\d*(\/[A-G][#b]?)?\s*)+$/.test(t)) return 0; // a chord line in "chords and lyrics"
     var n = 0;
     (t.match(/[A-Za-z']+/g) || []).forEach(function (w) { n += syllables(w); });

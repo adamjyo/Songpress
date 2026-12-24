@@ -1,6 +1,8 @@
 <?php
 defined( 'ABSPATH' ) || exit;
 
+require_once __DIR__ . '/class-markup.php';
+
 /**
  * Turns ChordPro text into HTML with chords above the words. It only reads text: it never touches the database.
  * Each chord and the words after it sit in one small block, so lines wrap cleanly on a phone.
@@ -119,7 +121,7 @@ class Songpress_ChordPro {
 				}
 				$line .= ltrim( $ls[ ++$n ] );
 			}
-			if ( '' === $raw && preg_match( '/^\s*#/', $line ) ) {
+			if ( '' === $raw && 0 === strpos( $line, '#' ) ) {
 				continue;
 			}
 			foreach ( explode( "\n", self::standard( $line ) ) as $l ) {
@@ -199,6 +201,10 @@ class Songpress_ChordPro {
 		if ( '*' === substr( $c, 0, 1 ) ) {
 			return substr( $c, 1 );
 		}
+		if ( false !== strpos( $c, '<' ) ) { // [<b>Am</b>]: the name moves, its markup stays
+			$name = Songpress_Markup::strip( $c );
+			return $name === $c || '' === $name ? $c : str_replace( $name, self::chord( $name, $e ), $c );
+		}
 		$was = $c;
 		$c   = str_replace( array( "\u{266f}", "\u{266d}" ), array( '#', 'b' ), $c );
 		if ( empty( $e['by'] ) || ! preg_match( '/^(\s*\(?)([A-G][#b]?)([^\/]*(?:\/(?![A-G])[^\/]*)*)(?:\/([A-G][#b]?)(\)?\s*))?$/', $c, $m ) || preg_match( '/[^\W\d_]/u', preg_replace( '/maj|min|dim|aug|sus|add|alt|omit|dom|no|ma|mi|b(?=\d)|x(?=\d)|[mMoh]|\x{f8}|\x{394}/iu', '', $m[3] ) ) ) {
@@ -275,23 +281,23 @@ class Songpress_ChordPro {
 			$arg = $e['value'];
 			$l   = self::heading( $d, $arg );
 			if ( 'title' === $d ) {
-				$out .= '<h3 class="sp-cp-title">' . self::h( $arg ) . '</h3>';
+				$out .= '<h3 class="sp-cp-title">' . Songpress_Markup::html( $arg ) . '</h3>';
 			} elseif ( in_array( $d, array( 'subtitle', 'artist', 'author', 'authors', 'writer', 'writers', 'composer', 'lyricist', 'arranger' ), true ) ) {
-				$out .= '<p class="sp-cp-sub">' . self::h( ( 'arranger' === $d ? 'Arr. ' : '' ) . $arg ) . '</p>';
+				$out .= '<p class="sp-cp-sub">' . Songpress_Markup::html( ( 'arranger' === $d ? 'Arr. ' : '' ) . $arg ) . '</p>';
 			} elseif ( in_array( $d, array( 'key', 'capo', 'tempo', 'time' ), true ) ) {
-				$out .= '<span class="sp-cp-tag">' . self::h( ucfirst( $d ) . ' ' . $arg ) . '</span> ';
+				$out .= '<span class="sp-cp-tag">' . Songpress_Markup::html( ucfirst( $d ) . ' ' . $arg ) . '</span> ';
 			} elseif ( in_array( $d, self::NOTES, true ) ) {
-				$out .= '<p class="sp-cp-comment">' . self::h( self::note( $e ) ) . '</p>';
+				$out .= '<p class="sp-cp-comment">' . Songpress_Markup::html( self::note( $e ) ) . '</p>';
 			} elseif ( 'chorus' === $d ) { // repeat the chorus
 				$c    = self::label( $arg );
-				$out .= '<p class="sp-cp-comment">' . nl2br( self::h( '' !== trim( $c ) ? $c : 'Chorus' ), false ) . '</p>';
+				$out .= '<p class="sp-cp-comment">' . nl2br( Songpress_Markup::html( '' !== trim( $c ) ? $c : 'Chorus' ), false ) . '</p>';
 			} elseif ( null !== $l ) {
 				if ( ! in_array( substr( $d, 9 ), self::RAW, true ) ) {
 					$kind    = in_array( $d, array( 'start_of_chorus', 'start_of_bridge' ), true ) ? substr( $d, 9 ) : 'verse';
 					$out    .= ( $section ? '</div>' : '' ) . '<div class="sp-cp-' . $kind . '">';
 					$section = true;
 				}
-				$out .= '' !== $l ? '<p class="sp-cp-label">' . nl2br( self::h( $l ), false ) . '</p>' : '';
+				$out .= '' !== $l ? '<p class="sp-cp-label">' . nl2br( Songpress_Markup::html( $l ), false ) . '</p>' : '';
 			} elseif ( 0 === strpos( $d, 'end_of_' ) && ! in_array( substr( $d, 7 ), self::RAW, true ) ) {
 				$out    .= $section ? '</div>' : '';
 				$section = false;
@@ -320,17 +326,18 @@ class Songpress_ChordPro {
 	private static function lyric_line( $e ) {
 		$line = $e['text'];
 		if ( false === strpos( $line, '[' ) ) {
-			return '<div class="sp-cp-line"><span class="sp-cp-seg"><span class="sp-cp-ly">' . self::h( $line ) . '</span></span></div>';
+			return '<div class="sp-cp-line"><span class="sp-cp-seg"><span class="sp-cp-ly">' . Songpress_Markup::html( $line ) . '</span></span></div>';
 		}
 		$parts = preg_split( '/\[([^\]]*)\]/', $line, -1, PREG_SPLIT_DELIM_CAPTURE );
 		$html  = '';
+		$open  = array(); // markup may open before a chord and close after it
 		// $parts: text, chord, text, chord, text ...
 		if ( '' !== $parts[0] ) {
-			$html .= '<span class="sp-cp-seg"><span class="sp-cp-ch">&nbsp;</span><span class="sp-cp-ly">' . self::h( $parts[0] ) . '</span></span>';
+			$html .= '<span class="sp-cp-seg"><span class="sp-cp-ch">&nbsp;</span><span class="sp-cp-ly">' . Songpress_Markup::html( $parts[0], $open ) . '</span></span>';
 		}
 		for ( $i = 1; $i < count( $parts ); $i += 2 ) {
-			$words = $parts[ $i + 1 ] ?? '';
-			$html .= '<span class="sp-cp-seg"><span class="sp-cp-ch">' . self::h( self::chord( $parts[ $i ], $e ) ) . '</span><span class="sp-cp-ly">' . ( '' === $words ? '&nbsp;' : self::h( $words ) ) . '</span></span>';
+			$words = Songpress_Markup::html( $parts[ $i + 1 ] ?? '', $open );
+			$html .= '<span class="sp-cp-seg"><span class="sp-cp-ch">' . Songpress_Markup::html( self::chord( $parts[ $i ], $e ) ) . '</span><span class="sp-cp-ly">' . ( '' === $words ? '&nbsp;' : $words ) . '</span></span>';
 		}
 		return '<div class="sp-cp-line">' . $html . '</div>';
 	}
@@ -366,8 +373,9 @@ class Songpress_ChordPro {
 				continue;
 			}
 			if ( isset( $e['tag'] ) ) {
-				$k = $e['tag'];
-				$l = str_replace( "\n", ' ', (string) ( 'chorus' === $k ? self::label( $e['value'] ) : self::heading( $k, $e['value'] ) ) );
+				$k          = $e['tag'];
+				$e['value'] = Songpress_Markup::strip( $e['value'] );
+				$l          = str_replace( "\n", ' ', (string) ( 'chorus' === $k ? self::label( $e['value'] ) : self::heading( $k, $e['value'] ) ) );
 				if ( 'title' === $k ) {
 					$out[] = $e['value'];
 				} elseif ( 'new_song' === $k ) {
@@ -381,7 +389,7 @@ class Songpress_ChordPro {
 				}
 				continue;
 			}
-			$line  = $e['text'];
+			$line  = Songpress_Markup::strip( $e['text'] );
 			$parts = preg_split( '/\[([^\]]*)\]/', $line, -1, PREG_SPLIT_DELIM_CAPTURE );
 			$words = $parts[0];
 			$chords = '';
@@ -402,7 +410,7 @@ class Songpress_ChordPro {
 		$out = array();
 		foreach ( self::read( $text ) as $e ) {
 			if ( ! isset( $e['tag'] ) && ! isset( $e['raw'] ) && ! isset( $e['grid'] ) ) {
-				$out[] = rtrim( preg_replace( '/\[[^\]]*\]/', '', $e['text'] ) );
+				$out[] = rtrim( Songpress_Markup::strip( preg_replace( '/\[[^\]]*\]/', '', $e['text'] ) ) );
 			} elseif ( isset( $e['tag'] ) && preg_match( '/^((start|end)_of_|new_song$)/', $e['tag'] ) ) {
 				$out[] = '';
 			}
@@ -420,7 +428,7 @@ class Songpress_ChordPro {
 				}
 				continue;
 			}
-			$out[] = rtrim( preg_replace( '/\[[^\]]*\]/', '', $line ) );
+			$out[] = rtrim( Songpress_Markup::strip( preg_replace( '/\[[^\]]*\]/', '', $line ) ) );
 		}
 		return trim( preg_replace( "/\n{3,}/", "\n\n", implode( "\n", $out ) ) );
 	}

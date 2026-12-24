@@ -60,6 +60,7 @@ check('an intro and an outro named in the words come once', [io.match(/intro/g).
 // a chart opened in the Transcriber gives its words, with the parts named
 check('the words of a chart', T.lyricsOf('{title: A}\n{time: 3/4} | {key: G}\n{sov: Verse 1}\n[G]la \\\n [C]lo\n{eov}\n\n{soc}\nhey\n{eoc}\n{start_of_verse label="Verse 2"}\nyo\n{eov}\n{comment: Bridge}\nwo\n{c: x2}\n{sot}\ne|--\n{eot}\n{chorus}\n{start_of_intro}\n[G] [C]\n{end_of_intro}\n{sog}\n| G |\n{eog}\n{sov: Lift}\nup\n{eov}\n# note\n[*Slow]end'),
   '[Verse 1]\nla lo\n\n[Chorus]\nhey\n\n[Verse 2]\nyo\n\n[Bridge]\nwo\n\n[Chorus]\n\n[Intro]\n\n[Lift]\nup\n\nend');
+check('no formatting tags in the words', [T.lyricsOf('{sov: <b>Verse</b> 1}\n<i>la [<b>G</b>]la</i>\n{c: <b>Bridge</b>}'), T.detailOf('{title: My <b>Song</b>}', 'title')], ['[Verse 1]\nla la\n\n[Bridge]', 'My Song']);
 check('the details of a chart', [T.detailOf('{t: A song}\n{meta: time 3/4}\n{ns}\n{title: B}', 'title'), T.detailOf('{t: A song}\n{meta: time 3/4}', 'time'), T.detailOf('la {title: x}', 'title')], ['A song', '3/4', '']);
 console.log(fail ? fail + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(fail ? 1 : 0);
