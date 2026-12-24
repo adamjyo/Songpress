@@ -60,6 +60,7 @@ func spin(_ seconds: Double, until done: () -> Bool = { false }) {
     spin(10) { done }
     return out
 }
+func isAt(_ path: String, _ wv: WKWebView? = nil) -> Bool { (wv ?? delegate.webView).url?.absoluteString == site + path }
 func later(_ code: String, _ wv: WKWebView? = nil) { (wv ?? delegate.webView).evaluateJavaScript(code, completionHandler: nil) }
 /// An async function body, waited for.
 func jsAsync(_ code: String) -> Any? {
@@ -73,7 +74,7 @@ func jsAsync(_ code: String) -> Any? {
 }
 func go(_ path: String) {
     delegate.webView.load(URLRequest(url: URL(string: site + path)!))
-    spin(10) { delegate.webView.url?.path.hasSuffix(path.isEmpty ? "/songpress/" : path) == true && !delegate.webView.isLoading }
+    spin(10) { isAt(path) && !delegate.webView.isLoading }
     spin(0.4)
 }
 /// Every web view on screen.
@@ -124,7 +125,7 @@ func tests() {
         var there = false
         spin(3) { there = there || saved(name); return there }
         check("a file sent as \(ct) is saved, not shown", saves == [name] && there, "save windows: \(saves), page: \(delegate.webView.url?.path ?? "")")
-        if delegate.webView.url?.path.hasSuffix("/songpress/") != true { go("") }
+        if !isAt("") { go("") }
     }
 
     // ---------- links that open a new tab ----------
@@ -138,7 +139,7 @@ func tests() {
     check("the new tab can use the app (print, recorder)", tab.flatMap { js("!!(window.SongPressNative&&SongPressNative.print&&window.__spNativePrint)", $0) as? Bool } == true)
     if let t = tab { t.window?.performClose(nil); spin(4) { views().count == 1 } }
     check("closing the new tab goes back to the page you were on", tab != nil && views().count == 1 && js("window.stamp") as? Double == stamp)
-    if delegate.webView.url?.path.hasSuffix("/songpress/") != true { go("") }
+    if !isAt("") { go("") }
     saves = []
     clickOn("tabfile"); spin(4) { !saves.isEmpty }
     var got = false
@@ -146,7 +147,7 @@ func tests() {
     check("a file behind a new-tab link is saved and leaves no empty tab", saves == ["tab-notes.md"] && got && views().count == 1, "save windows: \(saves), saved: \(got), views: \(views().map { $0.url?.path ?? "blank" })")
     go("")
     clickOn("same", flags: .command); spin(3) { views().count == 2 }
-    check("Command-click opens the link beside the page", views().count == 2 && delegate.webView.url?.path.hasSuffix("/songpress/") == true, "main page is \(delegate.webView.url?.path ?? "")")
+    check("Command-click opens the link beside the page", views().count == 2 && isAt(""), "main page is \(delegate.webView.url?.path ?? "")")
     views().filter { $0 !== delegate.webView }.forEach { $0.window?.performClose(nil) }
     spin(4) { views().count == 1 }
 
@@ -183,14 +184,14 @@ func tests() {
     go("dirty")
     click(x: 50, y: 50); spin(0.3)
     dialogs = []; press = "Stay"
-    later("window.tag='link';location.href='/songpress/other'"); spin(3) { delegate.webView.url?.path.hasSuffix("/other") == true }
-    check("leaving a page with unsaved work asks first", dialogs.count == 1 && delegate.webView.url?.path.hasSuffix("/dirty") == true, "questions \(dialogs), page \(delegate.webView.url?.path ?? "")")
-    if delegate.webView.url?.path.hasSuffix("/dirty") != true { go("dirty"); click(x: 50, y: 50); spin(0.3) }
+    later("window.tag='link';location.href='/songpress/other'"); spin(3) { isAt("other") }
+    check("leaving a page with unsaved work asks first", dialogs.count == 1 && isAt("dirty"), "questions \(dialogs), page \(delegate.webView.url?.path ?? "")")
+    if !isAt("dirty") { go("dirty"); click(x: 50, y: 50); spin(0.3) }
     dialogs = []; js("window.keep=1"); choose("Reload"); spin(3)
     check("reloading a page with unsaved work asks first", dialogs.count == 1 && js("window.keep") as? Int == 1, "questions \(dialogs)")
     dialogs = []; press = "Leave"
-    later("location.href='/songpress/other'"); spin(4) { delegate.webView.url?.path.hasSuffix("/other") == true }
-    check("choosing to leave leaves", dialogs.count == 1 && delegate.webView.url?.path.hasSuffix("/other") == true, "questions \(dialogs)")
+    later("location.href='/songpress/other'"); spin(4) { isAt("other") }
+    check("choosing to leave leaves", dialogs.count == 1 && isAt("other"), "questions \(dialogs)")
     go("dirty"); js("dirty=false;tag='quiet'"); dialogs = []; go("other")
     check("a page with nothing unsaved leaves without asking", dialogs.isEmpty, "\(dialogs)")
 
