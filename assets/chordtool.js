@@ -5,27 +5,22 @@
   var ed = $('ct-text'), pv = $('ct-preview'), diag = $('ct-diagrams');
   var SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
   var FLAT = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
-  var CH = window.SPChords, diagram = CH.diagram; /* assets/chord-shapes.js */
-  var IDX = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+  var T = window.SPTags, CH = window.SPChords, diagram = CH.diagram, IDX = CH.IDX; /* assets/chordpro-tags.js reads the chart, assets/chord-shapes.js the chords */
   var useFlats = false;
   var TR = { n: 0, fl: false }; /* sheet view: semitones to transpose by, and whether to spell with flats */
   (function () { var q = /[?&]tr=(-?\d+)/.exec(location.search); if (q) TR.n = parseInt(q[1], 10) || 0; TR.fl = /[?&]fl=1/.test(location.search); }());
 
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
-  /* chords: root, quality, optional bass */
-  function parseChord(c) {
-    var m = /^([A-G][#b]?)([^\/]*)(?:\/([A-G][#b]?))?$/.exec(c.trim());
-    return m ? { root: m[1], q: m[2], bass: m[3] || '' } : null;
-  }
   function shift(note, n) {
+    if (IDX[note] === undefined) return note;
     var i = (IDX[note] + n) % 12; if (i < 0) i += 12;
     return (useFlats ? FLAT : SHARP)[i];
   }
   function transChord(c, n) {
-    var p = parseChord(c);
+    var p = CH.parse(c);
     if (!p) return c;
-    return shift(p.root, n) + p.q + (p.bass ? '/' + shift(p.bass, n) : '');
+    return p.pre + shift(p.root, n) + p.q + (p.bass ? '/' + shift(p.bass, n) : '') + p.post;
   }
   /* two ways of writing the same key (Bb and A#, Am and A minor) */
   function sameKey(a, b) {
@@ -36,17 +31,23 @@
   }
   /* a chart with no {key}: the key its chords are in, taken as the first or last chord (a song nearly always starts or ends on it), whichever is played more */
   function keyOf(t) {
-    var cs = [], m, re = /\[([A-G][#b]?)(m(?!aj))?[^\]]*\]/g;
-    while ((m = re.exec(t))) cs.push(m[1] + (m[2] || ''));
+    var cs = [];
+    chordList(t).forEach(function (c) { var p = CH.parse(c); if (p) cs.push(p.root + (/^m(?!aj)/.test(p.q) ? 'm' : '')); });
     if (!cs.length) return '';
     var a = cs[0], z = cs[cs.length - 1];
     if (a === z) return a;
     var n = function (c) { return cs.filter(function (x) { return x === c; }).length; };
     return n(z) > n(a) ? z : a;
   }
+  /* every chord and the {key}, moved by n semitones; guitar tab stays as typed */
   function transText(t, n) {
-    return t.replace(/\[([^\]]+)\]/g, function (a, c) { return '[' + transChord(c, n) + ']'; })
-      .replace(/(\{\s*(?:key|k)\s*:\s*)([A-G][#b]?)(m?)/gi, function (a, h, r, mi) { return h + shift(r, n) + mi; });
+    var tab = {};
+    T.read(t).forEach(function (e) { if (e.raw) tab[e.line] = 1; });
+    return t.split('\n').map(function (l, i) {
+      if (tab[i]) return l;
+      return l.replace(/\[([^\]]+)\]/g, function (a, c) { return '[' + transChord(c, n) + ']'; })
+        .replace(/(\{\s*(?:meta\s*[:\s]\s*)?(?:key|k)\s*[:\s]\s*)([A-G][#b]?)(?=[^a-z]|m|$)/gi, function (a, h, r) { return h + shift(r.charAt(0).toUpperCase() + r.slice(1).toLowerCase(), n); });
+    }).join('\n');
   }
 
   /* render */
@@ -68,75 +69,96 @@
   function std(text) {
     return String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').map(function (l) { return JOINED.test(l) ? l.match(/\{[^{}\n]*\}/g).join('\n') : l; }).join('\n');
   }
-  /* {meta: composer Adam Page} is the same as {composer: Adam Page} */
-  function metaKV(k, a) { if (k !== 'meta') return [k, a]; var m = /^\s*([A-Za-z_]+)[\s:]+(.*)$/.exec(a || ''); return m ? [m[1].toLowerCase(), m[2].trim()] : [k, a]; }
-  var EXTRA = /^start_of_(intro|instrumental|outro|tag|prechorus|pre_chorus|ending|interlude|refrain|part)$/;
-  var SEC = { start_of_chorus: 'Chorus', soc: 'Chorus', start_of_verse: 'Verse', sov: 'Verse', start_of_bridge: 'Bridge', sob: 'Bridge' };
+  /* the heading a section has when the chart gives it none: {start_of_pre_chorus} is Pre chorus */
+  function secName(k) { return k.replace(/^start_of_/, '').replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }
+  function lines(s) { return esc(s).replace(/\n/g, '<br>'); }
   function render(text) {
     var out = [], tab = false, open = false;
-    std(text).split(/\r\n|\r|\n/).forEach(function (line) {
-      if (tab) { if (/^\s*\{\s*(end_of_tab|eot)\s*\}/i.test(line)) { tab = false; out.push('</pre>'); } else out.push(esc(line) + '\n'); return; }
-      if (/^\s*#/.test(line)) return;
-      var d = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i.exec(line);
-      if (d) {
-        var kv = metaKV(d[1].toLowerCase(), d[2] || ''), k = kv[0], a = kv[1];
-        if (k === 'title' || k === 't') out.push('<h1>' + esc(a) + '</h1>');
-        else if (k === 'subtitle' || k === 'st' || k === 'artist') out.push('<p class="sub">' + esc(a) + '</p>');
-        else if (/^(authors?|writers?|composer|lyricist)$/.test(k)) out.push('<p class="sub">' + esc(a) + '</p>');
-        else if (k === 'key' || k === 'capo' || k === 'tempo' || k === 'time') out.push('<span class="meta">' + esc(k[0].toUpperCase() + k.slice(1)) + ': ' + esc(a) + '</span> ');
-        else if (k === 'comment' || k === 'c' || k === 'comment_italic' || k === 'ci' || k === 'comment_box' || k === 'highlight' || (k === 'cb' && a)) out.push('<p class="comment">' + esc(a) + '</p>');
-        else if (k === 'chorus') out.push('<p class="comment">' + esc(a || 'Chorus') + '</p>');
-        else if (SEC[k] || EXTRA.test(k)) { if (!SEC[k]) SEC[k] = k.replace(/^start_of_/, '').replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); if (open) out.push('</section>'); open = true; out.push('<section class="sec ' + SEC[k].toLowerCase() + '"><h4>' + esc(a || SEC[k]) + '</h4>'); }
-        else if (/^(end_of_|eo)/.test(k) && k !== 'end_of_tab' && k !== 'eot') { if (open) { out.push('</section>'); open = false; } }
-        else if (k === 'start_of_tab' || k === 'sot') { tab = true; out.push('<pre class="tab">'); }
+    function end() { if (open) out.push('</section>'); open = false; }
+    T.read(text).forEach(function (e) {
+      if (e.raw) { out.push((tab ? '\n' : '<pre class="tab">') + esc(e.text)); tab = true; return; }
+      if (tab) { out.push('</pre>'); tab = false; }
+      if (e.tag) {
+        var k = e.tag.name, a = e.tag.value;
+        if (k === 'title') out.push('<h1>' + esc(a) + '</h1>');
+        else if (/^(subtitle|artist|authors?|writers?|composer|lyricist)$/.test(k)) out.push('<p class="sub">' + esc(a) + '</p>');
+        else if (k === 'key' || k === 'capo' || k === 'tempo' || k === 'time') out.push('<span class="meta">' + esc(secName(k)) + ': ' + esc(a) + '</span> ');
+        else if (/^(comment|comment_italic|comment_box|highlight)$/.test(k)) out.push('<p class="comment">' + esc(a) + '</p>');
+        else if (k === 'chorus') out.push('<p class="comment">' + lines(T.label(a) || 'Chorus') + '</p>');
+        else if (k === 'start_of_tab') { if (T.label(a)) out.push('<h4>' + lines(T.label(a)) + '</h4>'); }
+        else if (/^start_of_/.test(k)) { end(); open = true; out.push('<section class="sec ' + esc(secName(k).toLowerCase()) + '"><h4>' + lines(T.label(a) || secName(k)) + '</h4>'); }
+        else if (/^end_of_/.test(k) && k !== 'end_of_tab') end();
         return;
       }
-      if (line.trim() === '') { out.push('<div class="gap"></div>'); return; }
-      out.push(renderLine(line));
+      if (e.text.trim() === '') { out.push('<div class="gap"></div>'); return; }
+      out.push(renderLine(e.text));
     });
     if (tab) out.push('</pre>');
-    if (open) out.push('</section>');
+    end();
     return out.join('');
   }
 
+  /* guitar tab, as typed, in letters of one width, small enough for a column w points wide. A line too long even at the
+     smallest size goes on under itself, all six strings together, at a bar line where there is one. */
+  function tabHtml(ls, w) {
+    var most = Math.floor(w / (5 * 0.61)), out = [], grp = [], long = 1;
+    function flush() {
+      var len = Math.max.apply(null, grp.map(function (l) { return l.length; }).concat(0));
+      while (len > most) {
+        var at = most, k;
+        for (k = most; k > most / 2; k--) if (grp.every(function (l) { return l.length < k || l.charAt(k - 1) === '|'; })) { at = k; break; }
+        out = out.concat(grp.map(function (l) { return l.slice(0, at); }), '');
+        grp = grp.map(function (l) { return l.slice(at); }); len -= at;
+      }
+      out = out.concat(grp); grp = [];
+    }
+    ls.forEach(function (l) { l = l.replace(/\t/g, '    ').replace(/\s+$/, ''); if (l === '') { flush(); out.push(''); } else grp.push(l); });
+    flush();
+    out.forEach(function (l) { long = Math.max(long, l.length); });
+    return '<pre class="sh-tab" style="font-size:' + Math.min(8.5, Math.floor(w / (long * 0.61) * 10) / 10) + 'pt">' + esc(out.join('\n')) + '</pre>';
+  }
 
   /* SongSelect-style printable sheet: title block, key | tempo | time, two columns, numbered sections, chords bold over the words, CCLI line at the foot */
   function buildSheet(text) {
-    var meta = { title: '', by: [], credits: [], key: '', tempo: '', time: '', ccli: '', iswc: '', copy: '' }, secs = [], cur = null, counts = {}, loose = [];
+    var meta = { title: '', by: [], credits: [], key: '', tempo: '', time: '', ccli: '', iswc: '', copy: [] }, secs = [], cur = null, counts = {}, loose = [];
     var pending = '';
     function open(label) { cur = { label: label, lines: [], brk: pending }; pending = ''; secs.push(cur); }
     function add(html) { (cur || (open(''), cur)).lines.push(html); }
-    text = std(text);
-    text.split(/\r\n|\r|\n/).forEach(function (line) {
-      if (/^\s*#/.test(line)) return;
-      var d = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i.exec(line);
-      if (d) {
-        var kv = metaKV(d[1].toLowerCase(), (d[2] || '').trim()), k = kv[0], a = kv[1];
-        if (k === 'title' || k === 't') meta.title = a;
-        else if (/^(authors?|writers?|subtitle|st|artist|composer|lyricist|words|music)$/.test(k)) { a.split(/\s*[,|]\s*/).forEach(function (x) { if (x) meta.by.push(x); }); } /* one name at a time, shown with " | " between */
+    /* the chord diagrams first: they take room from the columns, which sets how large a tab can be */
+    var rail = '', nd = 0, defs = CH.defsIn(text);
+    chordsIn(text).forEach(function (c) { var f = CH.lookup(c, defs); if (f) { rail += '<figure>' + diagram(c, f.f, f.base) + '</figure>'; nd++; } });
+    var colw = nd > 9 ? 190 : (nd ? 214 : 240), tab = null, tabsec = false; /* points */
+    function tabEnd() { if (tab) { while (tab.length && !tab[tab.length - 1].trim()) tab.pop(); if (tab.length) add(tabHtml(tab, colw)); } tab = null; }
+    T.read(text).forEach(function (e) {
+      if (e.raw) { (tab = tab || []).push(e.text); return; }
+      tabEnd();
+      if (e.tag) {
+        var k = e.tag.name, a = e.tag.value;
+        if (k === 'title') meta.title = a;
+        else if (/^(authors?|writers?|subtitle|artist|composer|lyricist|words|music)$/.test(k)) { a.split(/\s*[,|]\s*/).forEach(function (x) { if (x) meta.by.push(x); }); } /* one name at a time, shown with " | " between */
         else if (k === 'key') meta.key = a;
         else if (k === 'tempo') meta.tempo = a;
         else if (k === 'time') meta.time = a;
         else if (k === 'ccli' || k === 'ccli_song') meta.ccli = a.replace(/^#\s*/, '');
         else if (k === 'iswc') meta.iswc = a;
-        else if (k === 'copyright') meta.copy = a;
-        else if (/^(column_break|colb)$/.test(k) || (k === 'cb' && !a)) { pending = 'col'; if (cur && cur.lines.length) open(''); } /* chordpro.org gives cb to both column_break and comment_box: a bare {cb} is a break, {cb: text} a box */
-        else if (/^(new_page|np|new_physical_page|npp)$/.test(k)) { pending = 'page'; if (cur && cur.lines.length) open(''); }
-        else if (/^(comment|c|comment_italic|ci|comment_box|cb|highlight)$/.test(k)) add('<p class="sh-note' + (/^(comment_box|cb)$/.test(k) ? ' sh-box' : '') + '">' + esc(a) + '</p>');
-        else if (k === 'chorus') { var lc = a || 'Chorus'; cur = null; open(lc); add('<p class="sh-note">' + esc('(repeat)') + '</p>'); cur = null; }
-        else if (/^start_of_/.test(k) && k !== 'start_of_tab') {
-          var kind = k.replace(/^start_of_/, '').replace(/_/g, ' ');
-          if (kind === 'chorus' || kind === 'soc') kind = 'chorus';
-          var label = a;
-          if (!label) { counts[kind] = (counts[kind] || 0) + 1; label = kind.replace(/^./, function (c) { return c.toUpperCase(); }) + (/^(verse|chorus|bridge|prechorus|pre chorus|tag|refrain|part)$/.test(kind) ? ' ' + counts[kind] : ''); }
+        else if (k === 'copyright') { if (a && meta.copy.indexOf(a) < 0) meta.copy.push(a); }
+        else if (k === 'column_break') { pending = 'col'; if (cur && cur.lines.length) open(''); } /* chordpro.org gives cb to both column_break and comment_box: a bare {cb} is a break, {cb: text} a box */
+        else if (/^(new_page|new_physical_page)$/.test(k)) { pending = 'page'; if (cur && cur.lines.length) open(''); }
+        else if (/^(comment|comment_italic|comment_box|highlight)$/.test(k)) add('<p class="sh-note' + (k === 'comment_box' ? ' sh-box' : '') + '">' + esc(a) + '</p>');
+        else if (k === 'chorus') { var lc = T.label(a) || 'Chorus'; cur = null; open(lc); add('<p class="sh-note">' + esc('(repeat)') + '</p>'); cur = null; }
+        else if (k === 'start_of_tab') { tabsec = !!T.label(a); if (tabsec) open(T.label(a)); }
+        else if (k === 'end_of_tab') { if (tabsec) cur = null; tabsec = false; }
+        else if (/^start_of_/.test(k)) {
+          var kind = secName(k), label = T.label(a);
+          if (!label) { counts[kind] = (counts[kind] || 0) + 1; label = kind + (/^(verse|chorus|bridge|prechorus|pre chorus|tag|refrain|part)$/i.test(kind) ? ' ' + counts[kind] : ''); }
           open(label);
-        } else if (/^(sov|soc|sob)$/.test(k)) { var kk = { sov: 'verse', soc: 'chorus', sob: 'bridge' }[k]; counts[kk] = (counts[kk] || 0) + 1; open(a || kk.replace(/^./, function (c) { return c.toUpperCase(); }) + ' ' + counts[kk]); }
-        else if (/^(end_of_|eo)/.test(k)) cur = null;
+        } else if (/^end_of_/.test(k)) cur = null;
         return;
       }
-      if (line.trim() === '') { if (cur && !cur.lines.length) return; if (!cur) return; add('<div class="gap"></div>'); return; }
-      add(renderLine(line));
+      if (e.text.trim() === '') { if (cur && !cur.lines.length) return; if (!cur) return; add('<div class="gap"></div>'); return; }
+      add(renderLine(e.text));
     });
+    tabEnd();
     var C = window.SP_SHEET || {}; /* a chart that belongs to a work: the work's details win, and the chart's fill what the work leaves empty */
     if (C.title) meta.title = C.title;
     if (C.by) meta.by = String(C.by).split(/\s*[,|]\s*/).filter(Boolean);
@@ -156,14 +178,11 @@
     var foot = [];
     if (num) foot.push(esc(num));
     if (C.publisher) C.publisher.split(/\r?\n/).forEach(function (l) { if (l.trim()) foot.push(esc(l.trim())); });
-    if (meta.copy) foot.push(esc(meta.copy));
+    meta.copy.forEach(function (c) { foot.push(esc(c)); });
     var h = '<header class="sh-head">' + (C.logo ? '<img class="sh-logo" src="' + esc(C.logo) + '" alt="">' : '') + '<h1>' + esc(meta.title || 'Untitled') + '</h1>' + (by ? '<p class="sh-by">' + esc(by) + '</p>' : '') + (mt.length ? '<p class="sh-mt">' + esc(mt.join(' | ')) + '</p>' : '') + '</header><div class="sh-cols">';
     secs.forEach(function (sc, i) {
-      h += '<section class="sh-sec"' + (sc.brk ? ' data-brk="' + sc.brk + '"' : '') + (!firstC && /^chorus/i.test(sc.label) && (firstC = i + 1) ? ' data-chorus="1"' : '') + '>' + (sc.label ? '<h4>' + esc(sc.label.toUpperCase()) + '</h4>' : '') + sc.lines.join('') + '</section>';
+      h += '<section class="sh-sec"' + (sc.brk ? ' data-brk="' + sc.brk + '"' : '') + (!firstC && /^chorus/i.test(sc.label) && (firstC = i + 1) ? ' data-chorus="1"' : '') + '>' + (sc.label ? '<h4>' + lines(sc.label.toUpperCase()) + '</h4>' : '') + sc.lines.join('') + '</section>';
     });
-    var rail = '', nd = 0;
-    var defs = CH.defsIn(text);
-    chordsIn(text).forEach(function (c) { var f = CH.lookup(c, defs); if (f) { rail += '<figure>' + diagram(c, f.f, f.base) + '</figure>'; nd++; } });
     h += '</div>' + (nd ? '<aside class="sh-rail' + (nd > 9 ? ' sh-rail2' : '') + '" aria-label="Chord diagrams">' + rail + '</aside>' : '') + '<footer class="sh-foot">' + foot.join('<br>') + '</footer>';
     return h;
   }
@@ -284,10 +303,18 @@
   /* ChordPro to chords over lyrics (plain text) */
   function toPlain(text) {
     var out = [];
-    std(text).split(/\r\n|\r|\n/).forEach(function (line) {
-      if (/^\s*#/.test(line)) return;
-      var d = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i.exec(line);
-      if (d) { var k = d[1].toLowerCase(); if (k === 'title' || k === 't') out.push(d[2] || ''); else if (/^(comment|c|comment_italic|ci|comment_box|highlight)$/.test(k) || (k === 'cb' && d[2])) out.push('[' + (d[2] || '') + ']'); else if (k === 'chorus') out.push('[' + (d[2] || 'Chorus') + ']'); else if (SEC[k]) out.push('[' + (d[2] || SEC[k]) + ']'); return; }
+    T.read(text).forEach(function (e) {
+      if (e.raw) { out.push(e.text); return; }
+      if (e.tag) {
+        var k = e.tag.name, a = e.tag.value, l = T.label(a).replace(/\n/g, ' ');
+        if (k === 'title') out.push(a);
+        else if (/^(comment|comment_italic|comment_box|highlight)$/.test(k)) out.push('[' + a + ']');
+        else if (k === 'chorus') out.push('[' + (l || 'Chorus') + ']');
+        else if (k === 'start_of_tab') { if (l) out.push('[' + l + ']'); }
+        else if (/^start_of_/.test(k)) out.push('[' + (l || secName(k)) + ']');
+        return;
+      }
+      var line = e.text;
       var re = /\[([^\]]*)\]/g, last = 0, m, chords = '', words = '';
       while ((m = re.exec(line))) {
         words += line.slice(last, m.index); last = re.lastIndex;
@@ -302,10 +329,17 @@
   }
 
   /* guitar chord diagrams: assets/chord-shapes.js (the built-in shapes and the chart's own {define} lines) */
-  function chordsIn(text) {
-    var seen = {}, list = [], re = /\[([^\]]+)\]/g, m;
-    while ((m = re.exec(text))) { if (!seen[m[1]]) { seen[m[1]] = 1; list.push(m[1]); } }
+  function chordList(text) { /* in order, from the words and the comments; not from tab */
+    var list = [], re = /\[([^\]]+)\]/g, m;
+    T.read(text).forEach(function (e) {
+      var l = e.text !== undefined ? (e.raw ? '' : e.text) : (/^(comment|comment_italic|comment_box|highlight)$/.test(e.tag.name) ? e.tag.value : '');
+      while ((m = re.exec(l))) list.push(m[1]);
+    });
     return list;
+  }
+  function chordsIn(text) { /* once each; (Am) is Am */
+    var seen = {};
+    return chordList(text).map(function (c) { return c.replace(/^\((.+)\)$/, '$1'); }).filter(function (c) { return seen['=' + c] ? false : (seen['=' + c] = true); });
   }
 
 
@@ -394,7 +428,7 @@
     a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  function titleOf() { var m = /\{\s*(?:title|t)\s*:\s*(.*?)\s*\}/i.exec(ed.value); return (m ? m[1] : 'song').replace(/[^\w\- ]+/g, '').trim() || 'song'; }
+  function titleOf() { var m = ''; T.read(ed.value).forEach(function (e) { if (!m && e.tag && e.tag.name === 'title') m = e.tag.value; }); return (m || 'song').replace(/[^\w\- ]+/g, '').trim() || 'song'; }
 
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-ct]'); if (!b) return;
@@ -425,7 +459,7 @@
   ed.addEventListener('input', update);
 
   var SAMPLE = '{title: Harbor Lights}\n{artist: Example}\n{key: G}\n\n{start_of_verse}\n[G]Walking down to the [D]water at night\n[Em]Every window [C]glowing gold\n{end_of_verse}\n\n{start_of_chorus}\n[C]Harbor lights, [G]take me home\n[D]Harbor lights, [G]I am not alone\n{end_of_chorus}\n';
-  window.SPChordTool = { convert: convert, SAMPLE: SAMPLE }; /* for the photo reader (photochart.js) */
+  window.SPChordTool = { convert: convert, SAMPLE: SAMPLE, sheet: buildSheet, plain: toPlain, transpose: transText, preview: render }; /* for the photo reader (photochart.js) and the tests */
   var embedded = document.body.getAttribute('data-embed') === '1';
   var saved = '';
   if (!embedded) { try { saved = localStorage.getItem('songpress_chordtool') || ''; } catch (e) {} }

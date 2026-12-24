@@ -51,3 +51,5 @@ jobs:
           node tests/chord-shapes.js
           node tests/mac-print.js
           node tests/sheet-layout.js
+          node tests/chordpro-tags.js
+          node tests/chord-sheet.js

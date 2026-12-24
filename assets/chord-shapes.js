@@ -6,12 +6,17 @@
 (function (root) {
   'use strict';
 
-  var IDX = { C: 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, F: 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11 };
+  var TAGS = typeof module === 'object' && module.exports ? require('./chordpro-tags.js') : root.SPTags;
+  var IDX = { C: 0, 'B#': 0, 'C#': 1, Db: 1, D: 2, 'D#': 3, Eb: 3, E: 4, Fb: 4, F: 5, 'E#': 5, 'F#': 6, Gb: 6, G: 7, 'G#': 8, Ab: 8, A: 9, 'A#': 10, Bb: 10, B: 11, Cb: 11 };
   var OPEN = [40, 45, 50, 55, 59, 64]; /* E2 A2 D3 G3 B3 E4 */
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  /* a chord's root, quality and bass note, and any round brackets it is written in; null for words such as [Chorus] or [Fine] */
   function parse(c) {
-    var m = /^([A-G][#b]?)([^\/]*)(?:\/([A-G][#b]?))?$/.exec(String(c).trim());
-    return m ? { root: m[1], q: m[2], bass: m[3] || '' } : null;
+    var m = /^(\(?)([A-G][#b]?)(.*?)(?:\/([A-G][#b]?))?(\)?)$/.exec(String(c).trim().replace(/\u266f/g, '#').replace(/\u266d/g, 'b'));
+    if (!m) return null;
+    if (!m[1] && m[5]) { m[3] += m[4] ? '/' + m[4] + ')' : ')'; m[4] = m[5] = ''; } /* the bracket belongs to the quality: Bm(add4) */
+    if (/[^\W\d_]/.test(m[3].replace(/maj|min|dim|aug|sus|add|alt|omit|dom|no|ma|mi|b(?=\d)|x(?=\d)|[mMo\u00f8\u0394h]/gi, ''))) return null;
+    return { pre: m[1], root: m[2], q: m[3], bass: m[4] || '', post: m[5] };
   }
 
   /* the open shapes */
@@ -104,7 +109,7 @@
   }
   function defsIn(text) {
     var out = {};
-    String(text || '').split(/\r\n|\r|\n/).forEach(function (l) { var d = parseDef(l); if (d) out[d.name] = { f: d.f, base: d.base, own: true }; });
+    TAGS.read(text).forEach(function (e) { var d = e.tag && /^(define|chord)$/.test(e.tag.name) && parseDef('{' + e.tag.name + ': ' + e.tag.value + '}'); if (d) out[d.name] = { f: d.f, base: d.base, own: true }; });
     return out;
   }
   function defLine(name, L) { return '{define: ' + name + ' base-fret ' + L.base + ' frets ' + L.f.map(function (v) { return v < 0 ? 'x' : v; }).join(' ') + '}'; }
@@ -136,7 +141,7 @@
       return sl || main;
     }
     var q = qual(p.q), g = G[p.root + q];
-    if (!g) { var en = { 'C#': 'Db', Db: 'C#', 'D#': 'Eb', Eb: 'D#', 'F#': 'Gb', Gb: 'F#', 'G#': 'Ab', Ab: 'G#', 'A#': 'Bb', Bb: 'A#' }[p.root]; if (en) g = G[en + q]; }
+    if (!g) { var en = { Cb: 'B', 'B#': 'C', Fb: 'E', 'E#': 'F', 'C#': 'Db', Db: 'C#', 'D#': 'Eb', Eb: 'D#', 'F#': 'Gb', Gb: 'F#', 'G#': 'Ab', Ab: 'G#', 'A#': 'Bb', Bb: 'A#' }[p.root]; if (en) g = G[en + q]; }
     return g ? { f: g, base: 1 } : barre(p);
   }
 

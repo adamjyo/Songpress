@@ -45,26 +45,19 @@ class Songpress_Export {
 				return trim( (string) $s->$f );
 			}
 		}
-		$cp = class_exists( 'Songpress_ChordPro' ) ? Songpress_ChordPro::standard( (string) $s->chordpro ) : (string) $s->chordpro;
-		if ( '' === trim( $cp ) ) {
-			return '';
-		}
 		$out = array();
-		foreach ( preg_split( '/\r\n|\r|\n/', $cp ) as $line ) {
-			$t = trim( $line );
-			if ( '' !== $t && '#' === $t[0] ) {
+		foreach ( Songpress_ChordPro::read( (string) $s->chordpro ) as $e ) {
+			if ( isset( $e['raw'] ) ) {
+				continue; // guitar tab
+			}
+			if ( ! isset( $e['tag'] ) ) {
+				$out[] = preg_replace( '/\[[^\]]*\]/', '', $e['text'] );
 				continue;
 			}
-			if ( preg_match( '/^\{\s*(?:c|comment|ci|comment_italic|cb|comment_box|highlight|soc|start_of_chorus|sov|start_of_verse|sob|start_of_bridge)\b[^}:]*:?\s*([^}]*)\}$/i', $t, $m ) ) {
-				if ( '' !== trim( $m[1] ) ) {
-					$out[] = '[' . trim( $m[1] ) . ']';
-				}
-				continue;
+			$h = in_array( $e['tag'], Songpress_ChordPro::NOTES, true ) ? $e['value'] : ( 0 === strpos( $e['tag'], 'start_of_' ) && 'start_of_tab' !== $e['tag'] ? str_replace( "\n", ' ', Songpress_ChordPro::label( $e['value'] ) ) : '' );
+			if ( '' !== trim( $h ) ) {
+				$out[] = '[' . trim( $h ) . ']';
 			}
-			if ( preg_match( '/^\{.*\}$/', $t ) ) {
-				continue;
-			}
-			$out[] = preg_replace( '/\[[^\]]*\]/', '', $line );
 		}
 		return trim( implode( "\n", $out ) );
 	}
