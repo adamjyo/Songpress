@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.326
+* Chord sheet: copyright lines follow chordpro.org's {copyright: year owner}. From work writes one {copyright} line for each publisher on the work, with the year from Written on (a full date gives its year), in place of any copyright lines typed in the chart. A version that follows its original work takes the original's year and publishers when it has none of its own. With no Written on date the line is the publisher alone; with no publisher, From work leaves the chart's own copyright lines as they are.
+* The footer prints every {copyright} line, each with a © in front unless it already starts with ©, (c) or Copyright. A chart with no {copyright} line shows the work's own publishers and year. The publisher information in Settings > Chord sheet now prints only on a sheet with no copyright line.
+
 ## 0.72.324
 * Chord sheet: the copyright lines sit at the foot of the page, on screen and in print. Printing used to pin them to the window rather than the page, so on a short song they floated well above the bottom. On a chart of several pages they are on page one. They never cover lyrics: on a full page they follow the last line.
 * ChordPro tags follow chordpro.org: one tag to a line. From work writes the top of the chart in the sheet's order: {title}, one {composer} per writer, {time}, {tempo}, then the chart's own {key}, with the chart's other tags after them as they were. An older chart gets this order the next time From work is pressed; the names on its {authors} line become {composer} lines, and none is lost.

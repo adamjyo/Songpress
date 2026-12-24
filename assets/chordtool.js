@@ -100,9 +100,10 @@
   }
 
 
+  function copyMark(l) { l = String(l).trim(); return /^(©|\(c\)|copyright\b)/i.test(l) ? l : '© ' + l; }
   /* SongSelect-style printable sheet: title block, key | tempo | time, two columns, numbered sections, chords bold over the words, CCLI line at the foot */
   function buildSheet(text) {
-    var meta = { title: '', by: [], credits: [], key: '', tempo: '', time: '', ccli: '', iswc: '', copy: '' }, secs = [], cur = null, counts = {}, loose = [];
+    var meta = { title: '', by: [], credits: [], key: '', tempo: '', time: '', ccli: '', iswc: '', copy: [] }, secs = [], cur = null, counts = {}, loose = [];
     var pending = '';
     function open(label) { cur = { label: label, lines: [], brk: pending }; pending = ''; secs.push(cur); }
     function add(html) { (cur || (open(''), cur)).lines.push(html); }
@@ -119,7 +120,7 @@
         else if (k === 'time') meta.time = a;
         else if (k === 'ccli' || k === 'ccli_song') meta.ccli = a.replace(/^#\s*/, '');
         else if (k === 'iswc') meta.iswc = a;
-        else if (k === 'copyright') meta.copy = a;
+        else if (k === 'copyright') { if (a) meta.copy.push(a); } /* chordpro.org keeps every {copyright} as a list: one line each */
         else if (/^(column_break|colb)$/.test(k) || (k === 'cb' && !a)) { pending = 'col'; if (cur && cur.lines.length) open(''); } /* chordpro.org gives cb to both column_break and comment_box: a bare {cb} is a break, {cb: text} a box */
         else if (/^(new_page|np|new_physical_page|npp)$/.test(k)) { pending = 'page'; if (cur && cur.lines.length) open(''); }
         else if (/^(comment|c|comment_italic|ci|comment_box|cb|highlight)$/.test(k)) add('<p class="sh-note' + (/^(comment_box|cb)$/.test(k) ? ' sh-box' : '') + '">' + esc(a) + '</p>');
@@ -155,8 +156,12 @@
     var num = (meta.ccli || C.ccli) ? 'CCLI Song # ' + (meta.ccli || C.ccli) : ((meta.iswc || C.iswc) ? 'ISWC ' + (meta.iswc || C.iswc) : '');
     var foot = [];
     if (num) foot.push(esc(num));
-    if (C.publisher) C.publisher.split(/\r?\n/).forEach(function (l) { if (l.trim()) foot.push(esc(l.trim())); });
-    if (meta.copy) foot.push(esc(meta.copy));
+    /* copyright lines: the chart's {copyright: year owner} tags, or with none the work's own (Written on year and publishers);
+       each gets a © on the sheet unless it already starts with ©, (c) or Copyright. The publisher information in Settings
+       prints only on a sheet with no copyright line. */
+    var cps = meta.copy.length ? meta.copy : (C.copyright || []);
+    cps.forEach(function (l) { foot.push(esc(copyMark(l))); });
+    if (!cps.length && C.publisher) C.publisher.split(/\r?\n/).forEach(function (l) { if (l.trim()) foot.push(esc(l.trim())); });
     var h = '<header class="sh-head">' + (C.logo ? '<img class="sh-logo" src="' + esc(C.logo) + '" alt="">' : '') + '<h1>' + esc(meta.title || 'Untitled') + '</h1>' + (by ? '<p class="sh-by">' + esc(by) + '</p>' : '') + (mt.length ? '<p class="sh-mt">' + esc(mt.join(' | ')) + '</p>' : '') + '</header><div class="sh-cols">';
     secs.forEach(function (sc, i) {
       h += '<section class="sh-sec"' + (sc.brk ? ' data-brk="' + sc.brk + '"' : '') + (!firstC && /^chorus/i.test(sc.label) && (firstC = i + 1) ? ' data-chorus="1"' : '') + '>' + (sc.label ? '<h4>' + esc(sc.label.toUpperCase()) + '</h4>' : '') + sc.lines.join('') + '</section>';

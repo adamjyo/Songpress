@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.324
+Stable tag: 0.72.326
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.326 =
+* Chord sheet: copyright lines follow chordpro.org's {copyright: year owner}. From work writes one {copyright} line for each publisher on the work, with the year from Written on (a full date gives its year), in place of any copyright lines typed in the chart. A version that follows its original work takes the original's year and publishers when it has none of its own. With no Written on date the line is the publisher alone; with no publisher, From work leaves the chart's own copyright lines as they are.
+* The footer prints every {copyright} line, each with a © in front unless it already starts with ©, (c) or Copyright. A chart with no {copyright} line shows the work's own publishers and year. The publisher information in Settings > Chord sheet now prints only on a sheet with no copyright line.
 
 = 0.72.324 =
 * Chord sheet: the copyright lines sit at the foot of the page, on screen and in print. Printing used to pin them to the window rather than the page, so on a short song they floated well above the bottom. On a chart of several pages they are on page one. They never cover lyrics: on a full page they follow the last line.
@@ -106,13 +110,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Editor: Delete this work now shows that it is working. After the second click on the trash icon (or one click on Delete on the Versions tab) the button reads "Deleting… saving a backup first" and stays that way until the next work opens, instead of going back to a plain trash icon after four seconds while the delete was still running. Extra clicks while it runs send nothing more.
 * Backups are much faster on a big catalog: each table is read page by page from the last row seen, instead of skipping rows from the start every time. Every delete takes a backup first, so deletes no longer wait about half a minute.
 * Editor: a last autosave that arrives after its work was deleted no longer writes credits or other details for the deleted work.
-
-= 0.72.305 =
-* Updates are much smaller: seven Python packages (about 77 MB) that were added by mistake in 0.72.268 are gone, and package files can no longer be added to the plugin.
-* Backups: a run of deletes no longer pushes out older backups. SongPress keeps the newest 12, the newest 5 that were not taken before a delete, and the last backup of each of the past 7 days. A backup taken before a delete names the work's serial number.
-* Editor: the serial number on the Basics tab can no longer be changed by typing, so autosave cannot renumber a work by accident. Its Change button opens Versions > Change serial number.
-* Money: bands spelled with different capitals or spaces (like "Adam is Dirt" and "Adam Is Dirt") are counted as one band in Bands and releases, using the band profile's spelling when there is one.
-* Money: the people list is far lighter. Each payment has one edit button that opens the shared payment window, in place of its own forms and menus, so a page with years of payments loads much faster.
-* People: a name that has a publisher or label profile, like a publishing company, is no longer listed as a writer.
-* My songs: a login that is not credited on any works shows a note that points to "Be someone else's account" on the People page, which moves another login's works to it.
-

@@ -159,7 +159,8 @@
 
   /* From work: the work's title, writers, time signature and tempo at the top of the chart, in the sheet's order and one
      tag to a line: title, the writers ({composer: } once per person), time, tempo, then the chart's own key (the key its
-     chords are in; the work's key shows on the sheet as the original). The chart's other tags follow as they were. What
+     chords are in; the work's key shows on the sheet as the original), then {copyright: year publisher} once per
+     publisher on the work, which replace the chart's own copyright lines. The chart's other tags follow as they were. What
      the work leaves empty stays as the chart has it, and the names on an older chart's {authors: } line are kept. */
   function fromWork(text, w) {
     text = standard(text);
@@ -173,7 +174,8 @@
       if (m && (HEAD.test(m[1].toLowerCase()) || /^(define|chord)$/i.test(m[1]))) { end = i + 1; continue; }
       break;
     }
-    var slot = { title: [], by: [], time: [], tempo: [], key: [] }, other = [], had = [];
+    var wc = (w.copyright || []).map(val).filter(Boolean);
+    var slot = { title: [], by: [], time: [], tempo: [], key: [], copy: [] }, other = [], had = [];
     lines.slice(0, end).forEach(function (l) {
       var d = DIR.exec(l), k = d ? d[1].toLowerCase() : '';
       if (k === 'title' || k === 't') slot.title.push(l);
@@ -181,6 +183,7 @@
       else if (k === 'time') slot.time.push(l);
       else if (k === 'tempo') slot.tempo.push(l);
       else if (k === 'key') slot.key.push(l);
+      else if (k === 'copyright') slot.copy.push(l);
       else if (!/^\s*$/.test(l)) other.push(l);
     });
     if (wt) slot.title = ['{title: ' + wt + '}'];
@@ -189,9 +192,10 @@
     var by = wb.slice();
     had.forEach(function (x) { if (!by.some(function (y) { return y.toLowerCase() === x.toLowerCase(); })) by.push(x); });
     slot.by = by.map(function (x) { return '{composer: ' + x + '}'; });
-    var head = [].concat(slot.title, slot.by, slot.time, slot.tempo, slot.key, other);
+    if (wc.length) slot.copy = wc.map(function (x) { return '{copyright: ' + x + '}'; }); /* the work's year and publishers replace typed copyright lines */
+    var head = [].concat(slot.title, slot.by, slot.time, slot.tempo, slot.key, slot.copy, other);
     var rest = lines.slice(end);
-    if (!wt && !wb.length && !wtime && !wtempo && head.join('\n') === lines.slice(0, end).filter(function (l) { return !/^\s*$/.test(l); }).join('\n')) return text; /* nothing to change */
+    if (!wt && !wb.length && !wtime && !wtempo && !wc.length && head.join('\n') === lines.slice(0, end).filter(function (l) { return !/^\s*$/.test(l); }).join('\n')) return text; /* nothing to change */
     while (rest.length && /^\s*$/.test(rest[0])) rest.shift();
     return head.join('\n') + (rest.length ? '\n\n' + rest.join('\n') : '\n');
   }

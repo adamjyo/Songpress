@@ -122,5 +122,19 @@ check('from work: running it twice changes nothing more', S.fromWork(S.fromWork(
 check('from work: nothing from the work leaves a chart in order alone', S.fromWork('{t: A}\n[G]la', {}), '{t: A}\n[G]la');
 check('from work: chord diagrams and comments at the top stay', S.fromWork('{key: G}\n{define: G base-fret 1 frets 3 2 0 0 0 3}\n# note\n{t: A}\n[G]la', { tempo: '80' }), '{t: A}\n{tempo: 80}\n{key: G}\n{define: G base-fret 1 frets 3 2 0 0 0 3}\n# note\n\n[G]la');
 
+// {copyright: year owner} from the work's Written on year and publishers (0.72.326)
+check('from work: one copyright line per publisher, after the key',
+  S.fromWork('{title: A}\n{key: G}\n\n[G]la', { copyright: ['2008 Octobear Studios', '2008 Red Beard Music'] }),
+  '{title: A}\n{key: G}\n{copyright: 2008 Octobear Studios}\n{copyright: 2008 Red Beard Music}\n\n[G]la');
+check('from work: the work\'s copyright lines replace typed ones',
+  S.fromWork('{title: A}\n{copyright: (C) 2026 Made Up Co. All rights reserved}\n\n[G]la', { copyright: ['2008 Octobear Studios'] }),
+  '{title: A}\n{copyright: 2008 Octobear Studios}\n\n[G]la');
+check('from work: a work with no publisher keeps the chart\'s copyright line',
+  S.fromWork('{title: A}\n{copyright: 2001 Someone}\n\n[G]la', { title: 'A', copyright: [] }),
+  '{title: A}\n{copyright: 2001 Someone}\n\n[G]la');
+check('from work: copyright lines move under the key',
+  S.fromWork('{copyright: 2001 Someone}\n{title: A}\n{key: G}\n\n[G]la', { tempo: '80' }),
+  '{title: A}\n{tempo: 80}\n{key: G}\n{copyright: 2001 Someone}\n\n[G]la');
+
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

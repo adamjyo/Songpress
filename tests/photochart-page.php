@@ -35,9 +35,16 @@ class Songpress_Songs {
 			return (object) array( 'id' => 11, 'family_id' => 5, 'version_no' => 2, 'own_writers' => 1, 'chordpro' => '', 'musical_key' => 'C', 'tempo' => '', 'time_signature' => '', 'title' => 'All My Heart' );
 		}
 		if ( 10 === $id ) {
-			return (object) array( 'id' => 10, 'family_id' => 5, 'version_no' => 0, 'own_writers' => 0, 'chordpro' => '', 'musical_key' => 'Bb', 'tempo' => '68', 'time_signature' => '4/4', 'title' => 'All My Heart' );
+			return (object) array( 'id' => 10, 'family_id' => 5, 'version_no' => 0, 'own_writers' => 0, 'chordpro' => '', 'musical_key' => 'Bb', 'tempo' => '68', 'time_signature' => '4/4', 'title' => 'All My Heart', 'writing_date' => '2011' );
 		}
-		return (object) array( 'id' => $id, 'family_id' => 0, 'chordpro' => '', 'musical_key' => 'Bb', 'tempo' => '72', 'time_signature' => '6/8', 'title' => 'Harbor <Lights>' );
+		return (object) array( 'id' => $id, 'family_id' => 0, 'chordpro' => '', 'musical_key' => 'Bb', 'tempo' => '72', 'time_signature' => '6/8', 'title' => 'Harbor <Lights>', 'writing_date' => 'Written 5/14/2008' );
+	}
+	static function credits( $id ) { // publishers: two on work 8 (one entered twice), one on the original work 10, none on the versions
+		$p = function ( $n ) { return (object) array( 'role' => 'publisher', 'name' => $n ); };
+		$w = (object) array( 'role' => 'writer', 'name' => 'Adam Page' );
+		if ( 8 === $id ) { return array( $w, $p( 'Octobear Studios' ), $p( 'Red Beard Music' ), $p( 'octobear studios' ) ); }
+		if ( 10 === $id ) { return array( $w, $p( 'Root Songs' ) ); }
+		return array( $w );
 	}
 	static function is_unique( $s ) { return $s && 0 !== (int) $s->version_no && ! empty( $s->own_writers ); }
 	static function display_title( $s ) { return $s->title; }
@@ -170,6 +177,11 @@ $vs = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '9' ) 
 check( 'sheet for a version that follows: the original work\'s key, tempo and time', has( $vs, '"key":"Bb","tempo":"68","time":"4\/4"' ), true );
 $us = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '11' ) );
 check( 'sheet for a Unique version: its own key, the original\'s tempo and time where it has none', has( $us, '"key":"C","tempo":"68","time":"4\/4"' ), true );
+// copyright lines from the work (0.72.326): chordpro.org's {copyright: year owner}, the Written on year and each publisher once
+check( 'sheet copyright: the writing year and each publisher, once each', has( $ws, '"copyright":["2008 Octobear Studios","2008 Red Beard Music"]' ), true );
+check( 'sheet copyright: a version that follows takes the original\'s year and publishers', has( $vs, '"copyright":["2011 Root Songs"]' ), true );
+check( 'sheet copyright: a Unique version with no publisher has no copyright line', has( $us, '"copyright":[]' ), true );
+check( 'year_of: a full date, a bare year, no year', array( Songpress_ChordTool::year_of( '2008-05-14' ), Songpress_ChordTool::year_of( '1999' ), Songpress_ChordTool::year_of( 'May 2020' ), Songpress_ChordTool::year_of( '' ), Songpress_ChordTool::year_of( '12345' ) ), array( '2008', '1999', '2020', '', '' ) );
 
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
