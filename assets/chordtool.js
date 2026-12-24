@@ -222,9 +222,13 @@
     if (hidden) sh.style.cssText = old;
   }
   function printSheet() {
+    /* the SongPress Mac app prints from 0.7.0; an older one ignores the request, so say how to get it */
+    var nat = null;
+    try { nat = window.top.SongPressNative; } catch (e) {}
+    if (nat && nat.app === 'mac' && !nat.print) { alert('To print or save a PDF, update the SongPress app first: choose SongPress > Check for Updates…, then Update Now.'); return; }
     var box = document.getElementById('ct-sheet');
     if (!box) { box = document.createElement('div'); box.id = 'ct-sheet'; document.body.appendChild(box); }
-    box.innerHTML = buildSheet(ed.value);
+    box.innerHTML = buildSheet(TR.n ? transText(ed.value, TR.n) : ed.value); /* as transposed on screen */
     layoutSheet(box);
     document.body.classList.add('ct-printing');
     var done = function () { document.body.classList.remove('ct-printing'); window.removeEventListener('afterprint', done); };

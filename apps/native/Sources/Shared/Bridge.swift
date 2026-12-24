@@ -27,7 +27,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
           var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.songpress;
           if (!h) return;
           window.SongPressNative = {
-            app: '\(platform)', version: '\(appVersion)', audio: true,
+            app: '\(platform)', version: '\(appVersion)', audio: true, print: true,
             call: function (cmd, args) { return h.postMessage({ cmd: String(cmd), args: args || {} }); },
             onLevels: null, onDevices: null,
             _levels: function (a) { if (this.onLevels) try { this.onLevels(a); } catch (e) {} },
@@ -37,6 +37,26 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         })();
         """
     }
+
+    /// window.print() in every page and frame of the site asks the app to print (WKWebView on the Mac ignores it otherwise).
+    /// A frame inside a page sends a copy of its own page, so only that frame is printed. beforeprint and afterprint are
+    /// sent around it as a browser does.
+    static let printScript = """
+    (function () {
+      var h = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.songpress;
+      if (!h || window.__spNativePrint) return;
+      window.__spNativePrint = 1;
+      window.print = function () {
+        var ev = function (n) { try { window.dispatchEvent(new Event(n)); } catch (e) {} };
+        ev('beforeprint');
+        var args = window === window.top ? {} : { html: '<!doctype html>' + document.documentElement.outerHTML, base: location.href };
+        h.postMessage({ cmd: 'print', args: args }).then(function () { ev('afterprint'); }, function (m) { ev('afterprint'); if (m) alert(String(m)); });
+      };
+    })();
+    """
+
+    /// Set by the app: prints the page (main frame) or the copy of a frame's page that came with the request.
+    var onPrint: ((_ args: [String: Any], _ mainFrame: Bool, _ done: @escaping (String?) -> Void) -> Void)?
 
     init(siteHost: @escaping () -> String?) {
         self.siteHost = siteHost
@@ -67,6 +87,7 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     static func install(on config: WKWebViewConfiguration, bridge: Bridge) {
         let ucc = config.userContentController
         ucc.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        ucc.addUserScript(WKUserScript(source: printScript, injectionTime: .atDocumentStart, forMainFrameOnly: false))
         ucc.addScriptMessageHandler(bridge, contentWorld: .page, name: "songpress")
     }
 
@@ -75,7 +96,8 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
 
     func userContentController(_ ucc: WKUserContentController, didReceive message: WKScriptMessage, replyHandler: @escaping (Any?, String?) -> Void) {
         let host = message.frameInfo.securityOrigin.host
-        guard message.frameInfo.isMainFrame, Self.sameSite(host, siteHost()) else {
+        let printing = ((message.body as? [String: Any])?["cmd"] as? String) == "print" // the one request a frame inside a page may make
+        guard message.frameInfo.isMainFrame || printing, Self.sameSite(host, siteHost()) else {
             replyHandler(nil, "This page is not from your SongPress site.")
             return
         }
@@ -109,6 +131,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
             do { replyHandler(try recorder.read(take: id, k: k, from: from, count: count), nil) } catch { fail(error) }
         case "discard":
             recorder.discard(take: args["take"] as? String ?? ""); replyHandler(true, nil)
+        case "print":
+            guard let p = onPrint else { replyHandler(nil, "Printing is not available here."); return }
+            p(args, message.frameInfo.isMainFrame) { err in replyHandler(err == nil ? true : nil, err) }
         case "version":
             replyHandler(Self.appVersion, nil)
         default:

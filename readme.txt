@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.322
+Stable tag: 0.72.323
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.323 =
+* Print / Save PDF works in the SongPress Mac app (0.7.0): the work editor's chord sheet, the ChordPRO tool, exports and agreements open the Mac's Print window, where PDF > Save as PDF saves a PDF. The app ignored these buttons before. On an older app, the chord sheet's button says to update it (SongPress > Check for Updates…). A printed chord sheet is transposed the same as on screen.
 
 = 0.72.322 =
 * Stats: four totals at the top of the page, as on DistroKid's own stats page: streams over the last 365, 90, 30 and 7 days, with the change from the period before it on the last three. They come from the daily figures imported from the DistroKid stats page and count back from the latest day imported, which is named under them. A total with days missing says how many of its days are in, and shows no change.
@@ -111,6 +114,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Versions keep their own changes: editing a version (its lyrics, story, writers, publishers or label) no longer changes the original work or the other versions. A change on the original still reaches each version that had not been changed on its own; a version that has its own words or writers keeps them.
 * Money: the cards at the top and Income and accounting now use the same figures. The top shows Income, all time (what your statements brought in), Paid to people and Still owed; Income and accounting shows Earned by people, Paid and Still owed, so Paid and Still owed match in both places. When people's shares add up to more than a stream's statements, a note says which stream, so double-counted money can be found.
 * Money: in each person's quarter table a quarter with no income shows $0.00 in the Total row instead of an empty cell, so every row reads in the same columns; a quarter paid a cent short shows the amber partly-paid mark beside the cent still left, instead of a green check.
-
-= 0.72.303 =
-* New Calendar page in the side menu: a year of songwriting at a glance, one column per month and a row for each day, with the number of works written that day from each work's Written on date. A work counts once, however many versions it has; archived works are left out. Pick the year from the drop-down (each year shows how many works were written in it) or step with the arrows. Hover a day's number to see its works, and click one to open it in the editor. The top shows the works written that year, the days with writing and the busiest day, and how many works have no Written on date.

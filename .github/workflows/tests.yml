@@ -49,3 +49,4 @@ jobs:
           node tests/photochart.js
           node tests/section-palette.js
           node tests/chord-shapes.js
+          node tests/mac-print.js
