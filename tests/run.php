@@ -237,5 +237,20 @@ check( 'chordpro: lyrics have no tab and no tags', Songpress_ChordPro::to_lyrics
 $cph = Songpress_ChordPro::render( $cpx );
 check( 'chordpro: the web page', array( false !== strpos( $cph, '<h3 class="sp-cp-title">My Song</h3>' ), false !== strpos( $cph, '<p class="sp-cp-label">Verse 1</p>' ), false !== strpos( $cph, '<p class="sp-cp-comment">Last</p>' ), false !== strpos( $cph, "<pre class=\"sp-cp-tab\">e|-[0]-3-|\n{c: x}\n</pre>" ), false !== strpos( $cph, 'uke' ), false !== strpos( $cph, 'foo' ), substr_count( $cph, '<div' ) === substr_count( $cph, '</div>' ) ), array( true, true, true, true, false, false, true ) );
 
+// the rest of the standard, the same as the sheet reads it (0.72.328): joined lines, code for other programs, grids, words over the line, {transpose}
+$cp2 = "{title: One}\n{key: G}\n[G]Long \\\n   [C]line\n{start_of_abc}\nX:1\n{end_of_abc}\n{start_of_ly: Tune}\nc4\n{end_of_ly}\n{start_of_textblock: Story}\nOnce [upon] a time\n{end_of_textblock}\n{start_of_grid: 4x4 Intro}\nA | G . D/F# ~Em | C |s d u|\n{end_of_grid}\n[*Slowly]Go [Am]on";
+check( 'chordpro: chords over words, with joined lines, a text block, a grid and words over the line; no code', Songpress_ChordPro::to_chords_lyrics( $cp2 ), "One\nG    C\nLong line\n[Story]\nOnce [upon] a time\n[Intro]\nA | G . D/F# ~Em | C |s d u|\nSlowly Am\nGo on" );
+check( 'chordpro: lyrics have only what is sung', Songpress_ChordPro::to_lyrics( $cp2 ), "Long line\n\nGo on" );
+$cph = Songpress_ChordPro::render( $cp2 . "\n{new_song}\n{t: Two}\n{arranger: Cy Coe}\n{comment: a}\n{soi}" );
+check( 'chordpro: the web page has the same', array( false !== strpos( $cph, 'X:1' ), false !== strpos( $cph, 'Tune' ), false !== strpos( $cph, "<pre class=\"sp-cp-tab\">Once [upon] a time\n</pre>" ), false !== strpos( $cph, "<pre class=\"sp-cp-tab\">A | G . D/F# ~Em | C |s d u|\n</pre>" ), false !== strpos( $cph, '<span class="sp-cp-ch">Slowly</span>' ), false !== strpos( $cph, '>Intro<' ), false !== strpos( $cph, 'Cy Coe' ), substr_count( $cph, '<div' ) === substr_count( $cph, '</div>' ) ), array( false, false, true, true, true, true, true, true ) );
+$cpt = static function ( $t ) { return Songpress_ChordPro::to_chords_lyrics( $t ); };
+check( 'chordpro: transpose up spells with sharps, down with flats', array( $cpt( "{transpose: 1}\n[G]a" ), $cpt( "{transpose: -1}\n[G]a" ), $cpt( "{transpose: 1f}\n[G]a" ), $cpt( "{transpose: -1s}\n[G/B]a" ) ), array( "G#\na", "Gb\na", "Ab\na", "F#/A#\na" ) );
+check( 'chordpro: each transpose goes on top of the last, an empty one takes it away', $cpt( "{transpose: 2}\n[G]a\n{transpose: 1}\n[G]b\n{transpose}\n[G]c\n{transpose}\n[G]d" ), "A\na\nA#\nb\nA\nc\nG\nd" );
+check( 'chordpro: transpose as the key asks', array( $cpt( "{key: C}\n{transpose: 5k}\n[C]a [F]b" ), $cpt( "{key: C}\n{transpose: 2k}\n[E]a" ) ), array( "F Bb\na b", "F#\na" ) );
+check( 'chordpro: transpose moves a grid and leaves words alone', $cpt( "{transpose: 2}\n{sog}\nA | G . C~D | x2\n{eog}\n[Chorus] [*Fast]la" ), "A | A . D~E | x2\nChorus Fast\n la" );
+check( 'chordpro: transpose reads the real sharp and flat signs', $cpt( "{transpose: 1}\n[E\u{266d}]a\n[F\u{266f}m]b" ), "E\na\nGm\nb" );
+check( 'chordpro: transpose moves the chords in a comment', $cpt( "{transpose: 2}\n{c: play [G], [*soft]}" ), '[play [A], [*soft]]' );
+check( 'chordpro: a new song starts untransposed', $cpt( "{transpose: 2}\n[G]a\n{ns}\n[G]b" ), "A\na\n\nG\nb" );
+
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );

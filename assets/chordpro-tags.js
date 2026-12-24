@@ -11,7 +11,10 @@
   var SHORT = { t: 'title', st: 'subtitle', c: 'comment', ci: 'comment_italic', soc: 'start_of_chorus', eoc: 'end_of_chorus', sov: 'start_of_verse', eov: 'end_of_verse',
     sob: 'start_of_bridge', eob: 'end_of_bridge', sot: 'start_of_tab', eot: 'end_of_tab', sog: 'start_of_grid', eog: 'end_of_grid', np: 'new_page', npp: 'new_physical_page',
     colb: 'column_break', col: 'columns', ns: 'new_song', g: 'grid', ng: 'no_grid', cf: 'chordfont', cs: 'chordsize', tf: 'textfont', ts: 'textsize' };
-  var RAW = /^start_of_(tab)$/; /* what stands in these is printed as typed */
+  /* what stands in these is kept as typed: guitar tab and text blocks print, code for other programs (ABC, LilyPond, SVG) does not */
+  var RAW = /^start_of_(tab|abc|ly|svg|textblock)$/;
+  /* the tags that say something about the whole song, which stand at the top of a chart */
+  var HEAD = /^(title|sorttitle|subtitle|artist|sortartist|authors?|writers?|composer|lyricist|arranger|copyright|album|year|key|time|tempo|duration|capo|tag|ccli|ccli_song|iswc|transpose|columns|diagrams|titles|pagetype|\w+(font|size|colou?r))$/;
   /* chordpro.org: one tag to a line. A line of tags such as "{time: 4/4} | {tempo: 76} | {key: G}", typed the way the
      sheet shows them, is read as those tags. */
   var JOINED = /^\s*\{[^{}\n]*\}(?:[ \t]*\|?[ \t]*\{[^{}\n]*\})+\s*$/;
@@ -24,11 +27,12 @@
     var d = /^\s*(\w+)(?:-([\w-]+)(!)?)?\s*(?:(?::|\s)\s*(.*?))?\s*$/.exec(m[1]);
     if (!d) return { name: '', value: '', sel: '', not: false };
     var name = d[1].toLowerCase(), t = { name: name, value: d[4] || '', sel: (d[2] || '').toLowerCase(), not: !!d[3] };
-    if (name === 'meta') { v = /^([A-Za-z_]\w*)[\s:]+(.*)$/.exec(t.value); if (v) { t.name = v[1].toLowerCase(); t.value = v[2]; } } /* {meta: composer Adam Page} */
+    if (name === 'meta') { v = /^([A-Za-z_]\w*)[\s:]+(.*)$/.exec(t.value); if (v) { t.name = v[1].toLowerCase(); t.value = v[2]; } t.meta = true; } /* {meta: composer Sam Smith} */
     else if (name === 'cb') t.name = t.value ? 'comment_box' : 'column_break'; /* chordpro.org gives cb to both */
     else if (Object.prototype.hasOwnProperty.call(SHORT, name)) t.name = SHORT[name];
     return t;
   }
+  function head(t) { return !!t && (!!t.meta || HEAD.test(t.name)); }
   function wanted(t) { return !t.sel || (t.sel === FOR) !== t.not; }
 
   /* the attributes of a value: shape="4x4" label="Intro" gives { shape: '4x4', label: 'Intro' }; null when it is plain words */
@@ -47,31 +51,41 @@
     return (a ? a.label || '' : String(v || '')).replace(/\\n/g, '\n');
   }
 
-  /* a chart, line by line: { tag } for a tag, { text } for words and chords (an empty line too), { raw: 'tab', text } for
-     a line of guitar tab; each with its line number, from 0. Notes (# …) and what is for another instrument are left out. */
+  /* a chart, line by line: { tag } for a tag, { text } for words and chords (an empty line too), { grid: true, text } for a
+     row of a chord grid, { raw: 'tab', text } for a line kept as typed; each with its line number, from 0. A line that ends
+     in \ goes on in the next one: such an entry has the number of its last line too, as to. Notes (# …) and what is for
+     another instrument are left out. */
   function read(text) {
-    var out = [], raw = '', skip = '';
-    String(text == null ? '' : text).split(/\r\n|\r|\n/).forEach(function (line, n) {
+    var out = [], raw = '', skip = '', grid = false, ls = String(text == null ? '' : text).split(/\r\n|\r|\n/), n, line, at;
+    function put(e) { e.line = at; if (n > at) e.to = n; out.push(e); }
+    for (n = 0; n < ls.length; n++) {
+      line = ls[n]; at = n;
       if (raw) {
         var e = tag(line);
-        if (!e || e.name !== 'end_of_' + raw) { if (!skip) out.push({ raw: raw, text: line, line: n }); return; }
+        if (!e || e.name !== 'end_of_' + raw) { if (!skip) put({ raw: raw, text: line }); continue; }
       }
-      if (!raw && /^\s*#/.test(line)) return;
+      while (/\\$/.test(line)) { line = line.slice(0, -1); if (n + 1 >= ls.length) break; line += ls[++n].replace(/^\s+/, ''); }
+      if (!raw && /^\s*#/.test(line)) continue;
       (JOINED.test(line) ? line.match(/\{[^{}\n]*\}/g) : [line]).forEach(function (l) {
         var t = tag(l);
-        if (!t) { if (!skip) out.push({ text: l, line: n }); return; }
+        if (!t) { if (!skip) put(grid ? { grid: true, text: l } : { text: l }); return; }
         if (t.name === 'end_of_' + raw) raw = '';
         if (skip) { if (t.name === 'end_of_' + skip) skip = ''; return; }
         var s = /^start_of_(.+)$/.exec(t.name);
         if (s && RAW.test(t.name)) raw = s[1];
         if (!wanted(t) && !/^end_of_/.test(t.name)) { if (s) skip = s[1]; return; }
-        out.push({ tag: t, line: n });
+        if (s || /^end_of_/.test(t.name)) grid = t.name === 'start_of_grid';
+        put({ tag: t });
       });
-    });
+    }
     return out;
   }
 
-  var api = { tag: tag, attrs: attrs, label: label, read: read, wanted: wanted, JOINED: JOINED };
+  /* the people in a credit. Each has a tag of their own, and a name may hold a comma ({composer: Sam Smith, Jr.}); only the
+     older tags ({authors: }, {writers: } …) list names with commas between them */
+  function names(k, v) { return String(v || '').trim().split(/^(authors?|writers?|words|music)$/.test(k) ? /\s*[,|;]\s*/ : /\s*\|\s*|\s*;\s+/).filter(function (x) { return x !== ''; }); }
+
+  var api = { names: names, tag: tag, attrs: attrs, label: label, read: read, wanted: wanted, head: head, JOINED: JOINED };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else if (root) root.SPTags = api;
 }(typeof window !== 'undefined' ? window : null));

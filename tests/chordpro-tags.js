@@ -51,5 +51,16 @@ check('a section for another singer or instrument is left out whole', kinds('{so
 check('the same with a plain end tag', kinds('{start_of_verse-soprano}\n[G]la\n{end_of_verse}\n[C]lo'), ['[C]lo']);
 check('each entry knows its line in the chart', T.read('# a\n{t: A}\n[G]la').map(function (e) { return e.line; }), [1, 2]);
 
+// joined lines, and sections that are not words (0.72.328)
+check('a line ending in \\ goes on in the next one', T.read('[G]la \\\n   [C]lo\nli').map(function (e) { return [e.text, e.line, e.to]; }), [['[G]la [C]lo', 0, 1], ['li', 2, undefined]]);
+check('a tag can go on too', kinds('{title: My \\\nSong}\n[G]la'), ['title=My Song', '[G]la']);
+check('three lines in one, and a \\ on the last line goes', kinds('a\\\nb\\\nc\\'), ['abc']);
+check('a tab keeps its \\', kinds('{sot}\na\\\nb\n{eot}'), ['start_of_tab', 'tab:a\\', 'tab:b', 'end_of_tab']);
+check('code for other programs is kept apart from the words', kinds('{start_of_abc}\nX:1\n[G]\n# y\n{end_of_abc}\n{start_of_ly}\nc4\n{end_of_ly}\n{start_of_svg}\n<svg>\n{end_of_svg}\n{start_of_textblock}\nHi\n{end_of_textblock}\nla'),
+  ['start_of_abc', 'abc:X:1', 'abc:[G]', 'abc:# y', 'end_of_abc', 'start_of_ly', 'ly:c4', 'end_of_ly', 'start_of_svg', 'svg:<svg>', 'end_of_svg', 'start_of_textblock', 'textblock:Hi', 'end_of_textblock', 'la']);
+check('the lines of a chord grid say so, tags and notes in it are read', T.read('{sog}\n| G . |\n# x\n{c: y}\n{eog}\nla').map(function (e) { return e.tag ? e.tag.name : [!!e.grid, e.text]; }), ['start_of_grid', [true, '| G . |'], 'comment', 'end_of_grid', [false, 'la']]);
+check('the tags that stand at the top of a chart', ['{t: a}', '{arranger: a}', '{tag: a}', '{transpose: 2}', '{meta: anything b}', '{columns: 2}', '{ccli: 1}', '{textsize: 12}', '{c: a}', '{soc}', '{define: X}', '{colb}'].map(function (l) { return T.head(T.tag(l)); }),
+  [true, true, true, true, true, true, true, true, false, false, false, false]);
+
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

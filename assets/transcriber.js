@@ -6,7 +6,7 @@
   function $(id) { return document.getElementById(id); }
   var ed = $('ct-text'), file = $('tr-file'), go = $('tr-go'), msg = $('tr-msg'), prog = $('tr-prog'), lyr = $('tr-lyrics');
   var audio = $('tr-audio'), found = $('tr-found'), chips = $('tr-chips'), sum = $('tr-sum'), tapBox = $('tr-tap'), linesBox = $('tr-lines');
-  var S = { file: null, segs: [], key: '', bpm: 0, duration: 0, heard: null, matched: null, taps: [], url: '' };
+  var S = { file: null, segs: [], key: '', bpm: 0, duration: 0, time: '', heard: null, matched: null, taps: [], url: '' };
 
   function say(t, cls) { msg.textContent = t || ''; msg.className = 'msg' + (cls ? ' ' + cls : ''); }
   function bar(v) { prog.hidden = v == null; if (v != null) prog.value = v; }
@@ -72,7 +72,7 @@
   function timedCount(l) { return l.filter(function (x) { return x.kind === 'line'; }).length; }
 
   function build() {
-    var lines = lineObjs(), o = { title: $('tr-title').value.trim(), artist: $('tr-artist').value.trim(), key: S.key, bpm: S.bpm, lines: lines, segs: S.segs, duration: S.duration };
+    var lines = lineObjs(), o = { title: $('tr-title').value.trim(), artist: $('tr-artist').value.trim(), key: S.key, bpm: S.bpm, time: S.time || (window.SP_SHEET || {}).time, lines: lines, segs: S.segs, duration: S.duration };
     var n = timedCount(lines), how = '';
     if (n && S.heard) {
       var al = T.alignWords(lines, S.heard); S.matched = al.matched; o.align = al.lines.filter(function (a) { return a.t0 != null; });
@@ -223,10 +223,9 @@
 
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || e.data.type !== 'ct-load') return;
-    var t = String(e.data.text || '').replace(/^[ \t]*\{[^{}\n]*\}(?:[ \t]*\|?[ \t]*\{[^{}\n]*\})+[ \t]*$/gm, function (l) { return l.match(/\{[^{}\n]*\}/g).join('\n'); }) /* a line of tags, one per line */, m = /\{\s*(?:title|t)\s*:\s*([^}]*)\}/i.exec(t);
-    if (m && !$('tr-title').value) $('tr-title').value = m[1].trim();
-    if (!lyr.value.trim() && t.trim()) {
-      lyr.value = t.replace(/\{\s*(title|t|subtitle|st|artist|key|tempo|time|capo|ccli|iswc|copyright)\b[^}]*\}/ig, '').replace(/\{\s*(?:comment|c)\s*:\s*([^}]*)\}/ig, '$1:').replace(/\{[^}]*\}/g, '').replace(/\[[^\]]*\]/g, '').replace(/\n{3,}/g, '\n\n').trim();
-    }
+    var t = String(e.data.text || ''), title = T.detailOf(t, 'title');
+    S.time = T.detailOf(t, 'time');
+    if (title && !$('tr-title').value) $('tr-title').value = title;
+    if (!lyr.value.trim() && t.trim()) lyr.value = T.lyricsOf(t);
   });
 }());

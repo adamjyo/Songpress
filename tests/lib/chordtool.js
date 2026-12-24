@@ -11,7 +11,7 @@ exports.load = function (cfg) {
   win.document = { addEventListener: function () {}, body: { getAttribute: function () { return null; } },
     getElementById: function (i) { if (i === 'ct-dged' || i === 'ct-sheetframe') return null; return els[i] || (els[i] = el()); } };
   vm.createContext(win);
-  ['chordpro-tags.js', 'chord-shapes.js', 'chordtool.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(A, f), 'utf8'), win, { filename: f }); });
+  ['chordpro-tags.js', 'chord-shapes.js', 'chordpro-parts.js', 'chordtool.js'].forEach(function (f) { vm.runInContext(fs.readFileSync(path.join(A, f), 'utf8'), win, { filename: f }); });
   win.SPChordTool.els = els;
   return win.SPChordTool;
 };

@@ -47,16 +47,24 @@ class Songpress_Export {
 		}
 		$out = array();
 		foreach ( Songpress_ChordPro::read( (string) $s->chordpro ) as $e ) {
-			if ( isset( $e['raw'] ) ) {
-				continue; // guitar tab
+			if ( isset( $e['raw'] ) || isset( $e['grid'] ) || in_array( $e['tag'] ?? '', array( 'start_of_tab', 'start_of_textblock', 'start_of_grid' ), true ) ) {
+				continue; // nothing sung
 			}
 			if ( ! isset( $e['tag'] ) ) {
-				$out[] = preg_replace( '/\[[^\]]*\]/', '', $e['text'] );
+				$out[] = rtrim( preg_replace( '/\[[^\]]*\]/', '', $e['text'] ) );
 				continue;
 			}
-			$h = in_array( $e['tag'], Songpress_ChordPro::NOTES, true ) ? $e['value'] : ( 0 === strpos( $e['tag'], 'start_of_' ) && 'start_of_tab' !== $e['tag'] ? str_replace( "\n", ' ', Songpress_ChordPro::label( $e['value'] ) ) : '' );
-			if ( '' !== trim( $h ) ) {
-				$out[] = '[' . trim( $h ) . ']';
+			if ( in_array( $e['tag'], Songpress_ChordPro::NOTES, true ) ) {
+				$h = $e['value'];
+			} elseif ( 'chorus' === $e['tag'] ) { // sing the chorus again
+				$h = Songpress_ChordPro::label( $e['value'] );
+				$h = '' !== trim( $h ) ? $h : 'Chorus';
+			} else {
+				$h = (string) Songpress_ChordPro::heading( $e['tag'], $e['value'] );
+			}
+			$h = trim( str_replace( "\n", ' ', $h ) );
+			if ( '' !== $h ) {
+				$out[] = '[' . $h . ']';
 			}
 		}
 		return trim( implode( "\n", $out ) );
