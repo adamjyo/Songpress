@@ -95,5 +95,20 @@ check('words are not chords', ['Chorus', 'Bridge', 'Fine', 'Coda', 'End', 'A cap
 check('a shape written with a space, and one for guitar', [S.defsIn('{define D4 base-fret 1 frets x x 0 2 3 3}'), S.defsIn('{define-guitar: G base-fret 1 frets 3 2 0 0 0 3}')].map(function (d) { return Object.keys(d); }), [['D4'], ['G']]);
 check('a shape for ukulele is left alone', S.defsIn('{define-ukulele: G base-fret 1 frets 0 2 3 2 0 0}'), {});
 
+/* fingers, display names, copies (0.72.328) */
+var full = '{define: G display "G fat" base-fret 1 frets 3 2 0 0 3 3 fingers 2 1 0 0 3 4 diagram blue}';
+check('fingers, a display name and a colour are read', S.parseDef(full), { kind: 'define', name: 'G', base: 1, f: [3, 2, 0, 0, 3, 3], fingers: ['2', '1', '', '', '3', '4'], display: 'G fat', diagram: 'blue' });
+check('they are drawn', [/>G fat</, />4</, /fill:blue/].map(function (r) { var L = S.lookup('G', S.defsIn(full)); return r.test(S.diagram('G', L.f, L.base, L)); }), [true, true, true]);
+check('an edited shape keeps its name and colour, and the fingers that stayed put', S.setDef(full + '\n[G]la', 'G', { f: [3, 2, 0, 0, 0, 3], base: 1 }), '{define: G display "G fat" base-fret 1 frets 3 2 0 0 0 3 fingers 2 1 - - - 4 diagram blue}\n[G]la');
+check('an edit that moves every finger drops them', S.setDef('{define: A base-fret 1 frets x 0 2 2 2 0 fingers - - 1 2 3 -}', 'A', { f: [-1, 0, 1, 1, 1, 0], base: 5 }), '{define: A base-fret 5 frets x 0 1 1 1 0}');
+check('copy takes another chord\'s shape', [S.defsIn('{define: Gx copy G}').Gx.f, S.defsIn('{define: X base-fret 1 frets 1 1 1 1 1 1}\n{define: Y copyall X}').Y.f, S.defsIn('{define: Z copy Nope}').Z], [[3, 2, 0, 0, 0, 3], [1, 1, 1, 1, 1, 1], undefined]);
+check('a copy that is edited is a shape of its own', S.setDef('{define: Gx copy G}', 'Gx', { f: [3, 2, 0, 0, 3, 3], base: 1 }), '{define: Gx base-fret 1 frets 3 2 0 0 3 3}');
+check('a name in brackets moves with {transpose}', Object.keys(S.defsIn('{transpose: 2}\n{define: [G] base-fret 1 frets 3 2 0 0 0 3}\n{define: G base-fret 1 frets 3 2 0 0 0 3}')), ['A', 'G']);
+check('a shape can be switched off', S.lookup('G', S.defsIn('{define: G diagram off}')).off, true);
+check('{chord} defines nothing', S.defsIn('{chord: G base-fret 1 frets 3 2 0 0 3 3}'), {});
+check('a new shape goes under every tag at the top', S.setDef('{title: A}\n{arranger: B}\n{tag: x}\n{transpose: 2}\n\n[G]la', 'G', { f: [3, 2, 0, 0, 0, 3], base: 1 }).split('\n')[4], '{define: G base-fret 1 frets 3 2 0 0 0 3}');
+check('chords move by half steps, flats when asked', [S.move('F#m7/C#', -1, true), S.move('Bb', 1), S.move('[x]', 2), S.move('*A', 2)], ['Fm7/C', 'B', '[x]', '*A']);
+check('a shape for guitar is edited in place', S.setDef('{define-guitar: G base-fret 1 frets 3 2 0 0 0 3}', 'G', { f: [3, 2, 0, 0, 3, 3], base: 1 }), '{define-guitar: G base-fret 1 frets 3 2 0 0 3 3}');
+
 console.log((n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

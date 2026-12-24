@@ -65,7 +65,7 @@ function page(inFrame, reply) {
 
   /* the chord tool tells someone on an older app how to print */
   check('older app: the chord tool says to update', /nat && nat\.app === 'mac' && !nat\.print/.test(tool) && /Check for Updates/.test(tool), true);
-  check('the printed sheet is transposed as on screen', /buildSheet\(TR\.n \? transText\(ed\.value, TR\.n\) : ed\.value\)/.test(tool), true);
+  check('the printed sheet is transposed as on screen', /buildSheet\(TR\.n \? transText\(ed\.value, TR\.n, TR\.fl\) : ed\.value\)/.test(tool), true);
 
   console.log(bad ? '\n' + bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
   process.exit(bad ? 1 : 0);

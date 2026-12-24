@@ -53,3 +53,4 @@ jobs:
           node tests/sheet-layout.js
           node tests/chordpro-tags.js
           node tests/chord-sheet.js
+          node tests/work-transpose.js

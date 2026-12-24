@@ -1375,6 +1375,9 @@ $ex2 = (object) array( 'lyrics' => 'Plain words', 'chords_lyrics' => 'G Plain', 
 $ex3 = clone $ex;
 $ex3->chordpro = "{title Song}\n{start_of_verse label=\"Verse 1\"}\n[G]Hello\n{eov}\n{start_of_pre_chorus: Lift}\nup\n{end_of_pre_chorus}\n{sot}\ne|-0-|\n{eot}\n{comment-ukulele: x}";
 check( 'export: labels in lyrics from ChordPro, no tab', Songpress_Export::lyrics_of( $ex3 ), "[Verse 1]\nHello\n[Lift]\nup" );
+$ex4 = clone $ex;
+$ex4->chordpro = "{start_of_intro}\n[G] [C]\n{end_of_intro}\n{start_of_pre_chorus}\nup \\\n  we go\n{end_of_pre_chorus}\n{sog: 4x4 Turn}\n| G . . . |\n{eog}\n{start_of_abc: Tune}\nX:1\n{end_of_abc}\n{chorus}\n[*Slow]end";
+check( 'export: made-up sections have a heading too; no grids and no code', Songpress_Export::lyrics_of( $ex4 ), "[Intro]\n\n[Pre chorus]\nup we go\n[Chorus]\nend" );
 check( 'export: the lyrics level wins', Songpress_Export::lyrics_of( $ex2 ), 'Plain words' );
 
 // export earnings: a work shows its releases' total; a person's own share only

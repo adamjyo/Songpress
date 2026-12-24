@@ -153,6 +153,18 @@ foreach ( array( 'tool' => $out, 'work editor tool' => $em, 'transcriber' => $tr
 }
 check( 'sheet view: chord shapes load before the tool', false !== strpos( $sv, 'chord-shapes.js?v=' ) && strpos( $sv, 'chord-shapes.js?v=' ) < strpos( $sv, 'chordtool.js?v=' ), true );
 check( 'sheet view: the ChordPro reader loads first', false !== strpos( $sv, 'chordpro-tags.js?v=' ) && strpos( $sv, 'chordpro-tags.js?v=' ) < strpos( $sv, 'chord-shapes.js?v=' ), true );
+// the parts of a sheet besides words and chords: grids, pictures, text blocks, songs one after the other (0.72.328)
+foreach ( array( 'tool' => $out, 'work editor tool' => $em, 'transcriber' => $tr, 'sheet view' => $sv ) as $w => $h ) {
+	$at = array_map( function ( $f ) use ( $h ) { return strpos( $h, $f . '.js?v=9.9.9' ); }, array( 'chordpro-tags', 'chord-shapes', 'chordpro-parts', 'chordtool' ) );
+	$so = $at; sort( $so );
+	check( "$w: the reader, the shapes, the sheet's parts, then the tool", ! in_array( false, $at, true ) && $so === $at, true );
+	check( "$w: none of the old preview's controls", (bool) preg_match( '/id="ct-(size|cols|preview)"/', $h ), false );
+}
+foreach ( array( 'sh-gr{' => 'a row of a chord grid', 'sh-gr .gb{' => 'a bar line', 'sh-gr .gc{' => 'a grid chord', 'sh-img{' => 'a picture', 'sh-img img{max-width:100%' => 'a picture no wider than its column', 'sh-text{' => 'a text block', 'sh-sub{' => 'the line under the title', 'sh-song h1{' => 'the next song\'s title', 'sh-chd{' => 'chord diagrams in the page', 'cb i.an{' => 'words over the line' ) as $c => $what ) {
+	check( "sheet: has a style for $what", has( $sv, '#ct-sheet .' . $c ), true );
+}
+check( 'palette: brings the ChordPro reader with it, so it works in the work editor too', strpos( $out, 'root.SPTags = api' ) !== false && strpos( $out, 'root.SPTags = api' ) < strpos( $out, 'root.SPSections = root.SPSections' ), true );
+check( 'logged in: a person can be credited as arranger', has( $in, '<option value="arranger">Arranger {arranger}</option>' ), true );
 check( 'sheet: guitar tab in letters of one width', has( $sv, '#ct-sheet .sh-tab{' ) && has( $sv, 'font-family:Menlo,Consolas,monospace' ), true );
 check( 'sheet view: no diagram editor', has( $sv, 'id="ct-dged"' ), false );
 check( 'sheet view: its own diagrams', substr_count( $sv, 'id="ct-diagrams"' ), 1 );
@@ -173,6 +185,21 @@ $vs = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '9' ) 
 check( 'sheet for a version that follows: the original work\'s key, tempo and time', has( $vs, '"key":"Bb","tempo":"68","time":"4\/4"' ), true );
 $us = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '11' ) );
 check( 'sheet for a Unique version: its own key, the original\'s tempo and time where it has none', has( $us, '"key":"C","tempo":"68","time":"4\/4"' ), true );
+
+// what the photo reader is asked to write: the standard's own tags, each person in the right one
+$ask = Songpress_PhotoChart::prompt();
+foreach ( array( '{composer: ', '{lyricist: ', '{arranger: ', '{artist: ', '{meta: ccli ', '{meta: iswc ', '{start_of_tab}', '{copyright: ' ) as $c ) {
+	check( "photo reader: asked for $c", has( $ask, $c ), true );
+}
+check( 'photo reader: no tag the standard lacks', has( $ask, '{ccli:' ) || has( $ask, '{iswc:' ), false );
+
+// the ChordPro reference under the song form's box: every kind of tag the sheet follows
+$ref = Songpress_ChordTool::reference_html( 'cp' );
+foreach ( array( '{arranger: }', '{meta: iswc }', '{transpose: }', '{start_of_grid}', '{sog}', '{image: }', '{define: }', '{chord: }', '{columns: }', '{col: }', '{new_song}', '{ns}', '{no_grid}', '{ng}', '[*]' ) as $c ) {
+	check( "reference: $c", has( $ref, 'data-ins="' . $c . '"' ), true );
+}
+check( 'reference: iswc in {meta: }, as the standard has it', has( $ref, 'data-ins="{iswc: }"' ), false );
+check( 'reference: the cursor lands before the brace, in {meta: iswc } too', has( $ref, 'indexOf(" }")' ), true );
 
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );

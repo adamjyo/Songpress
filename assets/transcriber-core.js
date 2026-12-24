@@ -288,7 +288,10 @@
 
   var LABEL = /^\s*[\[(]?\s*(verse|chorus|bridge|intro|outro|pre-?chorus|refrain|tag|interlude|instrumental|solo|hook|ending)\b[^\]):]*[\])]?\s*:?\s*$/i;
 
-  /** Split pasted lyrics into lines. Section labels become comments; a line is "timed" when it holds words to sing. */
+  function tags() { return typeof module !== 'undefined' && module.exports ? require('./chordpro-tags.js') : root.SPTags; }
+  function isChord(c) { var p = typeof module !== 'undefined' && module.exports ? require('./chord-shapes.js') : root.SPChords; return !!(p && p.parse(c)); }
+
+  /** Split pasted lyrics into lines. Section labels start ChordPro sections; a line is "timed" when it holds words to sing. */
   function parseLyrics(text) {
     return String(text || '').replace(/\r/g, '').split('\n').map(function (l) {
       var raw = l.replace(/\[[^\]]*\]/g, function (m) { return LABEL.test(l) ? m : ''; });
@@ -296,8 +299,39 @@
       if (!t) return { kind: 'blank', text: '' };
       if (LABEL.test(t)) return { kind: 'label', text: t.replace(/^[\[(]\s*|\s*[\])]$|:\s*$/g, '').trim() };
       if (/^\{.*\}$/.test(t)) return { kind: 'label', text: '' };
+      var one = /^\[([^\]*]+)\]$/.exec(t); // [Lift]: a part with a name of its own
+      if (one && !isChord(one[1])) return { kind: 'label', text: one[1].trim() };
+      if (!t.replace(/\[[^\]]*\]/g, '').trim()) return { kind: 'blank', text: '' }; // chords with no words
       return { kind: 'line', text: l.replace(/\[[^\]]*\]/g, '').replace(/\s+$/, '').replace(/^\s+/, '') };
     });
+  }
+
+  /** The words of a ChordPro chart as pasted lyrics: each part named on a line of its own, no chords, no tags. */
+  function lyricsOf(text) {
+    var TG = tags(), out = [];
+    TG.read(text).forEach(function (e) {
+      if (e.raw || e.grid) return;
+      if (!e.tag) { out.push(e.text.replace(/\[[^\]]*\]/g, '').trim()); return; }
+      var m = /^start_of_(.+)$/.exec(e.tag.name), l = TG.label(e.tag.value).replace(/\n/g, ' ').trim();
+      if (/^comment/.test(e.tag.name)) { if (LABEL.test(e.tag.value)) out.push('', '[' + e.tag.value.replace(/[\[\]():]/g, '').trim() + ']'); }
+      else if (e.tag.name === 'chorus') out.push('', '[' + (l || 'Chorus') + ']', '');
+      else if (m && !/^(tab|grid|abc|ly|svg|textblock)$/.test(m[1])) out.push('', '[' + (l || m[1].charAt(0).toUpperCase() + m[1].slice(1).replace(/_/g, ' ')) + ']');
+      else if (/^(end_of_|new_song$)/.test(e.tag.name)) out.push('');
+    });
+    return out.join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  }
+
+  /** What a chart says in one of its tags, the first time: 'title', 'time' … */
+  function detailOf(text, name) { var e = tags().read(text).filter(function (x) { return x.tag && x.tag.name === name && x.tag.value; })[0]; return e ? e.tag.value : ''; }
+
+  /** The tags around a part of the song, by its name: {soc: Chorus} … {eoc}, {start_of_intro: Intro} … {end_of_intro}. */
+  function section(name) {
+    var m = /^\s*(?:(chorus)|(bridge)|(pre)-?\s?chorus|(intro|outro|tag|interlude|instrumental|solo|hook|ending))\b/i.exec(name);
+    if (!m) return ['{sov: ' + name + '}', '{eov}'];
+    if (m[1]) return ['{soc: ' + name + '}', '{eoc}'];
+    if (m[2]) return ['{sob: ' + name + '}', '{eob}'];
+    var k = m[3] ? 'prechorus' : m[4].toLowerCase();
+    return ['{start_of_' + k + ': ' + name + '}', '{end_of_' + k + '}'];
   }
 
   function wordStarts(s) { var a = [0], i; for (i = 1; i < s.length; i++) if (s[i] !== ' ' && s[i - 1] === ' ') a.push(i); return a; }
@@ -338,14 +372,15 @@
 
   function chordRow(list) { return list.map(function (c) { return '[' + c + ']'; }).join(' '); }
 
-  /** The whole sheet. o: {title, artist, key, bpm, lines (parseLyrics), times (one per kind==='line', in seconds), segs, duration}. */
+  /** The whole sheet. o: {title, artist, key, bpm, time (its signature, when known), lines (parseLyrics), times (one per kind==='line', in seconds), segs, duration}. */
   function buildChordPro(o) {
     var out = [], lines = o.lines || [], segs = o.segs || [];
     if (o.title) out.push('{title: ' + o.title + '}');
     if (o.artist) out.push('{artist: ' + o.artist + '}');
     if (o.key) out.push('{key: ' + o.key + '}');
     if (o.bpm) out.push('{tempo: ' + o.bpm + '}');
-    out.push('{time: 4/4}', '');
+    if (o.time) out.push('{time: ' + o.time + '}');
+    if (out.length) out.push('');
     var timed = lines.filter(function (l) { return l.kind === 'line'; });
     var times = (o.times || []).slice(), words = null;
     if (o.align) { times = o.align.map(function (a) { return a.t0; }); words = o.align.map(function (a) { return a.words; }); }
@@ -358,27 +393,49 @@
     }
     var firstT = times.length ? times[0] : 0, lastEnd;
     var pre = segs.filter(function (g) { return g.t1 <= firstT - 0.3 && g.chord; }).map(function (g) { return g.chord; });
-    if (pre.length) out.push('{comment: Intro}', chordRow(pre), '');
+    function part(name, row) { var s = section(name); out.push(s[0], row, s[1]); }
+    if (pre.length) { part('Intro', chordRow(pre)); out.push(''); }
+    var end = '', sung = false, post = [];
+    function close() { // the part ends after its last line, before any empty lines
+      if (!end) return;
+      var i = out.length; while (out[i - 1] === '') i--;
+      out.splice(i, 0, end); end = '';
+      if (out[out.length - 1] !== '') out.push('');
+    }
     var k = 0, avg = 3;
     if (times.length > 1) avg = Math.max(1.5, (times[times.length - 1] - times[0]) / (times.length - 1));
-    lines.forEach(function (l) {
+    lines.forEach(function (l, i) {
       if (l.kind === 'blank') { if (out[out.length - 1] !== '') out.push(''); return; }
-      if (l.kind === 'label') { if (l.text) out.push('{comment: ' + l.text + '}'); return; }
+      if (l.kind === 'label') {
+        if (!l.text) return;
+        close();
+        var next = lines[i + 1], s = section(l.text);
+        if (!/^(intro|outro|interlude|instrumental|solo|ending)/i.test(l.text)) next = lines.slice(i + 1).filter(function (x) { return x.kind !== 'blank'; })[0]; // an empty line may stand between a verse's name and its words, but [Intro] on its own has none
+        if (next && next.kind === 'line') { out.push(s[0]); end = s[1]; if (/^\{soc/.test(s[0])) sung = true; }
+        else if (/^\{soc/.test(s[0]) && sung) out.push(/^chorus$/i.test(l.text) ? '{chorus}' : '{chorus: ' + l.text + '}');
+        else if (!(pre.length && !k && /^intro/i.test(l.text))) out.push('{c: ' + l.text + '}');
+        return;
+      }
       var t0 = times[k], t1 = k + 1 < times.length ? times[k + 1] : Math.min(o.duration || t0 + avg, t0 + avg * 1.2);
       if (t0 == null) { out.push(l.text); k++; return; }
       lastEnd = t1;
       out.push(lineWithChords(l.text, t0, Math.max(t1, t0 + 0.5), segs, words ? words[k] : null));
       k++;
     });
-    var post = segs.filter(function (g) { return lastEnd != null && g.t0 >= lastEnd + 0.3; }).map(function (g) { return g.chord; });
+    close();
+    post = segs.filter(function (g) { return lastEnd != null && g.t0 >= lastEnd + 0.3; }).map(function (g) { return g.chord; });
     var dedup = post.filter(function (c, i) { return i === 0 || c !== post[i - 1]; });
-    if (dedup.length >= 2) out.push('', '{comment: Outro}', chordRow(dedup.slice(0, 12)));
+    if (dedup.length >= 2) {
+      while (out[out.length - 1] === '') out.pop();
+      if (/^\{c: (outro|ending)\b/i.test(out[out.length - 1])) out.pop(); // named in the words, and here are its chords
+      out.push(''); part('Outro', chordRow(dedup.slice(0, 12)));
+    }
     return out.join('\n').replace(/\n{3,}/g, '\n\n').replace(/\n+$/, '') + '\n';
   }
 
   /** Spread the lines evenly between two times: a rough start when nobody tapped. */
   function spread(count, t0, t1) { var a = [], d = count > 0 ? (t1 - t0) / count : 0; for (var i = 0; i < count; i++) a.push(t0 + i * d); return a; }
 
-  var api = { alignWords: alignWords, resample: resample, fft: fft, chromagram: chromagram, tempo: tempo, estimateKey: estimateKey, chords: chords, analyze: analyze, parseLyrics: parseLyrics, buildChordPro: buildChordPro, lineWithChords: lineWithChords, spread: spread, keyName: keyName, noteName: noteName };
+  var api = { alignWords: alignWords, resample: resample, fft: fft, chromagram: chromagram, tempo: tempo, estimateKey: estimateKey, chords: chords, analyze: analyze, parseLyrics: parseLyrics, lyricsOf: lyricsOf, detailOf: detailOf, buildChordPro: buildChordPro, lineWithChords: lineWithChords, spread: spread, keyName: keyName, noteName: noteName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.SPTranscribe = api;
 }(typeof self !== 'undefined' ? self : this));
