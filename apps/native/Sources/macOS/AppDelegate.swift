@@ -1,16 +1,20 @@
 import AppKit
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
-    var window: NSWindow!
-    var webView: WKWebView!
+class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+    var window: PageWindow! // the app's own window; pages opened beside it are in tabs
+    var tabs: [PageWindow] = []
+    var webView: WKWebView! { window?.page }
     var bridge: Bridge!
     let pages = PageStore()
     let updater = Updater()
     let printer = Printer()
     var signIn: SignIn!
-    var offlineURL: URL? // the page on screen is the kept copy of this address
-    let siteKey = "siteURL", lastKey = "lastURL"
+    let siteKey = "siteURL", lastKey = "lastURL", zoomKey = "pageZoom"
+
+    /// The page the menus act on: the one in front.
+    var front: PageWindow! { (NSApp.keyWindow as? PageWindow) ?? (NSApp.mainWindow as? PageWindow) ?? window }
+    func pageWindow(_ wv: WKWebView) -> PageWindow? { ([window] + tabs).first { $0?.page === wv } ?? nil }
 
     var siteURL: URL? {
         get { UserDefaults.standard.string(forKey: siteKey).flatMap(URL.init(string:)) }
@@ -18,6 +22,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
     }
 
     func applicationDidFinishLaunching(_ n: Notification) {
+        // red underlines under misspelled words while typing, as in Safari; Edit > Check Spelling While Typing turns them off
+        UserDefaults.standard.register(defaults: ["WebContinuousSpellCheckingEnabled": true])
         buildMenu()
         bridge = Bridge(siteHost: { [weak self] in self?.siteURL?.host })
         updater.isBusy = { [weak self] in self?.bridge.recorder.isRecording ?? false }
@@ -31,29 +37,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         signIn = SignIn(siteHost: { [weak self] in self?.siteURL?.host })
         signIn.install(on: config)
 
-        webView = WKWebView(frame: .zero, configuration: config)
-        webView.navigationDelegate = self
-        webView.uiDelegate = self
-        webView.allowsBackForwardNavigationGestures = true
-        webView.allowsMagnification = true
-        if #available(macOS 13.3, *) { webView.isInspectable = true } // Safari > Develop can inspect the page
+        window = makePage(config)
         bridge.webView = webView
-        bridge.onPrint = { [weak self] args, mainFrame, done in
-            guard let self = self else { done("SongPress is closing."); return }
+        bridge.onPrint = { [weak self] args, page, mainFrame, done in
+            guard let self = self, let page = page, let window = page.window else { done("SongPress is closing."); return }
             if mainFrame {
-                self.printer.printPage(self.webView, in: self.window, done: done)
+                self.printer.printPage(page, in: window, done: done)
             } else {
                 let html = args["html"] as? String ?? ""
                 guard !html.isEmpty else { done("There is nothing to print."); return }
-                self.printer.printCopy(html: html, base: (args["base"] as? String).flatMap(URL.init(string:)), in: self.window, done: done)
+                self.printer.printCopy(html: html, base: (args["base"] as? String).flatMap(URL.init(string:)), in: window, done: done)
             }
         }
         signIn.webView = webView
 
-        window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1400, height: 900), styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-        window.title = "SongPress"
-        window.contentView = webView
-        window.delegate = self
         window.setFrameAutosaveName("SongPressMain")
         if !window.setFrameUsingName("SongPressMain") { window.center() }
         window.makeKeyAndOrderFront(nil)
@@ -62,6 +59,78 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         // Every time the app opens it asks which site, with the sites you have signed in to in a drop-down.
         // Opened by a "Connect the Mac app" link: that site is already filled in.
         DispatchQueue.main.async { self.askForSite(first: true, prefill: self.pendingLink) ; self.pendingLink = nil }
+    }
+
+    // MARK: pages and tabs
+
+    func makePage(_ config: WKWebViewConfiguration) -> PageWindow {
+        let wv = WKWebView(frame: .zero, configuration: config)
+        wv.navigationDelegate = self
+        wv.uiDelegate = self
+        wv.allowsBackForwardNavigationGestures = true
+        wv.allowsMagnification = true
+        if #available(macOS 13.3, *) { wv.isInspectable = true } // Safari > Develop can inspect the page
+        let zoom = UserDefaults.standard.double(forKey: zoomKey)
+        if zoom > 0 { wv.pageZoom = zoom }
+        let w = PageWindow(page: wv) { [weak self] w in self?.pageMoved(w) }
+        w.delegate = self
+        return w
+    }
+
+    /// A tab beside the page that asked for it.
+    func openTab(_ config: WKWebViewConfiguration, beside wv: WKWebView, inFront: Bool = true) -> WKWebView {
+        let w = makePage(config)
+        tabs.append(w)
+        let host = wv.window ?? window!
+        host.addTabbedWindow(w, ordered: .above)
+        if inFront { w.makeKeyAndOrderFront(nil) }
+        return w.page
+    }
+
+    /// The address or title changed, by loading or in place.
+    func pageMoved(_ w: PageWindow) {
+        let t = w.page.title?.isEmpty == false ? w.page.title! : "SongPress"
+        w.title = w.offlineURL != nil && w.page.url == w.offlineURL ? t + " (offline)" : t
+        if w === window, isSite(w.page.url), let u = w.page.url { UserDefaults.standard.set(u.absoluteString, forKey: lastKey) }
+    }
+
+    func windowShouldClose(_ s: NSWindow) -> Bool {
+        guard let w = s as? PageWindow, !w.leaving, w.page.url != nil else { return true }
+        Leaving.leave([w]) { ok in if ok { w.close() } }
+        return false
+    }
+
+    func windowWillClose(_ n: Notification) {
+        guard let w = n.object as? PageWindow else { return }
+        if bridge.webView === w.page { bridge.recorder.close() }
+        if w === window { // another tab takes over as the app's own window
+            guard let next = tabs.first else { return }
+            tabs.removeFirst()
+            window = next
+            signIn.webView = next.page
+        } else {
+            tabs.removeAll { $0 === w }
+        }
+        if bridge.webView === w.page { bridge.webView = webView }
+    }
+
+    func webViewDidClose(_ wv: WKWebView) { if let w = pageWindow(wv), w !== window { w.leaving = true; w.close() } }
+
+    func applicationShouldTerminate(_ s: NSApplication) -> NSApplication.TerminateReply {
+        let open = ([window] + tabs).compactMap { $0 }.filter { !$0.leaving && $0.page.url != nil }
+        if open.isEmpty { return .terminateNow }
+        Leaving.leave(open) { ok in
+            if !ok { open.forEach { $0.leaving = false } }
+            NSApp.reply(toApplicationShouldTerminate: ok)
+        }
+        return .terminateLater
+    }
+
+    /// WebKit asks this before leaving a page that has unsaved work (links, Reload, Back). Without it, it leaves without a word.
+    /// It is WebKit's own name for the question; there is no public one on the Mac.
+    @objc(_webView:runBeforeUnloadConfirmPanelWithMessage:initiatedByFrame:completionHandler:)
+    func beforeLeaving(_ wv: WKWebView, message: String, frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
+        completionHandler(pageWindow(wv)?.leaving == true || Leaving.ask())
     }
 
     /// songpress://connect?site=https://example.com/songpress/ from a site's Profile page. The address is only filled in:
@@ -160,42 +229,48 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         if action.targetFrame?.isMainFrame ?? true, action.navigationType == .linkActivated, !isSite(u), scheme.hasPrefix("http") {
             NSWorkspace.shared.open(u); decisionHandler(.cancel); return
         }
+        // Command-click: beside this page, which stays in front (with Shift, the new one comes to the front)
+        if action.navigationType == .linkActivated, action.modifierFlags.contains(.command), action.targetFrame?.isMainFrame ?? true, isSite(u) {
+            decisionHandler(.cancel)
+            let config = wv.configuration
+            openTab(config, beside: wv, inFront: action.modifierFlags.contains(.shift)).load(action.request)
+            return
+        }
         decisionHandler(.allow)
     }
 
     func webView(_ wv: WKWebView, decidePolicyFor response: WKNavigationResponse, decisionHandler: @escaping (WKNavigationResponsePolicy) -> Void) {
-        decisionHandler(response.canShowMIMEType ? .allow : .download)
+        // a file the site sends to be saved (an export) is saved even when the app could show it as text
+        let how = (response.response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Disposition")?.lowercased() ?? ""
+        decisionHandler(response.canShowMIMEType && !how.hasPrefix("attachment") ? .allow : .download)
     }
 
     func webView(_ wv: WKWebView, didCommit nav: WKNavigation!) {
-        bridge.pageChanged()
-        if isSite(wv.url), let u = wv.url { UserDefaults.standard.set(u.absoluteString, forKey: lastKey) }
+        if bridge.webView === wv { bridge.pageChanged() } // a page opened beside a recording leaves it alone
     }
 
     func webView(_ wv: WKWebView, didFinish nav: WKNavigation!) {
-        let t = wv.title?.isEmpty == false ? wv.title! : "SongPress"
-        if offlineURL != nil, wv.url == offlineURL {
-            window.title = t + " (offline)"
-        } else {
-            offlineURL = nil
-            window.title = t
+        guard let w = pageWindow(wv) else { return }
+        if w.offlineURL == nil || wv.url != w.offlineURL {
+            w.offlineURL = nil
             if isSite(wv.url) { pages.save(wv) }
-            if isSite(wv.url), let u = wv.url { signIn.pageLoaded(u) }
+            if wv === webView, isSite(wv.url), let u = wv.url { signIn.pageLoaded(u) }
         }
+        pageMoved(w)
     }
 
     func webView(_ wv: WKWebView, didFailProvisionalNavigation nav: WKNavigation!, withError error: Error) {
         // no connection: open the copy kept the last time this page loaded
         let failed = ((error as NSError).userInfo[NSURLErrorFailingURLErrorKey] as? URL) ?? wv.url
         if PageStore.isOffline(error), let u = failed, isSite(u), let data = pages.saved(u) {
-            offlineURL = u
+            pageWindow(wv)?.offlineURL = u
             wv.load(data, mimeType: "application/x-webarchive", characterEncodingName: "utf-8", baseURL: u)
             return
         }
-        showLoadError(error)
+        showLoadError(error, on: wv)
     }
 
-    func showLoadError(_ error: Error) {
+    func showLoadError(_ error: Error, on wv: WKWebView) {
         let e = error as NSError
         if e.code == NSURLErrorCancelled || e.domain == "WebKitErrorDomain" && e.code == 102 { return }
         let a = NSAlert()
@@ -205,32 +280,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         a.addButton(withTitle: "Change site…")
         a.addButton(withTitle: "Close")
         switch a.runModal() {
-        case .alertFirstButtonReturn: webView.reload()
+        case .alertFirstButtonReturn: wv.reload()
         case .alertSecondButtonReturn: askForSite(first: false)
         default: break
         }
     }
 
-    func webViewWebContentProcessDidTerminate(_ wv: WKWebView) { bridge.recorder.close(); wv.reload() }
+    func webViewWebContentProcessDidTerminate(_ wv: WKWebView) { if bridge.webView === wv { bridge.recorder.close() }; wv.reload() }
 
     // MARK: downloads (Bounce, Stems, exports)
 
-    func webView(_ wv: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
-    func webView(_ wv: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
+    func webView(_ wv: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self; closeIfEmpty(wv) }
+    func webView(_ wv: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self; closeIfEmpty(wv) }
+
+    /// A new tab that turned out to be a file to save has nothing to show.
+    func closeIfEmpty(_ wv: WKWebView) {
+        guard let w = pageWindow(wv), w !== window, wv.backForwardList.currentItem == nil else { return }
+        w.leaving = true
+        w.close()
+    }
 
     /// Every download (a Sessions bounce, a stems zip, an export) asks where it goes and lets you rename it, like a Save window.
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        askWhereToSave(suggestedFilename.isEmpty ? "download" : suggestedFilename, over: front) { url in
+            // the Save window already asked to replace it
+            if let u = url, FileManager.default.fileExists(atPath: u.path) { try? FileManager.default.removeItem(at: u) }
+            completionHandler(url)
+        }
+    }
+
+    func askWhereToSave(_ name: String, over w: NSWindow?, done: @escaping (URL?) -> Void) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = suggestedFilename.isEmpty ? "download" : suggestedFilename
+        panel.nameFieldStringValue = name
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        let done: (NSApplication.ModalResponse) -> Void = { r in
-            guard r == .OK, let url = panel.url else { completionHandler(nil); return }
-            if FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.removeItem(at: url) } // the panel already asked to replace it
-            completionHandler(url)
-        }
-        if let w = window { panel.beginSheetModal(for: w, completionHandler: done) } else { done(panel.runModal()) }
+        let picked: (NSApplication.ModalResponse) -> Void = { r in done(r == .OK ? panel.url : nil) }
+        if let w = w { panel.beginSheetModal(for: w, completionHandler: picked) } else { picked(panel.runModal()) }
     }
 
     func downloadDidFinish(_ download: WKDownload) { NSSound(named: "Glass")?.play() }
@@ -263,15 +349,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
         p.allowsMultipleSelection = parameters.allowsMultipleSelection
         p.canChooseDirectories = parameters.allowsDirectories
         p.canChooseFiles = true
-        p.beginSheetModal(for: window) { r in completionHandler(r == .OK ? p.urls : nil) }
+        p.beginSheetModal(for: wv.window ?? window) { r in completionHandler(r == .OK ? p.urls : nil) }
     }
 
     func webView(_ wv: WKWebView, createWebViewWith config: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-        // target=_blank and window.open: the site's own pages open here, anything else in your browser
-        if let u = action.request.url {
-            if isSite(u) { wv.load(action.request) } else if u.scheme?.hasPrefix("http") == true { NSWorkspace.shared.open(u) }
+        // target=_blank and window.open: other sites open in your browser, the site's own pages in a tab beside this one
+        if let u = action.request.url, let scheme = u.scheme?.lowercased(), !isSite(u), !["about", "blob", "data"].contains(scheme) {
+            if ["http", "https", "mailto", "tel", "sms"].contains(scheme) { NSWorkspace.shared.open(u) }
+            return nil
         }
-        return nil
+        return openTab(config, beside: wv)
     }
 
     @available(macOS 12.0, *)
@@ -281,14 +368,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     // MARK: menus
 
-    @objc func goHome(_ s: Any?) { if let u = siteURL { webView.load(URLRequest(url: u)) } }
-    @objc func reload(_ s: Any?) { webView.reload() }
-    @objc func goBack(_ s: Any?) { webView.goBack() }
-    @objc func goForward(_ s: Any?) { webView.goForward() }
-    @objc func zoomIn(_ s: Any?) { webView.pageZoom = min(3, webView.pageZoom + 0.1) }
-    @objc func zoomOut(_ s: Any?) { webView.pageZoom = max(0.5, webView.pageZoom - 0.1) }
-    @objc func zoomReset(_ s: Any?) { webView.pageZoom = 1 }
-    @objc func openInBrowser(_ s: Any?) { if let u = webView.url { NSWorkspace.shared.open(u) } }
+    @objc func goHome(_ s: Any?) { if let u = siteURL { front.page.load(URLRequest(url: u)) } }
+    @objc func reload(_ s: Any?) { front.page.reload() }
+    @objc func goBack(_ s: Any?) { front.page.goBack() }
+    @objc func goForward(_ s: Any?) { front.page.goForward() }
+    @objc func zoomIn(_ s: Any?) { zoom(front.page.pageZoom + 0.1) }
+    @objc func zoomOut(_ s: Any?) { zoom(front.page.pageZoom - 0.1) }
+    @objc func zoomReset(_ s: Any?) { zoom(1) }
+    func zoom(_ z: CGFloat) { // the same for every page, and kept for next time
+        let z = min(3, max(0.5, z))
+        ([window] + tabs).forEach { $0?.page.pageZoom = z }
+        UserDefaults.standard.set(Double(z), forKey: zoomKey)
+    }
+    @objc func openInBrowser(_ s: Any?) { if let u = front.page.url { NSWorkspace.shared.open(u) } }
+    @objc func printFront(_ s: Any?) { front.page.evaluateJavaScript("window.print()", completionHandler: nil) }
+    @objc func findOpen(_ s: Any?) { front.find.open() }
+    @objc func findNext(_ s: Any?) { front.find.go() }
+    @objc func findPrevious(_ s: Any?) { front.find.go(back: true) }
 
     func buildMenu() {
         let main = NSMenu()
@@ -311,6 +407,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             .separator(),
             item("Quit SongPress", #selector(NSApplication.terminate(_:)), "q"),
         ])
+        sub("File", [
+            item("Print…", #selector(printFront(_:)), "p", target: self),
+            .separator(),
+            item("Close", #selector(NSWindow.performClose(_:)), "w"),
+        ])
         sub("Edit", [
             item("Undo", Selector(("undo:")), "z"),
             item("Redo", Selector(("redo:")), "z", [.command, .shift]),
@@ -318,7 +419,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
             item("Cut", #selector(NSText.cut(_:)), "x"),
             item("Copy", #selector(NSText.copy(_:)), "c"),
             item("Paste", #selector(NSText.paste(_:)), "v"),
+            item("Paste and Match Style", Selector(("pasteAsPlainText:")), "v", [.command, .option, .shift]),
             item("Select All", #selector(NSText.selectAll(_:)), "a"),
+            .separator(),
+            item("Find…", #selector(findOpen(_:)), "f", target: self),
+            item("Find Next", #selector(findNext(_:)), "g", target: self),
+            item("Find Previous", #selector(findPrevious(_:)), "g", [.command, .shift], target: self),
+            .separator(),
+            item("Show Spelling and Grammar", Selector(("showGuessPanel:")), ":"),
+            item("Check Spelling While Typing", Selector(("toggleContinuousSpellChecking:"))),
         ])
         sub("View", [
             item("Reload", #selector(reload(_:)), "r", target: self),

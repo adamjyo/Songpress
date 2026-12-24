@@ -113,7 +113,7 @@ final class Updater {
                 p.executableURL = URL(fileURLWithPath: "/bin/sh")
                 p.arguments = ["-c", script]
                 try p.run()
-                DispatchQueue.main.async { NSApp.terminate(nil) }
+                RunLoop.main.perform { NSApp.terminate(nil) } // may stop to ask about unsaved work, so not inside a queued block
             } catch { fail(error.localizedDescription) }
         }.resume()
     }

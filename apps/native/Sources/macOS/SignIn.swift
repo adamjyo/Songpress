@@ -106,6 +106,7 @@ final class SignIn: NSObject, WKScriptMessageHandler {
             let pw = body["password"] as? String ?? ""
             if !user.isEmpty && !pw.isEmpty { pending = (host, user, pw) } // kept only once the sign-in works
         case "form":
+            webView = message.webView ?? webView // the page showing the form, which may be in a tab
             fill(host: host)
         default: break
         }

@@ -38,6 +38,26 @@ Print / Save PDF buttons (the chord sheet in the work editor, the ChordPRO tool,
 Mac's Print window, from 0.7.0. To save a PDF, choose **PDF > Save as PDF** at the bottom left of the Print window.
 A chord sheet inside the work editor prints on its own, without the rest of the page.
 
+Command-P prints the page you are on, from 0.8.0.
+
+## Tabs, files, Find and unsaved work
+
+From 0.8.0 these work as in a browser:
+
+- A link that opens a new tab (Export PDF, Print chord sheet, a printable agreement, a PDF in Notes) opens in a tab
+  beside the page, which stays as you left it. Command-click opens any SongPress link that way. Command-W closes a tab.
+- An export the site sends as a file (CSV, notes) opens the Save window. Before, it was shown as text in place of the page.
+- A page with unsaved work, a take still recording or an upload still going asks **Leave** or **Stay** when you follow a
+  link, reload, go back, close the tab or window, or quit. The work editor also gets to save the last words you typed.
+- **Edit > Find…** (Command-F) finds words on the page; Command-G goes to the next place. Where a page has its own search
+  on Command-F (Radio), that one opens.
+- Misspelled words are underlined as you type (Edit > Check Spelling While Typing turns it off), and Edit has Paste and
+  Match Style.
+- The zoom is kept for the next time the app opens. After moving between pages while a song plays, the app opens on the
+  page you were really on.
+
+Not in the app: the bell for notifications. Web views on the Mac can't receive them, so the bell stays hidden.
+
 ## Sites and signing in
 
 Each time the app opens it asks which site to open. Type just the site's name (like yoursite.com): the app opens SongPress at /songpress there. Sites you have signed in to are in the drop-down (newest first);
@@ -87,8 +107,12 @@ free personal team, and those installs stop opening after 7 days until you insta
 
 ## How it fits together
 
-- `Sources/macOS/AppDelegate.swift`: the window (WKWebView), menus, downloads (Bounce, Stems), file pickers, page
+- `Sources/macOS/AppDelegate.swift`: the window (WKWebView), tabs, menus, downloads (Bounce, Stems), file pickers, page
   dialogs. Links to other sites open in your browser.
+- `Sources/macOS/PageWindow.swift`: one page on screen (the window or a tab) and its Find bar.
+- `Sources/macOS/Leaving.swift`: the Leave or Stay question on closing and quitting.
+- `Tests` and `test-mac.sh`: run the app itself against a pretend site; GitHub does this on every pull request that
+  touches `apps/native`.
 - `Sources/Shared/Bridge.swift`: gives the site's pages `window.SongPressNative`. Only pages from the site you set up
   get answers. Commands: `devices`, `open`, `record`, `stop`, `read`, `discard`, `close`.
 - `Sources/Shared/Recorder.swift`: AVAudioEngine on the chosen interface (CoreAudio), levels for the meters, and one

@@ -88,5 +88,12 @@ check('a chart with no details gets the define first', S.setDef('[G]Words', 'G',
 check('real frets at 3fr', S.real({ f: [-1, 1, 3, 3, 2, 1], base: 3 }), [-1, 3, 5, 5, 4, 3]);
 check('real frets back to the diagram', S.fromReal([-1, 3, 5, 5, 4, 3]), { f: [-1, 1, 3, 3, 2, 1], base: 3 });
 
+/* names and tags as chordpro.org has them */
+check('Cb, E#, Fb and B# have shapes', ['Cb', 'E#m', 'Fb', 'B#7', 'C/E#'].map(function (c) { return !!S.lookup(c); }), [true, true, true, true, true]);
+check('Cb is B', S.lookup('Cb'), S.lookup('B'));
+check('words are not chords', ['Chorus', 'Bridge', 'Fine', 'Coda', 'End', 'A cappella', 'D.S.'].map(function (c) { return S.parse(c); }), [null, null, null, null, null, null, null]);
+check('a shape written with a space, and one for guitar', [S.defsIn('{define D4 base-fret 1 frets x x 0 2 3 3}'), S.defsIn('{define-guitar: G base-fret 1 frets 3 2 0 0 0 3}')].map(function (d) { return Object.keys(d); }), [['D4'], ['G']]);
+check('a shape for ukulele is left alone', S.defsIn('{define-ukulele: G base-fret 1 frets 0 2 3 2 0 0}'), {});
+
 console.log((n - bad) + '/' + n + ' passed');
 process.exit(bad ? 1 : 0);

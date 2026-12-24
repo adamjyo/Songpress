@@ -94,7 +94,9 @@ function page(opts) {
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/photochart.js'), 'utf8'), win); /* the page's globals are the window's, as in a browser */
   return {
     els: els, posted: posted, asked: asked, has: function (k) { return !!listeners[k]; },
-    pick: function (files, which) { var i = els[which || 'ct-photo']; i.files = files; listeners[i.id + ':change'].call(i); return new Promise(function (r) { setTimeout(r, 20); }); }
+    pick: function (files, which) { var i = els[which || 'ct-photo']; i.files = files; listeners[i.id + ':change'].call(i);
+      /* 20 ms at least, then until the buttons work again: a busy machine takes longer. 5 s at most, so buttons left off still fail their check. */
+      return new Promise(function (r) { var end = Date.now() + 5000; (function look() { setTimeout(function () { i.disabled && Date.now() < end ? look() : r(); }, 20); })(); }); }
   };
 }
 var jpg = { name: 'chart.jpg', type: 'image/jpeg' };

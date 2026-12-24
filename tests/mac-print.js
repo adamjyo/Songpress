@@ -58,7 +58,7 @@ function page(inFrame, reply) {
   check('the print script runs in every frame', /addUserScript\(WKUserScript\(source: printScript, injectionTime: \.atDocumentStart, forMainFrameOnly: false\)\)/.test(bridge), true);
   check('a frame inside a page may ask to print, and only to print', /guard message\.frameInfo\.isMainFrame \|\| printing, Self\.sameSite\(host, siteHost\(\)\)/.test(bridge) && /== "print"/.test(bridge), true);
   check('the bridge hands printing to the app', /case "print":/.test(bridge) && /bridge\.onPrint = /.test(app), true);
-  check('a page prints itself, a frame its copy', /printer\.printPage\(self\.webView/.test(app) && /printer\.printCopy\(html:/.test(app), true);
+  check('a page prints itself, a frame its copy', /printer\.printPage\(page, in: window/.test(app) && /printer\.printCopy\(html:/.test(app), true);
   check('the copy is printed with its scripts off', /allowsContentJavaScript = false/.test(printer), true);
   check('the Print window is shown', /showsPrintPanel = true/.test(printer) && /runModal\(for: window/.test(printer), true);
   check('pages know this app can print', /print: true,/.test(bridge), true);
