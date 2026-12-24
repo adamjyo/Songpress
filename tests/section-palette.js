@@ -122,7 +122,18 @@ check('from work: running it twice changes nothing more', S.fromWork(S.fromWork(
 check('from work: nothing from the work leaves a chart in order alone', S.fromWork('{t: A}\n[G]la', {}), '{t: A}\n[G]la');
 check('from work: chord diagrams and comments at the top stay', S.fromWork('{key: G}\n{define: G base-fret 1 frets 3 2 0 0 0 3}\n# note\n{t: A}\n[G]la', { tempo: '80' }), '{t: A}\n{tempo: 80}\n{key: G}\n{define: G base-fret 1 frets 3 2 0 0 0 3}\n# note\n\n[G]la');
 
-// {copyright: year owner} from the work's Written on year and publishers (0.72.327)
+// the chart is read as the sheet reads it: every spelling of a tag, and every tag that belongs at the top
+check('a name keeps its comma: adding someone else, then the same person', [S.credit('{composer: Sam Smith, Jr.}\n\nla', 'composer', 'Al').text, S.credit('{composer: Sam Smith, Jr.}\n\nla', 'composer', 'sam smith, jr.').text],
+  ['{composer: Sam Smith, Jr.}\n{composer: Al}\n\nla', '{composer: Sam Smith, Jr.}\n\nla']);
+check('from work: a name keeps its comma', S.fromWork('{composer: Sam Smith, Jr.}\n[G]la', { title: 'X' }), '{title: X}\n{composer: Sam Smith, Jr.}\n\n[G]la');
+check('credits: {meta: composer X} and a tag with no colon count', [S.credit('{meta: composer Al}\nla', 'composer', 'Al').text, S.credit('{composer Al}\nla', 'composer', 'Al').text], ['{meta: composer Al}\nla', '{composer Al}\nla']);
+check('credits go under every tag at the top, with no blank row among them', S.credit('{t: X}\n{columns: 1}\n{textsize: 12}\n{define: G frets 3 2 0 0 0 3}\n{diagrams: off}\n\nla', 'composer', 'Al').text,
+  '{t: X}\n{columns: 1}\n{textsize: 12}\n{define: G frets 3 2 0 0 0 3}\n{diagrams: off}\n{composer: Al}\n\nla');
+check('from work: tags such as {columns} and {transpose} stay among the top ones', S.fromWork('{columns: 1}\n{title X}\n{transpose: 2}\n{key: G}\n[G]la', { time: '4/4' }), '{title X}\n{time: 4/4}\n{key: G}\n{columns: 1}\n{transpose: 2}\n\n[G]la');
+check('an arranger', S.credit('{t: X}\n', 'arranger', 'Al').text, '{t: X}\n{arranger: Al}\n');
+check('the palette offers arranger, and nothing SongPress cannot draw', ['arranger', 'start_of_svg', 'start_of_textblock', 'start_of_abc', 'start_of_ly'].map(function (d) { return names.indexOf(d) > -1; }), [true, true, true, false, false]);
+
+// {copyright: year owner} from the work's Written on year and publishers (0.72.329)
 check('from work: one copyright line per publisher, after the key',
   S.fromWork('{title: A}\n{key: G}\n\n[G]la', { copyright: ['2008 Octobear Studios', '2008 Red Beard Music'] }),
   '{title: A}\n{key: G}\n{copyright: 2008 Octobear Studios}\n{copyright: 2008 Red Beard Music}\n\n[G]la');
@@ -136,7 +147,7 @@ check('from work: copyright lines move under the key',
   S.fromWork('{copyright: 2001 Someone}\n{title: A}\n{key: G}\n\n[G]la', { tempo: '80' }),
   '{title: A}\n{tempo: 80}\n{key: G}\n{copyright: 2001 Someone}\n\n[G]la');
 
-// the work's CCLI song number, as the standard's {meta: ccli N}, under the copyright lines (0.72.327)
+// the work's CCLI song number, as the standard's {meta: ccli N}, under the copyright lines (0.72.329)
 check('from work: the CCLI song number goes under the copyright lines',
   S.fromWork('{title: A}\n{key: G}\n\n[G]la', { copyright: ['2008 Octobear Studios'], ccli: '7012345' }),
   '{title: A}\n{key: G}\n{copyright: 2008 Octobear Studios}\n{meta: ccli 7012345}\n\n[G]la');

@@ -2,10 +2,21 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
-## 0.72.327
+## 0.72.329
 * Chord sheet: copyright lines follow chordpro.org's {copyright: year owner}. From work writes one {copyright} line for each publisher on the work, with the year from Written on (a full date gives its year), in place of any copyright lines typed in the chart. A version that follows its original work takes the original's year and publishers when it has none of its own. With no Written on date the line is the publisher alone; with no publisher, From work leaves the chart's own copyright lines as they are.
 * The footer prints every {copyright} line, each with a © in front unless it already starts with ©, (c) or Copyright. A chart with no {copyright} line shows the work's own publishers and year. The publisher information in Settings > Chord sheet now prints only on a sheet with no copyright line.
 * The work's CCLI song number prints in the footer under the copyright lines, as "CCLI Song # 1234567". From work writes it into the chart as {meta: ccli 1234567}, the standard's form for a name it has no tag of its own for, in place of a {ccli: } line; a plain {ccli: } still prints. With a number in both the chart and the work it prints once. No number, no line.
+
+## 0.72.328
+* Chords can be written as chord grids ({sog} … {eog}), with bar lines and repeats, and they move with the key. {image: …} shows a picture, and the font, size and colour tags change the look of titles, chords and words.
+* {transpose: 2} moves the chords from there on, {capo} and {columns: 2} work as on chordpro.org, and {diagrams: off} or {no_grid} hides the chord diagrams. {new_song} starts another song in the same chart, on a new page.
+* Down writes flats and Up writes sharps, as ChordPro does. The sharp and flat switch still has the last word. A second {key} further down is shown where the key changes.
+* [*text] prints a note above the words, and a line that ends in \ goes on with the next one.
+* {artist} is the performer and {arranger} has its own place in Credits. {subtitle} has a line of its own under the title and is no longer read as a writer. The ISWC is written {meta: iswc …}.
+* Editing a chord shape keeps its finger numbers and the name it is shown by.
+* Save .html is the chord sheet itself. Lyrics leave out tab, grids and code, and name the parts of the song.
+* Transcriber: Verse, Chorus, Bridge, Intro and the rest become real sections ({sov: Verse 1} … {eov}) instead of comments, and {time} is written only when the work or the chart says what it is (it always wrote 4/4). Photo to ChordPro writes the same tags.
+* ABC and LilyPond are gone from the section list, because SongPress cannot draw their notes. A chart that has them keeps them, and their code no longer prints as lyrics.
 
 ## 0.72.326
 * ChordPro charts follow the ChordPro standard more closely, in the chord sheet, the plain text, the lyrics and the web page.

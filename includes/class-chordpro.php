@@ -31,6 +31,9 @@ class Songpress_ChordPro {
 		'colb' => 'column_break', 'col' => 'columns', 'ns' => 'new_song', 'g' => 'grid', 'ng' => 'no_grid', 'cf' => 'chordfont', 'cs' => 'chordsize', 'tf' => 'textfont', 'ts' => 'textsize',
 	);
 	const NOTES = array( 'comment', 'comment_italic', 'comment_box', 'highlight' );
+	/** What stands in these is kept as typed: tab and text blocks print, code for other programs (ABC, LilyPond, SVG) does not. */
+	const RAW  = array( 'tab', 'abc', 'ly', 'svg', 'textblock' );
+	const CODE = array( 'start_of_abc', 'start_of_ly', 'start_of_svg' );
 
 	/**
 	 * The tag a line holds, as chordpro.org reads it: array( name in full, value, for: false when it is for an instrument other
@@ -81,14 +84,25 @@ class Songpress_ChordPro {
 	}
 
 	/**
-	 * A chart, line by line: array( tag, value ) for a tag, array( text ) for words and chords (an empty line too), array( raw, text )
-	 * for a line of guitar tab. Notes (# …) and what is for another instrument are left out. The same as read() in assets/chordpro-tags.js. Pure.
+	 * A chart, line by line: array( tag, value ) for a tag, array( text ) for words and chords (an empty line too), array( grid, text )
+	 * for a row of a chord grid, array( raw, text ) for a line kept as typed, with raw the kind (tab, textblock, abc …). A line that
+	 * ends in \ goes on in the next one. Notes (# …) and what is for another instrument are left out. Under a {transpose}, words,
+	 * grids and comments also have by (the half steps) and flats. The same as read() in assets/chordpro-tags.js and follow() in
+	 * assets/chord-shapes.js. Pure.
 	 */
 	public static function read( $text ) {
 		$out  = array();
 		$raw  = '';
 		$skip = '';
-		foreach ( preg_split( '/\r\n|\r|\n/', (string) $text ) as $line ) {
+		$grid = false;
+		$put  = function ( $text ) use ( &$out, &$skip, &$grid ) {
+			if ( '' === $skip ) {
+				$out[] = $grid ? array( 'grid' => true, 'text' => $text ) : array( 'text' => $text );
+			}
+		};
+		$ls = preg_split( '/\r\n|\r|\n/', (string) $text );
+		for ( $n = 0; $n < count( $ls ); $n++ ) {
+			$line = $ls[ $n ];
 			if ( '' !== $raw ) {
 				$t = self::tag( $line );
 				if ( ! $t || 'end_of_' . $raw !== $t['name'] ) {
@@ -98,15 +112,20 @@ class Songpress_ChordPro {
 					continue;
 				}
 			}
+			while ( '\\' === substr( $line, -1 ) ) {
+				$line = substr( $line, 0, -1 );
+				if ( $n + 1 >= count( $ls ) ) {
+					break;
+				}
+				$line .= ltrim( $ls[ ++$n ] );
+			}
 			if ( '' === $raw && preg_match( '/^\s*#/', $line ) ) {
 				continue;
 			}
 			foreach ( explode( "\n", self::standard( $line ) ) as $l ) {
 				$t = self::tag( $l );
 				if ( ! $t ) {
-					if ( '' === $skip ) {
-						$out[] = array( 'text' => $l );
-					}
+					$put( $l );
 					continue;
 				}
 				if ( 'end_of_' . $raw === $t['name'] ) {
@@ -116,18 +135,114 @@ class Songpress_ChordPro {
 					$skip = 'end_of_' . $skip === $t['name'] ? '' : $skip;
 					continue;
 				}
+				$end = 0 === strpos( $t['name'], 'end_of_' );
 				$sec = 0 === strpos( $t['name'], 'start_of_' ) ? substr( $t['name'], 9 ) : '';
-				if ( 'tab' === $sec ) {
+				if ( in_array( $sec, self::RAW, true ) ) {
 					$raw = $sec;
 				}
-				if ( ! $t['for'] && 0 !== strpos( $t['name'], 'end_of_' ) ) {
+				if ( ! $t['for'] && ! $end ) {
 					$skip = $sec;
 					continue;
+				}
+				if ( '' !== $sec || $end ) {
+					$grid = 'grid' === $sec;
 				}
 				$out[] = array( 'tag' => $t['name'], 'value' => $t['value'] );
 			}
 		}
-		return $out;
+		return self::follow( $out );
+	}
+
+	/* ---------- {transpose} ---------- */
+
+	const STEP = array( 'C' => 0, 'B#' => 0, 'C#' => 1, 'Db' => 1, 'D' => 2, 'D#' => 3, 'Eb' => 3, 'E' => 4, 'Fb' => 4, 'F' => 5, 'E#' => 5, 'F#' => 6, 'Gb' => 6, 'G' => 7, 'G#' => 8, 'Ab' => 8, 'A' => 9, 'A#' => 10, 'Bb' => 10, 'B' => 11, 'Cb' => 11 );
+
+	/** Each {transpose} goes on top of the ones before, an empty one takes the last away; down spells with flats, up with sharps, unless it ends in s, f or k (as the key asks). */
+	private static function follow( $es ) {
+		$st  = array();
+		$key = 'C';
+		foreach ( $es as $i => $e ) {
+			$k = $e['tag'] ?? '';
+			$v = trim( (string) ( $e['value'] ?? '' ) );
+			if ( 'new_song' === $k ) {
+				$st  = array();
+				$key = 'C';
+			} elseif ( 'key' === $k && '' !== $v ) {
+				$key = $v;
+			} elseif ( 'transpose' === $k && '' === $v ) {
+				array_pop( $st );
+			} elseif ( 'transpose' === $k && preg_match( '/^([-+]?\d+)(?:([s#]|\x{266f})|([fb]|\x{266d})|(k))?$/iu', $v, $m ) ) {
+				$now  = $st ? end( $st ) : array( 0, '' );
+				$way  = ! empty( $m[4] ) ? 'k' : ( ! empty( $m[3] ) ? 'f' : ( ! empty( $m[2] ) ? 's' : '' ) );
+				$add  = (int) $m[1];
+				$st[] = array( $now[0] + $add, $way ? $way : ( $now[1] ? $now[1] : ( $add < 0 ? 'f' : ( $add ? 's' : '' ) ) ) );
+			}
+			$x = $st ? end( $st ) : array( 0, '' );
+			if ( $x[0] && ( isset( $e['grid'] ) || ( isset( $e['text'] ) && ! isset( $e['raw'] ) ) || in_array( $k, self::NOTES, true ) ) ) {
+				$es[ $i ]['by']    = $x[0];
+				$es[ $i ]['flats'] = 'f' === $x[1] || ( 'k' === $x[1] && self::flat_key( $key, $x[0] ) );
+			}
+		}
+		return $es;
+	}
+
+	/** True when a key, moved by $by half steps, is one written with flats: F, Bb, Eb, Ab and Db, and their minors. */
+	private static function flat_key( $key, $by ) {
+		if ( ! preg_match( '/^\s*([A-Ga-g][#b]?)\s*(m(?!aj)|min)?/', $key, $m ) || ! isset( self::STEP[ ucfirst( $m[1] ) ] ) ) {
+			return false;
+		}
+		return in_array( ( ( self::STEP[ ucfirst( $m[1] ) ] + $by + ( empty( $m[2] ) ? 0 : 3 ) ) % 12 + 12 ) % 12, array( 5, 10, 3, 8, 1 ), true );
+	}
+
+	/** One chord of an entry of read(), moved by its {transpose}; words stay as they are, and [*words over the line] lose their star. Pure. */
+	private static function chord( $c, $e ) {
+		if ( '*' === substr( $c, 0, 1 ) ) {
+			return substr( $c, 1 );
+		}
+		$was = $c;
+		$c   = str_replace( array( "\u{266f}", "\u{266d}" ), array( '#', 'b' ), $c );
+		if ( empty( $e['by'] ) || ! preg_match( '/^(\s*\(?)([A-G][#b]?)([^\/]*(?:\/(?![A-G])[^\/]*)*)(?:\/([A-G][#b]?)(\)?\s*))?$/', $c, $m ) || preg_match( '/[^\W\d_]/u', preg_replace( '/maj|min|dim|aug|sus|add|alt|omit|dom|no|ma|mi|b(?=\d)|x(?=\d)|[mMoh]|\x{f8}|\x{394}/iu', '', $m[3] ) ) ) {
+			return $was;
+		}
+		$to = function ( $n ) use ( $e ) {
+			$scale = empty( $e['flats'] ) ? array( 'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B' ) : array( 'C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B' );
+			return $scale[ ( ( self::STEP[ $n ] + $e['by'] ) % 12 + 12 ) % 12 ];
+		};
+		return $m[1] . $to( $m[2] ) . $m[3] . ( isset( $m[4] ) ? '/' . $to( $m[4] ) . $m[5] : '' );
+	}
+
+	/** A row of a chord grid with its chords moved by its {transpose}: only what stands between the bars, and not in a row of strumming. Pure. */
+	private static function grid_row( $e ) {
+		$l = $e['text'];
+		$a = strpos( $l, '|' );
+		if ( empty( $e['by'] ) || false === $a || preg_match( '/^[^|]*\|[|.:]*s(\s|$)/i', $l ) ) {
+			return $l;
+		}
+		$z = strrpos( $l, '|' );
+		return substr( $l, 0, $a ) . preg_replace_callback(
+			'/[^\s~|]+/',
+			function ( $m ) use ( $e ) {
+				return self::chord( $m[0], $e );
+			},
+			substr( $l, $a, $z - $a )
+		) . substr( $l, $z );
+	}
+
+	/** The heading of a grid: {start_of_grid: shape="4x4" label="Intro"}, or the older {start_of_grid: 4x4 Intro}. Pure. */
+	private static function grid_label( $value ) {
+		return self::label( preg_replace( '/^\s*(?:\d+\+)?\d+(?:x\d+)?(?:\+\d+)?(?=[\s:]|$)[\s:]*/i', '', (string) $value ) );
+	}
+
+	/** The heading a start_of_ tag puts over its section: its label; with none, a made-up section has its name; null when it puts none. Pure. */
+	public static function heading( $tag, $value ) {
+		if ( 0 !== strpos( $tag, 'start_of_' ) || in_array( $tag, self::CODE, true ) ) {
+			return null;
+		}
+		if ( 'start_of_grid' === $tag ) {
+			return self::grid_label( $value );
+		}
+		$l = self::label( $value );
+		return '' !== $l || in_array( $tag, array( 'start_of_chorus', 'start_of_verse', 'start_of_bridge', 'start_of_tab', 'start_of_textblock' ), true ) ? $l : self::section_name( $tag );
 	}
 
 	/** The heading of a section the chart gives none: start_of_pre_chorus is Pre chorus. Pure. */
@@ -140,8 +255,11 @@ class Songpress_ChordPro {
 		$section = false;
 		$tab     = false;
 		foreach ( self::read( $text ) as $e ) {
-			if ( isset( $e['raw'] ) ) {
-				$out .= ( $tab ? '' : '<pre class="sp-cp-tab">' ) . self::h( $e['text'] ) . "\n";
+			if ( in_array( $e['raw'] ?? '', array( 'abc', 'ly', 'svg' ), true ) ) {
+				continue; // code for another program
+			}
+			if ( isset( $e['raw'] ) || isset( $e['grid'] ) ) {
+				$out .= ( $tab ? '' : '<pre class="sp-cp-tab">' ) . self::h( isset( $e['grid'] ) ? self::grid_row( $e ) : $e['text'] ) . "\n";
 				$tab  = true;
 				continue;
 			}
@@ -150,32 +268,31 @@ class Songpress_ChordPro {
 				$tab  = false;
 			}
 			if ( ! isset( $e['tag'] ) ) {
-				$out .= '' === trim( $e['text'] ) ? '<div class="sp-cp-gap"></div>' : self::lyric_line( $e['text'] );
+				$out .= '' === trim( $e['text'] ) ? '<div class="sp-cp-gap"></div>' : self::lyric_line( $e );
 				continue;
 			}
 			$d   = $e['tag'];
 			$arg = $e['value'];
+			$l   = self::heading( $d, $arg );
 			if ( 'title' === $d ) {
 				$out .= '<h3 class="sp-cp-title">' . self::h( $arg ) . '</h3>';
-			} elseif ( in_array( $d, array( 'subtitle', 'artist', 'author', 'authors', 'writer', 'writers', 'composer', 'lyricist' ), true ) ) {
-				$out .= '<p class="sp-cp-sub">' . self::h( $arg ) . '</p>';
+			} elseif ( in_array( $d, array( 'subtitle', 'artist', 'author', 'authors', 'writer', 'writers', 'composer', 'lyricist', 'arranger' ), true ) ) {
+				$out .= '<p class="sp-cp-sub">' . self::h( ( 'arranger' === $d ? 'Arr. ' : '' ) . $arg ) . '</p>';
 			} elseif ( in_array( $d, array( 'key', 'capo', 'tempo', 'time' ), true ) ) {
 				$out .= '<span class="sp-cp-tag">' . self::h( ucfirst( $d ) . ' ' . $arg ) . '</span> ';
 			} elseif ( in_array( $d, self::NOTES, true ) ) {
-				$out .= '<p class="sp-cp-comment">' . self::h( $arg ) . '</p>';
+				$out .= '<p class="sp-cp-comment">' . self::h( self::note( $e ) ) . '</p>';
 			} elseif ( 'chorus' === $d ) { // repeat the chorus
-				$l    = self::label( $arg );
-				$out .= '<p class="sp-cp-comment">' . nl2br( self::h( '' !== trim( $l ) ? $l : 'Chorus' ), false ) . '</p>';
-			} elseif ( 0 === strpos( $d, 'start_of_' ) ) {
-				$l = self::label( $arg );
-				if ( 'start_of_tab' !== $d ) {
+				$c    = self::label( $arg );
+				$out .= '<p class="sp-cp-comment">' . nl2br( self::h( '' !== trim( $c ) ? $c : 'Chorus' ), false ) . '</p>';
+			} elseif ( null !== $l ) {
+				if ( ! in_array( substr( $d, 9 ), self::RAW, true ) ) {
 					$kind    = in_array( $d, array( 'start_of_chorus', 'start_of_bridge' ), true ) ? substr( $d, 9 ) : 'verse';
 					$out    .= ( $section ? '</div>' : '' ) . '<div class="sp-cp-' . $kind . '">';
 					$section = true;
-					$l       = '' !== $l || in_array( $d, array( 'start_of_chorus', 'start_of_verse', 'start_of_bridge' ), true ) ? $l : self::section_name( $d );
 				}
 				$out .= '' !== $l ? '<p class="sp-cp-label">' . nl2br( self::h( $l ), false ) . '</p>' : '';
-			} elseif ( 0 === strpos( $d, 'end_of_' ) && 'end_of_tab' !== $d ) {
+			} elseif ( 0 === strpos( $d, 'end_of_' ) && ! in_array( substr( $d, 7 ), self::RAW, true ) ) {
 				$out    .= $section ? '</div>' : '';
 				$section = false;
 			}
@@ -189,7 +306,19 @@ class Songpress_ChordPro {
 		return '<div class="sp-cp">' . $out . '</div>';
 	}
 
-	private static function lyric_line( $line ) {
+	/** A comment, with the chords in it moved by its {transpose}. */
+	private static function note( $e ) {
+		return preg_replace_callback(
+			'/\[([^\]]+)\]/',
+			function ( $m ) use ( $e ) {
+				return '[' . ( '*' === $m[1][0] ? $m[1] : self::chord( $m[1], $e ) ) . ']';
+			},
+			$e['value']
+		);
+	}
+
+	private static function lyric_line( $e ) {
+		$line = $e['text'];
 		if ( false === strpos( $line, '[' ) ) {
 			return '<div class="sp-cp-line"><span class="sp-cp-seg"><span class="sp-cp-ly">' . self::h( $line ) . '</span></span></div>';
 		}
@@ -201,7 +330,7 @@ class Songpress_ChordPro {
 		}
 		for ( $i = 1; $i < count( $parts ); $i += 2 ) {
 			$words = $parts[ $i + 1 ] ?? '';
-			$html .= '<span class="sp-cp-seg"><span class="sp-cp-ch">' . self::h( $parts[ $i ] ) . '</span><span class="sp-cp-ly">' . ( '' === $words ? '&nbsp;' : self::h( $words ) ) . '</span></span>';
+			$html .= '<span class="sp-cp-seg"><span class="sp-cp-ch">' . self::h( self::chord( $parts[ $i ], $e ) ) . '</span><span class="sp-cp-ly">' . ( '' === $words ? '&nbsp;' : self::h( $words ) ) . '</span></span>';
 		}
 		return '<div class="sp-cp-line">' . $html . '</div>';
 	}
@@ -227,19 +356,27 @@ class Songpress_ChordPro {
 		$out = array();
 		foreach ( self::read( $text ) as $e ) {
 			if ( isset( $e['raw'] ) ) {
-				$out[] = $e['text'];
+				if ( in_array( $e['raw'], array( 'tab', 'textblock' ), true ) ) {
+					$out[] = $e['text'];
+				}
+				continue;
+			}
+			if ( isset( $e['grid'] ) ) {
+				$out[] = self::grid_row( $e );
 				continue;
 			}
 			if ( isset( $e['tag'] ) ) {
 				$k = $e['tag'];
-				$l = str_replace( "\n", ' ', self::label( $e['value'] ) );
+				$l = str_replace( "\n", ' ', (string) ( 'chorus' === $k ? self::label( $e['value'] ) : self::heading( $k, $e['value'] ) ) );
 				if ( 'title' === $k ) {
 					$out[] = $e['value'];
+				} elseif ( 'new_song' === $k ) {
+					$out[] = '';
 				} elseif ( in_array( $k, self::NOTES, true ) ) {
-					$out[] = '[' . $e['value'] . ']';
+					$out[] = '[' . self::note( $e ) . ']';
 				} elseif ( 'chorus' === $k ) {
 					$out[] = '[' . ( '' !== $l ? $l : 'Chorus' ) . ']';
-				} elseif ( 0 === strpos( $k, 'start_of_' ) && ( 'start_of_tab' !== $k || '' !== $l ) ) {
+				} elseif ( '' !== $l || in_array( $k, array( 'start_of_chorus', 'start_of_verse', 'start_of_bridge' ), true ) ) {
 					$out[] = '[' . ( '' !== $l ? $l : self::section_name( $k ) ) . ']';
 				}
 				continue;
@@ -249,7 +386,7 @@ class Songpress_ChordPro {
 			$words = $parts[0];
 			$chords = '';
 			for ( $i = 1; $i < count( $parts ); $i += 2 ) {
-				$chords = str_pad( $chords, strlen( $words ), ' ' ) . $parts[ $i ] . ' ';
+				$chords = str_pad( $chords, strlen( $words ), ' ' ) . self::chord( $parts[ $i ], $e ) . ' ';
 				$words .= $parts[ $i + 1 ] ?? '';
 			}
 			if ( '' !== trim( $chords ) ) {
@@ -264,9 +401,9 @@ class Songpress_ChordPro {
 	public static function to_lyrics( $text ) {
 		$out = array();
 		foreach ( self::read( $text ) as $e ) {
-			if ( ! isset( $e['tag'] ) && ! isset( $e['raw'] ) ) {
+			if ( ! isset( $e['tag'] ) && ! isset( $e['raw'] ) && ! isset( $e['grid'] ) ) {
 				$out[] = rtrim( preg_replace( '/\[[^\]]*\]/', '', $e['text'] ) );
-			} elseif ( isset( $e['tag'] ) && preg_match( '/^(start|end)_of_/', $e['tag'] ) ) {
+			} elseif ( isset( $e['tag'] ) && preg_match( '/^((start|end)_of_|new_song$)/', $e['tag'] ) ) {
 				$out[] = '';
 			}
 		}

@@ -10,6 +10,8 @@
    Works in the browser (window.SPSections) and in node for the tests (module.exports). */
 (function (root) {
   'use strict';
+  var node = typeof module === 'object' && module.exports;
+  function T() { return node ? require('./chordpro-tags.js') : root.SPTags; } /* the chart reader the sheet uses */
 
   var ITEMS = [
     { id: 'verse1', label: 'Verse 1', start: '{sov: Verse 1}', end: '{eov}' },
@@ -22,13 +24,13 @@
     { id: 'page', label: 'New page', start: '{np}', end: '' }
   ];
 
-  /* chordpro.org's directives page, in its order: [full name, short code or '', 'a' if it takes a value, or the end directive of an environment] */
+  /* chordpro.org's directives page, in its order, less start_of_abc and start_of_ly, which hold code only other programs can draw: [full name, short code or '', 'a' if it takes a value, or the end directive of an environment] */
   var GROUPS = [
     ['Preamble', [['new_song', 'ns']]],
-    ['Meta-data', [['title', 't', 'a'], ['sorttitle', '', 'a'], ['subtitle', 'st', 'a'], ['artist', '', 'a'], ['sortartist', '', 'a'], ['composer', '', 'a'], ['lyricist', '', 'a'], ['copyright', '', 'a'], ['album', '', 'a'], ['year', '', 'a'], ['key', '', 'a'], ['time', '', 'a'], ['tempo', '', 'a'], ['duration', '', 'a'], ['capo', '', 'a'], ['tag', '', 'a'], ['meta', '', 'a']]],
+    ['Meta-data', [['title', 't', 'a'], ['sorttitle', '', 'a'], ['subtitle', 'st', 'a'], ['artist', '', 'a'], ['sortartist', '', 'a'], ['composer', '', 'a'], ['lyricist', '', 'a'], ['arranger', '', 'a'], ['copyright', '', 'a'], ['album', '', 'a'], ['year', '', 'a'], ['key', '', 'a'], ['time', '', 'a'], ['tempo', '', 'a'], ['duration', '', 'a'], ['capo', '', 'a'], ['tag', '', 'a'], ['meta', '', 'a']]],
     ['Formatting', [['comment', 'c', 'a'], ['highlight', '', 'a'], ['comment_italic', 'ci', 'a'], ['comment_box', 'cb', 'a'], ['image', '', 'a']]],
     ['Environments', [['start_of_chorus', 'soc', 'eoc'], ['chorus', ''], ['start_of_verse', 'sov', 'eov'], ['start_of_bridge', 'sob', 'eob'], ['start_of_tab', 'sot', 'eot'], ['start_of_grid', 'sog', 'eog']]],
-    ['Delegated environments', [['start_of_abc', '', 'end_of_abc'], ['start_of_ly', '', 'end_of_ly'], ['start_of_svg', '', 'end_of_svg'], ['start_of_textblock', '', 'end_of_textblock']]],
+    ['Delegated environments', [['start_of_svg', '', 'end_of_svg'], ['start_of_textblock', '', 'end_of_textblock']]],
     ['Chord diagrams', [['define', '', 'a'], ['chord', '', 'a']]],
     ['Transposition', [['transpose', '', 'a']]],
     ['Fonts, sizes and colours', [['chordfont', 'cf', 'a'], ['chordsize', 'cs', 'a'], ['chordcolour', '', 'a'], ['chorusfont', '', 'a'], ['chorussize', '', 'a'], ['choruscolour', '', 'a'], ['footerfont', '', 'a'], ['footersize', '', 'a'], ['footercolour', '', 'a'], ['gridfont', '', 'a'], ['gridsize', '', 'a'], ['gridcolour', '', 'a'], ['tabfont', '', 'a'], ['tabsize', '', 'a'], ['tabcolour', '', 'a'], ['labelfont', '', 'a'], ['labelsize', '', 'a'], ['labelcolour', '', 'a'], ['tocfont', '', 'a'], ['tocsize', '', 'a'], ['toccolour', '', 'a'], ['textfont', 'tf', 'a'], ['textsize', 'ts', 'a'], ['textcolour', '', 'a'], ['titlefont', '', 'a'], ['titlesize', '', 'a'], ['titlecolour', '', 'a']]],
@@ -111,20 +113,18 @@
   /* chordpro.org: a directive is a line that starts with { and ends with }, one directive to a line (its reference
      program reads "{time: 4/4} | {tempo: 76} | {key: G}" as a single time tag). A line of tags like that, typed the
      way the sheet shows them, is read as those tags, one per line, and written back that way. */
-  var JOINED = /^\s*\{[^{}\n]*\}(?:[ \t]*\|?[ \t]*\{[^{}\n]*\})+\s*$/;
   function standard(text) {
     return String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n').map(function (l) {
-      return JOINED.test(l) ? l.match(/\{[^{}\n]*\}/g).join('\n') : l;
+      return T().JOINED.test(l) ? l.match(/\{[^{}\n]*\}/g).join('\n') : l;
     }).join('\n');
   }
 
   /* Credits picked from SongPress's writers and performers lists, one ChordPro line per person, as chordpro.org's meta
      page has it: Writer {composer: } (the names show under the title on the sheet), Lyricist {lyricist: }, Performer
      {artist: }. An older chart's {authors: A, B} still counts: a name already there, on any of those lines, is left alone. */
-  var CREDIT = { composer: /^(composer|authors?|writers?)$/, authors: /^(composer|authors?|writers?)$/, lyricist: /^lyricist$/, artist: /^artist$/ };
-  var HEAD = /^(title|t|sorttitle|subtitle|st|artist|sortartist|authors?|writers?|composer|lyricist|copyright|album|year|key|time|tempo|duration|capo|ccli|ccli_song|iswc|meta)$/;
-  var DIR = /^\s*\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}\s*$/i;
-  function names(v) { return String(v || '').split(/\s*[,|]\s*/).filter(function (x) { return x !== ''; }); }
+  var CREDIT = { composer: /^(composer|authors?|writers?)$/, authors: /^(composer|authors?|writers?)$/, lyricist: /^lyricist$/, arranger: /^arranger$/, artist: /^artist$/ };
+  var DEF = /^\s*\{\s*(define|chord)\b/i;
+  function atTop(l) { return T().head(T().tag(l)); }
   function credit(text, dir, name) {
     text = standard(text);
     name = String(name || '').trim();
@@ -133,10 +133,10 @@
     if (dir === 'authors') dir = 'composer'; /* the old Writer choice */
     var lines = text.split('\n'), i, m, last = -1, mine = -1, pos = 0;
     for (i = 0; i < lines.length; i++) {
-      m = DIR.exec(lines[i]);
-      if (m && re.test(m[1].toLowerCase())) {
+      m = T().tag(lines[i]);
+      if (m && re.test(m.name)) {
         mine = i;
-        if (names(m[2]).some(function (x) { return x.toLowerCase() === name.toLowerCase(); })) {
+        if (T().names(m.name, m.value).some(function (x) { return x.toLowerCase() === name.toLowerCase(); })) {
           for (var j = 0; j <= i; j++) pos += lines[j].length + 1;
           return { text: text, caret: pos - 1 };
         }
@@ -144,14 +144,13 @@
     }
     for (i = 0; i < lines.length; i++) { /* the meta lines at the top of the chart (blank lines and # comments among them) */
       if (/^\s*(#.*)?$/.test(lines[i])) continue;
-      m = DIR.exec(lines[i]);
-      if (m && HEAD.test(m[1].toLowerCase())) { last = i; continue; }
-      break;
+      if (!atTop(lines[i]) && !DEF.test(lines[i])) break;
+      last = i;
     }
     if (mine > -1 && mine < last) last = mine; /* under the last line for the same role */
     var add = '{' + dir + ': ' + name + '}';
     lines.splice(last + 1, 0, add);
-    if (last + 2 < lines.length && !/^\s*$/.test(lines[last + 2]) && !(DIR.exec(lines[last + 2]) && HEAD.test(DIR.exec(lines[last + 2])[1].toLowerCase()))) lines.splice(last + 2, 0, ''); /* a blank row between the credits and the song */
+    if (last + 2 < lines.length && !/^\s*$/.test(lines[last + 2]) && !atTop(lines[last + 2])) lines.splice(last + 2, 0, ''); /* a blank row between the credits and the song */
     for (i = 0; i <= last + 1; i++) pos += lines[i].length + 1;
     if (text === '') lines = [add, ''];
     return { text: lines.join('\n'), caret: pos - 1 };
@@ -167,20 +166,19 @@
     text = standard(text);
     w = w || {};
     var val = function (x) { x = String(x == null ? '' : x).trim(); return x === '0' ? '' : x; };
-    var wt = val(w.title), wb = names(w.by), wtime = val(w.time), wtempo = val(w.tempo);
-    var lines = text === '' ? [] : text.split('\n'), i, m, end = 0;
+    var wt = val(w.title), wb = T().names('authors', w.by), wtime = val(w.time), wtempo = val(w.tempo);
+    var lines = text === '' ? [] : text.split('\n'), i, end = 0;
     for (i = 0; i < lines.length; i++) { /* the details at the top of the chart */
       if (/^\s*(#.*)?$/.test(lines[i])) continue;
-      m = DIR.exec(lines[i]);
-      if (m && (HEAD.test(m[1].toLowerCase()) || /^(define|chord)$/i.test(m[1]))) { end = i + 1; continue; }
-      break;
+      if (!atTop(lines[i]) && !DEF.test(lines[i])) break;
+      end = i + 1;
     }
     var wc = (w.copyright || []).map(val).filter(Boolean), wn = val(w.ccli).replace(/^#\s*/, '');
     var slot = { title: [], by: [], time: [], tempo: [], key: [], copy: [], ccli: [] }, other = [], had = [];
     lines.slice(0, end).forEach(function (l) {
-      var d = DIR.exec(l), k = d ? d[1].toLowerCase() : '';
-      if (k === 'title' || k === 't') slot.title.push(l);
-      else if (/^(composer|authors?|writers?)$/.test(k)) had = had.concat(names(d[2]));
+      var d = T().tag(l), k = d ? d.name : '';
+      if (k === 'title') slot.title.push(l);
+      else if (/^(composer|authors?|writers?)$/.test(k)) had = had.concat(T().names(k, d.value));
       else if (k === 'time') slot.time.push(l);
       else if (k === 'tempo') slot.tempo.push(l);
       else if (k === 'key') slot.key.push(l);
@@ -272,6 +270,6 @@
   }
   api.attach = attach;
 
-  if (typeof module === 'object' && module.exports) module.exports = api;
+  if (node) module.exports = api;
   else if (root) root.SPSections = root.SPSections || api;
 }(typeof window !== 'undefined' ? window : null));

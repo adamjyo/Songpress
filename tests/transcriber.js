@@ -43,7 +43,23 @@ const pro = T.buildChordPro({ title: 'Test', key: res.keyName, bpm: res.bpm, lin
 console.log(pro);
 check('has title and key', /\{title: Test\}\n\{key: G\}/.test(pro), true);
 check('first line starts with a chord', /\n\[G\]Walking/.test(pro), true);
-check('a label became a comment', /\{comment: Verse 1\}/.test(pro), true);
+check('a label became a section', /\n\{sov: Verse 1\}\n\[G\]Walking[^{]*my face\n\{eov\}\n\n\{soc: Chorus\}\n[^{]*Bring[^{]*\n\{eoc\}\n/.test(pro), true);
+check('no time signature unless one is known', /\{time/.test(pro), false);
 check('lyrics survive the round trip', pro.replace(/\[[^\]]*\]/g, '').includes('Cold wind on my face') && pro.replace(/\[[^\]]*\]/g, '').includes('Bring me home'), true);
+
+// the parts of a song become ChordPro's own sections, and the chords before and after the words too
+const seg = (c, a, b) => ({ chord: c, t0: a, t1: b });
+const b = T.buildChordPro({ title: 'X', time: '6/8', lines: T.parseLyrics('[Pre-Chorus]\nup we go\n\nsecond bit\n\nChorus\nla la\n\n(Bridge 2)\noh\n\nRefrain:\nhey\n\nChorus:\n\nInstrumental\n\n[Lift]\nhigh\n[G] [C]\n'), times: [4, 6, 8, 10, 12, 14], segs: [seg('G', 0, 2), seg('C', 2, 3.6), seg('G', 3.6, 16), seg('D', 17, 18), seg('C', 18, 20)], duration: 20 });
+check('every part in a section of its own', b, ['{title: X}', '{time: 6/8}', '', '{start_of_intro: Intro}', '[G] [C]', '{end_of_intro}', '', '{start_of_prechorus: Pre-Chorus}', '[G]up we go', '', '[G]second bit', '{end_of_prechorus}', '',
+  '{soc: Chorus}', '[G]la la', '{eoc}', '', '{sob: Bridge 2}', '[G]oh', '{eob}', '', '{sov: Refrain}', '[G]hey', '{eov}', '', '{chorus}', '', '{c: Instrumental}', '', '{sov: Lift}', '[G]high', '{eov}', '', '{start_of_outro: Outro}', '[D] [C]', '{end_of_outro}', ''].join('\n'));
+check('chords alone: no empty section', T.buildChordPro({ title: 'X', lines: T.parseLyrics('Verse 1\n'), segs: [seg('G', 0, 2), seg('C', 2, 4)] }), '{title: X}\n\n[G] [C]\n');
+
+const io = T.buildChordPro({ title: 'X', lines: T.parseLyrics('[Intro]\n\nla\n\n[Outro]'), times: [4], segs: [seg('G', 0, 2), seg('C', 2, 3.6), seg('G', 3.6, 8), seg('D', 17, 18), seg('C', 18, 20)], duration: 8 });
+check('an intro and an outro named in the words come once', [io.match(/intro/g).length, /\{c: /.test(io), io.match(/outro/g).length], [2, false, 2]);
+
+// a chart opened in the Transcriber gives its words, with the parts named
+check('the words of a chart', T.lyricsOf('{title: A}\n{time: 3/4} | {key: G}\n{sov: Verse 1}\n[G]la \\\n [C]lo\n{eov}\n\n{soc}\nhey\n{eoc}\n{start_of_verse label="Verse 2"}\nyo\n{eov}\n{comment: Bridge}\nwo\n{c: x2}\n{sot}\ne|--\n{eot}\n{chorus}\n{start_of_intro}\n[G] [C]\n{end_of_intro}\n{sog}\n| G |\n{eog}\n{sov: Lift}\nup\n{eov}\n# note\n[*Slow]end'),
+  '[Verse 1]\nla lo\n\n[Chorus]\nhey\n\n[Verse 2]\nyo\n\n[Bridge]\nwo\n\n[Chorus]\n\n[Intro]\n\n[Lift]\nup\n\nend');
+check('the details of a chart', [T.detailOf('{t: A song}\n{meta: time 3/4}\n{ns}\n{title: B}', 'title'), T.detailOf('{t: A song}\n{meta: time 3/4}', 'time'), T.detailOf('la {title: x}', 'title')], ['A song', '3/4', '']);
 console.log(fail ? fail + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(fail ? 1 : 0);
