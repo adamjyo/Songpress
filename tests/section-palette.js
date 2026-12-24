@@ -77,37 +77,50 @@ check('drop point: inserted in the middle', S.dropPoint('ab\ncd', 'ab\nXXcd'), 3
 check('drop point: at the end', S.dropPoint('ab', 'abXX'), 2);
 check('drop point: nothing changed', S.dropPoint('ab', 'ab'), 2);
 
-// credits picked from the writers and performers lists
+// credits picked from the writers and performers lists: one line per person (chordpro.org's composer page)
 var top = '{t: Harbor}\n{key: G}\n\n{sov: Verse 1}\nx\n{eov}\n';
-r = S.credit(top, 'authors', 'Adam Page');
-check('a writer goes under the other details at the top', r.text, '{t: Harbor}\n{key: G}\n{authors: Adam Page}\n\n{sov: Verse 1}\nx\n{eov}\n');
-check('cursor at the end of that line', r.caret, '{t: Harbor}\n{key: G}\n{authors: Adam Page}'.length);
-r = S.credit(r.text, 'authors', 'Jo Smith');
-check('a second writer joins the same line', r.text.split('\n')[2], '{authors: Adam Page, Jo Smith}');
-check('a name already there is left alone', S.credit(r.text, 'authors', 'adam page').text, r.text);
-check('{writers: } counts as the writers line', S.credit('{writers: A}\n', 'authors', 'B').text, '{writers: A, B}\n');
-check('composer', S.credit('{t: X}\n', 'composer', 'Al').text, '{t: X}\n{composer: Al}\n');
+r = S.credit(top, 'composer', 'Adam Page');
+check('a writer goes under the other details at the top', r.text, '{t: Harbor}\n{key: G}\n{composer: Adam Page}\n\n{sov: Verse 1}\nx\n{eov}\n');
+check('cursor at the end of that line', r.caret, '{t: Harbor}\n{key: G}\n{composer: Adam Page}'.length);
+r = S.credit(r.text, 'composer', 'Jo Smith');
+check('a second writer gets a line of their own under the first', r.text, '{t: Harbor}\n{key: G}\n{composer: Adam Page}\n{composer: Jo Smith}\n\n{sov: Verse 1}\nx\n{eov}\n');
+check('a name already there is left alone', S.credit(r.text, 'composer', 'adam page').text, r.text);
+check('an older {authors: } line counts: no name doubled', S.credit('{authors: A, B}\n', 'composer', 'b').text, '{authors: A, B}\n');
+check('{writers: } counts too, and a new name goes under it', S.credit('{writers: A}\n{key: G}\n', 'composer', 'B').text, '{writers: A}\n{composer: B}\n{key: G}\n');
+check('the old Writer choice writes composer', S.credit('{t: X}\n', 'authors', 'Al').text, '{t: X}\n{composer: Al}\n');
 check('lyricist', S.credit('{t: X}\n', 'lyricist', 'Al').text, '{t: X}\n{lyricist: Al}\n');
 check('performer', S.credit('', 'artist', 'Octobear').text, '{artist: Octobear}\n');
 check('no details yet: first line, then a blank row', S.credit('[G]hello', 'composer', 'Al').text, '{composer: Al}\n\n[G]hello');
-check('a blank row between the writers and the song', S.credit('{t: X}\n{key: G}\n[G]hello', 'authors', 'Al').text, '{t: X}\n{key: G}\n{authors: Al}\n\n[G]hello');
-check('no second blank row when one is there', S.credit('{t: X}\n\n[G]hello', 'authors', 'Al').text, '{t: X}\n{authors: Al}\n\n[G]hello');
-check('the cursor stays on the writers line', S.credit('{t: X}\n[G]hello', 'authors', 'Al').caret, '{t: X}\n{authors: Al}'.length);
+check('a blank row between the writers and the song', S.credit('{t: X}\n{key: G}\n[G]hello', 'composer', 'Al').text, '{t: X}\n{key: G}\n{composer: Al}\n\n[G]hello');
+check('no second blank row when one is there', S.credit('{t: X}\n\n[G]hello', 'composer', 'Al').text, '{t: X}\n{composer: Al}\n\n[G]hello');
+check('the cursor stays on the writers line', S.credit('{t: X}\n[G]hello', 'composer', 'Al').caret, '{t: X}\n{composer: Al}'.length);
 check('an unknown role does nothing', S.credit('a', 'nope', 'Al').text, 'a');
 
-// the work's details put at the top of the chart
+// a line of tags as the sheet shows them is read as one tag per line (chordpro.org: one directive to a line)
+check('standard: a line of tags', S.standard('{time: 4/4} | {tempo: 76} | {key: G}\n[G]la'), '{time: 4/4}\n{tempo: 76}\n{key: G}\n[G]la');
+check('standard: without the bars too', S.standard('{time: 4/4} {tempo: 76}'), '{time: 4/4}\n{tempo: 76}');
+check('standard: one tag, lyrics and chords are left alone', S.standard('{key: G}\n[G]la | la {x}\n{c: a | b}'), '{key: G}\n[G]la | la {x}\n{c: a | b}');
+
+// the work's details put at the top of the chart, one tag to a line, in the sheet's order
 var W = { title: 'Harbor', by: 'Adam Page | Jo Smith', time: '6/8', tempo: '72', key: 'G' };
-check('from work: title, writers, time, tempo in order; the chart keeps the key its chords are in; then a blank row',
+check('from work: title, writers, time, tempo, the chart\'s key, its other tags, then a blank row',
   S.fromWork('{t: Old}\n{key: A}\n{artist: Octobear}\n{sov: Verse 1}\nx\n{eov}', W),
-  '{t: Harbor}\n{authors: Adam Page, Jo Smith}\n{time: 6/8}\n{tempo: 72}\n{key: A}\n{artist: Octobear}\n\n{sov: Verse 1}\nx\n{eov}');
-check('from work: an empty chart gets no key', S.fromWork('', W), '{t: Harbor}\n{authors: Adam Page, Jo Smith}\n{time: 6/8}\n{tempo: 72}\n');
+  '{title: Harbor}\n{composer: Adam Page}\n{composer: Jo Smith}\n{time: 6/8}\n{tempo: 72}\n{key: A}\n{artist: Octobear}\n\n{sov: Verse 1}\nx\n{eov}');
+check('from work: an empty chart gets no key', S.fromWork('', W), '{title: Harbor}\n{composer: Adam Page}\n{composer: Jo Smith}\n{time: 6/8}\n{tempo: 72}\n');
+check('from work: Adam\'s order from the old one-per-line order',
+  S.fromWork('{title: This Wine (Acoustic)}\n{key: G}\n{tempo: 76}\n{time: 4/4}\n{authors: Adam Page}\n\n{c: Intro}', {}),
+  '{title: This Wine (Acoustic)}\n{composer: Adam Page}\n{time: 4/4}\n{tempo: 76}\n{key: G}\n\n{c: Intro}');
+check('from work: a line of tags is split into its tags',
+  S.fromWork('{title: X}\n{authors: Adam Page}\n{time: 4/4} | {tempo: 76} | {key: G}\n\n[G]la', { by: 'Adam Page' }),
+  '{title: X}\n{composer: Adam Page}\n{time: 4/4}\n{tempo: 76}\n{key: G}\n\n[G]la');
 check('from work: what the work lacks stays as the chart has it',
-  S.fromWork('{title: Old}\n{tempo: 90}\n\n[G]la', { title: 'New', tempo: '', key: '' }), '{t: New}\n{tempo: 90}\n\n[G]la');
+  S.fromWork('{title: Old}\n{tempo: 90}\n\n[G]la', { title: 'New', tempo: '', key: '' }), '{title: New}\n{tempo: 90}\n\n[G]la');
 check('from work: a tempo of 0 is no tempo', S.fromWork('{tempo: 90}\n[G]la', { tempo: '0' }), '{tempo: 90}\n[G]la');
 check('from work: the work\'s key alone changes nothing', S.fromWork('{key: A}\n\n[A]la\n{key: B}\n[B]la', { key: 'G' }), '{key: A}\n\n[A]la\n{key: B}\n[B]la');
-check('from work: writers lines of every spelling are replaced', S.fromWork('{writers: X}\n{author: Y}\n[G]la', { by: 'Z' }), '{authors: Z}\n\n[G]la');
+check('from work: no writer\'s name is lost', S.fromWork('{writers: X}\n{author: Y, Z}\n[G]la', { by: 'Z' }), '{composer: Z}\n{composer: X}\n{composer: Y}\n\n[G]la');
 check('from work: running it twice changes nothing more', S.fromWork(S.fromWork('{t: Old}\n[G]la', W), W), S.fromWork('{t: Old}\n[G]la', W));
-check('from work: nothing from the work leaves the chart alone', S.fromWork('{t: A}\n[G]la', {}), '{t: A}\n[G]la');
+check('from work: nothing from the work leaves a chart in order alone', S.fromWork('{t: A}\n[G]la', {}), '{t: A}\n[G]la');
+check('from work: chord diagrams and comments at the top stay', S.fromWork('{key: G}\n{define: G base-fret 1 frets 3 2 0 0 0 3}\n# note\n{t: A}\n[G]la', { tempo: '80' }), '{t: A}\n{tempo: 80}\n{key: G}\n{define: G base-fret 1 frets 3 2 0 0 0 3}\n# note\n\n[G]la');
 
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

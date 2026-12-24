@@ -223,7 +223,7 @@
 
   window.addEventListener('message', function (e) {
     if (e.origin !== location.origin || !e.data || e.data.type !== 'ct-load') return;
-    var t = String(e.data.text || ''), m = /\{\s*title\s*:\s*([^}]*)\}/i.exec(t);
+    var t = String(e.data.text || '').replace(/^[ \t]*\{[^{}\n]*\}(?:[ \t]*\|?[ \t]*\{[^{}\n]*\})+[ \t]*$/gm, function (l) { return l.match(/\{[^{}\n]*\}/g).join('\n'); }) /* a line of tags, one per line */, m = /\{\s*(?:title|t)\s*:\s*([^}]*)\}/i.exec(t);
     if (m && !$('tr-title').value) $('tr-title').value = m[1].trim();
     if (!lyr.value.trim() && t.trim()) {
       lyr.value = t.replace(/\{\s*(title|t|subtitle|st|artist|key|tempo|time|capo|ccli|iswc|copyright)\b[^}]*\}/ig, '').replace(/\{\s*(?:comment|c)\s*:\s*([^}]*)\}/ig, '$1:').replace(/\{[^}]*\}/g, '').replace(/\[[^\]]*\]/g, '').replace(/\n{3,}/g, '\n\n').trim();

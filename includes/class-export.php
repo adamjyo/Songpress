@@ -45,7 +45,7 @@ class Songpress_Export {
 				return trim( (string) $s->$f );
 			}
 		}
-		$cp = (string) $s->chordpro;
+		$cp = class_exists( 'Songpress_ChordPro' ) ? Songpress_ChordPro::standard( (string) $s->chordpro ) : (string) $s->chordpro;
 		if ( '' === trim( $cp ) ) {
 			return '';
 		}

@@ -50,3 +50,4 @@ jobs:
           node tests/section-palette.js
           node tests/chord-shapes.js
           node tests/mac-print.js
+          node tests/sheet-layout.js

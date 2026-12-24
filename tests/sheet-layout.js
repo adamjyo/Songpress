@@ -1,0 +1,24 @@
+// The chord sheet's copyright lines sit at the foot of page one, in the page's own flow (not pinned to the window,
+// which WebKit's print placed well above the bottom), and .pro and Copy write one ChordPro tag to a line.
+var fs = require('fs'), path = require('path');
+var php = fs.readFileSync(path.join(__dirname, '../includes/class-chordtool.php'), 'utf8');
+var js = fs.readFileSync(path.join(__dirname, '../assets/chordtool.js'), 'utf8');
+var n = 0, bad = 0;
+function check(name, ok) { n++; if (!ok) { bad++; console.log('FAIL ' + name); } }
+check('nothing pins the copyright lines to the window', !/sh-foot\{[^}]*position:(fixed|absolute)/.test(php));
+check('page one is a page tall, less a little so it never spills onto a blank page', /\.sh-pg1\{display:flex;flex-direction:column;min-height:9\.9in/.test(php));
+check('the copyright lines go to the foot of page one', /\.sh-pg1>\.sh-foot\{margin-top:auto/.test(php));
+check('no space kept under the sheet in print (it would add a page)', !/#ct-sheet\{[^}]*padding(-bottom)?:[^;}]*\.5in/.test(php));
+check('a narrow screen does not stretch page one', /body\.ct-narrow #ct-sheet \.sh-pg1\{min-height:0\}/.test(php));
+check('the sheet builds page one with the heading, first columns and copyright', /function pageOne\(sh, first\)/.test(js) && /pageOne\(sh, wrap\.firstChild\)/.test(js) && /pageOne\(sh, cols\)/.test(js));
+check('a tall copyright block leaves less room on page one', /foot\.offsetHeight \+ 14/.test(js));
+check('.pro writes one tag to a line', /download\(titleOf\(\) \+ '\.pro', std\(ed\.value\)\)/.test(js));
+check('Copy writes one tag to a line', /clipboard\.writeText\(std\(t\)\)/.test(js));
+check('the sheet, preview and .txt read a line of tags', /function std\(text\)/.test(js) && (js.match(/std\(text\)/g) || []).length >= 3);
+// std() itself, taken from the file
+var src = /var JOINED = [^\n]+\n\s*function std\(text\) \{\n[^\n]+\n\s*\}/.exec(js)[0];
+var std = new Function(src + '; return std;')();
+check('std splits a line of tags', std('{time: 4/4} | {tempo: 76} | {key: G}') === '{time: 4/4}\n{tempo: 76}\n{key: G}');
+check('std leaves lyrics alone', std('[G]la | la\n{c: a | b}') === '[G]la | la\n{c: a | b}');
+console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
+process.exit(bad ? 1 : 0);

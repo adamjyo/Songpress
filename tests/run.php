@@ -218,5 +218,11 @@ check( 'cal summary empty year', Songpress_Calendar::summary( $ct['days'], 2019 
 check( 'cal year menu', Songpress_Calendar::year_choices( $ct['years'], 2026, 2030 ), array( 2030, 2026, 2025 ) );
 check( 'cal year menu no repeats', Songpress_Calendar::year_choices( $ct['years'], 2026, 2026 ), array( 2026, 2025 ) );
 
+// ChordPro: one directive to a line; a line of tags as the sheet shows them is read as its tags
+check( 'chordpro: a line of tags is split', Songpress_ChordPro::standard( "{time: 4/4} | {tempo: 76} | {key: G}\n[G]la | la" ), "{time: 4/4}\n{tempo: 76}\n{key: G}\n[G]la | la" );
+check( 'chordpro: lyrics leave the line of tags out', Songpress_ChordPro::to_lyrics( "{title: X}\n{time: 4/4} | {tempo: 76} | {key: G}\n[G]la" ), 'la' );
+$cpj = Songpress_ChordPro::render( "{time: 4/4} | {key: G}\n{meta: composer Adam Page}\n[G]la" );
+check( 'chordpro: the tags of a line of tags show, and a meta composer too', array( false !== strpos( $cpj, 'Time 4/4' ), false !== strpos( $cpj, 'Key G' ), false !== strpos( $cpj, 'Adam Page' ), false !== strpos( $cpj, '{' ) ), array( true, true, true, false ) );
+
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
