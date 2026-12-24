@@ -122,7 +122,7 @@ check('from work: running it twice changes nothing more', S.fromWork(S.fromWork(
 check('from work: nothing from the work leaves a chart in order alone', S.fromWork('{t: A}\n[G]la', {}), '{t: A}\n[G]la');
 check('from work: chord diagrams and comments at the top stay', S.fromWork('{key: G}\n{define: G base-fret 1 frets 3 2 0 0 0 3}\n# note\n{t: A}\n[G]la', { tempo: '80' }), '{t: A}\n{tempo: 80}\n{key: G}\n{define: G base-fret 1 frets 3 2 0 0 0 3}\n# note\n\n[G]la');
 
-// {copyright: year owner} from the work's Written on year and publishers (0.72.326)
+// {copyright: year owner} from the work's Written on year and publishers (0.72.327)
 check('from work: one copyright line per publisher, after the key',
   S.fromWork('{title: A}\n{key: G}\n\n[G]la', { copyright: ['2008 Octobear Studios', '2008 Red Beard Music'] }),
   '{title: A}\n{key: G}\n{copyright: 2008 Octobear Studios}\n{copyright: 2008 Red Beard Music}\n\n[G]la');

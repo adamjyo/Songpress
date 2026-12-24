@@ -177,7 +177,7 @@ $vs = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '9' ) 
 check( 'sheet for a version that follows: the original work\'s key, tempo and time', has( $vs, '"key":"Bb","tempo":"68","time":"4\/4"' ), true );
 $us = page( true, false, array( 'sheet' => '1', 'nobar' => '1', 'song' => '11' ) );
 check( 'sheet for a Unique version: its own key, the original\'s tempo and time where it has none', has( $us, '"key":"C","tempo":"68","time":"4\/4"' ), true );
-// copyright lines from the work (0.72.326): chordpro.org's {copyright: year owner}, the Written on year and each publisher once
+// copyright lines from the work (0.72.327): chordpro.org's {copyright: year owner}, the Written on year and each publisher once
 check( 'sheet copyright: the writing year and each publisher, once each', has( $ws, '"copyright":["2008 Octobear Studios","2008 Red Beard Music"]' ), true );
 check( 'sheet copyright: a version that follows takes the original\'s year and publishers', has( $vs, '"copyright":["2011 Root Songs"]' ), true );
 check( 'sheet copyright: a Unique version with no publisher has no copyright line', has( $us, '"copyright":[]' ), true );

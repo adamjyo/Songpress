@@ -120,7 +120,7 @@
         else if (k === 'time') meta.time = a;
         else if (k === 'ccli' || k === 'ccli_song') meta.ccli = a.replace(/^#\s*/, '');
         else if (k === 'iswc') meta.iswc = a;
-        else if (k === 'copyright') { if (a) meta.copy.push(a); } /* chordpro.org keeps every {copyright} as a list: one line each */
+        else if (k === 'copyright') { if (a && meta.copy.indexOf(a) < 0) meta.copy.push(a); } /* chordpro.org keeps every {copyright} as a list: one line each */
         else if (/^(column_break|colb)$/.test(k) || (k === 'cb' && !a)) { pending = 'col'; if (cur && cur.lines.length) open(''); } /* chordpro.org gives cb to both column_break and comment_box: a bare {cb} is a break, {cb: text} a box */
         else if (/^(new_page|np|new_physical_page|npp)$/.test(k)) { pending = 'page'; if (cur && cur.lines.length) open(''); }
         else if (/^(comment|c|comment_italic|ci|comment_box|cb|highlight)$/.test(k)) add('<p class="sh-note' + (/^(comment_box|cb)$/.test(k) ? ' sh-box' : '') + '">' + esc(a) + '</p>');
