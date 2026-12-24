@@ -136,5 +136,19 @@ check('from work: copyright lines move under the key',
   S.fromWork('{copyright: 2001 Someone}\n{title: A}\n{key: G}\n\n[G]la', { tempo: '80' }),
   '{title: A}\n{tempo: 80}\n{key: G}\n{copyright: 2001 Someone}\n\n[G]la');
 
+// the work's CCLI song number, as the standard's {meta: ccli N}, under the copyright lines (0.72.327)
+check('from work: the CCLI song number goes under the copyright lines',
+  S.fromWork('{title: A}\n{key: G}\n\n[G]la', { copyright: ['2008 Octobear Studios'], ccli: '7012345' }),
+  '{title: A}\n{key: G}\n{copyright: 2008 Octobear Studios}\n{meta: ccli 7012345}\n\n[G]la');
+check('from work: the work\'s number replaces a {ccli: } or {meta: ccli } line, once',
+  S.fromWork('{title: A}\n{ccli: 111}\n{meta: ccli 222}\n\n[G]la', { ccli: '7012345' }),
+  '{title: A}\n{meta: ccli 7012345}\n\n[G]la');
+check('from work: no number on the work keeps the chart\'s',
+  S.fromWork('{title: A}\n{ccli: 111}\n\n[G]la', { title: 'A' }),
+  '{title: A}\n{ccli: 111}\n\n[G]la');
+check('from work: other {meta} lines stay',
+  S.fromWork('{title: A}\n{meta: arranger Bo}\n\n[G]la', { ccli: '5' }),
+  '{title: A}\n{meta: ccli 5}\n{meta: arranger Bo}\n\n[G]la');
+
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

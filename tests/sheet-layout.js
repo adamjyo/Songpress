@@ -27,5 +27,8 @@ check('© is not doubled', cm('© 2008 A') === '© 2008 A' && cm('(c) 2008 A') =
 check('a name that only starts like Copyright still gets ©', cm('Copyrighted Music Co') === '© Copyrighted Music Co');
 check('every {copyright} tag is kept, one line each', /else if \(k === 'copyright'\) \{ if \(a && meta\.copy\.indexOf\(a\) < 0\) meta\.copy\.push\(a\); \}/.test(js));
 check('the chart\'s copyright lines win, the work\'s fill in, and the Settings text prints only with neither', /var cps = meta\.copy\.length \? meta\.copy : \(C\.copyright \|\| \[\]\);/.test(js) && /if \(!cps\.length && C\.publisher\)/.test(js));
+var cc = /meta\.ccli = a\.replace\((\/[^\n]+?\/i), ''\)/.exec(js); var ccre = cc && new Function('return ' + cc[1])();
+check('a CCLI number is read from {meta: ccli N} or {ccli: }, without a CCLI Song # of its own', ccre && '7012345'.replace(ccre, '') === '7012345' && 'CCLI Song # 7012345'.replace(ccre, '') === '7012345' && '#7012345'.replace(ccre, '') === '7012345');
+check('the CCLI line prints once, under the copyright lines', /var num = \(meta\.ccli \|\| C\.ccli\)/.test(js) && js.indexOf('if (num) foot.push') > js.indexOf('cps.forEach(function (l) { foot.push') && (js.match(/if \(num\) foot\.push/g) || []).length === 1);
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' checks passed');
 process.exit(bad ? 1 : 0);

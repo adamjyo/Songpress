@@ -27,7 +27,7 @@ class Songpress_ChordTool {
 				array( '{time: }', '', __( 'Time signature, for example 4/4', 'songpress' ) ),
 				array( '{capo: }', '', __( 'Capo fret', 'songpress' ) ),
 				array( '{copyright: }', '', __( 'Year and owner, one tag per owner (From work writes one per publisher); the sheet prints it at the foot with ©', 'songpress' ) ),
-				array( '{ccli: }', '', __( 'CCLI song number (SongPress; the work\'s own number is used if you leave it out)', 'songpress' ) ),
+				array( '{meta: ccli }', '', __( 'CCLI song number, printed under the copyright lines (the standard has no CCLI tag, so it goes in {meta}; From work writes the work\'s number, a plain {ccli: } still works)', 'songpress' ) ),
 				array( '{iswc: }', '', __( 'ISWC (SongPress; used when there is no CCLI number)', 'songpress' ) ),
 			),
 			__( 'Sections', 'songpress' ) => array(
