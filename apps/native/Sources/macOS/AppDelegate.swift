@@ -1,7 +1,7 @@
 import AppKit
 import WebKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
+class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate {
     var window: NSWindow!
     var webView: WKWebView!
     var bridge: Bridge!
@@ -220,17 +220,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNa
 
     /// Every download (a Sessions bounce, a stems zip, an export) asks where it goes and lets you rename it, like a Save window.
     func download(_ download: WKDownload, decideDestinationUsing response: URLResponse, suggestedFilename: String, completionHandler: @escaping (URL?) -> Void) {
+        askWhereToSave(suggestedFilename.isEmpty ? "download" : suggestedFilename, over: front) { url in
+            // the Save window already asked to replace it
+            if let u = url, FileManager.default.fileExists(atPath: u.path) { try? FileManager.default.removeItem(at: u) }
+            completionHandler(url)
+        }
+    }
+
+    func askWhereToSave(_ name: String, over w: NSWindow?, done: @escaping (URL?) -> Void) {
         let panel = NSSavePanel()
-        panel.nameFieldStringValue = suggestedFilename.isEmpty ? "download" : suggestedFilename
+        panel.nameFieldStringValue = name
         panel.directoryURL = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
         panel.canCreateDirectories = true
         panel.isExtensionHidden = false
-        let done: (NSApplication.ModalResponse) -> Void = { r in
-            guard r == .OK, let url = panel.url else { completionHandler(nil); return }
-            if FileManager.default.fileExists(atPath: url.path) { try? FileManager.default.removeItem(at: url) } // the panel already asked to replace it
-            completionHandler(url)
-        }
-        if let w = window { panel.beginSheetModal(for: w, completionHandler: done) } else { done(panel.runModal()) }
+        let picked: (NSApplication.ModalResponse) -> Void = { r in done(r == .OK ? panel.url : nil) }
+        if let w = w { panel.beginSheetModal(for: w, completionHandler: picked) } else { picked(panel.runModal()) }
     }
 
     func downloadDidFinish(_ download: WKDownload) { NSSound(named: "Glass")?.play() }
