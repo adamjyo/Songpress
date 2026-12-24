@@ -18,9 +18,11 @@ enum Leaving {
     /// Tells the page it is closing, and waits for what it sends then. A beacon would be cut off when the app quits, so it is
     /// sent as an ordinary request that can be waited for.
     static let goodbye = """
-    var waits = [];
-    navigator.sendBeacon = function (u, d) { waits.push(fetch(u, { method: 'POST', body: d, credentials: 'same-origin' }).catch(function () {})); return true; };
+    var waits = [], ask = window.fetch;
+    window.fetch = function () { var p = ask.apply(window, arguments); waits.push(p.catch(function () {})); return p; };
+    navigator.sendBeacon = function (u, d) { waits.push(ask.call(window, u, { method: 'POST', body: d, credentials: 'same-origin' }).catch(function () {})); return true; };
     try { window.dispatchEvent(new Event('pagehide')); } catch (e) {}
+    window.fetch = ask;
     navigator.sendBeacon = function () { return true; }; // already sent: not a second time as the page really goes
     await Promise.all(waits);
     """
