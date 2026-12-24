@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.325
+Stable tag: 0.72.326
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,14 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.326 =
+* ChordPro charts follow the ChordPro standard more closely, in the chord sheet, the plain text, the lyrics and the web page.
+* Section headings written the standard way, {start_of_verse label="Verse 1"} or {sov: label="Verse 1"}, show as VERSE 1. The older {sov: Verse 1} still works.
+* A tag SongPress does not know, or one written with a space ({title My Song}), no longer prints as a line of the song. Tags and sections meant for another instrument ({comment-ukulele: …}) are left out.
+* Transposing a chart with Cb, E#, Fb or B# keeps those chords (they turned into [undefined]), and words in brackets such as [Chorus] or [Fine] are left alone.
+* Guitar tab ({sot} … {eot}) prints as typed, in letters of one width, small enough for its column. It is never transposed and stays out of the lyrics.
+* Every {copyright} line shows at the foot of the page, not only the last one.
 
 = 0.72.325 =
 * Chord sheet: the copyright lines are a footer, as in a Word document. Their last line ends 0.6 inch above the bottom of the paper on every page, wherever the lyrics stop, and they repeat on each page of a longer chart. The lyrics and chords stop above them and go on in the next column or on the next page, so nothing runs into them, also where {column_break} or {new_page} sets the columns. A footer of several lines keeps room for all of them. A single section too tall for a whole page makes that page longer rather than lose lines.
@@ -104,8 +112,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.307 =
 * Works list: going back from the editor returns you to where you were in the list again. Using Previous or Next in the editor, or deleting a work (which opens the next one), wrote your saved sort into the address, so the list no longer recognised itself and started at the top. The list now comes back with the row of the work you were last on where the row you opened was.
-
-= 0.72.306 =
-* Editor: Delete this work now shows that it is working. After the second click on the trash icon (or one click on Delete on the Versions tab) the button reads "Deleting… saving a backup first" and stays that way until the next work opens, instead of going back to a plain trash icon after four seconds while the delete was still running. Extra clicks while it runs send nothing more.
-* Backups are much faster on a big catalog: each table is read page by page from the last row seen, instead of skipping rows from the start every time. Every delete takes a backup first, so deletes no longer wait about half a minute.
-* Editor: a last autosave that arrives after its work was deleted no longer writes credits or other details for the deleted work.

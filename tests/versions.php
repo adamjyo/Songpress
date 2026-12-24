@@ -1372,6 +1372,9 @@ foreach ( $ts as $in => $want ) {
 $ex = (object) array( 'lyrics' => '', 'chords_lyrics' => '', 'chordpro' => "{title: X}\n# note\n{start_of_chorus}\n[G]Hello [D]world\n{end_of_chorus}\n" );
 check( 'export: lyrics from ChordPro drop chords and directives', Songpress_Export::lyrics_of( $ex ), 'Hello world' );
 $ex2 = (object) array( 'lyrics' => 'Plain words', 'chords_lyrics' => 'G Plain', 'chordpro' => '' );
+$ex3 = clone $ex;
+$ex3->chordpro = "{title Song}\n{start_of_verse label=\"Verse 1\"}\n[G]Hello\n{eov}\n{start_of_pre_chorus: Lift}\nup\n{end_of_pre_chorus}\n{sot}\ne|-0-|\n{eot}\n{comment-ukulele: x}";
+check( 'export: labels in lyrics from ChordPro, no tab', Songpress_Export::lyrics_of( $ex3 ), "[Verse 1]\nHello\n[Lift]\nup" );
 check( 'export: the lyrics level wins', Songpress_Export::lyrics_of( $ex2 ), 'Plain words' );
 
 // export earnings: a work shows its releases' total; a person's own share only

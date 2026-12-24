@@ -223,6 +223,19 @@ check( 'chordpro: a line of tags is split', Songpress_ChordPro::standard( "{time
 check( 'chordpro: lyrics leave the line of tags out', Songpress_ChordPro::to_lyrics( "{title: X}\n{time: 4/4} | {tempo: 76} | {key: G}\n[G]la" ), 'la' );
 $cpj = Songpress_ChordPro::render( "{time: 4/4} | {key: G}\n{meta: composer Adam Page}\n[G]la" );
 check( 'chordpro: the tags of a line of tags show, and a meta composer too', array( false !== strpos( $cpj, 'Time 4/4' ), false !== strpos( $cpj, 'Key G' ), false !== strpos( $cpj, 'Adam Page' ), false !== strpos( $cpj, '{' ) ), array( true, true, true, false ) );
+// ChordPro: tags, labels, tags for other instruments and guitar tab, as chordpro.org has them (Songpress_ChordPro::read, the same reader as assets/chordpro-tags.js)
+$cpt = static function ( $l ) {
+	$t = Songpress_ChordPro::tag( $l );
+	return $t ? $t['name'] . '=' . $t['value'] : null;
+};
+check( 'chordpro tag: colon, space, capitals, short code, meta', array_map( $cpt, array( '{title: A b}', '{title A b}', '{ Title : A }', '{soc}', '{sov: Verse 1}', '{meta composer Ann}', '{start_of_part2}', '{cb}', '{cb: x}' ) ), array( 'title=A b', 'title=A b', 'title=A', 'start_of_chorus=', 'start_of_verse=Verse 1', 'composer=Ann', 'start_of_part2=', 'column_break=', 'comment_box=x' ) );
+check( 'chordpro tag: a lyric is none, an unknown one has no name', array_map( $cpt, array( '[G]la {x}', '{a} word {b}', '{$x 1}', '{+pdf.x: 1}' ) ), array( null, null, '=', '=' ) );
+check( 'chordpro label', array_map( array( 'Songpress_ChordPro', 'label' ), array( 'label="Verse 1"', "label='Verse 1'", 'label=Outro', 'cc="D" label="V 2"', 'cc="D"', 'Verse 1', 'label="A\\nB"', "label=\u{201c}Verse 1\u{201d}" ) ), array( 'Verse 1', 'Verse 1', 'Outro', 'V 2', '', 'Verse 1', "A\nB", 'Verse 1' ) );
+$cpx = "{title My Song}\n{start_of_verse label=\"Verse 1\"}\n[G]la\n{eov}\n{comment-ukulele: strum}\n{comment-guitar: mute}\n{sov-ukulele}\n[C]uke\n{eov}\n{foo 1}\n{chorus: label=\"Last\"}\n{sot}\ne|-[0]-3-|\n{c: x}\n{eot}\n[C]lo";
+check( 'chordpro: chords over words', Songpress_ChordPro::to_chords_lyrics( $cpx ), "My Song\n[Verse 1]\nG\nla\n[mute]\n[Last]\ne|-[0]-3-|\n{c: x}\nC\nlo" );
+check( 'chordpro: lyrics have no tab and no tags', Songpress_ChordPro::to_lyrics( $cpx ), "la\n\nlo" );
+$cph = Songpress_ChordPro::render( $cpx );
+check( 'chordpro: the web page', array( false !== strpos( $cph, '<h3 class="sp-cp-title">My Song</h3>' ), false !== strpos( $cph, '<p class="sp-cp-label">Verse 1</p>' ), false !== strpos( $cph, '<p class="sp-cp-comment">Last</p>' ), false !== strpos( $cph, "<pre class=\"sp-cp-tab\">e|-[0]-3-|\n{c: x}\n</pre>" ), false !== strpos( $cph, 'uke' ), false !== strpos( $cph, 'foo' ), substr_count( $cph, '<div' ) === substr_count( $cph, '</div>' ) ), array( true, true, true, true, false, false, true ) );
 
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );

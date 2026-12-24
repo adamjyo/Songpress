@@ -19,7 +19,7 @@ check('the sheet builds its pages with the heading on page one', /function makeP
 check('the old page-one-only layout is gone', !/sh-pg1|pageOne|sh-next/.test(js + php));
 check('.pro writes one tag to a line', /download\(titleOf\(\) \+ '\.pro', std\(ed\.value\)\)/.test(js));
 check('Copy writes one tag to a line', /clipboard\.writeText\(std\(t\)\)/.test(js));
-check('the sheet, preview and .txt read a line of tags', /function std\(text\)/.test(js) && (js.match(/std\(text\)/g) || []).length >= 3);
+check('the sheet, preview and .txt read a line of tags', (js.match(/T\.read\(text\)/g) || []).length >= 3); /* tests/chordpro-tags.js has the reader itself */
 // std() itself, taken from the file
 var src = /var JOINED = [^\n]+\n\s*function std\(text\) \{\n[^\n]+\n\s*\}/.exec(js)[0];
 var std = new Function(src + '; return std;')();

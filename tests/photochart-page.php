@@ -147,10 +147,13 @@ check( 'sheet view: no palette', has( $sv, 'class="sp-secpal"' ), false );
 foreach ( array( 'tool' => $out, 'work editor tool' => $em, 'transcriber' => $tr ) as $w => $h ) {
 	check( "$w: diagrams in the middle column", strpos( $h, 'class="ct-pal"' ) < strpos( $h, 'id="ct-diagrams"' ) && strpos( $h, 'id="ct-diagrams"' ) < strpos( $h, 'transcriber' === $w ? 'id="tr-sheet"' : 'id="ct-sheetframe"' ), true );
 	check( "$w: the diagram editor", has( $h, '<dialog id="ct-dged"' ) && has( $h, 'id="ct-dggrid"' ) && has( $h, 'Save to chart' ), true );
+	check( "$w: the ChordPro reader loads before both", false !== strpos( $h, 'chordpro-tags.js?v=' ) && strpos( $h, 'chordpro-tags.js?v=' ) < strpos( $h, 'chord-shapes.js?v=' ), true );
 	check( "$w: chord shapes load before the tool", false !== strpos( $h, 'chord-shapes.js?v=' ) && strpos( $h, 'chord-shapes.js?v=' ) < strpos( $h, 'chordtool.js?v=' ), true );
 	check( "$w: one diagram list", substr_count( $h, 'id="ct-diagrams"' ), 1 );
 }
 check( 'sheet view: chord shapes load before the tool', false !== strpos( $sv, 'chord-shapes.js?v=' ) && strpos( $sv, 'chord-shapes.js?v=' ) < strpos( $sv, 'chordtool.js?v=' ), true );
+check( 'sheet view: the ChordPro reader loads first', false !== strpos( $sv, 'chordpro-tags.js?v=' ) && strpos( $sv, 'chordpro-tags.js?v=' ) < strpos( $sv, 'chord-shapes.js?v=' ), true );
+check( 'sheet: guitar tab in letters of one width', has( $sv, '#ct-sheet .sh-tab{' ) && has( $sv, 'font-family:Menlo,Consolas,monospace' ), true );
 check( 'sheet view: no diagram editor', has( $sv, 'id="ct-dged"' ), false );
 check( 'sheet view: its own diagrams', substr_count( $sv, 'id="ct-diagrams"' ), 1 );
 
