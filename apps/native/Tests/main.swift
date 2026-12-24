@@ -9,7 +9,7 @@ let site = "http://127.0.0.1:\(port)/songpress/"
 var failures = 0
 func check(_ name: String, _ ok: Bool, _ detail: String = "") {
     if !ok { failures += 1 }
-    print((ok ? "ok    " : "FAIL  ") + name + (ok || detail.isEmpty ? "" : "  [\(detail)]"))
+    print((ok ? "ok    " : "FAIL  ") + name + (ok || detail.isEmpty ? "" : "  [\(detail.prefix(400))]"))
 }
 func fact(_ name: String, _ v: Any?) { print("fact  \(name): \(v ?? "nil")") }
 
@@ -206,7 +206,11 @@ func tests() {
     spin(10)
     print("FAIL  the app did not quit"); exit(1)
 }
-let start = Timer(timeInterval: 0.5, repeats: false) { _ in tests() }
+// once the first question (which site) is answered and gone: a test started inside it would keep it open
+let start = Timer(timeInterval: 0.5, repeats: true) { t in
+    guard !dialogs.isEmpty, NSApp.modalWindow == nil else { return }
+    t.invalidate(); tests()
+}
 DispatchQueue.main.asyncAfter(deadline: .now() + 180) { print("FAIL  took too long"); exit(1) }
-RunLoop.main.add(start, forMode: .common)
+RunLoop.main.add(start, forMode: .default)
 app.run()
