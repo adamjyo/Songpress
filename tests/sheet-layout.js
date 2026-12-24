@@ -1,17 +1,22 @@
-// The chord sheet's copyright lines sit at the foot of page one, in the page's own flow (not pinned to the window,
-// which WebKit's print placed well above the bottom), and .pro and Copy write one ChordPro tag to a line.
+// The chord sheet's copyright lines are a footer, as in Word: at the bottom of every page, their last line .6in above the
+// paper's edge wherever the lyrics stop, with the lyrics kept above them; and .pro and Copy write one ChordPro tag to a line.
 var fs = require('fs'), path = require('path');
 var php = fs.readFileSync(path.join(__dirname, '../includes/class-chordtool.php'), 'utf8');
 var js = fs.readFileSync(path.join(__dirname, '../assets/chordtool.js'), 'utf8');
 var n = 0, bad = 0;
 function check(name, ok) { n++; if (!ok) { bad++; console.log('FAIL ' + name); } }
-check('nothing pins the copyright lines to the window', !/sh-foot\{[^}]*position:(fixed|absolute)/.test(php));
-check('page one is a page tall, less a little so it never spills onto a blank page', /\.sh-pg1\{display:flex;flex-direction:column;min-height:9\.9in/.test(php));
-check('the copyright lines go to the foot of page one', /\.sh-pg1>\.sh-foot\{margin-top:auto/.test(php));
+check('nothing pins the copyright lines to the window', !/sh-foot\{[^}]*position:fixed/.test(php));
+check('each page is 9.9in tall, so its footer ends .6in above the paper and no blank page follows', /\.sh-page\{position:relative;height:9\.9in;box-sizing:border-box\}/.test(php) && /var PAGE = 950\.4;/.test(js));
+check('the copyright lines are a footer at the bottom of every page, wherever the lyrics stop', /\.sh-page>\.sh-foot\{position:absolute;left:0;right:0;bottom:0;margin:0\}/.test(php) && /foot\.cloneNode\(true\)/.test(js));
+check('the lyrics stop above the footer: it keeps its own room, however many lines it has', /fr = foot && foot\.textContent\.trim\(\) \? foot\.offsetHeight \+ 14 : 0, room = PAGE - fr/.test(js) && /avail1 = room - /.test(js) && /availN = room;/.test(js));
+check('a column the chart breaks still never runs into the footer', /if \(used \+ hs\[i\] > cap && pg\[c\]\.length\)/.test(js) && !/pick = -2/.test(js));
+check('a section taller than a page grows its page and keeps the footer under it', /sh-tall/.test(js) && /\.sh-page\.sh-tall\{height:auto;min-height:9\.9in\}/.test(php) && /p\.style\.paddingBottom = fr \+ 'px'/.test(js));
+check('in print each page after the first starts a new sheet of paper', /@media print\{#ct-sheet \.sh-page\+\.sh-page\{margin-top:0;break-before:page;page-break-before:always\}/.test(php));
+check('on screen the pages sit on letter sheets, .6in under the footer', /padding:48px 58px 57\.6px;/.test(php) && /\.sh-page\+\.sh-page\{margin-top:1\.1in\}/.test(php));
 check('no space kept under the sheet in print (it would add a page)', !/#ct-sheet\{[^}]*padding(-bottom)?:[^;}]*\.5in/.test(php));
-check('a narrow screen does not stretch page one', /body\.ct-narrow #ct-sheet \.sh-pg1\{min-height:0\}/.test(php));
-check('the sheet builds page one with the heading, first columns and copyright', /function pageOne\(sh, first\)/.test(js) && /pageOne\(sh, wrap\.firstChild\)/.test(js) && /pageOne\(sh, cols\)/.test(js));
-check('a tall copyright block leaves less room on page one', /foot\.offsetHeight \+ 14/.test(js));
+check('a narrow screen does not stretch the pages', /body\.ct-narrow #ct-sheet \.sh-page\{height:auto;min-height:0/.test(php) && /body\.ct-narrow #ct-sheet \.sh-page>\.sh-foot\{position:static\}/.test(php));
+check('the sheet builds its pages with the heading on page one', /function makePages\(sh, groups, tall, fr\)/.test(js) && /makePages\(sh, \[cols\], \[\]\)/.test(js) && /if \(!i && head\) p\.appendChild\(head\)/.test(js));
+check('the old page-one-only layout is gone', !/sh-pg1|pageOne|sh-next/.test(js + php));
 check('.pro writes one tag to a line', /download\(titleOf\(\) \+ '\.pro', std\(ed\.value\)\)/.test(js));
 check('Copy writes one tag to a line', /clipboard\.writeText\(std\(t\)\)/.test(js));
 check('the sheet, preview and .txt read a line of tags', /function std\(text\)/.test(js) && (js.match(/std\(text\)/g) || []).length >= 3);

@@ -168,15 +168,16 @@
     return h;
   }
 
-  /* Two columns of whole sections, laid out by hand so no browser can split a section and strand a line or two in column two. Page one: the second column starts after the first chorus when everything fits on the page, otherwise the most even split. A longer song fills column one, then column two, then the next page. */
+  /* Pages of two columns of whole sections, laid out by hand so no browser can split a section and strand a line or two in column two. Each page is 9.9in tall, the letter page less its .5in print margins and a tenth more, so the copyright lines are a footer, as in Word: their last line ends .6in above the bottom of the paper on every page, wherever the lyrics stop, and the lyrics stop above them. Page one: the second column starts after the first chorus when everything fits on the page, otherwise the most even split. A longer song fills column one, then column two, then the next page. */
+  var PAGE = 950.4; /* 9.9in at 96px to the inch */
   function layoutSheet(sh) {
     var cols = sh.querySelector('.sh-cols');
-    if (!cols) return;
+    if (!cols || sh.querySelector('.sh-page')) return;
     var secs = [].slice.call(cols.querySelectorAll('.sh-sec'));
-    if (!secs.length) { pageOne(sh, cols); return; }
+    if (!secs.length) { makePages(sh, [cols], []); return; }
     var old = sh.style.cssText, hidden = sh.offsetHeight === 0;
     if (hidden) sh.style.cssText = 'display:block;position:absolute;left:-9999px;top:0;width:816px;padding:48px 58px 72px;box-sizing:border-box;transform:none';
-    var wrap = document.createElement('div'); wrap.className = 'sh-pages';
+    var wrap = document.createElement('div');
     var A = document.createElement('div'); A.className = 'sh-col';
     var rail = sh.querySelector('.sh-rail');
     var G = document.createElement('div'); G.className = 'sh-cols' + (rail ? ' sh-has-rail' + (rail.classList.contains('sh-rail2') ? ' sh-rail2w' : '') : ''); G.appendChild(A);
@@ -186,61 +187,61 @@
     secs.forEach(function (x) { A.appendChild(x); });
     var hs = secs.map(function (x) { return x.offsetHeight + 21; });
     var head = sh.querySelector('.sh-head'), foot = sh.querySelector('.sh-foot');
-    var avail1 = 900 - (head ? head.offsetHeight + 36 : 0) /* the heading and the blank row under it */ - Math.max(0, (foot ? foot.offsetHeight + 14 : 0) - 56) /* a copyright block taller than the room kept for it */, availN = 900;
+    var fr = foot && foot.textContent.trim() ? foot.offsetHeight + 14 : 0, room = PAGE - fr; /* the footer keeps its own room on every page, however many lines it has */
+    var avail1 = room - (head ? head.offsetHeight + 36 : 0) /* the heading and the blank row under it */, availN = room;
     var ch = -1; secs.forEach(function (x, i) { if (ch < 0 && x.getAttribute('data-chorus')) ch = i; });
     var total = hs.reduce(function (a, b) { return a + b; }, 0);
     function range(i, j) { var t = 0; for (var k = i; k < j; k++) t += hs[k]; return t; }
-    var plan = []; /* pages: [[colA indexes], [colB indexes]] */
+    function range0(i, j) { var r = []; for (var k = i; k < j; k++) r.push(k); return r; }
+    var plan = [], tall = []; /* pages: [[colA indexes], [colB indexes]] */
     var explicit = secs.some(function (x) { return x.getAttribute('data-brk'); });
-    var fitsOne = false, pick = -1;
-    if (explicit) pick = -2;
-    else if (total <= avail1) pick = secs.length; /* everything fits in the first column: leave it there */
-    else if (secs.length > 1) {
-      if (ch > -1 && ch < secs.length - 1 && range(0, ch + 1) <= avail1 && range(ch + 1, secs.length) <= avail1) pick = ch + 1;
-      else { var bm = 1e9; for (var k = 1; k < secs.length; k++) { var m = Math.max(range(0, k), range(k, secs.length)); if (m <= avail1 && m < bm) { bm = m; pick = k; } } }
-    }
-    if (pick === -2) {
-      /* the chart says where the columns break: {column_break} starts the next column (or page), {new_page} starts a page */
-      var pg = [[], []], c = 0;
-      plan.push(pg);
-      secs.forEach(function (x, i) {
-        var b = x.getAttribute('data-brk');
-        if (b === 'page' || (b === 'col' && c === 1)) { pg = [[], []]; plan.push(pg); c = 0; }
-        else if (b === 'col') c = 1;
-        pg[c].push(i);
-      });
-    } else if (pick > -1) { plan.push([range0(0, pick), range0(pick, secs.length)]); }
-    else {
-      var i = 0, first = true;
-      while (i < secs.length) {
-        var cap = first ? avail1 : availN, pg = [[], []], c = 0, used = 0;
-        while (i < secs.length) {
-          if (used + hs[i] > cap && pg[c].length) { if (c === 1) break; c = 1; used = 0; continue; }
-          pg[c].push(i); used += hs[i]; i++;
-        }
-        plan.push(pg); first = false;
+    var pick = -1;
+    if (!explicit) {
+      if (total <= avail1) pick = secs.length; /* everything fits in the first column: leave it there */
+      else if (secs.length > 1) {
+        if (ch > -1 && ch < secs.length - 1 && range(0, ch + 1) <= avail1 && range(ch + 1, secs.length) <= avail1) pick = ch + 1;
+        else { var bm = 1e9; for (var k = 1; k < secs.length; k++) { var m = Math.max(range(0, k), range(k, secs.length)); if (m <= avail1 && m < bm) { bm = m; pick = k; } } }
       }
     }
-    function range0(i, j) { var r = []; for (var k = i; k < j; k++) r.push(k); return r; }
-    wrap.innerHTML = '';
-    plan.forEach(function (pg, pi) {
-      var g = document.createElement('div'); g.className = 'sh-cols' + (pi ? ' sh-next' : (rail ? ' sh-has-rail' + (rail.classList.contains('sh-rail2') ? ' sh-rail2w' : '') : ''));
+    if (pick > -1) plan.push([range0(0, pick), range0(pick, secs.length)]);
+    else {
+      /* fill column one, then column two, then a new page; {column_break} starts the next column (or page) and {new_page} a page, and a column the chart breaks still never runs into the footer */
+      var pg, c, used;
+      var next = function () { pg = [[], []]; plan.push(pg); c = 0; used = 0; };
+      next();
+      secs.forEach(function (x, i) {
+        var b = x.getAttribute('data-brk'), any = pg[0].length || pg[1].length;
+        if (b === 'page' && any) next();
+        else if (b === 'col' && any) { if (c === 0 && pg[0].length) { c = 1; used = 0; } else next(); }
+        var cap = plan.length === 1 ? avail1 : availN;
+        if (used + hs[i] > cap && pg[c].length) { if (c === 0) { c = 1; used = 0; } else next(); }
+        pg[c].push(i); used += hs[i];
+        if (used > (plan.length === 1 ? avail1 : availN)) tall[plan.length - 1] = 1; /* one section taller than a whole page: that page grows rather than lose lines */
+      });
+    }
+    var groups = plan.map(function (pg, pi) {
+      var g = document.createElement('div'); g.className = 'sh-cols' + (!pi && rail ? ' sh-has-rail' + (rail.classList.contains('sh-rail2') ? ' sh-rail2w' : '') : '');
       pg.forEach(function (ixs) { var c = document.createElement('div'); c.className = 'sh-col'; ixs.forEach(function (k) { c.appendChild(secs[k]); }); g.appendChild(c); });
       if (!pi && rail) g.appendChild(rail);
-      wrap.appendChild(g);
+      return g;
     });
-    pageOne(sh, wrap.firstChild);
+    wrap.parentNode.removeChild(wrap);
+    makePages(sh, groups, tall, fr);
     if (hidden) sh.style.cssText = old;
   }
-  /* page one: the heading, the first page's columns and the copyright lines, which sit at the foot of the page (a short song too) and never over the lyrics: on a page that is full they follow the last line */
-  function pageOne(sh, first) {
+  /* each page: the heading on page one, that page's columns, and the copyright lines as its footer */
+  function makePages(sh, groups, tall, fr) {
     var head = sh.querySelector('.sh-head'), foot = sh.querySelector('.sh-foot');
-    if (!foot || sh.querySelector('.sh-pg1')) return;
-    var p = document.createElement('div'); p.className = 'sh-pg1';
-    sh.insertBefore(p, head || first || sh.firstChild);
-    if (head) p.appendChild(head);
-    if (first) p.appendChild(first);
-    p.appendChild(foot);
+    var book = document.createElement('div'); book.className = 'sh-book';
+    sh.insertBefore(book, sh.firstChild);
+    groups.forEach(function (g, i) {
+      var p = document.createElement('div'); p.className = 'sh-page' + (tall[i] ? ' sh-tall' : '');
+      if (tall[i] && fr) p.style.paddingBottom = fr + 'px'; /* a page that grows keeps the footer under its last line */
+      if (!i && head) p.appendChild(head);
+      p.appendChild(g);
+      if (foot) p.appendChild(i ? foot.cloneNode(true) : foot);
+      book.appendChild(p);
+    });
   }
   function printSheet() {
     /* the SongPress Mac app prints from 0.7.0; an older one ignores the request, so say how to get it */
