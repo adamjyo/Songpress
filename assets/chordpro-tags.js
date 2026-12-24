@@ -65,7 +65,7 @@
         if (!e || e.name !== 'end_of_' + raw) { if (!skip) put({ raw: raw, text: line }); continue; }
       }
       while (/\\$/.test(line)) { line = line.slice(0, -1); if (n + 1 >= ls.length) break; line += ls[++n].replace(/^\s+/, ''); }
-      if (!raw && /^\s*#/.test(line)) continue;
+      if (!raw && line.charAt(0) === '#') continue;
       (JOINED.test(line) ? line.match(/\{[^{}\n]*\}/g) : [line]).forEach(function (l) {
         var t = tag(l);
         if (!t) { if (!skip) put(grid ? { grid: true, text: l } : { text: l }); return; }

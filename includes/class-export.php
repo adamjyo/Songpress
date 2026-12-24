@@ -51,9 +51,10 @@ class Songpress_Export {
 				continue; // nothing sung
 			}
 			if ( ! isset( $e['tag'] ) ) {
-				$out[] = rtrim( preg_replace( '/\[[^\]]*\]/', '', $e['text'] ) );
+				$out[] = rtrim( Songpress_Markup::strip( preg_replace( '/\[[^\]]*\]/', '', $e['text'] ) ) );
 				continue;
 			}
+			$e['value'] = Songpress_Markup::strip( $e['value'] );
 			if ( in_array( $e['tag'], Songpress_ChordPro::NOTES, true ) ) {
 				$h = $e['value'];
 			} elseif ( 'chorus' === $e['tag'] ) { // sing the chorus again

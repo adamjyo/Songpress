@@ -468,7 +468,7 @@ class Songpress_Songs {
 			}
 			$v = wp_unslash( $in[ $f ] );
 			if ( in_array( $f, $long, true ) ) {
-				$out[ $f ] = sanitize_textarea_field( $v );
+				$out[ $f ] = 'chordpro' === $f ? Songpress_Markup::clean( $v ) : sanitize_textarea_field( $v ); // a chart keeps ChordPro's own <b>, <i> and the rest
 				// sanitize_textarea_field keeps line breaks; chord charts need leading spaces, which it also keeps.
 			} elseif ( in_array( $f, array( 'audio_url', 'art_url' ), true ) ) {
 				$out[ $f ] = esc_url_raw( $v );

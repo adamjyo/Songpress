@@ -4,7 +4,7 @@
 (function (root) {
   'use strict';
   var node = typeof module === 'object' && module.exports;
-  var TAGS = node ? require('./chordpro-tags.js') : root.SPTags, CH = node ? require('./chord-shapes.js') : root.SPChords;
+  var TAGS = node ? require('./chordpro-tags.js') : root.SPTags, M = node ? require('./chordpro-markup.js') : root.SPMarkup, CH = node ? require('./chord-shapes.js') : root.SPChords;
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
   /* ---------- chord grids ---------- */
@@ -57,20 +57,20 @@
     rs.forEach(function (x) {
       var n = x.r.toks.filter(function (t) { return t.cell; }).length;
       most = Math.max(most, n); bars = Math.max(bars, x.r.toks.length - n);
-      if (x.r.toks.length) { L = Math.max(L, x.r.left.length); R = Math.max(R, x.r.right.length); }
+      if (x.r.toks.length) { L = Math.max(L, M.strip(x.r.left).length); R = Math.max(R, M.strip(x.r.right).length); }
     });
     L = Math.min(L * 5 + (L ? 4 : 0), w / 4); R = Math.min(R * 5 + (R ? 4 : 0), w / 4);
     var cw = Math.max(4, Math.min(34, Math.floor((w - L - R - bars * 8) / Math.max(1, most) * 10) / 10));
     return rs.map(function (x) {
       var r = x.r, h = '<div class="sh-gr" data-l="' + x.line + '"' + css + '>';
-      if (!r.toks.length) return h + (r.left ? '<span class="gm">' + esc(r.left) + '</span>' : '&nbsp;') + '</div>';
-      if (L) h += '<span class="gm" style="width:' + L + 'pt">' + esc(r.left) + '</span>';
+      if (!r.toks.length) return h + (r.left ? '<span class="gm">' + M.html(r.left) + '</span>' : '&nbsp;') + '</div>';
+      if (L) h += '<span class="gm" style="width:' + L + 'pt">' + M.html(r.left) + '</span>';
       r.toks.forEach(function (t) {
         if (t.bar) { h += '<span class="gb">' + t.bar.replace('|.', '||') + (t.volta ? '<sup>' + t.volta + '</sup>' : '') + '</span>'; return; }
         var words = r.strum ? stroke(t.cell) : mapCell(t.cell, x.move).split('~').map(function (c) { return c === '.' ? '' : c.replace(/^\*/, ''); }).join(' ');
         h += '<span class="' + (r.strum ? 'gs' : 'gc') + '" style="width:' + cw + 'pt">' + (words ? esc(words) : '&nbsp;') + '</span>';
       });
-      return h + (r.right ? '<span class="gm">' + esc(r.right) + '</span>' : '') + '</div>';
+      return h + (r.right ? '<span class="gm">' + M.html(r.right) + '</span>' : '') + '</div>';
     }).join('');
   }
 

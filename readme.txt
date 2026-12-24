@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.329
+Stable tag: 0.72.330
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,15 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.330 =
+* The chord sheet preview can be typed in, and the code follows as you type; the code still changes the preview. It works in the ChordPro tool, under the ChordPro box in the work editor and in the Transcriber, in the Mac app too. Undo (Command-Z) goes back through both sides in order.
+* Chords: click the chord row and add or take away spaces to move a chord. It lands on the letter nearest under it, past the end of the words when it is moved that far. Type a new chord in the row, or change a chord's name. A chord never jumps over its neighbour.
+* Words, the title, section headings, comments and guitar tab can be typed in on the sheet as well. Return splits a line and Backspace joins two, and the chords go with their words. Lines nobody touches stay exactly as they were in the code.
+* Bold, italic, underline, strikethrough, raised and lowered letters, bigger and smaller, four colors and two highlights: select words or a chord and use the small bar, or Command-B, Command-I and Command-U. They are saved as ChordPro's own markup, such as <b>loves</b>, and show in the preview, print, PDF, .html and on the web page. Plain text, lyrics and exports leave the markup out.
+* Saving a work keeps ChordPro markup in its chart. It used to be taken out.
+* A line is a hidden note only when # is its very first character, as chordpro.org has it. A line with a space before the # shows.
+* The code box stays in view while a long sheet scrolls.
 
 = 0.72.329 =
 * Chord sheet: copyright lines follow chordpro.org's {copyright: year owner}. From work writes one {copyright} line for each publisher on the work, with the year from Written on (a full date gives its year), in place of any copyright lines typed in the chart. A version that follows its original work takes the original's year and publishers when it has none of its own. With no Written on date the line is the publisher alone; with no publisher, From work leaves the chart's own copyright lines as they are.
@@ -119,6 +128,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.310 =
 * Editor: Previous and Next no longer ask "You have changes that are not saved. Leave without saving?" once the work says Saved. They counted any typing as unsaved and only a Save button press cleared it, but the editor saves by itself, so the question kept coming after every autosave. They now ask the autosave, so they ask only while a change is still being saved or could not be saved. They also work the same on a normal page load and while music plays in the player bar, and Cancel now keeps you on the work in both cases (with music playing, Cancel used to move to the next work anyway).
-
-= 0.72.309 =
-* Editor: the play button in Art and audio now plays the track in the player bar on the desktop, like a song from the Works list, so it keeps playing as you move around the app. Before, the editor played the file on its own, which stopped and hid the player bar. While the bar plays that file, the editor's player shows the same play or pause, time and playhead, and dragging the playhead moves the bar. On a phone the editor still plays the file itself.

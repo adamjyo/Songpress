@@ -3,7 +3,7 @@
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var ed = $('ct-text'), diag = $('ct-diagrams');
-  var T = window.SPTags, CH = window.SPChords, P = window.SPParts, diagram = CH.diagram, IDX = CH.IDX; /* assets/chordpro-tags.js reads the chart, assets/chord-shapes.js the chords, assets/chordpro-parts.js has grids, pictures and fonts */
+  var T = window.SPTags, M = window.SPMarkup, CH = window.SPChords, P = window.SPParts, diagram = CH.diagram, IDX = CH.IDX; /* assets/chordpro-tags.js reads the chart, assets/chordpro-markup.js the <b> and <i> in its words, assets/chord-shapes.js the chords, assets/chordpro-parts.js has grids, pictures and fonts */
   var useFlats = false;
   var TR = { n: 0, fl: false }; /* sheet view: semitones to transpose by, and whether to spell with flats */
   (function () { var q = /[?&]tr=(-?\d+)/.exec(location.search); if (q) TR.n = parseInt(q[1], 10) || 0; TR.fl = /[?&]fl=1/.test(location.search); }());
@@ -27,6 +27,8 @@
     var n = function (c) { return cs.filter(function (x) { return x === c; }).length; };
     return n(z) > n(a) ? z : a;
   }
+  /* a chord as written between its brackets, moved: in [<b>Am</b>] the name inside the tag */
+  function mvIn(c, move) { var nm = M.strip(c); return nm !== c && nm ? c.replace(nm, function () { return move(nm); }) : move(c); }
   /* every chord and the {key}, moved by n semitones; guitar tab and other code stay as typed. Flats when asked for, and
      when going down, unless fl says which. */
   function transText(t, n, fl) {
@@ -37,7 +39,7 @@
     return t.split('\n').map(function (l, i) {
       if (raw[i]) return l;
       if (grid[i]) l = P.gridMap(l, mv);
-      return l.replace(/\[([^\]]+)\]/g, function (a, c) { return '[' + mv(c) + ']'; })
+      return l.replace(/\[([^\]]+)\]/g, function (a, c) { return '[' + mvIn(c, mv) + ']'; })
         .replace(/(\{\s*(?:meta\s*[:\s]\s*)?(?:key|k)\s*[:\s]\s*)([A-G][#b]?)(?=[^a-z]|m|$)/gi, function (a, h, r) { return h + CH.shift(r.charAt(0).toUpperCase() + r.slice(1).toLowerCase(), n, fl); });
     }).join('\n');
   }
@@ -46,18 +48,18 @@
   /* a line of words and chords: chords over the words. It links back to the chart: data-l is the line's number and
      data-c where the chord stands in it (not when lines are joined). A [*note] is words, not a chord. cc and tc are the
      look of the chords and of the words. */
-  function renderLine(e, cc, tc) {
-    var line = e.text, segs = [], re = /\[([^\]]*)\]/g, last = 0, m, chord = '', at = -1;
-    while ((m = re.exec(line))) {
-      segs.push([chord, line.slice(last, m.index), at]);
-      chord = m[1]; at = m.index; last = re.lastIndex;
-    }
-    segs.push([chord, line.slice(last), at]);
+  function renderLine(e, cc, tc, edit) {
+    var line = e.text, m = M.parse(line), segs = [], re = /\[[^\]]*\]/g, last = 0, chord = '', at = -1;
+    m.chords.forEach(function (c) {
+      segs.push([chord, M.draw(m, last, c.at), at]);
+      chord = c.src; at = re.exec(line).index; last = c.at;
+    });
+    segs.push([chord, M.draw(m, last, m.text.length), at]);
     segs = segs.filter(function (s, i) { return s[0] !== '' || s[1] !== '' || (!i && segs.length === 1); });
     var b = '<b' + sty(tc) + '>';
-    return '<div class="cl"' + link(e) + '>' + segs.map(function (s) {
+    return '<div class="cl"' + link(e) + (edit && e.by ? ' data-by="' + e.by + '"' + (e.flats ? ' data-fl="1"' : '') : '') + '>' + segs.map(function (s) {
       var c = s[0], note = c.charAt(0) === '*';
-      return '<span class="cb"><i' + (c && e.to === undefined ? ' data-c="' + s[2] + '"' : '') + (note ? ' class="an"' : '') + (c ? sty(cc) : '') + '>' + (c ? esc(note ? c.slice(1) : e.move(c)) || '&nbsp;' : '&nbsp;') + '</i>' + b + (s[1] === '' ? '&nbsp;' : esc(s[1])) + '</b></span>';
+      return '<span class="cb"><i' + (c && e.to === undefined ? ' data-c="' + s[2] + '"' : '') + (note ? ' class="an"' : '') + (c ? sty(cc) : '') + '>' + (c ? M.html(note ? c.slice(1) : mvIn(c, e.move)) || '&nbsp;' : '&nbsp;') + '</i>' + b + (s[1] || '&nbsp;') + '</b></span>';
     }).join('') + '</div>';
   }
   function sty(css) { return css ? ' style="' + esc(css) + '"' : ''; }
@@ -70,9 +72,12 @@
   }
   /* the heading a section has when the chart gives it none: {start_of_pre_chorus} is Pre chorus */
   /* a comment, with the chords in it moved by any {transpose} */
-  function noteText(e) { return e.tag.value.replace(/\[([^\]]+)\]/g, function (x, c) { return '[' + e.move(c) + ']'; }); }
+  function noteText(e) { return e.tag.value.replace(/\[([^\]]+)\]/g, function (x, c) { return '[' + mvIn(c, e.move) + ']'; }); }
   function secName(k) { return k.replace(/^start_of_/, '').replace(/_/g, ' ').replace(/^./, function (c) { return c.toUpperCase(); }); }
-  function lines(s) { return esc(s).replace(/\n/g, '<br>'); }
+  function lines(s, up) { return M.html(s, up).replace(/\n/g, '<br>'); }
+  var OTHER = /<(?!\s*\/?\s*(?:b|strong|i|emp|u|s|sub|sup|big|small|tt|span|sym|img|strut)\b)/gi; /* in a text block, a < that starts no tag of ChordPro's is a letter */
+  function block(s) { return lines(s.replace(OTHER, '\ue000')).replace(/\ue000/g, '&lt;'); }
+  function capitals(s) { return s.toUpperCase(); }
   /* guitar tab, as typed, in letters of one width, small enough for a column w points wide. A line too long even at the
      smallest size goes on under itself, all six strings together, at a bar line where there is one. */
   function tabHtml(ls, w, at, css, size) {
@@ -93,7 +98,7 @@
     return '<pre class="sh-tab" data-l="' + at + '" style="font-size:' + Math.min(size || 8.5, Math.floor(w / (long * 0.61) * 10) / 10) + 'pt' + (css ? ';' + esc(css) : '') + '">' + esc(out.join('\n')) + '</pre>';
   }
 
-  function copyMark(l) { l = String(l).trim(); return /^(©|\(c\)|copyright\b)/i.test(l) ? l : '© ' + l; }
+  function copyMark(l) { l = String(l).trim(); return /^(?:<[^<>]*>)*(©|\(c\)|copyright\b)/i.test(l) ? l : '© ' + l; }
   var NOTE = /^(comment|comment_italic|comment_box|highlight)$/, CODE = /^start_of_(abc|ly|svg)$/;
   var SIZES = {}; /* the pictures seen so far, by address: { w, h } in pixels, 0 for one that would not load */
   var seenImgs = [];
@@ -103,7 +108,9 @@
   }
 
   /* SongSelect-style printable sheet: title block, time | tempo | key, two columns, numbered sections, chords bold over the words, CCLI line at the foot */
-  function buildSheet(text) {
+  /* edit: { line } on a sheet that can be typed in (assets/sheet-edit.js), line being the one the cursor is in. It gets marks to
+     find its way by, and room on that line when it is empty; without edit the sheet is as it prints. */
+  function buildSheet(text, edit) {
     var es = CH.follow(T.read(text)), song, songs = [], secs = [], cur = null, counts, cols = 0, look;
     var pending = '', copy = [], mode = 'right', anyCols = false;
     function begin() { song = { title: '', sub: [], by: [], arr: [], artist: [], key: '', tempo: '', time: '', capo: '', ccli: '', iswc: '', chords: [], left: '' }; songs.push(song); counts = {}; look = P.look(); }
@@ -128,8 +135,8 @@
       var ls = r.rows.map(function (x) { return x.text; });
       while (ls.length && !ls[ls.length - 1].trim()) ls.pop();
       if (!ls.length) return;
-      if (r.kind === 'tab') add(tabHtml(ls, colw(), r.rows[0].line, look.css('tab').replace(/;?font-size:[^;]+/, '').replace(/^;/, ''), look.size('tab')));
-      else if (r.kind === 'textblock') { var al = (T.attrs(r.head) || {}).align; add('<div class="sh-text" data-l="' + r.rows[0].line + '"' + sty([/^(left|center|right)$/.test(al || '') ? 'text-align:' + al : '', look.css('text')].filter(Boolean).join(';')) + '>' + lines(ls.join('\n')) + '</div>'); }
+      if (r.kind === 'tab') add(tabHtml(ls, colw(), r.rows[0].line, look.css('tab').replace(/;?font-size:[^;]+/, '').replace(/^;/, ''), look.size('tab')).replace(/^<pre/, edit ? '<pre data-tab="' + r.rows[0].line + '-' + r.rows[ls.length - 1].line + '"' : '<pre'));
+      else if (r.kind === 'textblock') { var al = (T.attrs(r.head) || {}).align; add('<div class="sh-text" data-l="' + r.rows[0].line + '"' + sty([/^(left|center|right)$/.test(al || '') ? 'text-align:' + al : '', look.css('text')].filter(Boolean).join(';')) + '>' + block(ls.join('\n')) + '</div>'); }
       else if (r.kind === 'svg') picture(r.head, r.rows[0].line, 'data:image/svg+xml,' + encodeURIComponent(ls.join('\n')));
     }
     function picture(v, line, src) {
@@ -151,7 +158,8 @@
       else rawEnd();
       if (e.tag) {
         var k = e.tag.name, a = e.tag.value;
-        if (k === 'title') { song.title = a; song.tcss = look.css('title'); }
+        if (/^(artist|arranger|authors?|writers?|composer|lyricist|words|music|key|tempo|time|capo|titles|ccli|ccli_song|iswc)$/.test(k)) a = M.strip(a);
+        if (k === 'title') { song.title = a; song.titleAt = e.line; song.tcss = look.css('title'); }
         else if (k === 'subtitle') { if (a) song.sub.push(a); }
         else if (k === 'artist') song.artist = song.artist.concat(T.names(k, a));
         else if (k === 'arranger') song.arr = song.arr.concat(T.names(k, a));
@@ -174,7 +182,7 @@
         else if (k === 'chord') { var one = CH.chordAt(e); if (one && one.shape) { var fig = '<figure>' + diagram(one.name, one.shape.f, one.shape.base, one.shape) + '</figure></div>', ll = cur && cur.lines, z = ll ? ll.length - 1 : -1; if (z > -1 && /^<div class="sh-chd"/.test(ll[z])) ll[z] = ll[z].replace(/<\/div>$/, '') + fig; else add('<div class="sh-chd"' + link(e) + '>' + fig); } }
         else if (k === 'column_break') { pending = 'col'; if (cur && cur.lines.length) open(''); } /* chordpro.org gives cb to both column_break and comment_box: a bare {cb} is a break, {cb: text} a box */
         else if (/^(new_page|new_physical_page)$/.test(k)) { pending = 'page'; if (cur && cur.lines.length) open(''); }
-        else if (NOTE.test(k)) { if (a) add('<p class="sh-note' + (k === 'comment_box' ? ' sh-box' : '') + '"' + link(e) + '>' + esc(noteText(e)) + '</p>'); }
+        else if (NOTE.test(k)) { if (a) add('<p class="sh-note' + (k === 'comment_box' ? ' sh-box' : '') + '"' + link(e) + '>' + M.html(noteText(e)) + '</p>'); }
         else if (k === 'chorus') { var lc = T.label(a) || 'Chorus'; cur = null; open(lc, e); add('<p class="sh-note">' + esc('(repeat)') + '</p>'); cur = null; }
         else if (CODE.test(k)) return; /* code for other programs: only a drawing can be shown, as a picture */
         else if (/^start_of_(tab|grid|textblock)$/.test(k)) { /* one with a label is a part of its own, one without stays in the verse it stands in */
@@ -191,16 +199,17 @@
         } else if (/^end_of_/.test(k)) { cur = null; chor = false; }
         return;
       }
-      if (e.text.trim() === '') { if (cur && !cur.lines.length) return; if (!cur) return; add('<div class="gap"></div>'); return; }
+      if (e.text.trim() === '' && edit && edit.line === e.line) { add(renderLine({ line: e.line, text: '', move: e.move, by: e.by, flats: e.flats }, look.css('chord'), look.css('text', chor), edit)); return; }
+      if (e.text.trim() === '') { if (cur && !cur.lines.length) return; if (!cur) return; add('<div class="gap"' + (edit ? link(e) : '') + '></div>'); return; }
       starts(e);
       chordsOf(e).forEach(function (c) { song.chords.push(c); });
-      add(renderLine(e, look.css('chord'), look.css('text', chor)));
+      add(renderLine(e, look.css('chord'), look.css('text', chor), edit));
     });
     rawEnd();
     function starts(e) { if (!song.on) { song.on = true; if (song.key) song.xkey = e; } } /* the key as it sounds when the song begins */
     var C = window.SP_SHEET || {}, first = songs[0]; /* a chart that belongs to a work: the work's details win, and the chart's fill what the work leaves empty */
     songs.forEach(function (s) { if (s.key) s.key = s.xkey.moveKey(s.key); });
-    if (C.title) { first.title = C.title; first.artist = []; }
+    if (C.title) { first.title = C.title; first.plain = true; first.artist = []; }
     if (C.by) first.by = String(C.by).split(/\s*[,|]\s*/).filter(Boolean);
     if (C.key) { /* the Key is the key the chords are in (the chart's own {key}, moved with any transposing); the work's key is the original */
       if (!first.key) first.key = keyOf(first.chords) || CH.moveKey(C.key, TR.n, TR.fl);
@@ -216,8 +225,8 @@
       if (s.tempo) mt.push('Tempo - ' + s.tempo);
       if (s.key) mt.push('Key - ' + s.key + (s.orig && !sameKey(s.orig, s.key) ? ' (Originally ' + s.orig + ')' : ''));
       if (s.capo && !/^\s*0\s*$/.test(s.capo)) mt.push('Capo - ' + s.capo);
-      s.sub.concat(s.artist.length ? [s.artist.filter(uniq).join(' | ')] : []).forEach(function (x) { if (s.by.indexOf(x) < 0) h += '<p class="sh-sub">' + esc(x) + '</p>'; });
-      return '<h1' + sty(s.tcss) + '>' + esc(s.title || 'Untitled') + '</h1>' + h + (by ? '<p class="sh-by">' + esc(by) + '</p>' : '') + (mt.length ? '<p class="sh-mt">' + esc(mt.join(' | ')) + '</p>' : '');
+      s.sub.concat(s.artist.length ? [s.artist.filter(uniq).join(' | ')] : []).forEach(function (x) { if (s.by.indexOf(M.strip(x)) < 0) h += '<p class="sh-sub">' + M.html(x) + '</p>'; });
+      return '<h1' + (edit && !s.plain && s.titleAt !== undefined ? ' data-l="' + s.titleAt + '"' : '') + sty(s.tcss) + '>' + (s.plain ? esc(s.title) : M.html(s.title) || 'Untitled') + '</h1>' + h + (by ? '<p class="sh-by">' + esc(by) + '</p>' : '') + (mt.length ? '<p class="sh-mt">' + esc(mt.join(' | ')) + '</p>' : '');
     }
     var firstC = 0, num = (first.ccli || C.ccli) ? 'CCLI Song # ' + (first.ccli || C.ccli) : ((first.iswc || C.iswc) ? 'ISWC ' + (first.iswc || C.iswc) : '');
     var foot = [];
@@ -225,13 +234,13 @@
        each gets a © on the sheet unless it already starts with ©, (c) or Copyright. The publisher information in Settings
        prints only on a sheet with no copyright line. */
     var cps = copy.length ? copy : (C.copyright || []);
-    cps.forEach(function (l) { foot.push(esc(copyMark(l))); });
+    cps.forEach(function (l) { foot.push(copy.length ? M.html(copyMark(l)) : esc(copyMark(l))); });
     if (!cps.length && C.publisher) C.publisher.split(/\r?\n/).forEach(function (l) { if (l.trim()) foot.push(esc(l.trim())); });
     if (num) foot.push(esc(num)); /* the CCLI song number (or with none the ISWC) under the copyright lines, once: the chart's, or else the work's */
     if (mode === 'bottom' && nd) { cur = null; open(''); add('<div class="sh-chd">' + figs + '</div>'); }
     var h = '<header class="sh-head"' + sty(first.align ? 'text-align:' + first.align : '') + '>' + (C.logo ? '<img class="sh-logo" src="' + esc(C.logo) + '" alt="">' : '') + heading(first) + (mode === 'top' && nd ? '<div class="sh-chd">' + figs + '</div>' : '') + '</header><div class="sh-cols">';
     secs.forEach(function (sc, i) {
-      h += '<section class="sh-sec' + (sc.song ? ' sh-song' : '') + '"' + (sc.brk ? ' data-brk="' + sc.brk + '"' : '') + (anyCols ? ' data-cols="' + (sc.cols || 2) + '"' : '') + (!firstC && /^chorus/i.test(sc.label) && (firstC = i + 1) ? ' data-chorus="1"' : '') + '>' + (sc.label ? '<h4' + (sc.line < 0 ? '' : ' data-l="' + sc.line + '"') + sty(sc.css) + '>' + lines(sc.label.toUpperCase()) + '</h4>' : '') + (sc.song ? heading(sc.song) : '') + sc.lines.join('') + '</section>';
+      h += '<section class="sh-sec' + (sc.song ? ' sh-song' : '') + '"' + (sc.brk ? ' data-brk="' + sc.brk + '"' : '') + (anyCols ? ' data-cols="' + (sc.cols || 2) + '"' : '') + (!firstC && /^chorus/i.test(M.strip(sc.label)) && (firstC = i + 1) ? ' data-chorus="1"' : '') + '>' + (sc.label ? '<h4' + (sc.line < 0 ? '' : ' data-l="' + sc.line + '"' + (edit ? ' data-v="' + esc(sc.label) + '"' : '')) + sty(sc.css) + '>' + lines(sc.label, capitals) + '</h4>' : '') + (sc.song ? heading(sc.song) : '') + sc.lines.join('') + '</section>';
     });
     h += '</div>' + (side ? '<aside class="sh-rail' + (nd > 9 ? ' sh-rail2' : '') + '" aria-label="Chord diagrams">' + figs + '</aside>' : '') + '<footer class="sh-foot"' + sty(look.css('footer')) + '>' + foot.join('<br>') + '</footer>';
     return h;
@@ -383,7 +392,7 @@
     if (nat && nat.app === 'mac' && !nat.print) { alert('To print or save a PDF, update the SongPress app first: choose SongPress > Check for Updates…, then Update Now.'); return; }
     var box = document.getElementById('ct-sheet');
     if (!box) { box = document.createElement('div'); box.id = 'ct-sheet'; document.body.appendChild(box); }
-    var done = function () { document.body.classList.remove('ct-printing'); window.removeEventListener('afterprint', done); };
+    var done = function () { document.body.classList.remove('ct-printing'); window.removeEventListener('afterprint', done); if (window.SPSheetEdit && window.SPSheetEdit.again) window.SPSheetEdit.again(); };
     withPictures(function () {
       box.innerHTML = buildSheet(TR.n ? transText(ed.value, TR.n, TR.fl) : ed.value); /* as transposed on screen */
       layoutSheet(box);
@@ -436,17 +445,17 @@
       if (e.raw) { if (/^(tab|textblock)$/.test(e.raw)) out.push(e.text); return; }
       if (e.grid) { out.push(P.gridMap(e.text, e.move)); return; }
       if (e.tag) {
-        var k = e.tag.name, a = e.tag.value, l = T.label(a).replace(/\n/g, ' ');
-        if (k === 'title') out.push(a);
+        var k = e.tag.name, a = e.tag.value, l = M.strip(T.label(a)).replace(/\n/g, ' ');
+        if (k === 'title') out.push(M.strip(a));
         else if (k === 'new_song') { if (out.length) out.push(''); }
-        else if (NOTE.test(k)) { if (a) out.push('[' + noteText(e) + ']'); }
+        else if (NOTE.test(k)) { if (a) out.push('[' + M.strip(noteText(e)) + ']'); }
         else if (k === 'chorus') out.push('[' + (l || 'Chorus') + ']');
-        else if (k === 'start_of_grid') { if (P.gridHead(a).label) out.push('[' + P.gridHead(a).label.replace(/\n/g, ' ') + ']'); }
+        else if (k === 'start_of_grid') { if (P.gridHead(a).label) out.push('[' + M.strip(P.gridHead(a).label).replace(/\n/g, ' ') + ']'); }
         else if (/^start_of_(tab|textblock)$/.test(k)) { if (l) out.push('[' + l + ']'); }
         else if (/^start_of_/.test(k) && !CODE.test(k)) out.push('[' + (l || secName(k)) + ']');
         return;
       }
-      var line = e.text;
+      var line = M.strip(e.text);
       var re = /\[([^\]]*)\]/g, last = 0, m, chords = '', words = '';
       while ((m = re.exec(line))) {
         words += line.slice(last, m.index); last = re.lastIndex;
@@ -463,7 +472,7 @@
   function chordsOf(e) { /* one entry's chords, as they sound with any {transpose}: from words, chord grids and comments, not from tab */
     if (e.grid) return P.gridChords(e.text).map(e.move);
     var l = e.tag ? (NOTE.test(e.tag.name) ? e.tag.value : '') : (e.raw ? '' : e.text), list = [], re = /\[([^\]*][^\]]*)\]/g, m;
-    while ((m = re.exec(l))) list.push(e.move(m[1]));
+    while ((m = re.exec(l))) list.push(e.move(M.strip(m[1])));
     return list;
   }
   function chordsIn(text) { /* once each, in order; (Am) is Am */
@@ -492,6 +501,9 @@
     if (e.data.spSheetReady) { sfReady = true; sendSheet(); }
     if (typeof e.data.spSheetH === 'number') sf.style.height = Math.max(420, e.data.spSheetH) + 'px';
   });
+
+  /* the preview can be typed in too: assets/sheet-link.js takes what is typed there into the chart, and keeps one Undo for both */
+  var both = sf && window.SPSheetLink ? window.SPSheetLink.host(sf, ed) : null;
 
   /* the chord diagram editor: tap a chord in the middle column, change its shape, and it is saved in the chart as
      {define: Name base-fret N frets …}, which the sheet, print and PDF use in place of the built-in shape */
@@ -545,18 +557,18 @@
   }
 
   /* actions */
-  function setText(t) { ed.value = t; update(); }
+  function setText(t) { ed.value = t; update(); if (both) both.note(); }
   function insert(s) {
     var a = ed.selectionStart, b = ed.selectionEnd;
     ed.value = ed.value.slice(0, a) + s + ed.value.slice(b);
-    ed.selectionStart = ed.selectionEnd = a + s.length; ed.focus(); update();
+    ed.selectionStart = ed.selectionEnd = a + s.length; ed.focus(); update(); if (both) both.note();
   }
   function download(name, text, type) {
     var b = new Blob([text], { type: type || 'text/plain' }), a = document.createElement('a');
     a.href = URL.createObjectURL(b); a.download = name; document.body.appendChild(a); a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
-  function titleOf() { var m = ''; T.read(ed.value).forEach(function (e) { if (!m && e.tag && e.tag.name === 'title') m = e.tag.value; }); return (m || 'song').replace(/[^\w\- ]+/g, '').trim() || 'song'; }
+  function titleOf() { var m = ''; T.read(ed.value).forEach(function (e) { if (!m && e.tag && e.tag.name === 'title') m = M.strip(e.tag.value); }); return (m || 'song').replace(/[^\w\- ]+/g, '').trim() || 'song'; }
 
   /* Save .html: the sheet itself, laid out in pages as it prints */
   function pageOf(sheet) {
@@ -601,11 +613,12 @@
   if (!embedded) { try { saved = localStorage.getItem('songpress_chordtool') || ''; } catch (e) {} }
   ed.value = embedded ? '' : (saved || SAMPLE);
   update();
+  if (both) both.reset();
   if (embedded) {
     /* inside the song editor: take the text it sends, give it back only on Use in song */
     window.addEventListener('message', function (e) {
       if (e.origin !== location.origin || !e.data || e.data.type !== 'ct-load') return;
-      ed.value = String(e.data.text || ''); update(); ed.focus();
+      ed.value = String(e.data.text || ''); update(); if (both) both.reset(); ed.focus();
     });
     document.addEventListener('click', function (e) {
       var b = e.target.closest('[data-ct]'); if (!b) return;
@@ -629,10 +642,22 @@
       document.getElementById('ct-sheetbox').style.height = hh + 'px';
       window.parent.postMessage({ spSheetH: hh + 16 }, location.origin);
     };
-    var paint = function (t) { ed.value = t; withPictures(function () { sh.innerHTML = buildSheet(TR.n ? transText(ed.value, TR.n, TR.fl) : ed.value); layoutSheet(sh); fit(); }); };
+    var edit = null, hand = null; /* edit: { line } once the page around the sheet says it can be typed in (assets/sheet-link.js) */
+    var paint = function (t) {
+      var late = false; /* drawn again once its pictures have loaded: the cursor has to be put back */
+      ed.value = t;
+      withPictures(function () { sh.innerHTML = buildSheet(TR.n ? transText(ed.value, TR.n, TR.fl) : ed.value, edit); layoutSheet(sh); fit(); if (late && hand) hand.dress(); late = true; });
+    };
+    hand = window.SPSheetEdit && window.parent !== window && window.SPSheetEdit.page({ /* typing in the sheet: assets/sheet-edit.js */
+      box: $('ct-sheetbox'), sheet: sh,
+      paint: function (t, line) { edit = { line: line }; paint(t); },
+      show: function (c, by, fl) { c = TR.n ? CH.move(c, TR.n, TR.fl) : c; return by ? CH.move(c, by, fl) : c; }, /* a chord of the code as the sheet has it: moved by the buttons above the sheet, then by the chart's own {transpose} */
+      hide: function (c, by) { var n = TR.n + (by || 0); return n ? CH.move(c, -n, n > 0) : c; }
+    });
     window.addEventListener('message', function (e) {
       if (e.origin !== location.origin || !e.data) return;
-      if (typeof e.data.spTranspose === 'number') { TR.n = e.data.spTranspose; TR.fl = !!e.data.spFlats; paint(ed.value); return; }
+      if (typeof e.data.spTranspose === 'number') { TR.n = e.data.spTranspose; TR.fl = !!e.data.spFlats; if (!hand || !hand.again()) paint(ed.value); return; }
+      if (hand && e.source === window.parent && hand(e.data)) return;
       if (typeof e.data.spChart !== 'string') return;
       paint(e.data.spChart);
     });

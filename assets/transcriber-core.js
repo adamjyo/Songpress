@@ -289,6 +289,7 @@
   var LABEL = /^\s*[\[(]?\s*(verse|chorus|bridge|intro|outro|pre-?chorus|refrain|tag|interlude|instrumental|solo|hook|ending)\b[^\]):]*[\])]?\s*:?\s*$/i;
 
   function tags() { return typeof module !== 'undefined' && module.exports ? require('./chordpro-tags.js') : root.SPTags; }
+  function plain(s) { return (typeof module !== 'undefined' && module.exports ? require('./chordpro-markup.js') : root.SPMarkup).strip(s); }
   function isChord(c) { var p = typeof module !== 'undefined' && module.exports ? require('./chord-shapes.js') : root.SPChords; return !!(p && p.parse(c)); }
 
   /** Split pasted lyrics into lines. Section labels start ChordPro sections; a line is "timed" when it holds words to sing. */
@@ -311,9 +312,9 @@
     var TG = tags(), out = [];
     TG.read(text).forEach(function (e) {
       if (e.raw || e.grid) return;
-      if (!e.tag) { out.push(e.text.replace(/\[[^\]]*\]/g, '').trim()); return; }
-      var m = /^start_of_(.+)$/.exec(e.tag.name), l = TG.label(e.tag.value).replace(/\n/g, ' ').trim();
-      if (/^comment/.test(e.tag.name)) { if (LABEL.test(e.tag.value)) out.push('', '[' + e.tag.value.replace(/[\[\]():]/g, '').trim() + ']'); }
+      if (!e.tag) { out.push(plain(e.text.replace(/\[[^\]]*\]/g, '')).trim()); return; }
+      var m = /^start_of_(.+)$/.exec(e.tag.name), v = plain(e.tag.value), l = plain(TG.label(e.tag.value)).replace(/\n/g, ' ').trim();
+      if (/^comment/.test(e.tag.name)) { if (LABEL.test(v)) out.push('', '[' + v.replace(/[\[\]():]/g, '').trim() + ']'); }
       else if (e.tag.name === 'chorus') out.push('', '[' + (l || 'Chorus') + ']', '');
       else if (m && !/^(tab|grid|abc|ly|svg|textblock)$/.test(m[1])) out.push('', '[' + (l || m[1].charAt(0).toUpperCase() + m[1].slice(1).replace(/_/g, ' ')) + ']');
       else if (/^(end_of_|new_song$)/.test(e.tag.name)) out.push('');
@@ -322,7 +323,7 @@
   }
 
   /** What a chart says in one of its tags, the first time: 'title', 'time' … */
-  function detailOf(text, name) { var e = tags().read(text).filter(function (x) { return x.tag && x.tag.name === name && x.tag.value; })[0]; return e ? e.tag.value : ''; }
+  function detailOf(text, name) { var e = tags().read(text).filter(function (x) { return x.tag && x.tag.name === name && x.tag.value; })[0]; return e ? plain(e.tag.value) : ''; }
 
   /** The tags around a part of the song, by its name: {soc: Chorus} … {eoc}, {start_of_intro: Intro} … {end_of_intro}. */
   function section(name) {

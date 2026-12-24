@@ -178,6 +178,7 @@
     if (typeof e.data.spSheetH === 'number') sf.style.height = Math.max(420, e.data.spSheetH + 70) + 'px';
   });
   var st; ed.addEventListener('input', function () { clearTimeout(st); st = setTimeout(sendSheet, 300); });
+  if (sf && window.SPSheetLink) window.SPSheetLink.host(sf, ed); /* the sheet can be typed in, and the chart follows */
 
   /* ---------- putting the chart in a work ---------- */
 

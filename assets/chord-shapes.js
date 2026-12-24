@@ -36,7 +36,7 @@
   var COMMON = { 'D#': 'Eb', 'G#': 'Ab', 'A#': 'Bb', 'C#': 'Db' }, COMMONM = { 'A#': 'Bb', Db: 'C#', Gb: 'F#', Ab: 'G#' };
   /* {transpose}, as chordpro.org has it: each goes on top of the ones before, an empty one takes the last away. The way
      to spell is s (sharps), f (flats) or k (as the key asks); with none, down gives flats and up sharps. Every entry of
-     TAGS.read gets move(chord) and moveKey(key), as they stand at that line. */
+     TAGS.read gets move(chord) and moveKey(key), as they stand at that line, and by (half steps) and flats. */
   function follow(es) {
     var st = [], key = '';
     es.forEach(function (e) {
@@ -52,6 +52,7 @@
         }
       }
       var x = st[st.length - 1] || { n: 0, d: '' }, fl = x.d === 'f' || x.d === '-' || (x.d === 'k' && flatKey(moveKey(key || 'C', x.n)));
+      e.by = x.n; e.flats = fl;
       e.move = function (c) { return x.n ? move(c, x.n, fl) : c; };
       e.moveKey = function (k) {
         if (!x.n) return k;

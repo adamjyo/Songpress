@@ -7,7 +7,7 @@ function is_wp_error( $x ) { return $x instanceof WP_Error; }
 function __( $s ) { return $s; }
 function current_time() { return '2026-01-01 00:00:00'; }
 function sanitize_text_field( $s ) { return trim( (string) $s ); }
-function sanitize_textarea_field( $s ) { return (string) $s; }
+function sanitize_textarea_field( $s ) { return preg_replace( '/<\/?[a-z][^>]*>/i', '', (string) $s ); } // as WordPress does it: tags go
 if ( ! function_exists( 'sanitize_key' ) ) { function sanitize_key( $k ) { return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $k ) ); } }
 function esc_url_raw( $s ) { return (string) $s; }
 function wp_generate_password( $n ) { return substr( str_repeat( md5( uniqid( '', true ) ), 2 ), 0, $n ); }
@@ -1378,6 +1378,10 @@ check( 'export: labels in lyrics from ChordPro, no tab', Songpress_Export::lyric
 $ex4 = clone $ex;
 $ex4->chordpro = "{start_of_intro}\n[G] [C]\n{end_of_intro}\n{start_of_pre_chorus}\nup \\\n  we go\n{end_of_pre_chorus}\n{sog: 4x4 Turn}\n| G . . . |\n{eog}\n{start_of_abc: Tune}\nX:1\n{end_of_abc}\n{chorus}\n[*Slow]end";
 check( 'export: made-up sections have a heading too; no grids and no code', Songpress_Export::lyrics_of( $ex4 ), "[Intro]\n\n[Pre chorus]\nup we go\n[Chorus]\nend" );
+$ex5 = (object) array( 'lyrics' => '', 'chords_lyrics' => '', 'chordpro' => "{sov: <b>Verse</b> 1}\n[G]He<i>llo [C]you</i>\n{eov}" );
+check( 'export: lyrics from ChordPro have no markup in them', Songpress_Export::lyrics_of( $ex5 ), "[Verse 1]\nHello you" );
+$mkc = "[<b>G</b>]He<span color=\"red\">llo</span>";
+check( 'saving a work keeps the markup in its chart, and only there', Songpress_Songs::sanitize( array( 'chordpro' => $mkc, 'lyrics' => '<b>la</b>' ) ), array( 'lyrics' => 'la', 'chordpro' => $mkc ) );
 check( 'export: the lyrics level wins', Songpress_Export::lyrics_of( $ex2 ), 'Plain words' );
 
 // export earnings: a work shows its releases' total; a person's own share only
