@@ -1633,6 +1633,15 @@ html:has(.songpress-tabs-fixed) .sp-rd-np{bottom:calc(76px + env(safe-area-inset
 .spss-help-box summary{cursor:pointer;width:max-content}
 .spss-help code{background:rgba(255,255,255,.06);padding:2px 6px;border-radius:5px;white-space:nowrap}
 .spss-sum{margin:14px 0}
+/* Streams over the last 365, 90, 30 and 7 days */
+.songpress-stats.spm-last{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));max-width:none;margin:14px 0 6px}
+.spm-last li{padding:16px 18px;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+.spm-last strong{font-size:30px;font-weight:500;letter-spacing:0;margin-top:6px}
+.spm-last small{display:block;margin-top:6px;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;color:var(--sp-mute)}
+.spm-last small.up{color:#2fb344}
+.sp-app .spm-lastnote{margin:0 0 16px;font-size:13px;color:var(--sp-mute)}
+.spm-last .screen-reader-text{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+@media(max-width:860px){.songpress-stats.spm-last{grid-template-columns:repeat(2,minmax(0,1fr))}.spm-last li{padding:14px}.spm-last strong{font-size:24px}.spm-last small{font-size:11px}}
 .spm-periods{margin-left:auto;display:flex;gap:6px;flex-wrap:nowrap}
 .spe-pill{padding:5px 12px;border:1px solid currentColor;border-radius:999px;font-size:13px;text-decoration:none;opacity:.7;white-space:nowrap}
 .spe-pill.is-on{opacity:1;font-weight:600;background:rgba(127,127,127,.18)}

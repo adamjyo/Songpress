@@ -388,6 +388,34 @@ $sh2 = str_replace( '"spotify":10', '"spotify":99', $sh );
 Songpress_Money::import_stats_html( $sh2 );
 check( 'stats import updates a day, no duplicates', array( (int) $GLOBALS['wpdb']->get_var( "SELECT streams FROM wp_songpress_streams WHERE day='2026-02-01' AND service='Spotify'" ), (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_streams WHERE day='2026-02-01'" ) ), array( 99, 2 ) );
 check( 'earlier days kept by a later import', (int) $GLOBALS['wpdb']->get_var( "SELECT COUNT(*) FROM wp_songpress_streams WHERE day='2026-01-01'" ) > 0, true );
+// Stats page: streams over the last 365, 90, 30 and 7 days
+if ( ! function_exists( 'date_i18n' ) ) { function date_i18n( $f, $t ) { return gmdate( $f, $t ); } }
+$days_of = function ( $last, $n, $each ) { $o = array(); for ( $i = 0; $i < $n; $i++ ) { $o[ gmdate( 'Y-m-d', strtotime( "$last UTC -$i days" ) ) ] = is_callable( $each ) ? $each( $i ) : $each; } return $o; };
+$pd = Songpress_Money::periods_of( $days_of( '2026-12-23', 365, function ( $i ) { return $i < 7 ? 10 : ( $i < 14 ? 20 : ( $i < 90 ? 6 : 4 ) ); } ) );
+check( 'stream periods end on the latest day imported', $pd['through'], '2026-12-23' );
+check( 'stream periods: totals', array_map( function ( $v ) { return $v['total']; }, $pd['periods'] ), array( 365 => 70 + 140 + 456 + 1100, 90 => 666, 30 => 306, 7 => 70 ) );
+check( 'stream periods: change against the days just before; a year alone shows none', array_map( function ( $v ) { return $v['change']; }, $pd['periods'] ), array( 365 => null, 90 => 85, 30 => 70, 7 => -50 ) );
+$gap = $days_of( '2026-12-23', 60, 5 );
+unset( $gap['2026-12-13'] );
+$pg = Songpress_Money::periods_of( $gap )['periods'];
+check( 'stream periods: a missing day is counted as missing and hides the change', array( $pg[7]['change'], $pg[30]['have'], $pg[30]['total'], $pg[30]['change'], $pg[90]['have'] ), array( null, 29, 145, null, 59 ) );
+check( 'stream periods: no change from a period with no streams, and nothing without days', array( Songpress_Money::periods_of( $days_of( '2026-12-23', 14, function ( $i ) { return $i < 7 ? 3 : 0; } ) )['periods'][7]['change'], Songpress_Money::periods_of( array() ) ), array( null, null ) );
+$keep = $GLOBALS['wpdb']->pdo->query( 'SELECT day, service, streams FROM wp_songpress_streams' )->fetchAll( PDO::FETCH_NUM );
+$GLOBALS['wpdb']->pdo->exec( 'DELETE FROM wp_songpress_streams' );
+check( 'stream periods: nothing on the page before the first import', Songpress_Money::periods_html(), '' );
+foreach ( $days_of( '2026-12-23', 365, 1 ) as $d => $n ) {
+	$GLOBALS['wpdb']->insert( 'wp_songpress_streams', array( 'day' => $d, 'service' => 'Spotify', 'streams' => $d > '2026-12-16' ? 300 : 200 ) );
+	$GLOBALS['wpdb']->insert( 'wp_songpress_streams', array( 'day' => $d, 'service' => 'TikTok', 'streams' => 0 ) );
+}
+$ph = Songpress_Money::periods_html();
+check( 'stream periods: four totals in DistroKid order, across services', preg_match_all( '#<li>(Last \d+ days)<strong>([\d,]+)</strong>#', $ph, $pm ) ? array_combine( $pm[1], $pm[2] ) : array(), array( 'Last 365 days' => '73,700', 'Last 90 days' => '18,700', 'Last 30 days' => '6,700', 'Last 7 days' => '2,100' ) );
+check( 'stream periods: up 50%, the day counted from, and only services with streams', array( strpos( $ph, '50% vs prior period' ) > 0, strpos( $ph, 'Dec 23, 2026' ) > 0, strpos( $ph, 'Services: Spotify.' ) > 0 ), array( true, true, true ) );
+$GLOBALS['wpdb']->pdo->exec( 'DELETE FROM wp_songpress_streams' );
+foreach ( $keep as $k ) {
+	$GLOBALS['wpdb']->insert( 'wp_songpress_streams', array( 'day' => $k[0], 'service' => $k[1], 'streams' => $k[2] ) );
+}
+$smoney = file_get_contents( __DIR__ . '/../includes/class-money.php' );
+check( 'stats page: the three old bar lists are gone', array( strpos( $smoney, 'Plays and sales by month' ), strpos( $smoney, 'Streams per day, latest' ), strpos( $smoney, 'Streams by service' ) ), array( false, false, false ) );
 $GLOBALS['wpdb']->insert( 'wp_songpress_stats', array( 'row_key' => 'seed1', 'month' => '2026-07', 'store' => 'Spotify', 'title' => 'Harbor Lights', 'isrc' => 'USX1', 'song_id' => $v0, 'units' => 100, 'earnings' => 0.4 ) );
 $cp = Songpress_Money::chart_payload();
 check( 'chart payload has statements and days', array( count( $cp['statements'] ) > 0, count( $cp['daily'] ) > 0 ), array( true, true ) );

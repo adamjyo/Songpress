@@ -556,12 +556,6 @@ class Songpress_Money {
 		return array( 'statements' => array_values( $m ), 'daily' => $dd );
 	}
 
-	public static function months() {
-		global $wpdb;
-		$t = self::t( 'stats' );
-		return $wpdb->get_results( "SELECT month, SUM(units) AS units, SUM(earnings) AS earnings FROM {$t} GROUP BY month ORDER BY month DESC LIMIT 24" ); // phpcs:ignore WordPress.DB
-	}
-
 	public static function stores() {
 		global $wpdb;
 		$t = self::t( 'stats' );
@@ -580,10 +574,49 @@ class Songpress_Money {
 		return $wpdb->get_results( $wpdb->prepare( "SELECT day, SUM(streams) AS streams FROM {$t} GROUP BY day ORDER BY day DESC LIMIT %d", (int) $days ) ); // phpcs:ignore WordPress.DB
 	}
 
-	public static function services() {
+	/** Names of the services with streams from a day (2026-12-23) on, most streams first. */
+	public static function services( $since ) {
 		global $wpdb;
 		$t = self::t( 'streams' );
-		return $wpdb->get_results( "SELECT service, SUM(streams) AS streams FROM {$t} GROUP BY service ORDER BY streams DESC" ); // phpcs:ignore WordPress.DB
+		return $wpdb->get_col( $wpdb->prepare( "SELECT service FROM {$t} WHERE day >= %s GROUP BY service HAVING SUM(streams) > 0 ORDER BY SUM(streams) DESC", (string) $since ) ); // phpcs:ignore WordPress.DB
+	}
+
+	/**
+	 * Streams over the last 365, 90, 30 and 7 days, as on DistroKid's stats page. Pure.
+	 * $by_day: day (2026-12-23) => streams. Every period ends on the latest day given, not on today, so a file imported a
+	 * while ago still gives whole periods. Returns null with no days, or through (that latest day) and periods: days =>
+	 * total, have (how many of its days are here) and change (percent against the same number of days just before it;
+	 * null when any day of either stretch is missing or the earlier one had no streams).
+	 */
+	public static function periods_of( array $by_day, array $lengths = array( 365, 90, 30, 7 ) ) {
+		if ( ! $by_day ) {
+			return null;
+		}
+		$through = max( array_keys( $by_day ) );
+		$end     = new DateTimeImmutable( $through, new DateTimeZone( 'UTC' ) );
+		$sum     = function ( $skip, $days ) use ( $by_day, $end ) {
+			$total = 0;
+			$have  = 0;
+			for ( $i = $skip; $i < $skip + $days; $i++ ) {
+				$d = $end->modify( '-' . $i . ' days' )->format( 'Y-m-d' );
+				if ( isset( $by_day[ $d ] ) ) {
+					$total += (int) $by_day[ $d ];
+					$have++;
+				}
+			}
+			return array( $total, $have );
+		};
+		$out     = array();
+		foreach ( $lengths as $n ) {
+			list( $total, $have ) = $sum( 0, $n );
+			list( $before, $had ) = $sum( $n, $n );
+			$out[ $n ]            = array(
+				'total'  => $total,
+				'have'   => $have,
+				'change' => $have === $n && $had === $n && $before > 0 ? (int) round( 100 * ( $total - $before ) / $before ) : null,
+			);
+		}
+		return array( 'through' => $through, 'periods' => $out );
 	}
 
 	/* ---------- handlers ---------- */
@@ -2013,8 +2046,37 @@ draw();
 JS;
 	}
 
+	/** The four period totals at the top of the Stats screen. Empty until a DistroKid stats page has been imported. */
+	public static function periods_html() {
+		$by_day = array();
+		foreach ( self::daily( 365 ) as $r ) { // a year is all the longest period needs, so that one shows no change, as on DistroKid
+			$by_day[ $r->day ] = (int) $r->streams;
+		}
+		$p = self::periods_of( $by_day );
+		if ( ! $p ) {
+			return '';
+		}
+		$o = '<ul class="songpress-stats spm-last">';
+		foreach ( $p['periods'] as $days => $v ) {
+			/* translators: %d: how many days */
+			$o .= '<li>' . esc_html( sprintf( __( 'Last %d days', 'songpress' ), $days ) ) . '<strong>' . esc_html( number_format_i18n( $v['total'] ) ) . '</strong>';
+			if ( $v['have'] < $days ) {
+				/* translators: 1: days imported, 2: days in the period */
+				$o .= '<small>' . esc_html( sprintf( __( '%1$d of %2$d days imported', 'songpress' ), $v['have'], $days ) ) . '</small>';
+			} elseif ( null !== $v['change'] ) {
+				$up   = $v['change'] > 0;
+				$mark = $up ? '<span aria-hidden="true">▲</span><span class="screen-reader-text">' . esc_html__( 'Up', 'songpress' ) . '</span> ' : ( $v['change'] < 0 ? '<span aria-hidden="true">▼</span><span class="screen-reader-text">' . esc_html__( 'Down', 'songpress' ) . '</span> ' : '' );
+				/* translators: %s: a percentage such as 34% */
+				$o .= '<small' . ( $up ? ' class="up"' : '' ) . '>' . $mark . esc_html( sprintf( __( '%s vs prior period', 'songpress' ), number_format_i18n( abs( $v['change'] ) ) . '%' ) ) . '</small>';
+			}
+			$o .= '</li>';
+		}
+		$since = gmdate( 'Y-m-d', strtotime( $p['through'] . ' UTC -364 days' ) );
+		/* translators: 1: a date, 2: service names such as Spotify, Apple Music */
+		return $o . '</ul><p class="spe-help spm-lastnote">' . esc_html( sprintf( __( 'Daily estimates from DistroKid, counted back from %1$s, the latest day imported. Services: %2$s.', 'songpress' ), date_i18n( 'M j, Y', strtotime( $p['through'] ) ), implode( ', ', self::services( $since ) ) ) ) . '</p>';
+	}
+
 	private static function render_stats() {
-		$months = self::months();
 		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top"><h2>' . esc_html__( 'Stats', 'songpress' ) . '</h2><p class="spc-inhead" id="spc-note"></p></div>' . self::notes();
 		$q      = isset( $_GET['sp_sq'] ) ? trim( sanitize_text_field( wp_unslash( $_GET['sp_sq'] ) ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification
 		$o     .= '<form method="get" class="spss-form" action="' . esc_url( Songpress_Screens::url( 'stats' ) ) . '"><input type="hidden" name="sp_page" value="stats"><input type="search" name="sp_sq" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search the stats: a song, a band, a writer, a genre… try  artist:"Oh Hey Hi" year:2025 store:spotify -acoustic', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search the stats', 'songpress' ) . '"><button type="submit" class="spe-save">' . esc_html__( 'Search', 'songpress' ) . '</button>' . ( '' !== $q ? '<a class="spe-btn" href="' . esc_url( Songpress_Screens::url( 'stats', array( 'sp_sq' => false ) ) ) . '">' . esc_html__( 'Clear', 'songpress' ) . '</a>' : '' ) . '</form>';
@@ -2047,34 +2109,8 @@ JS;
 			}
 			return $o . '</div>';
 		}
-		$o     .= self::chart_html();
+		$o     .= self::periods_html() . self::chart_html();
 		$o     .= '<p class="spe-help"><a href="' . esc_url( Songpress_Screens::url( 'uploads', array( 'type' => 'dk_stats' ) ) ) . '">' . esc_html__( 'Import the DistroKid stats page on the Upload / Download page.', 'songpress' ) . '</a></p>';
-		if ( ! $months && ! self::daily( 1 ) ) {
-			return $o . '</div>';
-		}
-		if ( $months ) {
-			$items = array();
-			foreach ( array_reverse( array_slice( $months, 0, 18 ) ) as $m ) {
-				$items[] = array( $m->month, (float) $m->units, number_format( (float) $m->units ) . ' · ' . self::money( $m->earnings ) );
-			}
-			$o .= '<h3>' . esc_html__( 'Plays and sales by month', 'songpress' ) . '</h3>' . self::bars( $items );
-		}
-		$daily = self::daily( 30 );
-		if ( $daily ) {
-			$items = array();
-			foreach ( array_reverse( $daily ) as $d ) {
-				$items[] = array( substr( $d->day, 5 ), (float) $d->streams, number_format( (float) $d->streams ) );
-			}
-			$o .= '<h3>' . esc_html__( 'Streams per day, latest 30 days', 'songpress' ) . '</h3>' . self::bars( $items );
-		}
-		$sv = self::services();
-		if ( $sv ) {
-			$items = array();
-			foreach ( $sv as $s ) {
-				$items[] = array( $s->service, (float) $s->streams, number_format( (float) $s->streams ) );
-			}
-			$o .= '<h3>' . esc_html__( 'Streams by service', 'songpress' ) . '</h3>' . self::bars( $items );
-		}
 		$st = self::stores();
 		if ( $st ) {
 			$items = array();
