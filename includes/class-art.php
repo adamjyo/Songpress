@@ -144,6 +144,7 @@ class Songpress_Art {
 		$sid    = '' === $ser ? 0 : (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE serial = %s', $ser ) ); // phpcs:ignore WordPress.DB
 		$row    = array( 'song_id' => $sid, 'name' => '' === $name ? __( 'Untitled art', 'songpress' ) : $name, 'layers' => wp_json_encode( $layers ), 'updated_at' => current_time( 'mysql' ) );
 		$cover  = false;
+		$song   = $sid ? Songpress_Songs::get( $sid ) : null;
 		if ( isset( $_FILES['file']['error'] ) && UPLOAD_ERR_OK !== (int) $_FILES['file']['error'] && UPLOAD_ERR_NO_FILE !== (int) $_FILES['file']['error'] ) { // the host refused the picture (usually: bigger than its upload limit). Say so, instead of saving without the cover.
 			/* translators: %s: the largest upload this server accepts, such as 8 MB */
 			wp_send_json_error( array( 'message' => sprintf( __( 'This server would not accept the picture (it allows uploads up to %s). Nothing was changed.', 'songpress' ), size_format( wp_max_upload_size() ) ) ), 413 );
@@ -165,7 +166,7 @@ class Songpress_Art {
 			}
 			$row['preview_id']  = (int) $att;
 			$row['preview_url'] = (string) wp_get_attachment_url( $att );
-			if ( $sid && ! empty( $_POST['set_cover'] ) ) {
+			if ( $sid && ! empty( $_POST['set_cover'] ) && ! Songpress_Media::is_rollup( $song ) ) { // an original with no release never shows a cover: cover_note() says so
 				if ( ! Songpress_Caps::can_edit_song( $sid ) ) {
 					wp_send_json_error( array( 'message' => __( 'You are not allowed to change the cover of that work.', 'songpress' ) ), 403 );
 				}
@@ -180,7 +181,20 @@ class Songpress_Art {
 			$id = (int) $wpdb->insert_id;
 		}
 		self::save_thumb( $id, wp_unslash( $_POST['thumb'] ?? '' ) );
-		wp_send_json_success( array( 'id' => $id, 'song_id' => $sid, 'preview_url' => $row['preview_url'] ?? '', 'cover' => $cover, 'url' => add_query_arg( array( 'sp_page' => 'art', 'art' => $id ), Songpress_Editor::list_url() ) ) );
+		wp_send_json_success( array( 'id' => $id, 'song_id' => $sid, 'preview_url' => $row['preview_url'] ?? '', 'cover' => $cover, 'note' => self::cover_note( $song, $cover ), 'url' => add_query_arg( array( 'sp_page' => 'art', 'art' => $id ), Songpress_Editor::list_url() ) ) );
+	}
+
+	/** Pure: what to say after a save that did not set the work's cover. Empty when it did, or when the project has no work. */
+	public static function cover_note( $song, $set ) {
+		if ( ! $song ) {
+			return '';
+		}
+		if ( Songpress_Media::is_rollup( $song ) ) {
+			/* translators: %s: a work's serial number, such as 2008 */
+			return sprintf( __( 'Project saved. %s has no release of its own, so it has no cover. Type the serial of one of its versions and press Apply to serial.', 'songpress' ), $song->serial );
+		}
+		/* translators: %s: a work's serial number, such as 2008-02 */
+		return $set ? '' : sprintf( __( 'Project saved. The cover of %s was not changed. To put this art on it, press Apply to serial.', 'songpress' ), $song->serial );
 	}
 
 	/* ---------- saved elements and templates, project thumbnails, serial lookup ---------- */

@@ -283,7 +283,7 @@ function save(cover){
  say(cover?'Rendering the cover…':'Saving…');
  var go=function(b){if(b){fd.append('file',b,'cover-'+Date.now()+ext());if(cover)fd.append('set_cover','1')}
   fetch(C.ajax,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(!j.success){say((j.data&&j.data.message)||'Could not save');return}
-   id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the work\'s cover'+(used<w?' (shrunk to '+used+'px to fit this server\'s upload limit)':'')+'.':'Saved. Add the work\'s serial to set it as the cover.'):'Saved.');if(!C.id){C.id=id;history.replaceState(null,'',j.data.url)}refreshList(j.data.id)}).catch(function(){say('Could not save')})};
+   id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the work\'s cover'+(used<w?' (shrunk to '+used+'px to fit this server\'s upload limit)':'')+'.':(j.data.note||'Saved. Add the work\'s serial to set it as the cover.')):(j.data.note||'Saved.'));if(!C.id){C.id=id;history.replaceState(null,'',j.data.url)}refreshList(j.data.id)}).catch(function(){say('Could not save')})};
  var w=1000,used=w,fit=function(x){return blob(x,cover?mime():'image/png').then(function(b){if(cover&&C.max&&b.size>C.max*0.9&&x>600){return fit(Math.round(x*0.8))}used=x;return b})};
  fit(w).then(go,function(){say('A picture on this project could not be copied into the cover (it is hosted elsewhere). Save the project without the cover, or upload that picture here.')});
 }

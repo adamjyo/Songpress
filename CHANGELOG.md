@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.340
+* Album art: while a song plays, nothing the page brings into view stays hidden behind the player bar. The question after Apply to serial opened there, so the press seemed to do nothing and the work kept its empty frame.
+* Album art: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it.
+* Album art: applying art to an original work with no release of its own no longer says that the cover was set. It says that covers go on its versions.
+
 ## 0.72.338
 * Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
 * Works: the Filter button, the list following the search box, and the explanations on the Registered badges no longer stop working when you come back to Works while a song plays in the player bar.

@@ -2257,6 +2257,7 @@ button.spd-pill:hover,label.spd-pill:hover{background:var(--d-raise)}
 .sp-pbar .pb-qgo .tx{min-width:0;display:flex;flex-direction:column}.sp-pbar .pb-qgo b,.sp-pbar .pb-qgo small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sp-pbar .pb-qgo small{color:#B4BCD8;font-size:12px}
 .sp-pbar .pb-qx{width:28px;height:28px;margin-right:6px;border-radius:50%;color:#B4BCD8;display:inline-flex;align-items:center;justify-content:center}.sp-pbar .pb-qx:hover{color:#fff;background:#ffffff12}
 html.sp-pb-on body{padding-bottom:84px}
+html.sp-pb-on{scroll-padding-bottom:84px}
 html.sp-pb-on .sp-side{height:calc(100vh - 84px);height:calc(100dvh - 84px)}
 html.sp-pd-busy .sp-main{opacity:.65;transition:opacity .2s .15s}
 .songpress-play.sp-pb-cur{outline:2px solid var(--sp-accent,#f5a524);outline-offset:2px}
