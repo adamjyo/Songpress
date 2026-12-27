@@ -26,6 +26,26 @@ check('version with a cover: the picture is in the frame', (frame(S.covers.versi
 check('no release: the frame says why it is empty', (frame(S.covers.no_release) || {}).inside, NOTE);
 check('no release: nothing to pick, remove or send with the form', /<input|<button|data-field/.test(S.covers.no_release), false);
 
+/* ---------- removing the cover ---------- */
+// What is saved after Remove is art_id empty and no link: the page then draws the empty frame again.
+['original_removed', 'version_removed'].forEach(function (k) {
+  check(k + ': after a reload the frame is there, empty, and takes a picture', [(frame(S.covers[k]) || {}).inside, /type="file"/.test(S.covers[k])], ['', true]);
+});
+(function () {
+  var id = { value: '7' }, clr = { value: '0' }, url = { value: 'https://site.test/old.jpg' }, on = {}, taken = [];
+  var prev = { innerHTML: '<img src="x">', title: '', getAttribute: function (a) { return a === 'data-ph' ? 'Drop cover art here' : null; }, remove: function () { taken.push('frame'); }, hidden: false, style: {} };
+  var parts = { 'input[type=hidden]': id, '.spe-clr': clr, "input[name$='_url']": url, '.spe-prev': prev };
+  var box = { querySelector: function (s) { return parts[s] || null; }, remove: function () { taken.push('box'); }, hidden: false };
+  var rm = { hidden: false, closest: function (s) { return s === '.spe-media' ? box : null; } };
+  var root = { addEventListener: function (t, fn) { (on[t] = on[t] || []).push(fn); }, classList: { add: function () {}, remove: function () {} }, querySelector: function () { return null; } };
+  var win = { document: { getElementById: function (i) { return i === 'spe' ? root : null; } }, Promise: Promise };
+  win.window = win;
+  vm.runInNewContext(S.editor.replace(/^<script[^>]*>|<\/script>$/g, ''), win);
+  on.click.forEach(function (fn) { fn({ target: { closest: function (s) { return s === '.spe-rm' ? rm : null; } }, preventDefault: function () {} }); });
+  check('Remove: the frame stays, emptied, with its hint', [taken, prev.innerHTML, prev.hidden, box.hidden, prev.title], [[], '', false, false, 'Drop cover art here']);
+  check('Remove: the cover is cleared for the next save and the button goes', [id.value, clr.value, url.value, rm.hidden], ['0', '1', '', true]);
+})();
+
 /* ---------- dropping a file on the editor ---------- */
 function drop(file, noRelease) {
   var on = {}, sent = [], msg = { textContent: '' }, note = { textContent: NOTE };

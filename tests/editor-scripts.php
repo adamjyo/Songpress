@@ -32,6 +32,8 @@ foreach ( array(
 	'no_release'    => array( 'version_no' => 0, 'rollup' => 1, 'art_id' => 0 ), // an original work whose versions carry the releases
 	'original'      => array( 'version_no' => 0, 'rollup' => 0, 'art_id' => 0 ),
 	'version'       => array( 'version_no' => 1, 'rollup' => 0, 'art_id' => 0 ),
+	'original_removed' => array( 'version_no' => 0, 'rollup' => 0, 'art_id' => null ), // the cover was removed and saved
+	'version_removed'  => array( 'version_no' => 1, 'rollup' => 0, 'art_id' => null ),
 	'version_cover' => array( 'version_no' => 1, 'rollup' => 0, 'art_id' => 7 ),
 ) as $k => $row ) {
 	$covers[ $k ] = $c->invoke( null, (object) ( $row + array( 'id' => 5, 'art_url' => '' ) ) );
