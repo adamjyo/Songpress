@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.339
+Stable tag: 0.72.341
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.341 =
+* Work editor: Publishers, Writers, Performers and Producers show only the people who are there, each on a card with their picture or initials and the IPI and share they have, and an Add button. A group with nobody in it is just its name and the button; no more blank fields.
+* Click a card to change the person, IPI or share, or to remove them. Add opens one empty card, and closing it without a name leaves nothing behind. Changes save as before. Writers, Performers and Producers sit side by side, blue still means this version only, and a version that follows the original shows its people without buttons.
+* Changing a person in a row now takes the new person's own IPI instead of keeping the last one's, and the last publisher or writer on a Unique version can be removed.
 
 = 0.72.339 =
 * Art studio: Apply to serial sets the cover in one press. The second box, with Replace cover and Cancel, is gone. The message names the work that got the cover, a serial no work has is still refused, and pressing again while it works does nothing. The picture it replaces stays in the Media Library.
@@ -125,6 +130,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * The Versions list and the released versions on the original work mark unique versions with a Unique label.
 * The older "This version has its own writers" tick is now part of Unique. Versions that had it ticked are unique.
 * Once, on update: versions whose key, tempo, time signature, words, charts, writers or publishers already differed from their original's are ticked Unique, so nothing on them is lost (a backup is taken first). Every other version takes the original's values where it had none.
-
-= 0.72.319 =
-* Chord sheet: when a chart's chords are in another key than the work, the key now reads "Key - G (Originally Bb)" on the third row (Time - 6/8 | Tempo - 72 | Key - G (Originally Bb)), in place of a separate "Transposed from Bb". When the two are the same key, only the Key shows.
