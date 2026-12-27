@@ -45,6 +45,7 @@ jobs:
           node tests/step-guard.js
           node tests/editor-sections.js
           node tests/editor-serial.js
+          node tests/editor-cover.js
           node tests/radio-borrow.js
           node tests/photochart.js
           node tests/section-palette.js

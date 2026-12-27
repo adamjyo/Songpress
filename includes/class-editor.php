@@ -156,11 +156,7 @@ class Songpress_Editor {
 		$follows = $song && ! $root && ! Songpress_Songs::is_unique( $song );
 		// Cover art and an audio player sit beside Basics on every work, the original included.
 		$media  = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="media"><h3>' . esc_html__( 'Art and audio', 'songpress' ) . '</h3><p class="spe-drop" id="spe-msg" aria-live="polite"></p><div class="spe-grid">';
-		if ( $song && Songpress_Media::is_rollup( $song ) ) { // no release, so no cover: its versions carry the covers
-			$media .= '<div class="spe-field"><span>' . esc_html__( 'Cover art', 'songpress' ) . '</span><p class="spe-help">' . esc_html__( 'This work has no release of its own, so it has no cover. Each version has its own.', 'songpress' ) . '</p></div>';
-		} else {
-			$media .= self::media_box( 'art', __( 'Cover art', 'songpress' ), 'image/*', (int) self::f( $song, 'art_id' ), self::f( $song, 'art_url' ), ( $song && Songpress_Caps::can( 'upload' ) ) ? self::art_url( (int) $song->id ) : '');
-		}
+		$media .= self::cover_box( $song );
 		$media .= '<div class="spe-audcol">' . self::stream_widget() . self::media_box( 'audio', __( 'Audio', 'songpress' ), 'audio/*', (int) self::f( $song, 'audio_id' ), self::f( $song, 'audio_url' ) ) . '</div>';
 		$media .= '</div></section>';
 		$o .= '<div class="spe-hero">' . $media;
@@ -847,6 +843,14 @@ class Songpress_Editor {
 
 	/* ---------- media ---------- */
 
+	/** The cover art box: every work has the frame, with or without a cover. */
+	private static function cover_box( $song ) {
+		if ( $song && Songpress_Media::is_rollup( $song ) ) { // no release, so no cover of its own (its versions carry the covers): the frame stays empty and says so
+			return '<div class="spe-mrow art"><div class="spe-prev spe-dz spe-nocover" role="group" aria-label="' . esc_attr__( 'Cover art', 'songpress' ) . '">' . esc_html__( 'This work has no release of its own, so it has no cover. Each version has its own.', 'songpress' ) . '</div></div>';
+		}
+		return self::media_box( 'art', __( 'Cover art', 'songpress' ), 'image/*', (int) self::f( $song, 'art_id' ), self::f( $song, 'art_url' ), ( $song && Songpress_Caps::can( 'upload' ) ) ? self::art_url( (int) $song->id ) : '' );
+	}
+
 	/**
 	 * One drop target. Cover art: drop an image on it or click it to pick one from the computer. Audio: a player; drop a file
 	 * on it or click it to choose from the WordPress Media Library. No upload buttons and no link boxes.
@@ -1123,7 +1127,7 @@ var who=String(x.performer||"").trim(),g=root.querySelector(".spe-group[data-rol
 if(got.length)msg("From the file's name: "+got.join(", ")+".");}
 function lib(b){if(!window.wp||!wp.media){b.querySelector(".spe-pick").click();return;}var fr=wp.media({title:"Choose audio",library:{type:"audio"},multiple:false});fr.on("select",function(){var a=fr.state().get("selection").first().toJSON();show({field:"audio",id:a.id,url:a.url,name:a.filename||a.title});});fr.open();}
 root.addEventListener("click",function(e){var pv=e.target.closest(".spe-prev");if(pv){var b=pv.closest(".spe-media");if(!b)return;if(b.getAttribute("data-field")==="art"){b.querySelector(".spe-pick").click();}else{var au=pv.querySelector("audio");if(!au||au.classList.contains("spe-empty")){e.preventDefault();lib(b);}}return;}var c=e.target.closest(".spe-change");if(c){lib(c.closest(".spe-media"));}});
-function send(file){var fd=new FormData();fd.append("action","songpress_upload");fd.append("nonce",CFG.nonce);fd.append("file",file);msg("Uploading "+file.name+"...");return fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(j&&j.success){show(j.data);}else{msg((j&&j.data&&j.data.message)||"That file could not be added.");}}).catch(function(){msg("Upload failed.");});}
+function send(file){var nc=root.querySelector(".spe-nocover");if(nc&&/^image\//.test(file.type)){msg(nc.textContent);return Promise.resolve();}var fd=new FormData();fd.append("action","songpress_upload");fd.append("nonce",CFG.nonce);fd.append("file",file);msg("Uploading "+file.name+"...");return fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(j&&j.success){show(j.data);}else{msg((j&&j.data&&j.data.message)||"That file could not be added.");}}).catch(function(){msg("Upload failed.");});}
 root.addEventListener("change",function(e){var i=e.target;if(i.classList.contains("spe-wavin"))return;if(i.type==="file"&&i.files&&i.files[0]){send(i.files[0]);i.value="";}});
 /* Release WAV, beside the Release heading: the file stays on this computer. Update asks for this version's tag, puts it in the WAV (LIST INFO and "id3 " chunks, replacing old ones), and the server writes the same details into the version's own MP3 at once; then both can be downloaded. */
 (function(){var bar=root.querySelector(".spe-relwav");if(!bar)return;var lab=bar.querySelector(".spe-wavbtn"),inp=bar.querySelector(".spe-wavin"),up=bar.querySelector(".spe-wavup"),dls=[].slice.call(bar.querySelectorAll(".spe-wavdl")),out=bar.querySelector(".spe-wavmsg"),file=null,made={};
