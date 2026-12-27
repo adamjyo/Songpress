@@ -2,6 +2,8 @@
 // Prints the whole works editor page as JSON, for an original work, a version that follows it and a version of its own,
 // for tests/editor-notation.js. The editor and the ChordPro tool are the real ones; everything they ask is a stand-in.
 // Run by that test: php tests/editor-page.php
+// With "people" (tests/editor-people.js) the works have made-up writers, performers, producers and publishers, and a People list to pick from.
+$GLOBALS['sp_people'] = 'people' === ( $argv[1] ?? '' );
 define( 'ABSPATH', '/' );
 define( 'SONGPRESS_DIR', dirname( __DIR__ ) . '/' );
 define( 'SONGPRESS_URL', '/wp-content/plugins/songpress/' );
@@ -34,7 +36,19 @@ function get_users( $a = array() ) { return array(); }
 function wp_get_attachment_url( $id ) { return ''; }
 function wp_get_attachment_image_url( $id ) { return ''; }
 class SP_Page_DB { public function __call( $f, $a ) { return 'get_var' === $f ? null : ( 'prepare' === $f ? $a[0] : array() ); } }
-$GLOBALS['wpdb'] = new SP_Page_DB();
+class SP_People_DB extends SP_Page_DB { // the People list
+	public function prepare( $q, ...$a ) { foreach ( $a as $v ) { $q = preg_replace( '/%s/', "'" . $v . "'", $q, 1 ); } return $q; }
+	public function get_results( $q ) {
+		$out = array();
+		foreach ( array( array( 'person', 'June Calloway', '00111222333', '' ), array( 'person', 'Rosa "Ro" Finch', '00444555666', '' ), array( 'person', 'Theo Marsh', '', 'https://site.test/theo.jpg' ), array( 'publisher', 'Larkspur Lane Music', '00777888999', '' ), array( 'publisher', 'Tin Roof Songs', '', '' ) ) as $r ) {
+			if ( false === strpos( $q, 'WHERE' ) || false !== strpos( $q, "WHERE kind = '" . $r[0] . "'" ) ) {
+				$out[] = (object) array( 'kind' => $r[0], 'name' => $r[1], 'name_key' => strtolower( $r[1] ), 'ipi' => $r[2], 'photo_id' => 0, 'photo_url' => $r[3], 'payee' => '', 'aliases' => '' );
+			}
+		}
+		return $out;
+	}
+}
+$GLOBALS['wpdb'] = $GLOBALS['sp_people'] ? new SP_People_DB() : new SP_Page_DB();
 function current_user_can( $c ) { return false; }
 class SP_Page_Song extends stdClass { public function __construct( $v ) { foreach ( $v as $k => $x ) { $this->$k = $x; } } public function __get( $k ) { return ''; } } // a field with nothing in it
 class Songpress_Caps {
@@ -46,7 +60,12 @@ class Songpress_Songs {
 		return new SP_Page_Song( array( 'id' => $id, 'family_id' => 4, 'artist_id' => 1, 'version_no' => 4 === $id ? 0 : $id - 4, 'own_writers' => 6 === $id ? 1 : 0, 'serial' => '0004', 'title' => 'With Love', 'revision' => 3, 'archived_at' => null,
 			'lyrics' => "Walked along the river", 'chords_lyrics' => "G\nWalked along", 'chordpro' => "{title: With Love}\n[G]Walked along the [C]river" ) );
 	}
-	public static function credits( $id ) { return array(); }
+	public static function credits( $id ) {
+		if ( ! $GLOBALS['sp_people'] ) { return array(); }
+		$c = function ( $role, $name, $ipi = '', $share = null, $user = null ) { return (object) array( 'role' => $role, 'name' => $name, 'ipi' => $ipi, 'share' => $share, 'user_id' => $user ); };
+		$w = array( $c( 'writer', 'June Calloway', '00111222333', '50.0000', 31 ), $c( 'writer', 'Theo Marsh', '', '50.0000', 32 ), $c( 'publisher', 'Larkspur Lane Music', '00777888999', '100.0000' ) );
+		return 4 === $id ? array_merge( $w, array( $c( 'performer', 'Old Band <Live>', '', '12.5000' ) ) ) : ( 5 === $id ? array_merge( $w, array( $c( 'performer', 'June Calloway', '00111222333' ), $c( 'producer', 'Theo Marsh' ) ) ) : $w );
+	}
 	public static function display_title( $s ) { return $s->title; }
 	public static function is_unique( $s ) { return ! empty( $s->own_writers ); }
 	public static function merge_options( $a, $b ) { return array_filter( array_merge( $a, $b ) ); }
@@ -62,6 +81,7 @@ class Songpress_Media { public static function is_rollup( $s ) { return false; }
 spl_autoload_register( function ( $c ) { // anything else the page asks for answers with nothing
 	if ( 0 === strpos( $c, 'Songpress_' ) ) { eval( "class $c { public static function __callStatic( \$f, \$a ) { return ''; } }" ); } // phpcs:ignore
 } );
+if ( $GLOBALS['sp_people'] ) { require SONGPRESS_DIR . 'includes/class-profiles.php'; }
 require SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require SONGPRESS_DIR . 'includes/class-chordtool.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';

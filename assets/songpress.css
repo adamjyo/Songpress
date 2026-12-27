@@ -227,12 +227,9 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .sp-editor textarea{min-height:90px;resize:vertical;line-height:1.45}
 .sp-editor textarea.spe-chart{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;min-height:260px}
 .sp-editor input:focus,.sp-editor select:focus,.sp-editor textarea:focus{outline:2px solid var(--sp-accent);outline-offset:1px}
-.spe-head,.spe-credit{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center}
+.spe-head{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:center}
 .spe-head{display:none}
-.spe-credit .spe-who{grid-column:1/-1}
-.spe-credit .spe-x{grid-column:2;justify-self:end}
 .spe-head{font-size:15px;color:var(--sp-mute);padding:0 2px 4px;font-family:var(--sp-disp);font-weight:400;letter-spacing:.04em;text-transform:uppercase}
-.spe-credit{margin:0 0 8px}
 .spe-who{display:flex;align-items:center;gap:8px;min-width:0}
 .spe-who .sp-face{flex:none}
 .spe-who input{flex:1}
@@ -268,10 +265,7 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
  .spe-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
  .spe-grid .wide{grid-column:1/-1}
  .spe-head{display:grid}
- .spe-head,.spe-credit{grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) 90px minmax(0,1.2fr) 36px}
- .spe-credit .spe-who{grid-column:auto}
- .spe-credit .spe-x{grid-column:auto;justify-self:auto}
- .spe-credit>span:not(.spe-who){display:block}
+ .spe-head{grid-template-columns:minmax(0,1.6fr) minmax(0,.8fr) 90px minmax(0,1.2fr) 36px}
  .spe-pairs .spe-pair{max-width:760px}
 }
 
@@ -587,25 +581,7 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
 .spe-released small{display:block;margin:2px 0 8px 0}
 .spe-held{margin:0 0 18px;padding:14px 16px;border:1px solid var(--sp-line,rgba(255,255,255,.14));border-radius:0}.spe-held h4{margin:0 0 6px}.spe-heldlist{margin:6px 0 10px;padding:0 0 0 18px}.spe-heldlist li{margin:2px 0}.spe-heldlist b{margin-right:6px}.spe-held .spe-btn{margin-top:4px}
 
-/* writers: two to a row, name and share on one line, IPI under it */
-.spe-group.spe-two .spe-nohead{display:none}
-.spe-group.spe-two .spe-rows{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.spe-group.spe-two .spe-credit{grid-template-columns:minmax(0,1fr) 72px 32px;grid-template-areas:"who share x" "ipi ipi ipi";gap:6px 8px;padding:10px;border:1px solid var(--sp-line);border-radius:0;align-content:start}
-.spe-group.spe-two .spe-credit .spe-who{grid-area:who}
-.spe-group.spe-two .spe-credit > input[name$="[ipi]"]{grid-area:ipi}
-.spe-group.spe-two .spe-credit > input[name$="[share]"]{grid-area:share}
-.spe-group.spe-two .spe-credit .spe-x{grid-area:x}
-@media (max-width:640px){.spe-group.spe-two .spe-rows{grid-template-columns:minmax(0,1fr)}}
-
-/* writers: name, IPI and share on one line; two cards to a row only when there is room */
-.spe-group.spe-two .spe-rows{grid-template-columns:repeat(2,minmax(0,1fr))}
-.spe-group.spe-two .spe-credit{grid-template-columns:minmax(0,1fr) 132px 64px 28px;grid-template-areas:"who ipi share x"}
-@media (max-width:640px){.spe-group.spe-two .spe-rows{grid-template-columns:minmax(0,1fr)}.spe-group.spe-two .spe-credit{grid-template-columns:minmax(0,1fr) 96px 56px 28px}}
-
 .spe-codes{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px 12px;margin:8px 0 14px}
-
-.spe-group.spe-two .spe-rows{gap:4px 10px}
-.spe-group.spe-two .spe-credit{padding:5px 8px;gap:4px 8px}
 
 /* fields that belong to one version only are tinted so they stand out from the shared ones */
 .spe-own input:not([type=hidden]),.spe-own select,.spe-own textarea,.spe-own .sp-media{background:rgba(96,150,255,.09)!important;border-color:rgba(96,150,255,.38)!important}
@@ -666,8 +642,6 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
  .spe-hero .spe-prev.spe-dz{max-width:240px}
 }
 @media (max-width:759px){.spe-top h2{font-size:22px}}
-/* phones: writer rows get the name its own room, with IPI on a second line */
-@media (max-width:640px){.spe-group.spe-two .spe-credit{grid-template-columns:minmax(0,1fr) 78px 28px;grid-template-areas:"who share x" "ipi ipi ipi";padding:8px}}
 /* phones: the person's picture and name at the top open the profile */
 .songpress-userbar{display:flex;align-items:center;margin:0 0 14px}
 .songpress-userlink{display:inline-flex;align-items:center;gap:10px;min-height:44px;color:var(--sp-text);text-decoration:none;font-weight:600;font-size:17px}
@@ -1008,7 +982,6 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
 .sp-app .spe-topdel button.armed{width:auto;gap:8px;padding:0 14px;background:#d63638;border-color:#d63638;color:#fff;font-size:13px;font-weight:600;white-space:nowrap}
 .sp-app .spe-topdel .spe-delt[hidden]{display:none}
 .sp-app .spe-del button.busy{cursor:progress;opacity:.85}
-@media (max-width:900px){.spe-group.spe-two .spe-rows{grid-template-columns:minmax(0,1fr)}}
 
 .sp-app .spe-lbrow{display:inline-flex;align-items:center;gap:6px}
 .sp-app button.spe-toolico{display:inline-flex;align-items:center;justify-content:center;width:32px;height:32px;padding:0;border-radius:0;background:none;color:var(--sp-accent,#f5a524);border:1px solid transparent;cursor:pointer}
@@ -1052,7 +1025,6 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
 .sp-app .spe-artchip{flex:none;display:inline-flex;min-width:28px}
 .sp-app .spe-artchip .sp-face{margin-right:0!important}
 
-.spe-who select.spe-pick{flex:1;min-width:0}.spe-who input.spe-pickname[hidden]{display:none}
 .spe-audcol{min-width:0;display:flex;flex-direction:column;gap:10px}
 .spe-streams{display:flex;flex-wrap:wrap;gap:8px}.spe-streams[hidden]{display:none}
 .spe-st{width:40px;height:40px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#fff;text-decoration:none;font-weight:700;font-size:17px;box-shadow:0 1px 3px rgba(0,0,0,.25)}.spe-st b{font-weight:700}.spe-st:active{transform:scale(.94)}
@@ -2566,7 +2538,7 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spe-uniq input{width:18px;height:18px;margin:0}
 .spe-uniqbadge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:0;border:1px solid rgba(96,150,255,.5);background:rgba(96,150,255,.14);color:#8db4ff;font-size:15px;vertical-align:middle;font-family:var(--sp-disp);font-weight:400;letter-spacing:.04em;text-transform:uppercase}
 fieldset.spe-inherit{border:0;margin:0;padding:0;min-width:0}
-.spe-inherit input,.spe-inherit select,.spe-inherit textarea,fieldset.spe-inherit .spe-add{opacity:.6;cursor:not-allowed}
+.spe-inherit input,.spe-inherit select,.spe-inherit textarea{opacity:.6;cursor:not-allowed}
 .spe-chart[readonly]{opacity:.7;cursor:not-allowed}
 .spe-inherit-note{margin:0 0 10px}
 /* Notation: Lyrics, Chords and lyrics and ChordPro side by side, their boxes starting on one line and equally tall. Under 900px each would be
@@ -2805,12 +2777,12 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 /* Fields: labels in Bebas, what you type in Archivo; blue ones belong to one version */
 .sp-editor .spe-field>span,.sp-editor .spe-field>label,.sp-app .spe-field>span{font:400 17px/1.2 var(--sp-disp);letter-spacing:.04em;color:#F4F6FF}
 .sp-app .spe-field>span:is(.spe-dwrap,.spe-artsel){font:400 16px/1.3 Archivo,Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none}
-.sp-app .spe-field :is(input,select,textarea),.sp-app .spe-credit :is(input,select){font-family:Archivo,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0;text-transform:none;font-weight:400}
+.sp-app .spe-field :is(input,select,textarea),.sp-app .spe-cedit :is(input,select){font-family:Archivo,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0;text-transform:none;font-weight:400}
 .sp-app .spe-field textarea.spe-chart{font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace}
 .sp-editor .spe-field input:not([type=checkbox]):not([type=radio]),.sp-editor .spe-field select{min-height:38px;height:38px;font-size:16px}
-.sp-editor :is(.spe-field,.spe-credit,.spe-pair) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){background-color:var(--sp-field,#222A49);border:1px solid var(--sp-field,#222A49);color:#F4F6FF}
+.sp-editor :is(.spe-field,.spe-cedit,.spe-pair) :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]),select,textarea){background-color:var(--sp-field,#222A49);border:1px solid var(--sp-field,#222A49);color:#F4F6FF}
 .sp-editor .spe-own :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea){background-color:var(--sp-ver,#1F4390)!important;border-color:var(--sp-ver,#1F4390)!important}
-.sp-editor :is(.spe-field,.spe-credit,.spe-pair) :is(input,select,textarea):focus,.sp-editor .spe-own :is(input,select,textarea):focus{border-color:var(--sp-accent)!important;outline:none;box-shadow:0 0 0 1px var(--sp-accent)}
+.sp-editor :is(.spe-field,.spe-cedit,.spe-pair) :is(input,select,textarea):focus,.sp-editor .spe-own :is(input,select,textarea):focus{border-color:var(--sp-accent)!important;outline:none;box-shadow:0 0 0 1px var(--sp-accent)}
 .sp-editor .spe-inherit :is(input,select,textarea){opacity:1;color:#A3ACCB}
 .sp-editor .spe-own .spe-inherit input:not([type=hidden]):not([type=checkbox]):not([type=radio]){background-color:var(--sp-field,#222A49)!important;border-color:var(--sp-field,#222A49)!important}
 .sp-editor .spe-dwrap :is(.spe-dbtn,.spe-dclr){font-family:Archivo,system-ui,sans-serif}
@@ -2826,10 +2798,48 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .spr-tag.green{background:#3ECF8A;color:#062B18}
 .spr-tag.gold{background:#FFE07A;color:#3D2A00}
 .spr-tag.red{color:#A3ACCB;box-shadow:inset 0 0 0 1px #46507A}
-.sp-editor .spe-maincol .spe-two .spe-rows{grid-template-columns:minmax(0,1fr)}
-.sp-editor .spe-group.spe-two .spe-credit{border:0;padding:0;grid-template-columns:minmax(0,1fr) 150px 72px 32px}
-.sp-editor .spe-credit :is(input:not([type=hidden]),select){min-height:38px;height:38px}
 .sp-editor [data-panel=basics] textarea[name=alt_titles]{min-height:44px;height:44px;flex:none!important}
+
+/* Writers, performers, producers and publishers: a card for each person, with only the details they have, then the Add button.
+   Three columns where there is room, lined up with the three boxes of Notation. A clicked card opens into its fields (editor-people.js). */
+.sp-editor .spe-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:4px 10px;align-items:start}
+.sp-editor .spe-people>:is(.spe-own,.spe-rootperf){display:contents}
+.sp-editor [data-panel=publishing] .spe-cards{max-width:max(270px,calc((100% - 20px)/3))}
+.sp-editor .spe-cards{min-width:0}
+.sp-editor .spe-cards h4{margin:10px 0 8px}
+.sp-editor .spe-cards .spe-rows{display:grid;gap:6px;grid-template-columns:minmax(0,1fr)}
+.sp-editor .spe-cards .spe-rows:not(:empty){margin:0 0 8px}
+.sp-editor .spe-cards [hidden]{display:none!important}
+.sp-editor .spe-cards .spe-add{margin:0;height:38px}
+.sp-editor .spe-credit{display:flex;align-items:center;min-height:50px;background:var(--sp-field,#222A49);border:1px solid var(--sp-field,#222A49);box-sizing:border-box}
+.sp-editor .spe-own .spe-credit:not(.open){background:var(--sp-ver,#1F4390);border-color:var(--sp-ver,#1F4390)}
+.sp-app.sp-editor button.spe-card{flex:1;min-width:0;display:flex;align-items:center;gap:10px;align-self:stretch;min-height:0;margin:0;padding:6px 10px;border:0;border-radius:0;background:none;color:#F4F6FF;font:400 16px/1.25 Archivo,Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:0;text-transform:none;text-align:left;cursor:pointer}
+.sp-editor .spe-card .sp-face{flex:none;margin:0!important}
+.sp-editor .spe-cwho{flex:1;min-width:0}
+.sp-editor .spe-cwho :is(b,small){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sp-editor .spe-cwho b{font-weight:500}
+.sp-editor .spe-cwho small{font-size:13px;color:#B4BCD8}
+.sp-editor .spe-cshare{flex:none;font-weight:500}
+.sp-editor .spe-credit:not(.open):is(:hover,:focus-within){border-color:#8F99BF}
+.sp-app.sp-editor button.spe-card:focus-visible{outline:2px solid var(--sp-accent);outline-offset:-2px}
+.sp-app.sp-editor .spe-credit .spe-x{flex:none;align-self:stretch;height:auto}
+/* open: the same card with its fields */
+.sp-editor .spe-credit.open{display:block;background:none;border-color:#56618F;padding:10px}
+.sp-editor .spe-cedit{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:10px 8px}
+.sp-editor .spe-cedit label{display:block;min-width:0;margin:0}
+.sp-editor .spe-cedit :is(.spe-cname,.spe-cacts){grid-column:1/-1}
+.sp-editor .spe-cedit label>span{display:block;margin:0 0 4px;font:400 17px/1.2 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase;color:#F4F6FF}
+.sp-editor .spe-cedit :is(input:not([type=hidden]),select){width:100%;min-height:38px;height:38px;margin:0;font-size:16px;box-sizing:border-box}
+.sp-editor .spe-cacts{display:flex;align-items:center;justify-content:space-between}
+.sp-app.sp-editor .spe-cacts .spe-cdone{margin:0;height:36px}
+.sp-app.sp-editor button.spe-cdrop{min-height:36px;padding:0 4px;border:0;background:none;color:#B4BCD8;font:400 14px/1 Archivo,Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
+.sp-app.sp-editor button.spe-cdrop:is(:hover,:focus-visible){color:#ff8a8f;text-decoration:underline}
+/* on a version that follows the original: who they are, with nothing to press */
+.sp-editor .spe-inherit :is(.spe-add,.spe-x){display:none!important}
+.sp-app.sp-editor .spe-inherit button.spe-card{color:#A3ACCB;cursor:default;opacity:1}
+.sp-editor .spe-inherit .spe-cwho small{color:#A3ACCB}
+.sp-editor .spe-inherit .spe-credit:hover{border-color:var(--sp-field,#222A49)}
+.sp-editor .spe-inherit .spe-help{display:block;margin:0 0 8px}
 
 /* The version list under the cover */
 .sp-editor .spe-versions{margin:0 0 10px;padding:0;list-style:none}

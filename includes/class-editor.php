@@ -233,21 +233,21 @@ class Songpress_Editor {
 		$before = $o; // the panels from here down to Release are built apart, so a version can show them in its own order
 		$o      = '';
 		$o .= '<section class="spe-panel simple" data-panel="people"><h3>' . esc_html__( 'People and splits', 'songpress' ) . '</h3>';
-		$o .= self::inherited( $follows, self::credit_group( 'writer', __( 'Writers', 'songpress' ), __( 'Add writer', 'songpress' ), $by_role['writer'], 4, true, true, true ) );
+		$o .= '<div class="spe-people">' . self::inherited( $follows, self::credit_group( 'writer', __( 'Writers', 'songpress' ), __( 'Add writer', 'songpress' ), $by_role['writer'], true ) );
 		if ( ! $root ) {
-			$o .= '<div class="spe-own">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false );
-			$o .= self::credit_group( 'producer', __( 'Producers', 'songpress' ), __( 'Add producer', 'songpress' ), $by_role['producer'], 1, false, true, false ) . '</div>';
+			$o .= '<div class="spe-own">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], false );
+			$o .= self::credit_group( 'producer', __( 'Producers', 'songpress' ), __( 'Add producer', 'songpress' ), $by_role['producer'], false ) . '</div>';
 		} else { // the original work has a recording too, so who performs on it can be set here (it is not copied to versions)
-			$o .= '<div class="spe-rootperf"><input type="hidden" name="credit_roles[]" value="performer">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], 1, false, true, false ) . '</div>';
+			$o .= '<div class="spe-rootperf">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], false ) . '</div>';
 		}
-		$o .= '</section>';
+		$o .= '</div></section>';
 		$people = $o;
 		$o      = '';
 
 		/* Publishing: the numbers, then who publishes and who releases it. Shared by every version except the ISRC. */
 		$o .= '<section class="spe-panel simple" data-panel="publishing"><h3 class="spe-h3row">' . esc_html__( 'Publishing', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'registrations' ) ) ? '<span class="songpress-regs spr-m" id="spe-meter">' . Songpress_Registrations::meter( $song ) . '</span>' : '' ) . '</h3>';
 		$o .= self::code_fields( $song ? Songpress_Songs::identifiers( $id ) : array(), $root, $song );
-		$o .= self::inherited( $follows, self::credit_group( 'publisher', __( 'Publishers', 'songpress' ), __( 'Add publisher', 'songpress' ), $by_role['publisher'], 1, false, true, true ) );
+		$o .= self::inherited( $follows, self::credit_group( 'publisher', __( 'Publishers', 'songpress' ), __( 'Add publisher', 'songpress' ), $by_role['publisher'], true ) );
 		$o .= '</section>';
 
 		/* Release: everything that belongs to one recording or release, so only versions have it. */
@@ -334,7 +334,7 @@ class Songpress_Editor {
 		if ( $song ) {
 			$o .= self::versions_panel( $song );
 		}
-		$o .= '</div></div>' . self::autosave_script() . self::serial_script() . self::script() . self::sections_script() . self::player_script( $song ) . '</div>';
+		$o .= '</div></div>' . self::autosave_script() . self::serial_script() . self::script() . self::people_script() . self::sections_script() . self::player_script( $song ) . '</div>';
 		return $o;
 	}
 
@@ -407,17 +407,20 @@ class Songpress_Editor {
 
 	/* ---------- credits ---------- */
 
-	private static function credit_group( $role, $title, $add_label, array $existing, $min, $with_user, $with_share, $simple ) {
-		$count = max( $min, count( $existing ) );
-		$o     = in_array( $role, array( 'writer', 'publisher', 'performer', 'producer' ), true ) ? self::people_list() : '';
-		$o    .= '<div class="spe-group' . ( $simple ? '' : ' adv' ) . ( $with_user ? ' spe-two' : '' ) . '" data-role="' . esc_attr( $role ) . '" data-next="' . (int) $count . '"><h4>' . esc_html( $title ) . '</h4>';
-		$o    .= '<div class="spe-head' . ( $with_user ? ' spe-nohead' : '' ) . '"><span>' . esc_html__( 'Name', 'songpress' ) . '</span><span class="adv">IPI</span>' . ( $with_share ? '<span>' . esc_html__( 'Share %', 'songpress' ) . '</span>' : '<span></span>' ) . ( $with_user ? '<span class="adv">' . esc_html__( 'Account', 'songpress' ) . '</span>' : '<span class="adv"></span>' ) . '<span></span></div><div class="spe-rows">';
-		for ( $i = 0; $i < $count; $i++ ) {
-			$o .= self::credit_row( $role, (string) $i, $existing[ $i ] ?? null, $with_user, $with_share );
+	/**
+	 * Writers, performers, producers or publishers: the people already there, one card each, then the Add button. With nobody there it is
+	 * only its name and the button. A card shows a name and the details that person has; clicking it opens the fields
+	 * (assets/editor-people.js). The fields are in the form whether the card is open or not, so a detail that is not shown is still saved.
+	 */
+	private static function credit_group( $role, $title, $add_label, array $existing, $simple ) {
+		$o = '<div class="spe-group spe-cards' . ( $simple ? '' : ' adv' ) . '" data-role="' . esc_attr( $role ) . '" data-next="' . count( $existing ) . '"><h4>' . esc_html( $title ) . '</h4><div class="spe-rows">';
+		foreach ( array_values( $existing ) as $i => $c ) {
+			$o .= self::credit_row( $role, (string) $i, $c );
 		}
-		$o .= '</div><template>' . self::credit_row( $role, '__I__', null, $with_user, $with_share ) . '</template>';
-		$o .= '<button type="button" class="spe-add">+ ' . esc_html( $add_label ) . '</button></div>';
-		return $o;
+		$o .= '</div><template>' . self::credit_row( $role, '__I__', null ) . '</template>';
+		$o .= '<button type="button" class="spe-add">+ ' . esc_html( $add_label ) . '</button>';
+		// After the people, so the save knows this group was on the page: with nobody in it, everybody was taken off.
+		return $o . '<input type="hidden" name="credit_roles[]" value="' . esc_attr( $role ) . '"></div>';
 	}
 
 	/** Performing artist or band: a drop-down of the bands (People > Bands) and artists already set up. A value a work already has stays in the list. */
@@ -581,7 +584,6 @@ class Songpress_Editor {
 	}
 
 	/** The People table as a pick list for writers. Choosing a name fills in that person's IPI. */
-	private static $pick_done = false;
 	private static $pick_cache = array();
 
 	/** Profiles of one kind for the credit drop-downs: name => array( name, ipi ). */
@@ -650,59 +652,51 @@ class Songpress_Editor {
 		return array( 'people' => $people, 'bands' => array_values( $bands ) );
 	}
 
-	/** Script for the writer, publisher and performer drop-downs; printed once per page. */
-	private static function people_list() {
-		if ( self::$pick_done ) {
+	/** The people cards: who can be picked (IPI and photo, by kind and name), and the script that opens, fills and closes a card. */
+	private static function people_script() {
+		$f = SONGPRESS_DIR . 'assets/editor-people.js';
+		if ( ! is_readable( $f ) ) {
 			return '';
 		}
-		self::$pick_done = true;
-		$map = array();
-		foreach ( array( 'person', 'publisher' ) as $k ) {
+		$map = array( 'person' => array(), 'publisher' => array() );
+		foreach ( $map as $k => $none ) {
 			foreach ( self::pick_profiles( $k ) as $n => $r ) {
 				$map[ $k ][ $n ] = array( $r[1], Songpress_Profiles::chip( $n, 28, $k ) );
 			}
 		}
-		return '<script>(function(){var M=' . wp_json_encode( $map ) . ';document.addEventListener("change",function(e){var s=e.target;if(!s.matches||!s.matches("select.spe-pick")){return;}var w=s.closest(".spe-who"),t=w.querySelector("input.spe-pickname"),f=w.querySelector(".sp-face"),c=s.closest(".spe-credit"),p=c&&c.querySelector("input[name$=\"[ipi]\"]");if(f){f.remove();}if(s.value==="__new"){t.hidden=false;t.value="";t.focus();return;}t.hidden=true;t.value=s.value;var v=(M[s.dataset.kind]||{})[s.value];if(!v){return;}s.insertAdjacentHTML("beforebegin",v[1]);if(p&&v[0]){p.value=v[0];}});})();</script><script>(function(){var R={writer:1,publisher:1};function rows(g){return[].slice.call(g.querySelectorAll(".spe-credit"));}function nm(r){var i=r.querySelector("input.spe-pickname");return i?i.value.trim():"";}function sh(r){return r.querySelector("input[name$=\"[share]\"]");}function split(g,force){var rs=rows(g).filter(function(r){return nm(r)!==""&&sh(r);});var n=rs.length;if(!n){return;}var base=Math.floor(100/n),extra=100-base*n;if(!force&&g.dataset.manual==="1"){return;}rs.forEach(function(r,k){var v=base+(k<extra?1:0),f=sh(r),t=String(v);if(f.value!==t){f.value=t;f.dispatchEvent(new Event("input",{bubbles:true}));f.dispatchEvent(new Event("change",{bubbles:true}));}});}function init(g){var rs=rows(g).filter(function(r){return nm(r)!==""&&sh(r);}),n=rs.length,ok=true;if(n){var even=100/n;rs.forEach(function(r){var v=sh(r).value.trim();if(v!==""&&Math.abs(parseFloat(v)-even)>=1){ok=false;}});}g.dataset.manual=ok?"0":"1";}function grp(e){var g=e.target.closest&&e.target.closest(".spe-group");return g&&R[g.dataset.role]?g:null;}function later(g){setTimeout(function(){split(g);},30);}document.addEventListener("keydown",function(e){var g=grp(e);if(g&&e.target.matches&&e.target.matches("input[name$=\"[share]\"]")&&e.key&&e.key.length===1||(g&&e.key==="Backspace"&&e.target.matches("input[name$=\"[share]\"]"))){g.dataset.manual="1";}},true);document.addEventListener("paste",function(e){var g=grp(e);if(g&&e.target.matches&&e.target.matches("input[name$=\"[share]\"]")){g.dataset.manual="1";}},true);["change","input"].forEach(function(t){document.addEventListener(t,function(e){var g=grp(e);if(g&&!e.target.matches("input[name$=\"[share]\"]")){later(g);}},true);});document.addEventListener("click",function(e){var g=grp(e);if(g&&e.target.closest&&e.target.closest(".spe-x,.spe-add")){later(g);}},true);function boot(){[].slice.call(document.querySelectorAll(".spe-group")).forEach(function(g){if(R[g.dataset.role]&&!g.dataset.sinit){g.dataset.sinit="1";init(g);}});}function watch(){[].slice.call(document.querySelectorAll(".spe-group")).forEach(function(g){if(R[g.dataset.role]&&!g.dataset.sw&&window.MutationObserver){g.dataset.sw="1";new MutationObserver(function(){later(g);}).observe(g,{childList:true,subtree:true});}});}function go(){boot();watch();}if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",go);}else{setTimeout(go,0);}})();</script>';
+		return '<script type="application/json" id="spe-people-map">' . wp_json_encode( array_map( function ( $m ) { return (object) $m; }, $map ), JSON_HEX_TAG ) . '</script><script>' . file_get_contents( $f ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- JSON from wp_json_encode and a fixed script from the plugin.
 	}
 
-	private static function credit_row( $role, $i, $c, $with_user, $with_share ) {
-		$n    = 'credits[' . $role . '][' . $i . ']';
-		$name = (string) ( $c->name ?? '' );
-		$kind = Songpress_Profiles::kind_for_role( $role );
-		$pick = in_array( $role, array( 'writer', 'publisher', 'performer', 'producer' ), true );
-		$h    = '<div class="spe-credit"><span class="spe-who">' . ( '' !== trim( $name ) ? Songpress_Profiles::chip( $name, 28, $kind ) : '' );
-		if ( $pick ) {
-			$list = self::pick_profiles( $kind );
-			$h   .= '<select class="spe-pick" data-kind="' . esc_attr( $kind ) . '"><option value="">' . esc_html__( 'Choose…', 'songpress' ) . '</option>';
-			$seen = false;
-			foreach ( $list as $pn => $r ) {
-				$on   = 0 === strcasecmp( $pn, trim( $name ) );
-				$seen = $seen || $on;
-				$h   .= '<option value="' . esc_attr( $pn ) . '"' . ( $on ? ' selected' : '' ) . '>' . esc_html( $pn ) . '</option>';
-			}
-			if ( '' !== trim( $name ) && ! $seen ) {
-				$h .= '<option value="' . esc_attr( $name ) . '" selected>' . esc_html( $name ) . '</option>';
-			}
-			$newlab = 'publisher' === $kind ? __( '+ New publisher…', 'songpress' ) : ( 'label' === $kind ? __( '+ New label…', 'songpress' ) : __( '+ Someone new…', 'songpress' ) );
-			$h .= '<option value="__new">' . esc_html( $newlab ) . '</option></select>';
-			$h .= '<input class="spe-pickname" hidden name="' . esc_attr( $n ) . '[name]" value="' . esc_attr( $name ) . '" placeholder="' . esc_attr__( 'Name', 'songpress' ) . '"></span>';
-		} else {
-			$h .= '<input name="' . esc_attr( $n ) . '[name]" value="' . esc_attr( $name ) . '" placeholder="' . esc_attr__( 'Name', 'songpress' ) . '"></span>';
+	/** One person: the card (what they have, never an empty box), the fields behind it, and the × that takes them off. */
+	private static function credit_row( $role, $i, $c ) {
+		$n     = 'credits[' . $role . '][' . $i . ']';
+		$name  = trim( (string) ( $c->name ?? '' ) );
+		$ipi   = trim( (string) ( $c->ipi ?? '' ) );
+		$share = ( isset( $c->share ) && null !== $c->share && '' !== $c->share ) ? rtrim( rtrim( number_format( (float) $c->share, 4, '.', '' ), '0' ), '.' ) : '';
+		$kind  = Songpress_Profiles::kind_for_role( $role );
+		$h     = '<div class="spe-credit"><button type="button" class="spe-card" aria-expanded="false" data-face="' . esc_attr( $name ) . '"' . ( '' === $name ? ' hidden' : '' ) . '>' . ( '' !== $name ? Songpress_Profiles::chip( $name, 28, $kind ) : '' );
+		$h    .= '<span class="spe-cwho"><b>' . esc_html( $name ) . '</b>' . ( '' !== $ipi ? '<small>IPI ' . esc_html( $ipi ) . '</small>' : '' ) . '</span>' . ( '' !== $share ? '<span class="spe-cshare">' . esc_html( $share ) . '%</span>' : '' ) . '</button>';
+		$h    .= '<div class="spe-cedit" hidden><label class="spe-cname"><span>' . esc_html__( 'Name', 'songpress' ) . '</span><select class="spe-pick" data-kind="' . esc_attr( $kind ) . '">' . ( '' === $name ? '<option value="">' . esc_html__( 'Choose…', 'songpress' ) . '</option>' : '' );
+		$seen  = false;
+		foreach ( self::pick_profiles( $kind ) as $pn => $r ) {
+			$on   = 0 === strcasecmp( $pn, $name );
+			$seen = $seen || $on;
+			$h   .= '<option value="' . esc_attr( $pn ) . '"' . ( $on ? ' selected' : '' ) . '>' . esc_html( $pn ) . '</option>';
 		}
-		$h   .= '<input class="' . ( $with_user ? '' : 'adv' ) . '" name="' . esc_attr( $n ) . '[ipi]" value="' . esc_attr( $c->ipi ?? '' ) . '" placeholder="IPI">';
-		if ( $with_share ) {
-			$share = ( isset( $c->share ) && null !== $c->share ) ? rtrim( rtrim( (string) $c->share, '0' ), '.' ) : '';
-			$h    .= '<input name="' . esc_attr( $n ) . '[share]" value="' . esc_attr( $share ) . '" inputmode="decimal" placeholder="' . esc_attr( 'performer' === $role ? rtrim( rtrim( number_format( (float) Songpress_Money::rules()['performer_default'], 2, '.', '' ), '0' ), '.' ) . '%' : '%' ) . '" title="' . esc_attr( 'performer' === $role ? __( 'Performer share of this recording. Leave blank for the default set in Settings > Earnings.', 'songpress' ) : '' ) . '">';
-		} else {
-			$h .= '<span></span>';
+		if ( '' !== $name && ! $seen ) {
+			$h .= '<option value="' . esc_attr( $name ) . '" selected>' . esc_html( $name ) . '</option>';
 		}
-		if ( $with_user ) {
-			// The account link is not shown; it is kept as it is so saving never unlinks a writer.
-			$h .= ! empty( $c->user_id ) ? '<input type="hidden" name="' . esc_attr( $n ) . '[user_id]" value="' . (int) $c->user_id . '">' : '';
-		} else {
-			$h .= '<span class="adv"></span>';
-		}
-		return $h . '<button type="button" class="spe-x" aria-label="' . esc_attr__( 'Remove this row', 'songpress' ) . '">&times;</button></div>';
+		$h .= '<option value="__new">' . esc_html( 'publisher' === $kind ? __( '+ New publisher…', 'songpress' ) : __( '+ Someone new…', 'songpress' ) ) . '</option></select>';
+		$h .= '<input class="spe-newname" hidden placeholder="' . esc_attr__( 'Name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Name', 'songpress' ) . '"></label>'; // what is typed here becomes the name once it is finished, so half a name is never saved
+		$h .= '<input type="hidden" class="spe-pickname" name="' . esc_attr( $n ) . '[name]" value="' . esc_attr( $name ) . '" data-was="' . esc_attr( $name ) . '">';
+		$h .= '<label><span>IPI</span><input name="' . esc_attr( $n ) . '[ipi]" value="' . esc_attr( $ipi ) . '" autocomplete="off"></label>';
+		$tip = 'performer' === $role ? __( 'Performer share of this recording. Leave blank for the default set in Settings > Earnings.', 'songpress' ) : '';
+		$h  .= '<label' . ( '' !== $tip ? ' title="' . esc_attr( $tip ) . '"' : '' ) . '><span>' . esc_html__( 'Share %', 'songpress' ) . '</span><input name="' . esc_attr( $n ) . '[share]" value="' . esc_attr( $share ) . '" inputmode="decimal" autocomplete="off"' . ( 'performer' === $role ? ' placeholder="' . esc_attr( rtrim( rtrim( number_format( (float) Songpress_Money::rules()['performer_default'], 2, '.', '' ), '0' ), '.' ) ) . '"' : '' ) . '></label>';
+		// The account link is not shown; it is kept as it is so saving never unlinks a writer.
+		$h .= ( 'writer' === $role && ! empty( $c->user_id ) ) ? '<input type="hidden" name="' . esc_attr( $n ) . '[user_id]" value="' . (int) $c->user_id . '">' : '';
+		$h .= '<div class="spe-cacts"><button type="button" class="spe-btn spe-cdone">' . esc_html__( 'Done', 'songpress' ) . '</button><button type="button" class="spe-cdrop">' . esc_html__( 'Remove', 'songpress' ) . '</button></div></div>';
+		/* translators: %s: a person or a publisher */
+		return $h . '<button type="button" class="spe-x" aria-label="' . esc_attr( '' !== $name ? sprintf( __( 'Remove %s', 'songpress' ), $name ) : __( 'Remove', 'songpress' ) ) . '"' . ( '' === $name ? ' hidden' : '' ) . '>&times;</button></div>';
 	}
 
 	/** Paste the text DistroKid shows after a release (HyperFollow) and the streaming links in it are added to this version. Runs in the browser; nothing is sent until the work saves. */
@@ -1138,10 +1132,11 @@ class Songpress_Editor {
 var root=document.getElementById("spe");if(!root)return;
 function total(){var g=root.querySelector(".spe-group[data-role=writer]"),o=root.querySelector(".sp-total");if(!g||!o)return;var s=0,any=false;g.querySelectorAll("input[name$='[share]']").forEach(function(i){var v=parseFloat(i.value);if(!isNaN(v)){s+=v;any=true;}});o.textContent=any?"Writer shares: "+(Math.round(s*100)/100)+"%"+(Math.abs(s-100)>0.05?" (should be 100)":""):"";}
 root.addEventListener("input",function(e){if(e.target.name&&/\[share\]$/.test(e.target.name))total();});
+root.addEventListener("spe:people",total); /* the cards (editor-people.js): somebody was taken off, or a share was filled in */
 root.addEventListener("click",function(e){
 var a=e.target.closest(".spe-add");
-if(a){var g=a.closest(".spe-group"),t=g.querySelector("template"),n=parseInt(g.getAttribute("data-next")||"0",10);var d=document.createElement("div");d.innerHTML=t.innerHTML.replace(/__I__/g,n);g.querySelector(".spe-rows").appendChild(d.firstElementChild);g.setAttribute("data-next",n+1);var f=g.querySelector(".spe-rows").lastElementChild.querySelector("input");if(f)f.focus();return;}
-var x=e.target.closest(".spe-x");if(x){var r=x.parentNode;r.parentNode.removeChild(r);total();return;}
+if(a){var g=a.closest(".spe-group"),t=g.querySelector("template"),n=parseInt(g.getAttribute("data-next")||"0",10);var d=document.createElement("div");d.innerHTML=t.innerHTML.replace(/__I__/g,n);g.querySelector(".spe-rows").appendChild(d.firstElementChild);g.setAttribute("data-next",n+1);var w=g.querySelector(".spe-rows").lastElementChild,f=w.querySelector("input");if(w.classList.contains("spe-credit"))w.dispatchEvent(new CustomEvent("spe:open",{bubbles:true}));else if(f)f.focus();return;}
+var x=e.target.closest(".spe-x");if(x&&!x.closest(".spe-credit")){var r=x.parentNode;r.parentNode.removeChild(r);return;}
 var rm=e.target.closest(".spe-rm");if(rm){var b=rm.closest(".spe-media");b.querySelector("input[type=hidden]").value="0";b.querySelector(".spe-clr").value="1";var u=b.querySelector("input[name$='_url']");if(u)u.value="";var pr=b.querySelector(".spe-prev");pr.innerHTML="";pr.title=pr.getAttribute("data-ph")||"";rm.hidden=true;var ch=b.querySelector(".spe-change");if(ch)ch.hidden=true;return;}
 var c=e.target.closest("#spe-copy");if(c){var i=document.getElementById("spe-share");i.select();try{navigator.clipboard.writeText(i.value);c.textContent="Copied";}catch(err){document.execCommand("copy");}}
 });
@@ -1151,7 +1146,7 @@ function show(d){var b=root.querySelector(".spe-media[data-field="+d.field+"]");
 function info(id){var fd=new FormData();fd.append("action","songpress_audio_info");fd.append("nonce",CFG.nonce);fd.append("id",id);fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(j&&j.success)fill(j.data);}).catch(function(){});}
 function put(n,v){var i=root.querySelector("[name='"+n+"']");if(!i||v===""||v==null||String(i.value)===String(v))return false;i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return true;}
 function fill(x){if(!x||!x.tempo)return;var got=[];if(put("tempo",x.tempo))got.push(x.tempo+" BPM");if(put("musical_key",x.key))got.push("key "+x.key);if(put("genre",x.genre))got.push(x.genre);
-var who=String(x.performer||"").trim(),g=root.querySelector(".spe-group[data-role=performer]");if(who&&g){var have=[].some.call(g.querySelectorAll("input.spe-pickname"),function(i){return i.value.trim().toLowerCase()===who.toLowerCase();});if(!have){var empty=[].filter.call(g.querySelectorAll(".spe-credit"),function(r){var i=r.querySelector("input.spe-pickname");return i&&i.value.trim()==="";})[0];if(!empty){g.querySelector(".spe-add").click();empty=g.querySelector(".spe-rows").lastElementChild;}var sel=empty.querySelector("select.spe-pick"),nm=empty.querySelector("input.spe-pickname");if(sel){var o=[].filter.call(sel.options,function(o){return o.value.toLowerCase()===who.toLowerCase();})[0];if(!o){o=document.createElement("option");o.value=who;o.textContent=who;sel.insertBefore(o,sel.lastElementChild);}sel.value=o.value;sel.dispatchEvent(new Event("change",{bubbles:true}));}if(nm){nm.value=sel?sel.value:who;nm.dispatchEvent(new Event("input",{bubbles:true}));}got.push("performer "+who);}}
+var who=String(x.performer||"").trim(),g=root.querySelector(".spe-group[data-role=performer]");if(who&&g){var have=[].some.call(g.querySelectorAll("input.spe-pickname"),function(i){return i.value.trim().toLowerCase()===who.toLowerCase();});if(!have){var empty=[].filter.call(g.querySelectorAll(".spe-credit"),function(r){var i=r.querySelector("input.spe-pickname");return i&&i.value.trim()==="";})[0];if(!empty){g.querySelector(".spe-add").click();empty=g.querySelector(".spe-rows").lastElementChild;}var sel=empty.querySelector("select.spe-pick");if(sel){var o=[].filter.call(sel.options,function(o){return o.value.toLowerCase()===who.toLowerCase();})[0];if(!o){o=document.createElement("option");o.value=who;o.textContent=who;sel.insertBefore(o,sel.lastElementChild);}sel.value=o.value;sel.dispatchEvent(new Event("change",{bubbles:true}));empty.dispatchEvent(new CustomEvent("spe:done",{bubbles:true}));}got.push("performer "+who);}}
 if(got.length)msg("From the file's name: "+got.join(", ")+".");}
 function lib(b){if(!window.wp||!wp.media){b.querySelector(".spe-pick").click();return;}var fr=wp.media({title:"Choose audio",library:{type:"audio"},multiple:false});fr.on("select",function(){var a=fr.state().get("selection").first().toJSON();show({field:"audio",id:a.id,url:a.url,name:a.filename||a.title});});fr.open();}
 root.addEventListener("click",function(e){var pv=e.target.closest(".spe-prev");if(pv){var b=pv.closest(".spe-media");if(!b)return;if(b.getAttribute("data-field")==="art"){b.querySelector(".spe-pick").click();}else{var au=pv.querySelector("audio");if(!au||au.classList.contains("spe-empty")){e.preventDefault();lib(b);}}return;}var c=e.target.closest(".spe-change");if(c){lib(c.closest(".spe-media"));}});
