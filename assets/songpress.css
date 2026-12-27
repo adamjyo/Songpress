@@ -2718,10 +2718,16 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .songpress-listbar form,.songpress-listbar .songpress-pager{margin:0;padding:0}
 .songpress-listbar .songpress-len label{display:flex;align-items:center;gap:8px;white-space:nowrap}
 .sp-app .songpress-listbar select{height:31px;padding:0 26px 0 10px;box-sizing:border-box;background-color:var(--sp-btn,#232B4D);border:1px solid #56618F;border-radius:0;color:#F4F6FF;font:400 17px/1 var(--sp-disp);letter-spacing:.04em}
-.songpress-listbar .songpress-pager{width:auto;margin-left:auto;gap:8px;font-weight:600;font-size:14px}
+.songpress-listbar .songpress-pager{flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;width:auto;margin-left:auto;gap:8px;font-weight:600;font-size:14px}
 .songpress-listbar :is(.songpress-bulktoggle,.songpress-export,.songpress-pg){display:inline-flex;align-items:center;justify-content:center;height:31px;box-sizing:border-box;margin:0;padding:.08em 13px 0;background:var(--sp-btn,#232B4D);border:1px solid #56618F;border-radius:0;color:#F4F6FF!important;font:400 17px/1 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase;text-decoration:none;cursor:pointer}
 .songpress-listbar .songpress-pg{width:32px;padding:0;font:600 18px/1 Archivo,Inter,system-ui,sans-serif}
 .songpress-listbar .songpress-pg.off{opacity:.45;cursor:default}
+.songpress-pgstep{display:inline-flex;align-items:center;gap:8px}
+.songpress-pgs{display:inline-flex;gap:4px;margin-right:8px}
+.songpress-pgs .songpress-pg{width:auto;min-width:32px;padding:0 6px;font-size:14px;font-variant-numeric:tabular-nums}
+.songpress-pgs .songpress-pg.on{background:var(--sp-accent);border-color:var(--sp-accent);color:#14182B!important;font-weight:700;cursor:default}
+.sp-app .songpress-pgs select.songpress-pgjump{-webkit-appearance:none;appearance:none;width:32px;min-height:0;margin:0;padding:0;background-image:none;font:600 14px/1 Archivo,Inter,system-ui,sans-serif;letter-spacing:0;text-align:center;text-align-last:center}
+.sp-app .songpress-pgs select.songpress-pgjump:hover{background-color:#2E3862;border-color:#8F99BF}
 .songpress-listbar .songpress-export{margin-left:8px}
 .songpress-listbar :is(.songpress-bulktoggle,.songpress-export,a.songpress-pg):hover{background:#2E3862;border-color:#8F99BF}
 .songpress-listbar .songpress-bulktoggle[aria-pressed=true]{background:var(--sp-accent);border-color:var(--sp-accent);color:#14182B!important}
