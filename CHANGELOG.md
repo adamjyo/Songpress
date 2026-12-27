@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.332
+* Works editor: Notation is shorter. The Rhymes button, the Sections chips, Credits, All ChordPro directives and ChordPro reference are gone from under the boxes. The line that counts syllables stays. The ChordPro tool keeps its sections, credits and directives, and the phone editor and Sessions keep Rhymes.
+
 ## 0.72.330
 * The chord sheet preview can be typed in, and the code follows as you type; the code still changes the preview. It works in the ChordPro tool, under the ChordPro box in the work editor and in the Transcriber, in the Mac app too. Undo (Command-Z) goes back through both sides in order.
 * Chords: click the chord row and add or take away spaces to move a chord. It lands on the letter nearest under it, past the end of the words when it is moved that far. Type a new chord in the row, or change a chord's name. A chord never jumps over its neighbour.

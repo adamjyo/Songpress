@@ -1,0 +1,72 @@
+<?php
+// Prints the whole works editor page as JSON, for an original work, a version that follows it and a version of its own,
+// for tests/editor-notation.js. The editor and the ChordPro tool are the real ones; everything they ask is a stand-in.
+// Run by that test: php tests/editor-page.php
+define( 'ABSPATH', '/' );
+define( 'SONGPRESS_DIR', dirname( __DIR__ ) . '/' );
+define( 'SONGPRESS_URL', '/wp-content/plugins/songpress/' );
+define( 'SONGPRESS_VERSION', '9.9.9' );
+function __( $s ) { return $s; }
+function _n( $a, $b, $n ) { return 1 === (int) $n ? $a : $b; }
+function esc_html( $s ) { return htmlspecialchars( (string) $s, ENT_QUOTES ); }
+function esc_attr( $s ) { return esc_html( $s ); }
+function esc_textarea( $s ) { return esc_html( $s ); }
+function esc_html__( $s ) { return esc_html( $s ); }
+function esc_attr__( $s ) { return esc_html( $s ); }
+function esc_url( $s ) { return esc_html( $s ); }
+function wp_json_encode( $v, $f = 0 ) { return json_encode( $v, $f ); }
+function admin_url( $p = '' ) { return '/wp-admin/' . $p; }
+function home_url( $p = '' ) { return 'https://site.test' . $p; }
+function wp_create_nonce( $a ) { return 'nonce'; }
+function wp_nonce_field( $a, $n = '_wpnonce', $r = true, $e = true ) { return '<input type="hidden" name="' . esc_attr( $n ) . '" value="nonce">'; }
+function add_query_arg( ...$a ) { return 'https://site.test/app/'; }
+function remove_query_arg( $k, $u = '' ) { return 'https://site.test/app/'; }
+function selected( $a, $b, $e = true ) { return $a === $b ? ' selected' : ''; }
+function checked( $a, $b = true, $e = true ) { return $a === $b ? ' checked' : ''; }
+function sanitize_key( $s ) { return $s; }
+function wp_unslash( $s ) { return $s; }
+function absint( $n ) { return abs( (int) $n ); }
+function number_format_i18n( $n, $d = 0 ) { return number_format( (float) $n, $d ); }
+function is_user_logged_in() { return true; }
+function get_current_user_id() { return 7; }
+function get_option( $k, $d = false ) { return $d; }
+function get_users( $a = array() ) { return array(); }
+function wp_get_attachment_url( $id ) { return ''; }
+function wp_get_attachment_image_url( $id ) { return ''; }
+class SP_Page_DB { public function __call( $f, $a ) { return 'get_var' === $f ? null : ( 'prepare' === $f ? $a[0] : array() ); } }
+$GLOBALS['wpdb'] = new SP_Page_DB();
+function current_user_can( $c ) { return false; }
+class SP_Page_Song extends stdClass { public function __construct( $v ) { foreach ( $v as $k => $x ) { $this->$k = $x; } } public function __get( $k ) { return ''; } } // a field with nothing in it
+class Songpress_Caps {
+	public static function __callStatic( $f, $a ) { return 'can' !== $f || in_array( $a[0], array( 'create', 'edit_any', 'edit_own' ), true ); }
+}
+class Songpress_Songs {
+	const ARCHIVING = false, TYPES = array( 'Song' ), TIME_SIGNATURES = array( '4/4' ), LINK_KINDS = array( 'spotify' => 'Spotify' );
+	public static function get( $id ) {
+		return new SP_Page_Song( array( 'id' => $id, 'family_id' => 4, 'artist_id' => 1, 'version_no' => 4 === $id ? 0 : $id - 4, 'own_writers' => 6 === $id ? 1 : 0, 'serial' => '0004', 'title' => 'With Love', 'revision' => 3, 'archived_at' => null,
+			'lyrics' => "Walked along the river", 'chords_lyrics' => "G\nWalked along", 'chordpro' => "{title: With Love}\n[G]Walked along the [C]river" ) );
+	}
+	public static function credits( $id ) { return array(); }
+	public static function display_title( $s ) { return $s->title; }
+	public static function is_unique( $s ) { return ! empty( $s->own_writers ); }
+	public static function merge_options( $a, $b ) { return array_filter( array_merge( $a, $b ) ); }
+	public static function query( $a ) { return array( 'rows' => array(), 'total' => 0 ); }
+	public static function effective_status( $s ) { return 'Demo'; }
+	public static function __callStatic( $f, $a ) { return 'token_for' === $f ? '' : array(); }
+}
+class Songpress_Artists { public static function default_id() { return 1; } public static function __callStatic( $f, $a ) { return 'setting' === $f ? '' : array(); } }
+class Songpress_Money { const SOURCES = array(); public static function __callStatic( $f, $a ) { return 'rules' === $f ? array( 'performer_default' => 25 ) : array(); } }
+class Songpress_Registrations { const SOCIETIES = array(); public static function __callStatic( $f, $a ) { return 'stage_color' === $f ? '' : array(); } }
+class Songpress_History { public static function __callStatic( $f, $a ) { return array(); } }
+class Songpress_Media { public static function is_rollup( $s ) { return false; } public static function __callStatic( $f, $a ) { return ''; } }
+spl_autoload_register( function ( $c ) { // anything else the page asks for answers with nothing
+	if ( 0 === strpos( $c, 'Songpress_' ) ) { eval( "class $c { public static function __callStatic( \$f, \$a ) { return ''; } }" ); } // phpcs:ignore
+} );
+require SONGPRESS_DIR . 'includes/class-lyricversions.php';
+require SONGPRESS_DIR . 'includes/class-chordtool.php';
+require SONGPRESS_DIR . 'includes/class-editor.php';
+$out = array();
+foreach ( array( 'original' => 4, 'version' => 5, 'version of its own' => 6, 'new work' => 0 ) as $k => $id ) {
+	$out[ $k ] = Songpress_Editor::render( $id );
+}
+echo json_encode( $out );
