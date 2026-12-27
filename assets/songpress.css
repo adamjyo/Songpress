@@ -3192,3 +3192,7 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 }
 .sp-app .spe-codes .spe-field>span:has(>.spe-regp){max-width:100%}
 @media (min-width:1100px){html.sp-ts-xl .sp-app .spe-codes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* One ISRC, one work: the note under an ISRC box, and the list on Health with a Keep it here button for each work. */
+.spe-isrcmsg{margin-top:6px;text-transform:none;letter-spacing:0;font-weight:400}.spe-isrcmsg a{color:inherit;font-weight:700;text-decoration:underline!important}
+.spi-two,.spi-two ul{list-style:none;margin:0;padding:0}.spi-two>li{padding:14px 0 6px;border-bottom:1px solid var(--sp-line)}
+.spi-two ul li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 0}.spi-two ul li a{flex:1 1 220px;min-width:0}.spi-two ul li span{flex:0 1 190px;color:var(--sp-mute);font-variant-numeric:tabular-nums}.spi-two form{margin:0}
