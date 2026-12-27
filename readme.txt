@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.338
+Stable tag: 0.72.339
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.339 =
+* Art studio: Apply to serial sets the cover in one press. The second box, with Replace cover and Cancel, is gone. The message names the work that got the cover, a serial no work has is still refused, and pressing again while it works does nothing. The picture it replaces stays in the Media Library.
 
 = 0.72.338 =
 * Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
@@ -125,7 +128,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.319 =
 * Chord sheet: when a chart's chords are in another key than the work, the key now reads "Key - G (Originally Bb)" on the third row (Time - 6/8 | Tempo - 72 | Key - G (Originally Bb)), in place of a separate "Transposed from Bb". When the two are the same key, only the Key shows.
-
-= 0.72.318 =
-* Chord sheet: the Key on the third row is the key the chords are in, and it moves with transposing. For a chart that belongs to a work, the work's key is shown after it as "Transposed from Bb" whenever the two differ (Time - 6/8 | Tempo - 72 | Key - G | Transposed from Bb); when they are the same key (Bb and A# count as the same), only the Key shows. The chord key is the chart's own {key}; a chart with no {key} takes it from its chords (the first or last chord, whichever is played more).
-* From work no longer writes the work's key into the chart, since the chart's {key} is the key its chords are in. It still writes {t}, {authors}, {time} and {tempo}.

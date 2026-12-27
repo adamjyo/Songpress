@@ -275,7 +275,7 @@ class Songpress_Art {
 		wp_send_json_success( array( 'name' => $name ) );
 	}
 
-	/** What the studio needs to know about a serial: its title, band and the cover it has now (shown before the cover is replaced). */
+	/** What the studio needs to know about a serial: its serial written in full, its title and its band. */
 	public static function ajax_lookup() {
 		check_ajax_referer( 'songpress_art', 'nonce' );
 		if ( ! Songpress_Caps::can( 'art' ) ) {
@@ -283,12 +283,11 @@ class Songpress_Art {
 		}
 		global $wpdb;
 		$ser = Songpress_Journal::serial_in( sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
-		$row = '' === $ser ? null : $wpdb->get_row( $wpdb->prepare( 'SELECT id, serial, title, artist, art_id, art_url FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE serial = %s', $ser ) ); // phpcs:ignore WordPress.DB
+		$row = '' === $ser ? null : $wpdb->get_row( $wpdb->prepare( 'SELECT serial, title, artist FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE serial = %s', $ser ) ); // phpcs:ignore WordPress.DB
 		if ( ! $row ) {
 			wp_send_json_error( array( 'message' => __( 'No work has that serial.', 'songpress' ) ), 404 );
 		}
-		$old = $row->art_id ? (string) wp_get_attachment_image_url( (int) $row->art_id, 'medium' ) : '';
-		wp_send_json_success( array( 'serial' => $row->serial, 'title' => $row->title, 'band' => (string) $row->artist, 'old' => '' !== $old ? $old : (string) $row->art_url ) );
+		wp_send_json_success( array( 'serial' => $row->serial, 'title' => $row->title, 'band' => (string) $row->artist ) );
 	}
 
 	/** A small picture of each project, kept for the list on the left. */
@@ -871,7 +870,7 @@ class Songpress_Art {
 		if ( $p ) {
 			$o .= '<form method="post" class="spa-del" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_art_delete', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_art_delete"><input type="hidden" name="art_id" value="' . (int) $p->id . '"><input type="hidden" name="sp_return" value="' . esc_attr( Songpress_Editor::list_url() ) . '"><button class="spe-btn danger" type="submit">' . $tr( 'Delete project' ) . '</button></form>';
 		}
-		$o .= '</div><div class="spa-confirm" id="spa-confirm" hidden><img id="spa-confirm-old" alt=""><p id="spa-confirm-text"></p><button type="button" class="spe-save" id="spa-confirm-yes">' . $tr( 'Replace cover' ) . '</button> <button type="button" class="spe-btn" id="spa-confirm-no">' . $tr( 'Cancel' ) . '</button></div></div>';
+		$o .= '</div></div>';
 		// right: layers and the layer's own settings
 		$o .= '<aside class="spa-right"><div class="spa-head"><h3>' . $tr( 'Layers' ) . '</h3><span><button type="button" class="spa-plus" id="spa-ladd" title="' . esc_attr__( 'New layer', 'songpress' ) . '">+</button></span></div><div class="spa-addmenu" id="spa-addmenu" hidden><button type="button" class="spe-btn" data-add="text">' . $tr( 'Text' ) . '</button><button type="button" class="spe-btn" data-add="rect">' . $tr( 'Box' ) . '</button><button type="button" class="spe-btn" data-add="ellipse">' . $tr( 'Circle' ) . '</button><button type="button" class="spe-btn" id="spa-newdraw">' . $tr( 'Drawing' ) . '</button></div><ul id="spa-layers" class="spa-layers"></ul><div id="spa-props" class="spa-props"></div></aside>';
 		$o .= '</div>';
