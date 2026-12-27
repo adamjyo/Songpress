@@ -1887,6 +1887,17 @@ $mh  = $mph->invoke( null, $mqs, $mqs[0] );
 check( 'money page has no form per payment', substr_count( $mh, '<form' ) <= 3, true );
 check( 'money page payments open the shared dialog', substr_count( $mh, 'spm-hedit' ) >= 3 && false !== strpos( $mh, 'spm-paybtn' ), true );
 
+// ---- the cover is removed in the editor: it is gone after the save, on an original and on a version ----
+$co = Songpress_Songs::create( array( 'title' => 'Cover Off' ), 1 );
+$cv = Songpress_Songs::create_version( $co, 1 );
+foreach ( array( 'original' => $co, 'version' => $cv ) as $what => $cid ) {
+	Songpress_Songs::update( $cid, Songpress_Songs::sanitize( array( 'art_id' => '7' ) ) );
+	$had = Songpress_Media::art_url( Songpress_Songs::get( $cid ) );
+	Songpress_Songs::update( $cid, Songpress_Songs::sanitize( array( 'art_id' => '0', 'art_url' => '' ) ) ); // what Remove posts
+	$row = Songpress_Songs::get( $cid );
+	check( "$what: a removed cover is gone after the save", array( '' !== $had, (int) $row->art_id, (string) $row->art_url, Songpress_Media::art_url( $row ), Songpress_Media::is_rollup( $row ) ), array( true, 0, '', '', false ) );
+}
+
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
 exit( $fail ? 1 : 0 );
