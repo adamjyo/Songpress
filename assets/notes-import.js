@@ -49,7 +49,7 @@
 			post(url, { action: 'songpress_notes_folder', _wpnonce: folder.querySelector('input[name=_wpnonce]').value }).then(function (j) {
 				if (!j.ok) { done(j.error || 'Could not read the folder.', true); return; }
 				var h = document.createElement('div'); h.className = 'notice notice-info';
-				h.innerHTML = '<p><strong id="spu-jobtxt">Importing…</strong></p><div style="height:8px;border-radius:4px;background:#26221e;overflow:hidden"><div id="spu-jobbar" style="height:8px;width:0;background:#f5a524"></div></div>';
+				h.innerHTML = '<p><strong id="spu-jobtxt">Importing…</strong></p><div style="height:8px;border-radius:4px;background:#2A3254;overflow:hidden"><div id="spu-jobbar" style="height:8px;width:0;background:#f5a524"></div></div>';
 				folder.parentNode.insertBefore(h, folder); loop(url, nonce, 0);
 			}).catch(function (er) { btn.disabled = false; btn.textContent = 'Try again'; done(er.message, true); });
 		});

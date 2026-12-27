@@ -1145,8 +1145,11 @@ class Songpress_Money {
 		$tp  = $tot['paid'];
 		$to  = $tot['owed'];
 		$base = Songpress_Editor::list_url();
-		$o  = '<h3>' . esc_html__( 'Income and accounting', 'songpress' ) . '</h3>';
-		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %s: quarter */ __( 'Every quarter up to and including %s is shown as paid in full, for writers, performers and bands. Later quarters are new income.', 'songpress' ), str_replace( '-', ' ', self::band_settled_through() ) ) ) . '</p>';
+		$keep = array_filter( array( 'allq' => ! empty( $_GET['allq'] ) ? '1' : '', 'qy' => isset( $_GET['qy'] ) ? absint( $_GET['qy'] ) : '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		$o  = '<div class="spm-hrow"><h3>' . esc_html__( 'Income and accounting', 'songpress' ) . '</h3><div class="spm-tools">'
+			. '<a href="' . esc_url( add_query_arg( array_merge( array( 'sp_page' => 'money', 'totals' => $totals ? '' : '1' ), $keep ), $base ) ) . '">' . esc_html( $totals ? __( 'Break down by stream', 'songpress' ) : __( 'Totals only', 'songpress' ) ) . '</a>'
+			. '<input type="search" class="spm-find" placeholder="' . esc_attr__( 'Find a person', 'songpress' ) . '" aria-label="' . esc_attr__( 'Find a person', 'songpress' ) . '"></div></div>';
+		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %s: money */ __( 'People have earned %s in all.', 'songpress' ), self::money( $te ) ) . ' ' . sprintf( /* translators: %s: quarter */ __( 'Every quarter up to and including %s is shown as paid in full, for writers, performers and bands. Later quarters are new income.', 'songpress' ), str_replace( '-', ' ', self::band_settled_through() ) ) ) . '</p>';
 		$gaps = self::share_gaps();
 		if ( $gaps ) {
 			$bits = array();
@@ -1155,19 +1158,14 @@ class Songpress_Money {
 			}
 			$o .= '<p class="spe-note bad">' . esc_html( __( 'People\'s shares add up to more than your statements brought in, so some money is counted twice. Check the shares or old catalog lines for:', 'songpress' ) . ' ' . implode( '; ', $bits ) . '.' ) . '</p>';
 		}
-		$o .= '<ul class="spm-sum"><li><span>' . esc_html__( 'Earned by people', 'songpress' ) . '</span><b>' . esc_html( self::money( $te ) ) . '</b></li><li><span>' . esc_html__( 'Paid', 'songpress' ) . '</span><b>' . esc_html( self::money( $tp ) ) . '</b></li><li class="spm-due"><span>' . esc_html__( 'Still owed', 'songpress' ) . '</span><b>' . esc_html( self::money( $to ) ) . '</b></li></ul>';
-		$keep = array_filter( array( 'allq' => ! empty( $_GET['allq'] ) ? '1' : '', 'qy' => isset( $_GET['qy'] ) ? absint( $_GET['qy'] ) : '' ) ); // phpcs:ignore WordPress.Security.NonceVerification
-		$o .= '<div class="spe-help spm-tools"><input type="search" class="spm-find" placeholder="' . esc_attr__( 'Find a person', 'songpress' ) . '" aria-label="' . esc_attr__( 'Find a person', 'songpress' ) . '"> '
-			. '<a href="' . esc_url( add_query_arg( array_merge( array( 'sp_page' => 'money', 'totals' => $totals ? '' : '1' ), $keep ), $base ) ) . '">' . esc_html( $totals ? __( 'Break down by stream', 'songpress' ) : __( 'Totals only', 'songpress' ) ) . '</a> · '
-			. '<span class="spm-ok">&#10003;</span> ' . esc_html__( 'paid in full', 'songpress' ) . ' <span class="spm-part">&#10003;</span> ' . esc_html__( 'partly paid', 'songpress' ) . '</div>';
 		$o   .= '<div class="spm-blocks">';
 		$dlgq = array();
 		foreach ( $owed as $k => $ow ) {
 			$pd   = $paid[ $k ] ?? 0;
 			$pct  = $earned[ $k ] > 0 ? max( 0, min( 100, (int) round( 100 * $pd / $earned[ $k ] ) ) ) : 0;
 			$even = $ow <= 0.005;
-			$o   .= '<section class="spm-block' . ( $even ? ' settled' : '' ) . '" data-name="' . esc_attr( strtolower( $names[ $k ] ) ) . '"><header class="spm-bh">' . Songpress_Profiles::chip( $names[ $k ], 36, 'person' ) . '<div class="spm-pn"><b>' . esc_html( $names[ $k ] ) . '</b><small>' . esc_html( sprintf( /* translators: 1: earned, 2: paid */ __( '%1$s earned · %2$s paid', 'songpress' ), self::money( $earned[ $k ] ), self::money( $pd ) ) ) . '</small></div>';
-			$o   .= '<div class="spm-bar2" title="' . esc_attr( $pct . '%' ) . '"><i style="width:' . (int) $pct . '%"></i></div><div class="spm-owe"><small>' . esc_html( $even ? __( 'Settled', 'songpress' ) : __( 'Owed', 'songpress' ) ) . '</small><b>' . esc_html( self::money( $ow ) ) . '</b></div></header>';
+			$o   .= '<section class="spm-block' . ( $even ? ' settled' : '' ) . '" data-name="' . esc_attr( strtolower( $names[ $k ] ) ) . '"><header class="spm-bh">' . Songpress_Profiles::chip( $names[ $k ], 36, 'person' ) . '<div class="spm-pn"><b>' . esc_html( $names[ $k ] ) . '</b><small>' . esc_html( sprintf( /* translators: 1: earned, 2: paid */ __( '%1$s earned, %2$s paid', 'songpress' ), self::money( $earned[ $k ] ), self::money( $pd ) ) ) . '</small></div>';
+			$o   .= '<div class="spm-owe"><small>' . esc_html( $even ? __( 'Settled', 'songpress' ) : __( 'Owed', 'songpress' ) ) . '</small><b>' . esc_html( self::money( $ow ) ) . '</b></div></header><div class="spm-bar2" title="' . esc_attr( sprintf( /* translators: %d: percent */ __( '%d%% paid', 'songpress' ), $pct ) ) . '"><i style="width:' . (int) $pct . '%"></i></div>';
 			// One row per quarter, newest first, in a box that scrolls up and down; Paid and Left open the payment form for that quarter.
 			$pq = array_unique( array_merge( array_keys( $grid[ $k ] ), array_keys( $paidc[ $k ] ?? array() ) ) );
 			sort( $pq );
@@ -1212,7 +1210,7 @@ class Songpress_Money {
 				$mark = '';
 				if ( 0.0 !== (float) $p ) {
 					$full = $v > 0 && $left <= 0.005; // green only when nothing is left, so a check mark never sits over money still owed (amber when a cent or more is left)
-					$mark = ' <span class="' . ( $full ? 'spm-ok' : 'spm-part' ) . '" title="' . esc_attr( sprintf( /* translators: 1: amount paid, 2: amount earned */ __( 'Paid %1$s of %2$s', 'songpress' ), self::money( $p ), self::money( $v ) ) ) . '">&#10003;</span>';
+					$mark = '<span class="' . ( $full ? 'spm-ok' : 'spm-part' ) . '" title="' . esc_attr( sprintf( /* translators: 1: amount paid, 2: amount earned */ __( 'Paid %1$s of %2$s', 'songpress' ), self::money( $p ), self::money( $v ) ) ) . '">&#10003;</span> ';
 				}
 				$data = ' data-person="' . esc_attr( $names[ $k ] ) . '" data-q="' . esc_attr( $q ) . '" data-left="' . esc_attr( number_format( max( 0, $left ), 2, '.', '' ) ) . '"'
 					. ( $h ? ' data-id="' . (int) $h->id . '" data-amt="' . esc_attr( number_format( (float) $h->amount, 2, '.', '' ) ) . '" data-on="' . esc_attr( (string) $h->paid_on ) . '" data-notes="' . esc_attr( (string) $h->notes ) . '"' : '' );
@@ -1234,35 +1232,36 @@ class Songpress_Money {
 			foreach ( $pq as $q ) {
 				$o .= '<td class="n' . ( $cols[ $q ]['v'] ? '' : ' spm-zero' ) . '"><b>' . esc_html( self::money( $cols[ $q ]['v'] ) ) . '</b></td>'; // a quarter with nothing still shows $0.00, so no cell is empty and every row reads in the same columns
 			}
-			$o .= '<td class="n spm-allt"><b>' . esc_html( self::money( $earned[ $k ] ) ) . '</b></td></tr><tr><th scope="row">' . esc_html__( 'Paid', 'songpress' ) . '</th>';
+			$o .= '<td class="n spm-allt"><b>' . esc_html( self::money( $earned[ $k ] ) ) . '</b></td></tr>';
+			// Paid holds the payments themselves: the amount opens the form, the date sits under it, and a trash can at the right removes it (two clicks). A quarter with no payment has a plus.
+			$def = '' !== $first ? $first : ( '' !== $sel ? $sel : ( $qopts ? $qopts[0] : '' ) );
+			if ( '' !== $def ) {
+				$dlgq[ $def ] = 1;
+			}
+			$o .= '<tr class="spm-pays"><th scope="row"><span class="spm-payl">' . esc_html__( 'Paid', 'songpress' ) . '<button type="button" class="spm-pcell spm-paybtn" title="' . esc_attr__( 'Record a payment', 'songpress' ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: person */ __( 'Record a payment to %s', 'songpress' ), $names[ $k ] ) ) . '" data-person="' . esc_attr( $names[ $k ] ) . '" data-q="' . esc_attr( $def ) . '" data-left="' . esc_attr( number_format( max( 0, $ow ), 2, '.', '' ) ) . '">+</button></span></th>';
 			foreach ( $pq as $q ) {
 				$c  = $cols[ $q ];
-				$o .= '<td class="n"><button type="button" class="spm-pcell" title="' . esc_attr( $c['h'] ? __( 'Edit this payment', 'songpress' ) : __( 'Record a payment for this quarter', 'songpress' ) ) . '"' . $c['data'] . '>' . ( 0.0 !== (float) $c['p'] ? esc_html( self::money( $c['p'] ) ) . $c['mark'] : '&mdash;' ) . '</button></td>';
+				$h  = $c['h'];
+				$on = $h && $h->paid_on ? '<small>' . esc_html( $h->paid_on ) . '</small>' : '';
+				if ( $h || 0.0 !== (float) $c['p'] ) {
+					$tip = $h ? __( 'Edit this payment', 'songpress' ) . ( trim( (string) $h->notes ) ? ': ' . preg_replace( '/\s+/', ' ', trim( (string) $h->notes ) ) : '' ) : __( 'Record a payment for this quarter', 'songpress' );
+					$in  = '<button type="button" class="spm-pcell" title="' . esc_attr( $tip ) . '"' . $c['data'] . '><b>' . $c['mark'] . esc_html( self::money( $h && 0.0 === (float) $c['p'] ? $h->amount : $c['p'] ) ) . '</b>' . $on . '</button>';
+				} else {
+					$in = '<button type="button" class="spm-pcell spm-plus" title="' . esc_attr__( 'Record a payment for this quarter', 'songpress' ) . '" aria-label="' . esc_attr( sprintf( /* translators: %s: quarter */ __( 'Record a payment for %s', 'songpress' ), $q ) ) . '"' . $c['data'] . '>+</button>';
+				}
+				if ( $h ) {
+					$say = sprintf( /* translators: 1: amount, 2: quarter */ __( 'Delete the payment of %1$s for %2$s', 'songpress' ), self::money( $h->amount ), $q );
+					$in .= '<button type="button" class="spm-pdel" data-pdel="' . (int) $h->id . '" title="' . esc_attr__( 'Delete this payment', 'songpress' ) . '" aria-label="' . esc_attr( $say ) . '"></button>';
+				}
+				$o .= '<td class="n' . ( $h ? ' spm-has' : '' ) . '">' . $in . '</td>';
 			}
 			$o .= '<td class="n spm-allt">' . esc_html( self::money( $pd ) ) . '</td></tr><tr><th scope="row">' . esc_html__( 'Left', 'songpress' ) . '</th>';
 			foreach ( $pq as $q ) {
 				$c  = $cols[ $q ];
-				$o .= '<td class="n spm-lc"><button type="button" class="spm-pcell' . ( $c['left'] > 0.005 ? ' due' : '' ) . '" title="' . esc_attr__( 'Record a payment for this quarter', 'songpress' ) . '"' . str_replace( ' data-id=', ' data-xid=', $c['data'] ) . '>' . ( $c['left'] > 0.005 ? esc_html( self::money( $c['left'] ) ) : '&mdash;' ) . '</button></td>';
+				$o .= '<td class="n spm-lc"><button type="button" class="spm-pcell' . ( $c['left'] > 0.005 ? ' due' : ' spm-zero' ) . '" title="' . esc_attr__( 'Record a payment for this quarter', 'songpress' ) . '"' . str_replace( ' data-id=', ' data-xid=', $c['data'] ) . '>' . esc_html( self::money( max( 0, $c['left'] ) ) ) . '</button></td>';
 			}
 			$o .= '<td class="n spm-allt"><b>' . esc_html( self::money( max( 0, $ow ) ) ) . '</b></td></tr></tbody></table></div>';
-			$def = '' !== $first ? $first : ( '' !== $sel ? $sel : ( $qopts ? $qopts[0] : '' ) );
-			// One button opens the page's single payment form (the dialog below), so the page does not carry a form per person.
-			$o  .= '<div class="spm-foot"><button type="button" class="spe-btn spm-pcell spm-paybtn" data-person="' . esc_attr( $names[ $k ] ) . '" data-q="' . esc_attr( $def ) . '" data-left="' . esc_attr( number_format( max( 0, $ow ), 2, '.', '' ) ) . '">' . esc_html__( 'Record a payment', 'songpress' ) . '</button>';
-			if ( '' !== $def ) {
-				$dlgq[ $def ] = 1;
-			}
-			$hist = array_values( $rowsq );
-			if ( $hist ) {
-				$o .= '<details class="spm-hist"><summary>' . esc_html( sprintf( /* translators: %d: number of payments */ _n( '%d payment', '%d payments', count( $hist ), 'songpress' ), count( $hist ) ) ) . '</summary><ul>';
-				foreach ( $hist as $h ) {
-					$q            = $h->pay_year . '-Q' . $h->pay_quarter;
-					$dlgq[ $q ]   = 1;
-					$o .= '<li><span>' . esc_html( $q . ' · ' . ( $h->paid_on ?: '' ) ) . '</span> <b>' . esc_html( self::money( $h->amount ) ) . '</b>' . ( $h->notes ? ' <small>' . esc_html( preg_replace( '/\s+/', ' ', trim( (string) $h->notes ) ) ) . '</small>' : '' ) . ' '
-						. '<button type="button" class="spm-pcell spm-hedit" title="' . esc_attr__( 'Edit or remove this payment', 'songpress' ) . '" aria-label="' . esc_attr__( 'Edit or remove this payment', 'songpress' ) . '" data-person="' . esc_attr( $names[ $k ] ) . '" data-q="' . esc_attr( $q ) . '" data-id="' . (int) $h->id . '" data-amt="' . esc_attr( number_format( (float) $h->amount, 2, '.', '' ) ) . '" data-on="' . esc_attr( (string) $h->paid_on ) . '" data-notes="' . esc_attr( (string) $h->notes ) . '">&#9998;</button></li>'; // a pencil character, not an SVG per row: a long payment history stays light
-				}
-				$o .= '</ul></details>';
-			}
-			$o .= '</div></section>';
+			$o .= '</section>';
 		}
 		$dq = array_values( array_unique( array_merge( $qopts, array_keys( $dlgq ) ) ) );
 		rsort( $dq );
@@ -1282,7 +1281,10 @@ class Songpress_Money {
 			. 'if(edit){set(ed,"id",D.id);set(ed,"quarter",D.q);set(ed,"amount",D.amt);set(ed,"paid_on",D.on||today);set(ed,"notes",D.notes||"");set(del,"id",D.id)}'
 			. 'else{set(add,"person",D.person);set(add,"quarter",D.q);set(add,"amount",+D.left>0?D.left:"");set(add,"paid_on",today);set(add,"notes","")}'
 			. 'if(d.showModal)d.showModal();else d.setAttribute("open","");return}'
-			. 'if(e.target.closest("[data-close]")||e.target===d)d.close()})}());</script>';
+			. 'var t=e.target.closest("[data-pdel]");if(t){if(t.disabled)return;if(!t.classList.contains("armed")){off();t.classList.add("armed");t.dataset.say=t.getAttribute("aria-label");t.setAttribute("aria-label",again);t.title=again;t.textContent="' . esc_js( __( 'Delete?', 'songpress' ) ) . '";arm=t;clock=setTimeout(off,4000);return}clearTimeout(clock);t.disabled=true;t.textContent="' . esc_js( __( 'Deleting…', 'songpress' ) ) . '";set(del,"id",t.dataset.pdel);del.submit();return}'
+			. 'if(e.target.closest("[data-close]")||e.target===d)d.close()});'
+			. 'var arm=null,clock=0,again="' . esc_js( __( 'Click again to delete this payment', 'songpress' ) ) . '";function off(){clearTimeout(clock);if(!arm)return;arm.classList.remove("armed");arm.textContent="";arm.setAttribute("aria-label",arm.dataset.say);arm.title="' . esc_js( __( 'Delete this payment', 'songpress' ) ) . '";arm=null}'
+			. 'document.addEventListener("keydown",function(e){if(e.key==="Escape")off()})}());</script>';
 		return $o . '</div><script>(function(){function e(){Array.prototype.forEach.call(document.querySelectorAll(".spm-hscroll"),function(d){d.scrollLeft=d.scrollWidth})}e();window.addEventListener("load",e)})()</script><script>(function(){var f=document.querySelector(".spm-find");if(!f)return;f.addEventListener("input",function(){var q=f.value.trim().toLowerCase();document.querySelectorAll(".spm-block").forEach(function(b){b.hidden=q&&b.getAttribute("data-name").indexOf(q)<0})})}());</script>';
 	}
 
@@ -1584,11 +1586,11 @@ class Songpress_Money {
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Notes', 'songpress' ) . '</span><input name="notes"></label><button class="spe-save" type="submit">' . esc_html__( 'Add expense', 'songpress' ) . '</button></form>';
 		$ex = self::expenses( 100 );
 		if ( $ex ) {
-			$o .= '<div class="spm-scroll"><table class="spm-table"><tbody>';
+			$o .= '<div class="spm-scroll"><table class="spm-table spm-extable"><tbody>';
 			foreach ( $ex as $e ) {
-				$o .= '<tr><td>' . esc_html( $e->spent_on ) . '</td><td>' . esc_html( $e->payee ) . '</td><td>' . esc_html( $e->category ) . '</td><td class="n">' . esc_html( self::money( $e->amount ) ) . '</td><td>' . self::form_open( 'songpress_money_expense_delete', 'spm-del' ) . '<input type="hidden" name="expense_id" value="' . (int) $e->id . '"><button class="spe-btn danger" type="submit">' . esc_html__( 'Remove', 'songpress' ) . '</button></form></td></tr>';
+				$o .= '<tr><td>' . esc_html( $e->spent_on ) . '</td><td>' . esc_html( $e->payee ) . '</td><td>' . esc_html( $e->category ) . '</td><td class="n">' . esc_html( self::money( $e->amount ) ) . '</td><td>' . str_replace( '<form ', '<form data-confirm="2" data-again="' . esc_attr__( 'Delete?', 'songpress' ) . '" ', self::form_open( 'songpress_money_expense_delete', 'spm-del spe-del' ) ) . '<input type="hidden" name="expense_id" value="' . (int) $e->id . '"><button class="spm-pdel" type="submit" title="' . esc_attr__( 'Delete this expense', 'songpress' ) . '" aria-label="' . esc_attr( sprintf( /* translators: 1: amount, 2: who was paid */ __( 'Delete the expense of %1$s to %2$s', 'songpress' ), self::money( $e->amount ), $e->payee ) ) . '"><span class="spe-delt"></span></button></form></td></tr>';
 			}
-			$o .= '</tbody></table></div>';
+			$o .= '</tbody></table></div>' . Songpress_Editor::delete_js();
 		}
 
 		$o .= '<p class="spe-help"><a href="' . esc_url( Songpress_Screens::url( 'uploads' ) ) . '">' . esc_html__( 'Load statements and the old catalog file on the Upload / Download page.', 'songpress' ) . '</a></p>';

@@ -88,7 +88,7 @@ class Songpress_Editor {
 		if ( '' === $st ) {
 			return '';
 		}
-		return '<span class="spe-stpill ' . esc_attr( Songpress_Registrations::stage_color( $st ) ) . '">' . esc_html( $st ) . '</span>';
+		return '<span class="spe-stpill ' . esc_attr( Songpress_Registrations::stage_color( $st ) ) . ' st-' . esc_attr( preg_replace( '/[^a-z]+/', '-', strtolower( $st ) ) ) . '">' . esc_html( $st ) . '</span>';
 	}
 
 	/** Small line icons for the editor's top bar. */
@@ -128,8 +128,18 @@ class Songpress_Editor {
 				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
 				. '<button type="submit" class="spe-ib danger" title="' . esc_attr( $lab ) . '" aria-label="' . esc_attr( $lab ) . '">' . self::ico( 'trash' ) . '<span class="spe-delt" hidden>' . esc_html( __( 'Click again to delete', 'songpress' ) ) . '</span></button></form>';
 		}
-		$o       .= '<div class="spe-top"><a class="spe-back spe-ib" href="' . esc_url( self::list_url() ) . '" title="' . esc_attr__( 'Back to Works', 'songpress' ) . '">' . self::ico( 'back' ) . '<span>' . esc_html__( 'Works', 'songpress' ) . '</span></a>' . Songpress_Steps::nav( $id, self::list_url() ) . '<h2>' . ( $song ? '<span class="songpress-serial">' . esc_html( $song->serial ) . '</span> ' . ( Songpress_Caps::can( 'create' ) ? '<button type="submit" form="spe-nv-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'New version', 'songpress' ) . '" aria-label="' . esc_attr__( 'New version', 'songpress' ) . '">' . self::ico( 'plus' ) . '</button> <button type="submit" form="spe-dup-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '" aria-label="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '">' . self::ico( 'copy' ) . '</button> ' : '' ) . esc_html( $title ) . self::status_pill( $song ) : esc_html__( 'Add a song', 'songpress' ) ) . '</h2><span class="sp-total" aria-live="polite"></span>' . ( $song ? self::share_popup( $song ) : '' ) . $del
-			. '<span id="spe-updated" class="spe-updated' . ( $song ? ' spe-saved' : '' ) . '" role="status" aria-live="polite"' . ( $song ? '' : ' hidden' ) . '>' . ( $song ? '&#10003; ' . esc_html__( 'Saved', 'songpress' ) : '' ) . '</span></div>';
+		// Three lines in the blue band: the controls, the title, then the serial number with what this version is. Delete is last, at the right edge.
+		$idline = '';
+		if ( $song ) {
+			$band   = trim( (string) self::f( $song, 'artist' ) );
+			$idline = '<p class="spe-idline"><span class="songpress-serial">' . esc_html( $song->serial ) . '</span>' . ( Songpress_Caps::can( 'create' ) ? '<button type="submit" form="spe-nv-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'New version', 'songpress' ) . '" aria-label="' . esc_attr__( 'New version', 'songpress' ) . '">' . self::ico( 'plus' ) . '</button><button type="submit" form="spe-dup-form" class="spe-ib spe-nvtop" title="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '" aria-label="' . esc_attr__( 'Duplicate this version', 'songpress' ) . '">' . self::ico( 'copy' ) . '</button>' : '' ) . self::status_pill( $song ) . ( '' !== $band ? '<span class="spe-idband">' . esc_html( $band ) . '</span>' : '' ) . '</p>';
+		}
+		$h        = $song ? $title : __( 'Add a song', 'songpress' );
+		$o       .= '<div class="spe-top spe-edtop"><a class="spe-back spe-ib" href="' . esc_url( self::list_url() ) . '" title="' . esc_attr__( 'Back to Works', 'songpress' ) . '">' . self::ico( 'back' ) . '<span>' . esc_html__( 'Works', 'songpress' ) . '</span></a>' . Songpress_Steps::nav( $id, self::list_url() )
+			. '<span class="sp-total" aria-live="polite"></span>'
+			. '<span id="spe-updated" class="spe-updated' . ( $song ? ' spe-saved' : '' ) . '" role="status" aria-live="polite"' . ( $song ? '' : ' hidden' ) . '>' . ( $song ? '&#10003; ' . esc_html__( 'Saved', 'songpress' ) : '' ) . '</span>'
+			. ( $song ? self::share_popup( $song ) : '' ) . $del
+			. '<h2' . ( strlen( $h ) > 34 ? ' class="long"' : '' ) . '>' . esc_html( $h ) . '</h2>' . $idline . '</div>';
 		$o       .= self::notices();
 		if ( Songpress_Songs::ARCHIVING && $song && $song->archived_at ) {
 			$o .= '<p class="spe-note warn">' . esc_html__( 'This song is archived. It is hidden from the catalog and from public pages, and its serial number stays reserved. Restore it from the Versions and sharing section.', 'songpress' ) . '</p>';
@@ -159,8 +169,8 @@ class Songpress_Editor {
 		$media .= self::cover_box( $song );
 		$media .= '<div class="spe-audcol">' . self::stream_widget() . self::media_box( 'audio', __( 'Audio', 'songpress' ), 'audio/*', (int) self::f( $song, 'audio_id' ), self::f( $song, 'audio_url' ) ) . '</div>';
 		$media .= '</div></section>';
-		$o .= '<div class="spe-hero">' . $media;
-		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend"><i></i>' . esc_html( $follows ? __( 'Tinted fields belong to this version only. The key, tempo, time signature, words, charts, writers and publishers follow the original work: tick Unique beside Release to make them this version\'s own.', 'songpress' ) : __( 'Tinted fields belong to this version only. This version is Unique: its key, tempo, time signature, words, charts, writers and publishers are its own. Changes on a version stay on that version.', 'songpress' ) ) . '</span>' ) . '</h3><div class="spe-grid">';
+		$o .= '<div class="spe-hero">' . $media . '<div class="spe-maincol">'; // the first sections sit in one column beside the cover
+		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend" title="' . esc_attr( $follows ? __( 'The key, tempo, time signature, words, charts, writers and publishers follow the original work. Tick Unique beside Release to make them this version\'s own.', 'songpress' ) : __( 'This version is Unique: its key, tempo, time signature, words, charts, writers and publishers are its own.', 'songpress' ) ) . '"><i></i>' . esc_html__( 'Blue fields belong to this version only', 'songpress' ) . '</span>' ) . '</h3><div class="spe-grid">';
 		/* The serial number comes first, above the title, always. A saved work shows its own; a new one can be given a number (or left to get the next). */
 		if ( $song && Songpress_Caps::can( 'edit_any' ) ) { // typed into directly: saved on its own when you leave the box or press Enter (assets/editor-serial.js), never by the autosave
 			$o .= self::serial_box( $song );
@@ -206,7 +216,7 @@ class Songpress_Editor {
 		$o .= self::input( 'writing_date', __( 'Written on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"', 'adv' );
 		$o .= '<label class="spe-field wide adv"><span>' . esc_html__( 'Other titles', 'songpress' ) . '</span><textarea name="alt_titles" rows="2">' . esc_textarea( self::f( $song, 'alt_titles' ) ) . '</textarea></label>';
 		$o .= '</div>';
-		$o .= '</section></div>';
+		$o .= '</section>';
 
 		/* People */
 		$by_role = array( 'writer' => array(), 'publisher' => array(), 'label' => array(), 'performer' => array(), 'producer' => array() );
@@ -235,7 +245,7 @@ class Songpress_Editor {
 		$o      = '';
 
 		/* Publishing: the numbers, then who publishes and who releases it. Shared by every version except the ISRC. */
-		$o .= '<section class="spe-panel simple" data-panel="publishing"><h3>' . esc_html__( 'Publishing', 'songpress' ) . '</h3>';
+		$o .= '<section class="spe-panel simple" data-panel="publishing"><h3 class="spe-h3row">' . esc_html__( 'Publishing', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'registrations' ) ) ? '<span class="songpress-regs spr-m" id="spe-meter">' . Songpress_Registrations::meter( $song ) . '</span>' : '' ) . '</h3>';
 		$o .= self::code_fields( $song ? Songpress_Songs::identifiers( $id ) : array(), $root, $song );
 		$o .= self::inherited( $follows, self::credit_group( 'publisher', __( 'Publishers', 'songpress' ), __( 'Add publisher', 'songpress' ), $by_role['publisher'], 1, false, true, true ) );
 		$o .= '</section>';
@@ -244,7 +254,6 @@ class Songpress_Editor {
 		$legacy = $song && 0 === $version && ( '' !== self::f( $song, 'artist' ) . self::f( $song, 'album' ) . self::f( $song, 'release_title' ) . self::f( $song, 'release_date' ) );
 		$rel    = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="release"><h3 class="spe-relh">' . esc_html__( 'Release', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'create' ) ) ? ' <button type="submit" form="spe-nv-form" class="spe-nvbtn" title="' . esc_attr__( 'Create a new version of this work', 'songpress' ) . '" aria-label="' . esc_attr__( 'Create a version', 'songpress' ) . '">+</button>' : '' ) . ( ( $song && $version > 0 ) ? self::unique_tick( $song ) . self::wav_tools() : '' ) . '</h3>';
 		if ( $song && $version > 0 ) {
-			$rel .= '<p class="spe-help">' . esc_html( $follows ? __( 'These belong to this version only: its release name, band, genre and the ISRC, DistroKid and UPC numbers. The key, tempo and time signature follow the original work unless this version is Unique.', 'songpress' ) : __( 'These belong to this version only: its release name, band, genre, key, tempo, time signature and the ISRC, DistroKid and UPC numbers. Nothing here reaches the original work or the other versions.', 'songpress' ) ) . '</p>';
 			if ( $legacy ) {
 				$rel .= '<p class="spe-note warn">' . esc_html__( 'This is the original work, which should not have release information. It came from the old catalog. Add a version and enter it there.', 'songpress' ) . '</p>';
 			}
@@ -263,7 +272,7 @@ class Songpress_Editor {
 
 		$pub = $o;
 		// A new work keeps People, Publishing, Release. A version puts what is its own first: Release, then Publishing, then People.
-		$o = $before . ( $root ? $people . $pub . $rel : $rel . $pub . $people );
+		$o = $before . ( $root ? $people . '</div></div>' . $pub . $rel : $rel . '</div></div>' . $pub . $people ); // what fits beside the cover, then the rest at full width
 
 		/* Lyrics and chords */
 		$o .= '<section class="spe-panel simple" data-panel="chart"><h3>' . esc_html__( 'Notation', 'songpress' ) . ' ' . Songpress_LyricVersions::button( $song ? (int) $song->id : 0 ) . '</h3>' . '<script src="' . esc_url( SONGPRESS_URL . 'assets/writing-tools.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
@@ -456,7 +465,7 @@ class Songpress_Editor {
 		}
 		$o = '';
 		foreach ( array( 'musical_key' => __( 'Key', 'songpress' ), 'tempo' => __( 'Tempo (BPM)', 'songpress' ), 'time_signature' => __( 'Time signature', 'songpress' ) ) as $f => $label ) {
-			$o .= '<label class="spe-field spe-inherit"><span>' . esc_html( $label ) . '</span><input value="' . esc_attr( self::f( $song, $f ) ) . '" readonly tabindex="-1" title="' . esc_attr__( 'From the original work. Tick Unique beside Release to change it on this version.', 'songpress' ) . '"></label>';
+			$o .= '<label class="spe-field spe-inherit spe-f-' . $f . '"><span>' . esc_html( $label ) . '</span><input value="' . esc_attr( self::f( $song, $f ) ) . '" readonly tabindex="-1" title="' . esc_attr__( 'From the original work. Tick Unique beside Release to change it on this version.', 'songpress' ) . '"></label>';
 		}
 		return $o . '<small class="spe-help wide">' . esc_html__( 'Key, tempo and time signature come from the original work. Tick Unique beside Release to change them on this version.', 'songpress' ) . '</small>';
 	}
@@ -520,13 +529,14 @@ class Songpress_Editor {
 		foreach ( $existing as $c ) {
 			$by[ strtolower( (string) $c->kind ) ][] = (string) $c->value;
 		}
+		$tags    = ( null !== $prog ) ? Songpress_Registrations::tags( $song ) : array(); // the same small badges as in the works list
 		$o       = '<div class="spe-codes">';
 		$i       = 0;
 		$seenreg = array();
 		$alts    = array();
-		$field   = function ( $k, $label, $v ) use ( &$o, &$i, &$seenreg, $root, $prog ) {
+		$field   = function ( $k, $label, $v ) use ( &$o, &$i, &$seenreg, $root, $prog, $tags ) {
 			$date = '_date' === substr( $k, -5 ) && ( '' === $v || preg_match( '/^\d{4}-\d{2}-\d{2}$/', $v ) );
-			$o   .= '<label class="spe-field' . ( '' !== trim( $v ) ? ' has-val' : '' ) . ( ! $root && in_array( $k, array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . esc_html( $label ) . ( null !== $prog && isset( Songpress_Registrations::SOCIETIES[ $k ] ) && ! isset( $seenreg[ $k ] ) ? self::reg_box( $k, ! empty( $prog[ $k ] ) ) : '' ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $k ) . '"><input' . ( $date ? ' type="date"' : '' ) . ' name="codes[' . $i . '][value]" value="' . esc_attr( $v ) . '"></label>';
+			$o   .= '<label class="spe-field' . ( '' !== trim( $v ) ? ' has-val' : '' ) . ( ! $root && in_array( $k, array( 'distrokid', 'upc', 'isrc' ), true ) ? ' spe-own' : '' ) . '"><span>' . ( isset( $tags[ $k ] ) && ! isset( $seenreg[ $k ] ) ? $tags[ $k ] : '' ) . esc_html( $label ) . ( null !== $prog && isset( Songpress_Registrations::SOCIETIES[ $k ] ) && ! isset( $seenreg[ $k ] ) ? self::reg_box( $k, ! empty( $prog[ $k ] ) ) : '' ) . '</span><input type="hidden" name="codes[' . $i . '][kind]" value="' . esc_attr( $k ) . '"><input' . ( $date ? ' type="date"' : '' ) . ' name="codes[' . $i . '][value]" value="' . esc_attr( $v ) . '"></label>';
 			$seenreg[ $k ] = true;
 			++$i;
 		};
@@ -863,10 +873,10 @@ class Songpress_Editor {
 			$src = $url;
 		}
 		$ph  = $is_img ? __( 'Drop cover art here, or click to choose an image', 'songpress' ) : __( 'Drop an audio file here, or click to choose from the Media Library', 'songpress' );
-		$o   = '<div class="spe-media" data-field="' . esc_attr( $field ) . '" role="group" aria-label="' . esc_attr( $label ) . '"><div class="spe-mhead">' . ( '' !== $tool_url ? '<a class="spe-toolico" href="' . esc_url( $tool_url ) . '" title="' . esc_attr__( 'Cover art tool', 'songpress' ) . '" aria-label="' . esc_attr__( 'Cover art tool', 'songpress' ) . '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.65-.75 1.65-1.7 0-.44-.18-.83-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 011.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/></svg></a>' : '' ) . '</div>';
+		$o   = '<div class="spe-media" data-field="' . esc_attr( $field ) . '" role="group" aria-label="' . esc_attr( $label ) . '">';
 		$o  .= '<input type="hidden" name="' . esc_attr( $field ) . '_id" value="' . (int) $id . '"><input type="hidden" class="spe-clr" name="' . esc_attr( $field ) . '_clear" value="0"><input type="hidden" name="' . esc_attr( $field ) . '_url" value="' . esc_attr( $url ) . '">';
 		$rml = $is_img ? __( 'Remove the cover art', 'songpress' ) : __( 'Remove the audio', 'songpress' );
-		$o  .= '<div class="spe-mrow ' . ( $is_img ? 'art' : 'audio' ) . '"><button type="button" class="spe-rm spe-ib danger" title="' . esc_attr( $rml ) . '" aria-label="' . esc_attr( $rml ) . '"' . ( '' === $src ? ' hidden' : '' ) . '>' . self::ico( 'trash' ) . '</button>';
+		$o  .= '<div class="spe-mrow ' . ( $is_img ? 'art' : 'audio' ) . '">' . ( '' !== $tool_url ? '<a class="spe-toolico" href="' . esc_url( $tool_url ) . '" title="' . esc_attr__( 'Cover art tool', 'songpress' ) . '" aria-label="' . esc_attr__( 'Cover art tool', 'songpress' ) . '"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.65-.75 1.65-1.7 0-.44-.18-.83-.44-1.12-.29-.29-.44-.65-.44-1.13a1.64 1.64 0 011.67-1.67h2c3.05 0 5.55-2.5 5.55-5.55C21.97 6.01 17.46 2 12 2z"/></svg></a>' : '' ) . '<button type="button" class="spe-rm spe-ib danger" title="' . esc_attr( $rml ) . '" aria-label="' . esc_attr( $rml ) . '"' . ( '' === $src ? ' hidden' : '' ) . '>' . self::ico( 'trash' ) . '</button>';
 		$o  .= '<div class="spe-prev' . ( $is_img ? ' spe-dz' : ' spe-player' ) . '" data-ph="' . esc_attr( $ph ) . '" title="' . esc_attr( ( ! $is_img && '' !== $src ) ? rawurldecode( wp_basename( (string) wp_parse_url( $src, PHP_URL_PATH ) ) ) : $ph ) . '" tabindex="0" role="button">' . ( '' !== $src ? ( $is_img ? '<img src="' . esc_url( $src ) . '" alt="">' : '<audio preload="none" src="' . esc_url( $src ) . '"></audio>' ) : '' ) . '</div></div>';
 		$o  .= '<input type="file" class="spe-pick" accept="' . esc_attr( $accept ) . '" hidden></div>';
 		return $o;
@@ -985,9 +995,26 @@ class Songpress_Editor {
 		$id = (int) $song->id;
 		$o  = '<section class="spe-panel adv" data-panel="versions"><h3>' . esc_html__( 'Versions', 'songpress' ) . '</h3>';
 		$res = Songpress_Songs::query( array( 'family_id' => (int) $song->family_id, 'per_page' => 100, 'archived' => 'any' ) );
-		$o  .= '<ul class="spe-versions">';
-		foreach ( $res['rows'] as $v ) {
-			$o .= '<li><a href="' . esc_url( self::edit_url( $v->id ) ) . '"><span class="songpress-serial">' . esc_html( $v->serial ) . '</span> ' . esc_html( Songpress_Songs::display_title( $v ) ) . '</a>' . ( Songpress_Songs::is_unique( $v ) ? ' <span class="spe-uniqbadge">' . esc_html__( 'Unique', 'songpress' ) . '</span>' : '' ) . ( $v->archived_at ? ' <em>' . esc_html__( '(archived)', 'songpress' ) . '</em>' : '' ) . ( (int) $v->id === $id ? ' <em>' . esc_html__( '(this one)', 'songpress' ) . '</em>' : '' ) . '</li>';
+		$rows = $res['rows'];
+		usort( $rows, function ( $a, $b ) {
+			return (int) $a->version_no <=> (int) $b->version_no; // the original first
+		} );
+		$o .= '<ul class="spe-versions">';
+		foreach ( $rows as $v ) {
+			$here = (int) $v->id === $id;
+			$tags = array();
+			if ( Songpress_Songs::is_unique( $v ) ) {
+				$tags[] = __( 'Unique', 'songpress' );
+			}
+			if ( $v->archived_at ) {
+				$tags[] = __( 'Archived', 'songpress' );
+			}
+			if ( $here ) {
+				$tags[] = __( 'This one', 'songpress' );
+			} elseif ( 0 === (int) $v->version_no ) {
+				$tags[] = __( 'Original', 'songpress' );
+			}
+			$o .= '<li><a href="' . esc_url( self::edit_url( $v->id ) ) . '"' . ( $here ? ' class="on" aria-current="page"' : '' ) . '><span class="songpress-serial">' . esc_html( $v->serial ) . '</span> <span class="spe-vt">' . esc_html( Songpress_Songs::display_title( $v ) ) . '</span>' . ( $tags ? ' <em>' . esc_html( implode( ', ', $tags ) ) . '</em>' : '' ) . '</a></li>';
 		}
 		$o .= '</ul>';
 		// One row: add, duplicate, delete. Delete sits beside the others, so it takes two clicks and says it cannot be undone (assets/delete-guard.js).
@@ -1017,12 +1044,12 @@ class Songpress_Editor {
 		}
 		$hist = Songpress_History::for_song( $id );
 		if ( $hist ) {
-			$o .= '<h4>' . esc_html__( 'History', 'songpress' ) . '</h4><ul class="spe-history">';
+			$o .= '<details class="spe-histbox"><summary>' . esc_html__( 'History', 'songpress' ) . '</summary><ul class="spe-history">';
 			foreach ( array_slice( $hist, 0, 30 ) as $r ) {
 				$u  = $r->user_id ? get_userdata( (int) $r->user_id ) : false;
 				$o .= '<li><time>' . esc_html( get_date_from_gmt( $r->created_at, 'Y-m-d H:i' ) ) . '</time> <b>' . esc_html( $u ? $u->display_name : __( 'System', 'songpress' ) ) . '</b> ' . esc_html( Songpress_History::describe( $r ) ) . '</li>';
 			}
-			$o .= '</ul>';
+			$o .= '</ul></details>';
 		}
 		return $o . '</section>';
 	}
@@ -1044,7 +1071,7 @@ class Songpress_Editor {
 			. 'function put(n,v){var e=f.elements[n];if(e)e.value=v}'
 			. 'window.addEventListener("pageshow",function(e){if(e.persisted){location.reload()}});function swapTop(){fetch(location.href,{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){var d=new DOMParser().parseFromString(h,"text/html"),nt=d.querySelector(".spe-top"),ot=document.querySelector(".spe-top");if(!nt||!ot)return;ot.replaceWith(nt);nt.querySelectorAll("script").forEach(function(x){var n=document.createElement("script");n.text=x.text;x.replaceWith(n)});["spe-nv-form","spe-dup-form"].forEach(function(id){var n=d.getElementById(id),o=document.getElementById(id);if(n){if(o){o.replaceWith(n)}else{f.parentNode.appendChild(n)}}})}).catch(function(){})}'
 			. 'function save(){if(busy){again=true;return}var now=snap();if(now===last)return;busy=true;show(C.saving,false);var d=new FormData(f);d.set("action","songpress_autosave");'
-			. 'fetch(C.ajax,{method:"POST",body:d,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){busy=false;if(j&&j.success){last=now;bad=null;put("revision",j.data.revision);var se=f.elements.serial_edit;if(se&&j.data.serial&&se.dataset.was&&se.dataset.was!==j.data.serial){location.reload();return}if(j.data.id&&!+f.elements.song_id.value){put("song_id",j.data.id);try{var l=new URL(location.href);l.searchParams.set("sp_edit",j.data.id);history.replaceState(null,"",l.toString())}catch(e){}swapTop()}show(C.updated,false)}else{bad=now;if(j&&j.data&&j.data.revision){put("revision",j.data.revision)}var sf=f.elements.serial_edit;if(sf&&j&&j.data&&j.data.serial){sf.value=j.data.serial}show(C.failed+" "+((j&&j.data&&j.data.msg)||""),true)}if(again){again=false;save()}}).catch(function(){busy=false;bad=now;show(C.failed,true)})}'
+			. 'fetch(C.ajax,{method:"POST",body:d,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){busy=false;if(j&&j.success){last=now;bad=null;put("revision",j.data.revision);var mt=document.getElementById("spe-meter");if(mt&&j.data.meter){mt.innerHTML=j.data.meter;mt.querySelectorAll(".spr-meter i").forEach(function(b){var g=document.querySelector(".spr-tag[data-reg=\""+b.textContent+"\"]");if(g)g.className="spr-tag "+b.className})}var se=f.elements.serial_edit;if(se&&j.data.serial&&se.dataset.was&&se.dataset.was!==j.data.serial){location.reload();return}if(j.data.id&&!+f.elements.song_id.value){put("song_id",j.data.id);try{var l=new URL(location.href);l.searchParams.set("sp_edit",j.data.id);history.replaceState(null,"",l.toString())}catch(e){}swapTop()}show(C.updated,false)}else{bad=now;if(j&&j.data&&j.data.revision){put("revision",j.data.revision)}var sf=f.elements.serial_edit;if(sf&&j&&j.data&&j.data.serial){sf.value=j.data.serial}show(C.failed+" "+((j&&j.data&&j.data.msg)||""),true)}if(again){again=false;save()}}).catch(function(){busy=false;bad=now;show(C.failed,true)})}'
 			. 'f.spUnsaved=function(){return busy||snap()!==last};' // Previous / Next ask before leaving only while this is true (assets/step-guard.js)
 			. 'function soon(){clearTimeout(t);t=setTimeout(save,1200)}'
 			. 'f.addEventListener("input",soon);f.addEventListener("change",soon);f.addEventListener("click",function(e){if(e.target.closest("button"))soon()});'

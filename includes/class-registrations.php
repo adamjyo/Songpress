@@ -8,6 +8,7 @@ defined( 'ABSPATH' ) || exit;
  */
 class Songpress_Registrations {
 
+	const SHORT = array( 'mlc' => 'MLC', 'ascap' => 'ASC', 'bmi' => 'BMI', 'ccli' => 'CCL', 'iswc' => 'ISW', 'copyright' => 'CR' ); // Adam's short labels
 	const SOCIETIES = array(
 		'mlc'   => array( 'MLC', array( 'mlc' ) ),
 		'ascap' => array( 'ASCAP', array( 'ascap' ) ),
@@ -234,6 +235,18 @@ class Songpress_Registrations {
 		return $o;
 	}
 
+	/** One small badge per society, colored as in the works list, for the editor's Publishing fields. */
+	public static function tags( $song ) {
+		$w   = self::work_of( (int) $song->id );
+		$now = time();
+		$out = array();
+		foreach ( $w ? self::SHORT : array() as $k => $label ) {
+			$st        = self::status( $w, $k, $now );
+			$out[ $k ] = '<i class="spr-tag ' . esc_attr( $st['state'] ) . '" data-reg="' . esc_attr( $label ) . '" aria-hidden="true">' . esc_html( $label ) . '</i>';
+		}
+		return $out;
+	}
+
 	/**
 	 * The Works list's Registered column: short badges (MLC, ASC, BMI, CCL, ISW, CR for copyright, PRO for the
 	 * ChordPro chart, LNK for links), green when done, amber in progress, dark when not yet; tapping one explains it.
@@ -245,7 +258,7 @@ class Songpress_Registrations {
 			return self::strip( $song, false );
 		}
 		$now   = time();
-		$short = array( 'mlc' => 'MLC', 'ascap' => 'ASC', 'bmi' => 'BMI', 'ccli' => 'CCL', 'iswc' => 'ISW', 'copyright' => 'CR' ); // Adam's short labels
+		$short = self::SHORT;
 		// What each badge stands for, shown when the mouse rests on it (Adam's wording)
 		$tip   = array(
 			'mlc'       => __( 'The MLC Serial Number', 'songpress' ),
@@ -269,21 +282,22 @@ class Songpress_Registrations {
 			$what  = 'green' === $g[2] ? __( 'done', 'songpress' ) : ( 'gold' === $g[2] ? __( 'in progress', 'songpress' ) : __( 'not yet', 'songpress' ) );
 			$bar  .= '<i class="' . esc_attr( $g[2] ) . '" title="' . esc_attr( $g[1] ) . '" data-what="' . esc_attr( $what ) . '" role="button" tabindex="0">' . ( '&copy;' === $g[0] ? '&copy;' : esc_html( $g[0] ) ) . '</i>';
 		}
-		$rel   = self::release_state( $song );
-		$stage = Songpress_Songs::effective_status( $song );
-		if ( isset( $song->version_no ) && 0 === (int) $song->version_no && 'released' === strtolower( trim( (string) $stage ) ) ) {
-			$stage = ''; // a work with versions never says Released itself
+		$n    = count( $segs );
+		$line = $done === $n ? '<span class="ok">&#10003; ' . esc_html__( 'Complete', 'songpress' ) . '</span>' : esc_html( sprintf( /* translators: 1: done, 2: all */ __( '%1$d of %2$d', 'songpress' ), $done, $n ) ); // no "needs ..." list (Adam): the dark badges already show what is missing
+		return '<span class="spr-meter" role="img" aria-label="' . esc_attr( wp_strip_all_tags( $line ) ) . '">' . $bar . '</span><span class="spr-mline">' . $line . '</span>';
+	}
+
+	/** The one word under a title on the Works list: Released, Scheduled, or the Status. array( class for its color, word ), or null when there is nothing to say. */
+	public static function status_line( $song ) {
+		$rel = self::release_state( $song );
+		if ( '' !== $rel ) { // a dated or scheduled release says more than the writing stage
+			return 'released' === $rel ? array( 'st-released', __( 'Released', 'songpress' ) ) : array( 'st-scheduled', __( 'Scheduled', 'songpress' ) );
 		}
-		$line = '';
-		if ( '' !== $rel ) {
-			$line = '<b class="' . ( 'released' === $rel ? 'purple' : 'gold' ) . '">' . esc_html( 'released' === $rel ? __( 'Released', 'songpress' ) : __( 'Scheduled', 'songpress' ) ) . '</b>';
-		} elseif ( '' !== trim( (string) $stage ) ) {
-			$line = '<b class="' . esc_attr( self::stage_color( $stage ) ) . '">' . esc_html( $stage ) . '</b>';
+		$stage = trim( (string) Songpress_Songs::effective_status( $song ) );
+		if ( '' === $stage || ( isset( $song->version_no ) && 0 === (int) $song->version_no && 'released' === strtolower( $stage ) ) ) {
+			return null; // a work with versions never says Released itself
 		}
-		$n     = count( $segs );
-		$count = $done === $n ? '<span class="ok">&#10003; ' . esc_html__( 'Complete', 'songpress' ) . '</span>' : esc_html( sprintf( /* translators: 1: done, 2: all */ __( '%1$d of %2$d', 'songpress' ), $done, $n ) );
-		$line .= ( '' !== $line ? ' &middot; ' : '' ) . $count; // no "needs ..." list (Adam): the dark badges already show what is missing
-		return '<span class="spr-meter" role="img" aria-label="' . esc_attr( wp_strip_all_tags( str_replace( '&middot;', '-', $line ) ) ) . '">' . $bar . '</span><span class="spr-mline">' . $line . '</span>';
+		return array( 'st-' . preg_replace( '/[^a-z]+/', '-', strtolower( $stage ) ), $stage );
 	}
 
 	/** What a work looks like at one society: array(state, code, reference, days, note, started). Pure given a work. */

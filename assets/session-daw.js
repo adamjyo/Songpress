@@ -1330,7 +1330,7 @@
     function show() {
       var v = t.pan, a = v * 1.35;
       k.style.setProperty('--a', a + 'deg');
-      ring.style.background = v ? 'conic-gradient(from ' + Math.min(0, a) + 'deg, var(--c) 0 ' + Math.abs(a) + 'deg, #2a2d33 0 270deg, transparent 0)' : '';
+      ring.style.background = v ? 'conic-gradient(from ' + Math.min(0, a) + 'deg, var(--c) 0 ' + Math.abs(a) + 'deg, #2A3254 0 270deg, transparent 0)' : '';
       k.setAttribute('aria-valuenow', String(v)); k.setAttribute('aria-valuetext', txt(v));
       k.title = 'Pan ' + txt(v);
     }
