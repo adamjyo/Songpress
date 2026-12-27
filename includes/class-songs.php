@@ -113,6 +113,27 @@ class Songpress_Songs {
 		return self::merge_options( self::STAGES, self::used( 'stage' ) );
 	}
 
+	/** The color a genre has on the Works list. The ones used most have a fixed one; any other always gets the same one of these. */
+	public static function genre_color( $genre ) {
+		$fixed = array(
+			'folk'                   => '#4CC9BE',
+			'worship'                => '#BCA2FF',
+			'christian rock'         => '#FF8674',
+			'contemporary christian' => '#7CC4FF',
+			'americana'              => '#FF9CCB',
+			'country'                => '#9BD975',
+			'rock'                   => '#FFA48F',
+			'pop'                    => '#FFE07A',
+			'gospel'                 => '#F5C46B',
+		);
+		$k     = strtolower( trim( (string) $genre ) );
+		if ( '' === $k ) {
+			return '#A3ACCB';
+		}
+		$all = array_values( $fixed );
+		return $fixed[ $k ] ?? $all[ abs( crc32( $k ) ) % count( $all ) ];
+	}
+
 	/** The name a work goes by in the Works list: a work whose writing stage is Starter is just called Starter. */
 	public static function list_title( $s ) {
 		return 'starter' === strtolower( trim( (string) ( $s->stage ?? '' ) ) ) ? __( 'Starter', 'songpress' ) : self::display_title( $s );
@@ -378,6 +399,25 @@ class Songpress_Songs {
 			$where[] = "(LOWER(TRIM(s.stage)) = %s OR (TRIM(s.stage) = '' AND s.status = %s))";
 			$vals[]  = strtolower( trim( (string) $args['stage'] ) );
 			$vals[]  = '' !== self::status_key_for( $args['stage'] ) ? self::status_key_for( $args['stage'] ) : '-none-';
+		}
+		foreach ( array( 'genre' => 's.genre', 'band' => 's.artist' ) as $k => $col ) {
+			if ( isset( $args[ $k ] ) && '' !== trim( (string) $args[ $k ] ) ) {
+				$where[] = "TRIM({$col}) = %s";
+				$vals[]  = trim( (string) $args[ $k ] );
+			}
+		}
+		if ( isset( $args['writer'] ) && '' !== trim( (string) $args['writer'] ) ) {
+			$where[] = "s.id IN (SELECT fw.song_id FROM {$c} fw WHERE fw.role = 'writer' AND TRIM(fw.name) = %s)";
+			$vals[]  = trim( (string) $args['writer'] );
+		}
+		if ( ! empty( $args['year'] ) ) {
+			$where[] = 'SUBSTR(s.writing_date, 1, 4) = %s';
+			$vals[]  = (string) $args['year'];
+		}
+		if ( ! empty( $args['registered'] ) ) { // 'mlc:no' and the like: the badges on the list
+			list( $sql, $more ) = Songpress_Filters::reg_sql( $args['registered'] );
+			$where[] = $sql;
+			$vals    = array_merge( $vals, $more );
 		}
 		if ( ! empty( $args['artist_id'] ) ) {
 			$where[] = 's.artist_id = %d';

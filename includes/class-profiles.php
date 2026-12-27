@@ -337,7 +337,7 @@ class Songpress_Profiles {
 		foreach ( array_slice( preg_split( '/\s+/', trim( $name ) ), 0, 2 ) as $w ) {
 			$ini .= function_exists( 'mb_substr' ) ? mb_strtoupper( mb_substr( $w, 0, 1 ) ) : strtoupper( substr( $w, 0, 1 ) );
 		}
-		return '<span class="sp-face sp-face-ini" aria-hidden="true" style="' . esc_attr( $st . ';display:inline-flex;align-items:center;justify-content:center;background:#e8e2d4;color:#5a4a1f;font-size:' . round( $px * 0.4 ) . 'px;font-weight:600' ) . '">' . esc_html( $ini ) . '</span>';
+		return '<span class="sp-face sp-face-ini" aria-hidden="true" style="' . esc_attr( $st . ';display:inline-flex;align-items:center;justify-content:center;background:#3A4678;color:#F4F6FF;font-size:' . round( $px * 0.4 ) . 'px;font-weight:600' ) . '">' . esc_html( $ini ) . '</span>';
 	}
 
 }

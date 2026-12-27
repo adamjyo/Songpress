@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.335
+Stable tag: 0.72.336
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,16 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.336 =
+* A new look for every page, dark blue with your gold accent: Bebas Neue for headings and labels, Archivo for titles and fields, IBM Plex Mono for lyrics and ChordPro, square corners and a blue band at the top of each page. Light mode, Large and Extra large text, tablet and phone follow it. The fonts come with the plugin.
+* Menu: Works, Notes, Radio, Sessions, Money and Stats, then More with Calendar, Pitch, ChordPRO and App Usage. Your name is at the bottom and opens My page, Shortcuts, Settings and Log out; the notification bell is beside it.
+* Works: one Filter button filters by status, writer, band, genre, year and registration, together with the search. The list follows as you pick, the filter stays when you open a work and come back, and Export catalog and Bulk edit use it.
+* Works without cover art show a coloured tile with their first letters in place of the faded logo.
+* Works editor: the versions are under the cover art, and the long help texts show only while you are in the field.
+* Artwork: create is on the left and delete on the right. On a computer the tools on artwork, audio, credits, payments and expenses show on mouse over or with the Tab key; on a tablet or phone they always show.
+* Money: each writer's card holds their payments inside its quarterly table, with a delete icon that takes two clicks. The separate list of payments is gone, and the + beside Paid records a payment.
+* Phone: the Previous and Next buttons of the tour are no longer behind the bottom tabs, and the song card is no longer squeezed.
 
 = 0.72.335 =
 * Works editor: the audio under the cover art is one play button. The playhead and the time are gone from there, because the song plays in the player bar and on the Radio page, which have both. Dropping an audio file on the editor still adds or replaces it, and the trash button still removes it.
@@ -120,12 +130,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.316 =
 * Chord sheet: a blank row between the heading (title, writers and key line) and the first section, on the preview, the print and the PDF. It is the same gap whether or not the chart has a key, tempo or time. Picking a writer (or composer, lyricist or performer) in the ChordPro tool also leaves a blank line between the details at the top of the chart and the song.
-
-= 0.72.315 =
-* ChordPro tool: three columns. The chart box is on the left, a narrow middle column holds the sections, the short codes and the chord diagrams, and the preview on the right is the printable chord sheet itself, the same page Print chord sheet and Chord sheet (PDF) make for a work. Text in the chart box is smaller to make room. On a phone it is one column: chart box, middle column, then the sheet.
-* Sections: drag Verse 1, Verse 2, Chorus, Bridge, Verse 3, Refrain, New column or New page into the chart, or tap one to put it in at the cursor. Select some lines first and the section wraps them. They are written as ChordPro short codes: {sov: Verse 1} … {eov}, {soc: Chorus} … {eoc}, {sob: Bridge} … {eob}, {colb} and {np}. ChordPro has no refrain section, so Refrain is a verse labelled Refrain.
-* All ChordPro directives: every directive from chordpro.org is listed by its short code (open on a wide screen) and goes in the same way. ChordPro uses {cb} for both a column break and a comment box, so the tool writes {colb} for a column break; a bare {cb} is read as a column break and {cb: text} as a boxed comment. The chart view, the sheet, the print and the PDF now read the short codes, comment boxes, highlights, {np}/{npp} and {chorus} (a repeat of the chorus).
-* Credits: signed in, pick a name from the writers and performers lists to put it in the chart. Writer writes {authors}, Composer {composer}, Lyricist {lyricist} and Performer {artist}; a band always writes {artist}. A second name joins the same line.
-* Toolbar: the buttons over the tool are now an icon toolbar in groups (Transpose, Edit, Convert, File, More), with a short caption under each icon (captions fold away on a phone). The Verse, Chorus and Bridge buttons are gone from it, and from the Transcriber's toolbar; they are in the middle column. The help line and the ChordPro reference under the chart box are gone from the tool (the work editor keeps its reference).
-* Chord diagrams fixed: slash chords (G/B, D/F#, C/G, Am/G and the rest) were drawn as the plain chord with the wrong bass note; barre chords from the nut (F, Bb, Fm) had no barre line; Cm, Gm, B and Bm were drawn stretched from the nut out to the 5th fret instead of as barres at the 3rd or 2nd fret; and many chords (add9, 6, 9, dim, aug, sus, 7sus4, m7b5, 5 and more) had no diagram. Every chord now plays only its own notes with the right lowest note, which a new test checks for 901 chord names.
-* Chord diagrams you can change: tap a diagram in the middle column to open it, tap the strings and frets to change the shape, set the starting fret, and Save to chart. The shape is saved in the chart as a ChordPro {define} line, so the sheet, the print and the PDF use it, and other ChordPro apps read it too. Back to the standard shape takes the line out.

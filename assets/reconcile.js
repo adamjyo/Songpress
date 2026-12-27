@@ -8,7 +8,7 @@
 		var h = document.getElementById('sp-rc-prog');
 		if (!h) {
 			h = document.createElement('div'); h.id = 'sp-rc-prog'; h.className = 'notice notice-info';
-			h.innerHTML = '<p><strong id="sp-rc-txt"></strong></p><div style="height:10px;border-radius:5px;background:#26221e;overflow:hidden;margin:6px 0"><div id="sp-rc-bar" style="height:10px;width:0;background:#f5a524;transition:width .3s"></div></div><p><small id="sp-rc-sub"></small></p>';
+			h.innerHTML = '<p><strong id="sp-rc-txt"></strong></p><div style="height:10px;border-radius:5px;background:#2A3254;overflow:hidden;margin:6px 0"><div id="sp-rc-bar" style="height:10px;width:0;background:#f5a524;transition:width .3s"></div></div><p><small id="sp-rc-sub"></small></p>';
 		}
 		where.parentNode.insertBefore(h, where);
 		bar = document.getElementById('sp-rc-bar'); txt = document.getElementById('sp-rc-txt'); sub = document.getElementById('sp-rc-sub');
@@ -119,7 +119,7 @@
 		if (!all.length) { alert('That folder has no CSV, TSV, TXT or PDF files.'); return; }
 		var big = all.filter(function (f) { return f.size > maxBytes; });
 		var h = document.createElement('div'); h.id = 'sp-rc-prog'; h.className = 'notice notice-info';
-		h.innerHTML = '<p><strong id="sp-rc-txt"></strong></p><div style="height:10px;border-radius:5px;background:#26221e;overflow:hidden;margin:6px 0"><div id="sp-rc-bar" style="height:10px;width:0;background:#f5a524;transition:width .3s"></div></div><p><small id="sp-rc-sub"></small></p>';
+		h.innerHTML = '<p><strong id="sp-rc-txt"></strong></p><div style="height:10px;border-radius:5px;background:#2A3254;overflow:hidden;margin:6px 0"><div id="sp-rc-bar" style="height:10px;width:0;background:#f5a524;transition:width .3s"></div></div><p><small id="sp-rc-sub"></small></p>';
 		form.parentNode.insertBefore(h, form); h.scrollIntoView({ block: 'center', behavior: 'smooth' });
 		var bar = document.getElementById('sp-rc-bar'), txt = document.getElementById('sp-rc-txt'), sub = document.getElementById('sp-rc-sub');
 		Array.prototype.forEach.call(document.querySelectorAll('#sp-rc button'), function (b) { b.disabled = true; });

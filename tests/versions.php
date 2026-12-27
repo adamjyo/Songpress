@@ -450,6 +450,7 @@ if ( ! function_exists( 'get_user_meta' ) ) {
 if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public static function can( $c ) { return true; } public static function can_edit_song( $id ) { return true; } } }
 if ( ! function_exists( 'get_current_user_id' ) ) { function get_current_user_id() { return 1; } }
 if ( ! function_exists( 'add_query_arg' ) ) { function add_query_arg( $a, $url = '', $u3 = null ) { if ( ! is_array( $a ) ) { $a = array( $a => $url ); $url = (string) $u3; } return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $a ); } }
+require_once __DIR__ . '/../includes/class-filters.php';
 require_once __DIR__ . '/../includes/class-steps.php';
 require_once __DIR__ . '/../admin/class-admin.php';
 check( 'an old admin screen opens in the app', array( Songpress_Admin::app_address( 'songpress', array( 'page' => 'songpress' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-song', array( 'page' => 'songpress-song', 'song' => '12' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-settings', array( 'page' => 'songpress-settings', 'saved' => '1' ), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress-members', array(), 'https://site.test/catalog/' ), Songpress_Admin::app_address( 'songpress', array(), '' ) ), array( 'https://site.test/catalog/', 'https://site.test/catalog/?sp_edit=12', 'https://site.test/catalog/?sp_page=settings&saved=1', 'https://site.test/catalog/?sp_page=people', '' ) );
@@ -1885,7 +1886,7 @@ $mph = new ReflectionMethod( 'Songpress_Money', 'people_html' ); $mph->setAccess
 $mqs = Songpress_Money::quarters();
 $mh  = $mph->invoke( null, $mqs, $mqs[0] );
 check( 'money page has no form per payment', substr_count( $mh, '<form' ) <= 3, true );
-check( 'money page payments open the shared dialog', substr_count( $mh, 'spm-hedit' ) >= 3 && false !== strpos( $mh, 'spm-paybtn' ), true );
+check( 'money page payments open the shared dialog', substr_count( $mh, 'data-pdel=' ) >= 3 && false !== strpos( $mh, 'spm-paybtn' ) && false === strpos( $mh, 'spm-hist' ), true );
 
 // ---- the cover is removed in the editor: it is gone after the save, on an original and on a version ----
 $co = Songpress_Songs::create( array( 'title' => 'Cover Off' ), 1 );
@@ -1897,6 +1898,26 @@ foreach ( array( 'original' => $co, 'version' => $cv ) as $what => $cid ) {
 	$row = Songpress_Songs::get( $cid );
 	check( "$what: a removed cover is gone after the save", array( '' !== $had, (int) $row->art_id, (string) $row->art_url, Songpress_Media::art_url( $row ), Songpress_Media::is_rollup( $row ) ), array( true, 0, '', '', false ) );
 }
+
+// ---- the Filter button on the Works list: each field on its own, together, and only the choices that exist ----
+$fa = Songpress_Songs::create( array( 'title' => 'Filter One', 'genre' => 'Sea Shanty', 'artist' => 'The Filterers', 'writing_date' => '1987-03-04', 'stage' => 'Demo', 'chordpro' => '[C]Hey' ), 1 );
+$fb = Songpress_Songs::create( array( 'title' => 'Filter Two', 'genre' => 'Sea Shanty', 'artist' => 'Other Band', 'writing_date' => '1988-03-04' ), 1 );
+$ff = function ( $a ) use ( $fa, $fb ) { $ids = array_map( fn( $r ) => (int) $r->id, Songpress_Songs::query( $a + array( 'per_page' => 200 ) )['rows'] ); sort( $ids ); return array_values( array_intersect( $ids, array( $fa, $fb ) ) ); };
+$wpdb->insert( 'wp_songpress_credits', array( 'song_id' => $fa, 'role' => 'writer', 'name' => 'Filter Writer' ) );
+$wpdb->insert( 'wp_songpress_identifiers', array( 'song_id' => $fa, 'kind' => Songpress_Registrations::SOCIETIES['mlc'][1][0], 'value' => 'FW1234' ) );
+$wpdb->insert( 'wp_songpress_links', array( 'song_id' => $fb, 'url' => 'https://example.test/x' ) );
+check( 'filter: genre', $ff( array( 'genre' => 'Sea Shanty' ) ), array( $fa, $fb ) );
+check( 'filter: band', $ff( array( 'band' => 'Other Band' ) ), array( $fb ) );
+check( 'filter: writer', $ff( array( 'writer' => 'Filter Writer' ) ), array( $fa ) );
+check( 'filter: year written', $ff( array( 'year' => '1988' ) ), array( $fb ) );
+check( 'filter: a code counts as registered', array( $ff( array( 'registered' => 'mlc:yes' ) ), $ff( array( 'registered' => 'mlc:no' ) ), $ff( array( 'registered' => 'mlc:part' ) ) ), array( array( $fa ), array( $fb ), array() ) );
+check( 'filter: links and ChordPro', array( $ff( array( 'registered' => 'links:yes' ) ), $ff( array( 'registered' => 'links:no' ) ), $ff( array( 'registered' => 'chordpro:yes' ) ), $ff( array( 'registered' => 'chordpro:no' ) ) ), array( array( $fb ), array( $fa ), array( $fa ), array( $fb ) ) );
+check( 'filter: fields work together', array( $ff( array( 'genre' => 'Sea Shanty', 'band' => 'The Filterers', 'year' => '1987' ) ), $ff( array( 'genre' => 'Sea Shanty', 'band' => 'The Filterers', 'year' => '1988' ) ) ), array( array( $fa ), array() ) );
+check( 'filter: nonsense is no filter', array( Songpress_Filters::reg( 'mlc:maybe' ), Songpress_Filters::reg( 'x:yes' ), Songpress_Filters::reg( 'links:part' ), Songpress_Filters::reg( "mlc:yes' OR 1=1" ) ), array( null, null, null, null ) );
+$get0 = $_GET;
+$_GET = array( 'sp_genre' => ' Sea Shanty ', 'sp_year' => '19x', 'sp_reg' => 'nope', 'sp_band' => array( 'x' ) );
+check( 'filter: the address is read, nonsense left out', Songpress_Filters::params(), array( 'sp_genre' => 'Sea Shanty' ) );
+$_GET = $get0;
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

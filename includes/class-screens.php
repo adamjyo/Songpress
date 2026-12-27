@@ -150,7 +150,7 @@ class Songpress_Screens {
 		if ( in_array( $slug, array( 'settings', 'earnings' ), true ) ) { // Earnings is a section of Settings; its old address opens it
 			// Look and reading comes first: text size and light or dark, for the person signed in (the same choices as on their Profile)
 			$look = '<section class="sp-app sp-look"><h2>' . esc_html__( 'Look and reading', 'songpress' ) . '</h2>' . Songpress_Textsize::box() . '</section>';
-			return '<div class="sp-setpage">' . self::under_heading( self::settings_tabs( 'settings' ), $look . self::render_one( 'settings' ) ) . ( Songpress_Caps::can( 'settings' ) ? Songpress_Push::test_box() . Songpress_Art::settings_box() . '<section id="earnings">' . Songpress_Earnings::render() . '</section>' : '' ) . '</div>';
+			return '<div class="sp-setpage">' . self::under_heading( self::settings_tabs( 'settings' ), '<div class="spe-top"><h2>' . esc_html__( 'Settings', 'songpress' ) . '</h2></div>' . $look . preg_replace( '~<h1>.*?</h1>~s', '', self::render_one( 'settings' ), 1 ) ) . ( Songpress_Caps::can( 'settings' ) ? Songpress_Push::test_box() . Songpress_Art::settings_box() . '<section id="earnings">' . Songpress_Earnings::render() . '</section>' : '' ) . '</div>';
 		}
 		if ( in_array( $slug, self::SETTINGS_TABS, true ) ) {
 			return self::under_heading( self::settings_tabs( $slug ), self::render_one( $slug ) );

@@ -2,6 +2,16 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.336
+* A new look for every page, dark blue with your gold accent: Bebas Neue for headings and labels, Archivo for titles and fields, IBM Plex Mono for lyrics and ChordPro, square corners and a blue band at the top of each page. Light mode, Large and Extra large text, tablet and phone follow it. The fonts come with the plugin.
+* Menu: Works, Notes, Radio, Sessions, Money and Stats, then More with Calendar, Pitch, ChordPRO and App Usage. Your name is at the bottom and opens My page, Shortcuts, Settings and Log out; the notification bell is beside it.
+* Works: one Filter button filters by status, writer, band, genre, year and registration, together with the search. The list follows as you pick, the filter stays when you open a work and come back, and Export catalog and Bulk edit use it.
+* Works without cover art show a coloured tile with their first letters in place of the faded logo.
+* Works editor: the versions are under the cover art, and the long help texts show only while you are in the field.
+* Artwork: create is on the left and delete on the right. On a computer the tools on artwork, audio, credits, payments and expenses show on mouse over or with the Tab key; on a tablet or phone they always show.
+* Money: each writer's card holds their payments inside its quarterly table, with a delete icon that takes two clicks. The separate list of payments is gone, and the + beside Paid records a payment.
+* Phone: the Previous and Next buttons of the tour are no longer behind the bottom tabs, and the song card is no longer squeezed.
+
 ## 0.72.335
 * Works editor: the audio under the cover art is one play button. The playhead and the time are gone from there, because the song plays in the player bar and on the Radio page, which have both. Dropping an audio file on the editor still adds or replaces it, and the trash button still removes it.
 

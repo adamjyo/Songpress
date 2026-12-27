@@ -221,11 +221,11 @@ class Songpress_Agreements {
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );
 		echo '<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html( $title ) . '</title><style>';
-		echo ':root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#0e0f12;color:#e8e6e1;font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px}';
-		echo '.sp-doc{max-width:680px;margin:0 auto;padding:6px 0 40px}h1{font-size:24px;margin:.2em 0 .4em}h2{font-size:18px;margin:1.4em 0 .4em}pre{white-space:pre-wrap;word-wrap:break-word;font:15px/1.6 Georgia,serif;background:#16181c;border:1px solid #2a2d33;border-radius:12px;padding:18px}';
+		echo ':root{color-scheme:dark}*{box-sizing:border-box}body{margin:0;background:#12172B;color:#F4F6FF;font:16px/1.55 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;padding:20px}';
+		echo '.sp-doc{max-width:680px;margin:0 auto;padding:6px 0 40px}h1{font-size:24px;margin:.2em 0 .4em}h2{font-size:18px;margin:1.4em 0 .4em}pre{white-space:pre-wrap;word-wrap:break-word;font:15px/1.6 Georgia,serif;background:#1A2140;border:1px solid #2A3254;border-radius:12px;padding:18px}';
 		echo '.sp-ok{color:#7ee2a0}.sp-bad{color:#ff8a8f}.sp-sig{font:italic 30px Georgia,serif;border-bottom:1px solid #666;padding:4px 0;margin:8px 0}.sp-meta{color:#9aa0a8;font-size:13px}';
-		echo 'label{display:block;margin:12px 0}input[type=text]{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid #2a2d33;background:#16181c;color:inherit}button{font:inherit;font-weight:600;padding:12px 22px;border-radius:12px;border:0;background:#f5a623;color:#16110a;cursor:pointer}';
-		echo '.sp-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #2a2d33;padding:12px 0}';
+		echo 'label{display:block;margin:12px 0}input[type=text]{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid #2A3254;background:#1A2140;color:inherit}button{font:inherit;font-weight:600;padding:12px 22px;border-radius:12px;border:0;background:#f5a524;color:#14182B;cursor:pointer}';
+		echo '.sp-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #2A3254;padding:12px 0}';
 		if ( $paper ) {
 			echo '@media print{body{background:#fff;color:#000;padding:0}pre{background:#fff;color:#000;border:0}.sp-noprint{display:none}.sp-sig{color:#000;border-color:#000}.sp-meta{color:#444}.sp-ok{color:#060}}';
 		}
@@ -342,7 +342,7 @@ class Songpress_Agreements {
 			$o .= '</li>';
 		}
 		$o .= '</ul><p><a class="spe-btn" target="_blank" rel="noopener" href="' . esc_url( self::print_url( $ag->print_token ) ) . '">' . esc_html__( 'Open printable agreement', 'songpress' ) . '</a></p><pre class="spag-body">' . esc_html( $ag->body ) . '</pre>';
-		$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_agreement_delete', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_agreement_delete"><input type="hidden" name="agreement_id" value="' . (int) $ag->id . '"><input type="hidden" name="sp_return" value="' . esc_attr( $base ) . '"><button class="spe-btn danger" type="submit">' . esc_html__( 'Delete this agreement', 'songpress' ) . '</button></form>';
+		$o .= '<form class="spag-del" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_agreement_delete', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_agreement_delete"><input type="hidden" name="agreement_id" value="' . (int) $ag->id . '"><input type="hidden" name="sp_return" value="' . esc_attr( $base ) . '"><button class="spe-btn danger" type="submit">' . esc_html__( 'Delete this agreement', 'songpress' ) . '</button></form>';
 		$o .= '<script>document.addEventListener("click",function(e){var b=e.target.closest(".spag-copy");if(!b)return;var u=b.getAttribute("data-url"),i=b.previousElementSibling;function ok(){b.textContent="Copied"}function fb(){i.select();try{document.execCommand("copy");ok()}catch(x){}}if(navigator.clipboard){navigator.clipboard.writeText(u).then(ok,fb)}else{fb()}});</script>';
 		return $o;
 	}

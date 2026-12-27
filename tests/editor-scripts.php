@@ -20,6 +20,7 @@ function wp_parse_url( $u, $c = -1 ) { return parse_url( $u, $c ); }
 class Songpress_Caps { public static function can( $c ) { return false; } }
 require SONGPRESS_DIR . 'includes/class-media.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
+require SONGPRESS_DIR . 'includes/class-filters.php';
 require SONGPRESS_DIR . 'includes/class-steps.php';
 $m = new ReflectionMethod( 'Songpress_Editor', 'autosave_script' );
 $m->setAccessible( true );

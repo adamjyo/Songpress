@@ -177,7 +177,7 @@ class Songpress_Library {
 		$pg    = min( $a['pg'], $pages );
 		$slice = array_slice( $rows, ( $pg - 1 ) * $a['per'], $a['per'] );
 
-		$o = '<div class="songpress sp-app sp-editor spl" id="spl">';
+		$o = '<div class="songpress sp-app sp-editor spl" id="spl"><div class="spe-top"><h2>' . esc_html__( 'Media', 'songpress' ) . '</h2></div>';
 		if ( ! empty( $_GET['m_ok'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$o .= '<p class="spe-note ok">' . esc_html( sanitize_text_field( wp_unslash( $_GET['m_ok'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}

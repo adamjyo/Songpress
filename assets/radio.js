@@ -45,7 +45,7 @@
     radio: '<circle cx="12" cy="12" r="2"/><path d="M8 8a5.7 5.7 0 000 8M16 8a5.7 5.7 0 010 8M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/>',
     heart: '<path d="M20.8 5.6a5.2 5.2 0 00-7.4 0L12 7l-1.4-1.4a5.2 5.2 0 00-7.4 7.4L12 21.8l8.8-8.8a5.2 5.2 0 000-7.4z"/>',
     star: '<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>',
-    plus: '<path d="M12 5v14M5 12h14"/>', minus: '<circle cx="12" cy="12" r="9"/><path d="M8 12h8"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>', trash: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
     play: '<path d="M7 4l13 8-13 8z"/>', pause: '<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>',
     next: '<path d="M5 5l10 7-10 7zM17 5h2v14h-2z"/>', prev: '<path d="M19 5L9 12l10 7zM7 5H5v14h2z"/>',
     shuffle: '<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>',
@@ -245,9 +245,10 @@
     ids.forEach(function (id, i) {
       var r = trackRow(l, id, i);
       if (view.edit) {
-        var rm = btn('sp-rd-rm', I.remove + ' ' + T[id].t, 'minus'); r.insertBefore(rm, r.firstChild);
+        var rm = btn('sp-rd-rm', I.remove + ' ' + T[id].t, 'trash');
         rm.addEventListener('click', function () { radioPost({ op: 'remove', id: l.id, song: id }).then(function () { l.ids = l.ids.filter(function (x) { return x !== id; }); draw(); }).catch(function (e) { toast(e.message); }); });
-        var hg = btn('sp-rd-grip', I.drag + ': ' + T[id].t, 'grip'); r.appendChild(hg); dragger(hg, r, box, l);
+        var hg = btn('sp-rd-grip', I.drag + ': ' + T[id].t, 'grip'); r.insertBefore(hg, r.firstChild); dragger(hg, r, box, l); // the handle at the left, delete always at the right
+        r.appendChild(rm);
       }
       box.appendChild(r);
     });

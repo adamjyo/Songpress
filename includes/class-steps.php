@@ -38,7 +38,7 @@ class Songpress_Steps {
 	}
 
 	/**
-	 * Which works list this address shows, for keeping your place in it: search, status filter, stage filter, page size,
+	 * Which works list this address shows, for keeping your place in it: search, filters, page size,
 	 * page and sort. The sort is the one in use, so an address with the remembered sort written out (Previous / Next and
 	 * the next work after a delete add it) names the same list as one without it.
 	 */
@@ -52,7 +52,9 @@ class Songpress_Steps {
 		$len    = ( $len >= 100 && $len <= 1000 && 0 === $len % 100 ) ? $len : 100;
 		$pg     = max( 1, absint( $g( 'sp_pg' ) ) );
 		list( $order, $dir ) = self::sort();
-		return implode( '|', array( $g( 'sp_q' ), $status, $g( 'sp_stage' ), $len, $pg, $order, '' === $order ? '' : $dir ) );
+		return implode( '|', array( $g( 'sp_q' ), $status, implode( '~', array_map( function ( $k, $v ) {
+			return $k . '=' . $v;
+		}, array_keys( Songpress_Filters::params() ), Songpress_Filters::params() ) ), $len, $pg, $order, '' === $order ? '' : $dir ) );
 	}
 
 	/** The works list the person came from (its search, status filter and sort ride along in the address): array( ids in order, address parameters to keep, search text, position of $id or false ). */
@@ -73,10 +75,10 @@ class Songpress_Steps {
 		$status = sanitize_key( $g( 'sp_status' ) );
 		$status = isset( Songpress_Songs::statuses()[ $status ] ) ? $status : '';
 		list( $order, $dir ) = self::sort();
-		$res    = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'order' => $order, 'dir' => $dir, 'ids_only' => 1, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id() ) );
+		$res    = Songpress_Songs::query( array( 'search' => $q, 'status' => $status, 'order' => $order, 'dir' => $dir, 'ids_only' => 1, 'user_id' => Songpress_Caps::can( 'view_all' ) ? 0 : get_current_user_id() ) + Songpress_Filters::args() );
 		$ids    = $res['ids'];
 		$at     = array_search( (int) $id, $ids, true );
-		$keep = array_filter( array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => 'desc' === $dir ? 'desc' : '', 'sp_n' => $g( 'sp_n' ), 'sp_tab' => sanitize_key( $g( 'sp_tab' ) ) ), function ( $v ) {
+		$keep = array_filter( array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => 'desc' === $dir ? 'desc' : '', 'sp_n' => $g( 'sp_n' ), 'sp_tab' => sanitize_key( $g( 'sp_tab' ) ) ) + Songpress_Filters::params(), function ( $v ) {
 			return '' !== $v;
 		} );
 		return array( $ids, $keep, $q, $at );
