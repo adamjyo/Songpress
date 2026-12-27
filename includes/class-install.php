@@ -145,8 +145,14 @@ class Songpress_Install {
 			Songpress_Songs::merge_leftovers();
 			delete_transient( 'songpress_roots_out_lock' );
 		}
-		// Once: an ISRC twice on one work, or on an original as well as its own version, stays in one place (Adam, 2026-12-27). Any other repeat waits on Health.
-		if ( get_option( 'songpress_leftovers_once' ) && ! get_option( 'songpress_isrc_tidy_once' ) && ! get_transient( 'songpress_roots_out_lock' ) && ! get_transient( 'songpress_isrc_tidy_wait' ) ) {
+		// 0.72.345: versions with no original work get one (Adam, 2026-12-27). After the passes above, which move ISRCs and merge versions, and before anything that reads an original.
+		if ( get_option( 'songpress_leftovers_once' ) && empty( get_option( 'songpress_roots_made' )['done'] ) && get_option( 'songpress_ownw_col' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_Songs::roots_batch( 100 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
+		// Once, after the originals above: an ISRC twice on one work, or on an original as well as its own version, stays in one place (Adam, 2026-12-27). Any other repeat waits on Health.
+		if ( ! empty( get_option( 'songpress_roots_made' )['done'] ) && ! get_option( 'songpress_isrc_tidy_once' ) && ! get_transient( 'songpress_roots_out_lock' ) && ! get_transient( 'songpress_isrc_tidy_wait' ) ) {
 			set_transient( 'songpress_roots_out_lock', 1, 300 );
 			update_option( 'songpress_isrc_tidy_once', 1, false );
 			if ( Songpress_Isrc::tidy()['failed'] ) { // no backup could be saved, so nothing was changed: try again tomorrow
