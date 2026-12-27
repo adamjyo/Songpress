@@ -324,7 +324,7 @@ class Songpress_Art {
 		'togetherdev' => 'Together AI, FLUX.2 dev (about 1.5 cents a picture)',
 		'together'    => 'Together AI, Juggernaut Lightning Flux (about 0.2 cents a picture)',
 		'openai'      => 'OpenAI GPT Image (about 1 cent a picture)',
-		'gemini'      => 'Google Nano Banana 2 Lite, Gemini image (about 3.4 cents a picture)',
+		'gemini'      => 'Google Nano Banana 3, Gemini image (about 3.7 cents a picture)',
 		'horde'       => 'AI Horde (free, no key, can queue)',
 	);
 
@@ -562,20 +562,29 @@ class Songpress_Art {
 		self::keep_files( $tmps );
 	}
 
-	/** Google Nano Banana 2 Lite (Gemini image): three square pictures, one request each, with the site's own key. */
+	/**
+	 * Google Nano Banana 3 (Gemini image): three square pictures, one request each, with the site's own key.
+	 * Thinking cannot be switched off and is billed, so it is asked for at its lowest level. The three requests share
+	 * one time limit, so a slow answer never costs the pictures that are already made.
+	 */
 	private static function gemini_run( $prompt ) {
 		$key = self::tk_key( 'gemini' );
 		if ( '' === $key ) {
 			wp_send_json_error( array( 'message' => __( 'Add your Google Gemini key first.', 'songpress' ), 'need_key' => true ), 400 );
 		}
 		require_once ABSPATH . 'wp-admin/includes/file.php';
-		$model = apply_filters( 'songpress_art_gemini_model', 'gemini-3.1-flash-lite-image' );
-		$body  = wp_json_encode( array( 'contents' => array( array( 'parts' => array( array( 'text' => $prompt ) ) ) ), 'generationConfig' => array( 'responseModalities' => array( 'IMAGE' ), 'imageConfig' => array( 'aspectRatio' => '1:1', 'imageSize' => '1K' ) ) ) );
+		$model = apply_filters( 'songpress_art_gemini_model', 'gemini-nano-banana-3' );
+		$body  = wp_json_encode( array( 'contents' => array( array( 'parts' => array( array( 'text' => $prompt ) ) ) ), 'generationConfig' => array( 'responseModalities' => array( 'IMAGE' ), 'imageConfig' => array( 'aspectRatio' => '1:1', 'imageSize' => '1K' ), 'thinkingConfig' => array( 'thinkingLevel' => 'MINIMAL' ) ) ) );
+		$end   = time() + (int) apply_filters( 'songpress_art_gemini_seconds', 120 );
 		$tmps  = array();
 		$msg   = '';
 		$code  = 0;
 		for ( $i = 0; $i < 3; $i++ ) {
-			$r = wp_remote_post( apply_filters( 'songpress_art_gemini_base', self::GEMINI ) . rawurlencode( $model ) . ':generateContent', array( 'timeout' => 120, 'headers' => array( 'x-goog-api-key' => $key, 'Content-Type' => 'application/json' ), 'body' => $body ) );
+			$left = $end - time();
+			if ( $i && $left < 20 ) {
+				break; // too little time for another one
+			}
+			$r = wp_remote_post( apply_filters( 'songpress_art_gemini_base', self::GEMINI ) . rawurlencode( $model ) . ':generateContent', array( 'timeout' => $left, 'headers' => array( 'x-goog-api-key' => $key, 'Content-Type' => 'application/json' ), 'body' => $body ) );
 			if ( is_wp_error( $r ) ) {
 				$msg = $r->get_error_message();
 				$code = 502;

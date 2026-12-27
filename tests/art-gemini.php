@@ -65,18 +65,19 @@ $png2 = $png . 'draft'; // still a picture, told apart by its bytes
 // What Google is asked for.
 $a = press( array( google( array( picture( $png ) ) ), google( array( picture( $png ) ) ), google( array( picture( $png ) ) ) ) );
 check( 'three pictures per press', array( $a->ok, count( $asked ), count( $a->data['images'] ) ), array( true, 3, 3 ) );
-check( 'the newer model is asked, by its full name', $asked[0]['url'], 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite-image:generateContent' );
+check( 'the newer model is asked, by its full name', $asked[0]['url'], 'https://generativelanguage.googleapis.com/v1beta/models/gemini-nano-banana-3:generateContent' );
 $b = json_decode( $asked[0]['args']['body'], true );
-check( 'a square picture of the 1K size, and no words back', $b['generationConfig'], array( 'responseModalities' => array( 'IMAGE' ), 'imageConfig' => array( 'aspectRatio' => '1:1', 'imageSize' => '1K' ) ) );
+check( 'a square picture of the 1K size, no words back, and as little thinking as it allows', $b['generationConfig'], array( 'responseModalities' => array( 'IMAGE' ), 'imageConfig' => array( 'aspectRatio' => '1:1', 'imageSize' => '1K' ), 'thinkingConfig' => array( 'thinkingLevel' => 'MINIMAL' ) ) );
+check( 'one press waits two minutes at most, all three pictures together', array( $asked[0]['args']['timeout'], $asked[2]['args']['timeout'] <= 120 ), array( 120, true ) );
 check( 'the description goes as he wrote it', $b['contents'], array( array( 'parts' => array( array( 'text' => 'a red barn at dusk' ) ) ) ) );
 check( 'the key goes in the header, never in the address', array( $asked[0]['args']['headers']['x-goog-api-key'], strpos( $asked[0]['url'], 'test-key' ) ), array( 'test-key', false ) );
 check( 'the model can still be changed by a filter', ( function () use ( $png ) {
 	global $filters, $asked;
-	$filters = array( 'songpress_art_gemini_model' => 'gemini-nano-banana-3' );
+	$filters = array( 'songpress_art_gemini_model' => 'gemini-3.1-flash-lite-image' );
 	press( array( google( array( picture( $png ) ) ), google( array( picture( $png ) ) ), google( array( picture( $png ) ) ) ) );
 	$filters = array();
 	return substr( $asked[0]['url'], strpos( $asked[0]['url'], 'models/' ) );
-} )(), 'models/gemini-nano-banana-3:generateContent' );
+} )(), 'models/gemini-3.1-flash-lite-image:generateContent' );
 
 // What is done with its answer.
 $think = array( array( 'text' => 'Planning the barn', 'thought' => true ), picture( $png2, 'image/png', array( 'thought' => true ) ), picture( $png, 'image/png', array( 'thoughtSignature' => 'abc' ) ) );
@@ -99,7 +100,12 @@ check( 'no connection says why', array( $a->ok, $a->data['message'], $a->status 
 $a = press( array(), '' );
 check( 'without a key nothing is sent', array( $a->ok, $a->data['need_key'], count( $asked ) ), array( false, true, 0 ) );
 
-check( 'the price shown is the new one', Songpress_Art::PROVIDERS['gemini'], 'Google Nano Banana 2 Lite, Gemini image (about 3.4 cents a picture)' );
+$filters = array( 'songpress_art_gemini_seconds' => 15 ); // the time is nearly up once the first picture is in
+$a = press( array( google( array( picture( $png ) ) ), google( array( picture( $png ) ) ), google( array( picture( $png ) ) ) ) );
+$filters = array();
+check( 'when Google is slow, the pictures already made are kept and no more are paid for', array( $a->ok, count( $kept ), count( $asked ) ), array( true, 1, 1 ) );
+
+check( 'the price shown is the new one', Songpress_Art::PROVIDERS['gemini'], 'Google Nano Banana 3, Gemini image (about 3.7 cents a picture)' );
 
 echo $fail ? "$fail of $n FAILED\n" : "All $n passed\n";
 exit( $fail ? 1 : 0 );
