@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.342
+Stable tag: 0.72.343
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.343 =
+* Art studio: Google pictures now come from Nano Banana 3, about 3.7 cents a picture. Google plans to stop the model used before it on March 15, 2027. Your key and the three square pictures per press stay the same.
+* Art studio: when Google is slow, a press stops after two minutes and keeps the pictures it has already made.
 
 = 0.72.342 =
 * Art studio: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it. It used to say only "Saved."
@@ -124,6 +128,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.322 =
 * Stats: four totals at the top of the page, as on DistroKid's own stats page: streams over the last 365, 90, 30 and 7 days, with the change from the period before it on the last three. They come from the daily figures imported from the DistroKid stats page and count back from the latest day imported, which is named under them. A total with days missing says how many of its days are in, and shows no change.
 * Stats: Plays and sales by month, Streams per day (latest 30 days) and Streams by service are gone. The chart still shows plays and streams by day, week, month and quarter, for each service.
-
-= 0.72.321 =
-* Chord sheet and From work: a version now takes the original work's key, tempo and time signature (set in its Basics since 0.72.320). A Unique version keeps its own and takes the original's only where it has none, so the third row (Time | Tempo | Key) and From work's {time} and {tempo} come back. When neither the work nor the chart has a key, the sheet shows the key the chords are in.
