@@ -2562,6 +2562,14 @@ fieldset.spe-inherit{border:0;margin:0;padding:0;min-width:0}
 .spe-inherit input,.spe-inherit select,.spe-inherit textarea,fieldset.spe-inherit .spe-add{opacity:.6;cursor:not-allowed}
 .spe-chart[readonly]{opacity:.7;cursor:not-allowed}
 .spe-inherit-note{margin:0 0 10px}
+/* Notation: Lyrics, Chords and lyrics and ChordPro side by side, their boxes starting on one line and equally tall. Under 900px each would be
+   too narrow to read, so they stay under each other. Chords and lyrics never wraps there: a wrapped line would take its chords off their words. */
+@container (min-width:900px){
+ .spe-charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+ .spe-charts>.spe-field>span{display:flex;align-items:center;min-height:32px}
+ .sp-editor .spe-charts textarea.spe-chart{height:calc(14*1.45em + 22px);padding:10px;font-size:13px}
+ .sp-editor .spe-charts textarea[name=chords_lyrics]{white-space:pre;overflow-x:auto}
+}
 
 .spe-moneyt{width:100%;border-collapse:collapse;margin:6px 0 12px;font-size:.95em}.spe-moneyt th,.spe-moneyt td{padding:5px 8px;border-bottom:1px solid var(--sp-line,rgba(255,255,255,.12));text-align:left}.spe-moneyt .r{text-align:right}.spe-moneyt tr.t td{font-weight:700}.spe-moneyt tr.bad td{color:#f07a7a}.spe-moneyd{margin:0 0 12px}
 .sp-editor .sp-cx-t input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-block;box-sizing:border-box;width:24px!important;height:24px;min-width:24px;min-height:24px;padding:0;margin:0;border:2px solid #c3c7ce;border-radius:6px;background:transparent;cursor:pointer;position:relative;vertical-align:middle}

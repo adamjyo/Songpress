@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.334
+* Works editor: Lyrics, Chords and lyrics and ChordPro are three columns side by side, lined up and equally tall, each with its syllable line under it. The chord sheet stays full width below them. In a narrow window or on a phone they stay under each other. In its column Chords and lyrics scrolls sideways instead of wrapping, so chords stay over their words, and the letters in the three boxes are one size smaller (13 instead of 14) so more of a line fits.
+
 ## 0.72.333
 * Works editor: Versions is now the list of versions and one row of buttons: Add a version, Duplicate version and Delete. The long explanations and the Serial number part are gone; the Serial number box in Basics has the same help beside it.
 * Delete in Versions takes two clicks, like the trash icon at the top. The first click turns it red and says that a delete cannot be undone, and on an original work that its versions stay.

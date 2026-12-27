@@ -1,6 +1,6 @@
 /* Checks the Notation section of the works editor: the three boxes and the syllable line under each, and none of the
    Rhymes button, Sections chips, Credits, All ChordPro directives or ChordPro reference. The ChordPro tool keeps its
-   palette, and the phone editor and Sessions keep Rhymes.
+   palette, and the phone editor and Sessions keep Rhymes. The boxes are three columns where there is room.
    Runs the real page from PHP (tests/editor-page.php) and the real assets/writing-tools.js. Run: node tests/editor-notation.js */
 'use strict';
 var vm = require('vm'), cp = require('child_process'), path = require('path'), fs = require('fs');
@@ -23,6 +23,17 @@ Object.keys(pages).forEach(function (k) {
   }), [true, true, true]);
   check(k + ': the ChordPro tool, the Transcriber and the chord sheet still open from here', ['id="spe-cp-open"', 'id="spe-tr-open"', 'id="spe-cp-frame"', 'id="spe-sheet-frame"', 'assets/sheet-link.js', 'assets/writing-tools.js'].filter(function (s) { return notation.indexOf(s) < 0; }), []);
 });
+
+/* ---------- side by side ---------- */
+Object.keys(pages).forEach(function (k) {
+  var h = pages[k], at = h.indexOf('<div class="spe-charts">'), cols = h.slice(at, h.indexOf('</div>', at)), after = h.slice(at + cols.length);
+  check(k + ': the three columns hold the three boxes, in order, and nothing else', [at > -1, (cols.match(/<textarea class="spe-chart" name="\w+"/g) || []).map(function (t) { return /name="(\w+)"/.exec(t)[1]; }), (cols.match(/<label class="spe-field/g) || []).length, (cols.match(/<\/label>/g) || []).length], [true, ['lyrics', 'chords_lyrics', 'chordpro'], 3, 3]);
+  check(k + ': the ChordPro buttons stay with their box', [cols.indexOf('id="spe-cp-open"') > -1, cols.indexOf('id="spe-tr-open"') > -1], [true, true]);
+  check(k + ': the chord sheet comes after them, full width', [cols.indexOf('spe-sheet') > -1, after.indexOf('class="spe-sheet adv"') > -1, /^<\/div><details class="spe-sheet/.test(after)], [false, true, true]);
+});
+var css = fs.readFileSync(path.join(__dirname, '../assets/songpress.css'), 'utf8'), rule = (/@container \(min-width:(\d+)px\)\{\s*\.spe-charts\{([^}]*)\}([\s\S]*?)\n\}/.exec(css) || []);
+check('three equal columns from 900px, lined up at the top; under that no rule, so they stack', [rule[1], /grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/.test(rule[2]), /align-items:start/.test(rule[2]), css.split('.spe-charts{').length], ['900', true, true, 2]);
+check('Chords and lyrics does not wrap in its column, so chords stay over their words', /textarea\[name=chords_lyrics\]\{white-space:pre;overflow-x:auto\}/.test(rule[3]), true);
 
 /* ---------- the line under each box ---------- */
 function node(tag) {
