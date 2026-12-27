@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.347
+* Works: one ISRC, one work. If you type an ISRC another work already has, that number is not saved, and a note under the box names the work that has it, with a link. Everything else you typed is saved, and the work keeps its own number. Hyphens, spaces and small letters make no difference.
+* Works: the same goes for Corrections and for bringing one work back from a backup: a taken number is left out, and the message says which work has it.
+* Health: ISRCs on more than one work are listed as they are right now, with each work's sales. Press Keep it here on the right one: the number comes off the others, and its DistroKid sales and money go to that work. A backup is taken first.
+* Once, after a backup: an ISRC typed twice on one work is kept once, and an original that shares its own version's ISRC gives it up to that version, with that number's sales. Health lists what changed. Every other repeat waits for you.
+
 ## 0.72.344
 * Art studio: it opens on the work you came from. After making art for one work, the next work's art tool could still show the last work's serial.
 * Art studio: from a work, any project you open is for that work. Another work's project opens as a copy, without the question that used to come first, so that work keeps its own project and cover. To change that work's own art, open the art tool from it.

@@ -60,6 +60,12 @@ class Songpress_Corrections {
 		if ( (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$it} WHERE song_id = %d AND kind = %s AND value = %s", (int) $song_id, $kind, $value ) ) ) { // phpcs:ignore WordPress.DB
 			return false;
 		}
+		if ( 'isrc' === $kind ) { // one ISRC, one work, however it is typed
+			if ( in_array( (int) $song_id, Songpress_Isrc::holders()[ Songpress_Isrc::norm( $value ) ] ?? array(), true ) || Songpress_Isrc::other_holder( $value, (int) $song_id ) ) {
+				return false;
+			}
+			Songpress_Isrc::off_root( $value, (int) $song_id );
+		}
 		$wpdb->insert( $it, array( 'song_id' => (int) $song_id, 'kind' => $kind, 'value' => substr( $value, 0, 64 ) ) );
 		Songpress_History::log( (int) $song_id, 'codes', array( 'after' => $kind . ' ' . $value . ' (Corrections)' ) );
 		return true;
@@ -101,6 +107,13 @@ class Songpress_Corrections {
 	public static function apply( array $codes, array $songs ) {
 		$r = array( 'codes' => 0, 'titles' => 0, 'works' => 0, 'skipped' => array() );
 		foreach ( $codes as $c ) {
+			$isrc   = 'isrc' === strtolower( trim( (string) $c[1] ) );
+			$mine   = $isrc && in_array( (int) $c[0], Songpress_Isrc::holders()[ Songpress_Isrc::norm( $c[2] ) ] ?? array(), true );
+			$holder = $isrc && ! $mine ? Songpress_Isrc::other_holder( $c[2], abs( (int) $c[0] ) ) : 0;
+			if ( $holder ) { // one ISRC, one work: say who has it, and make no empty version for it
+				$r['skipped'][] = Songpress_Isrc::taken_text( trim( (string) $c[2] ), $holder );
+				continue;
+			}
 			if ( (int) $c[0] < 0 ) { // a new version of that work, for a release code
 				$v = Songpress_Songs::create_version( -(int) $c[0], get_current_user_id() );
 				if ( ! $v || is_wp_error( $v ) ) {

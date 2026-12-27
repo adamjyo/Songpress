@@ -376,6 +376,8 @@ class Songpress_Backup {
 		$cols  = array();
 		$cur   = '';
 		$other = 0;
+		$left  = array(); // ISRCs another work has now
+		$codes = array();
 		$tn    = function ( $t ) {
 			return Songpress_Install::table( $t );
 		};
@@ -416,8 +418,22 @@ class Songpress_Backup {
 				}
 			} elseif ( in_array( $t, self::SONG_TABLES, true ) && $ids ) {
 				$si = array_search( 'song_id', $cols, true );
+				$ki = 'identifiers' === $t ? array_search( 'kind', $cols, true ) : false;
+				$vi = array_search( 'value', $cols, true );
 				foreach ( $o['rows'] as $r ) {
 					if ( false !== $si && in_array( (int) $r[ $si ], $ids, true ) ) {
+						if ( false !== $ki && false !== $vi && 'isrc' === $r[ $ki ] ) { // one ISRC, one work
+							$code = Songpress_Isrc::norm( $r[ $vi ] );
+							$has  = $codes[ $code ] ?? Songpress_Isrc::other_holder( $code, (int) $r[ $si ] );
+							if ( $has ) {
+								if ( (int) $has !== (int) $r[ $si ] ) {
+									$left[] = Songpress_Isrc::taken_text( (string) $r[ $vi ], $has );
+								}
+								continue;
+							}
+							$codes[ $code ] = (int) $r[ $si ];
+							Songpress_Isrc::off_root( $code, (int) $r[ $si ] );
+						}
 						$pick[] = $r;
 					}
 				}
@@ -447,8 +463,8 @@ class Songpress_Backup {
 			return array( false, __( 'Nothing to bring back: every song of that work in the backup is already here.', 'songpress' ) );
 		}
 		Songpress_Songs::reset_lists();
-		Songpress_Audit::log( 'songs', 'Brought a work back from a backup', Songpress_Serial::format( $p['family'], 0 ) . ' ' . $file, array( 'songs' => $songs, 'rows' => $other, 'saved_first' => $safe ) );
-		return array( true, sprintf( /* translators: 1: songs, 2: serial number */ _n( 'Brought back %1$d song of %2$s.', 'Brought back %1$d songs of %2$s.', $songs, 'songpress' ), $songs, Songpress_Serial::format( $p['family'], 0 ) ) );
+		Songpress_Audit::log( 'songs', 'Brought a work back from a backup', Songpress_Serial::format( $p['family'], 0 ) . ' ' . $file, array( 'songs' => $songs, 'rows' => $other, 'saved_first' => $safe ) + ( $left ? array( 'isrcs left out' => implode( '; ', $left ) ) : array() ) );
+		return array( true, sprintf( /* translators: 1: songs, 2: serial number */ _n( 'Brought back %1$d song of %2$s.', 'Brought back %1$d songs of %2$s.', $songs, 'songpress' ), $songs, Songpress_Serial::format( $p['family'], 0 ) ) . ( $left ? ' ' . __( 'Left out:', 'songpress' ) . ' ' . implode( '; ', $left ) . '.' : '' ) );
 	}
 
 	private static function song_exists( $id ) {
