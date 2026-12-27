@@ -1522,6 +1522,18 @@ $_POST = array( 'song_id' => $ue, 'revision' => (int) Songpress_Songs::get( $ue 
 try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $usa = $a->ok; }
 $uge = Songpress_Songs::get( $ue );
 check( 'editor save on a unique version: its key, words, writers and publishers save', array( $uge->musical_key, $uge->lyrics, $names( $ue ), $names( $ue, 'publisher' ), Songpress_Songs::get( $uo )->musical_key, $names( $uo ) ), array( 'F#', 'its own words', 'Lease Writer', 'Lease Pub', 'Bb', 'Adam Page,Josh G' ) );
+// a page that showed the writers and publishers says so (credit_roles): nobody listed then means everybody was taken off, on that version only
+$_POST = array( 'song_id' => $ue, 'revision' => (int) Songpress_Songs::get( $ue )->revision, 'title' => 'Uniq Family', 'stage' => 'Demo', 'credits' => array( 'writer' => array( 3 => array( 'name' => 'Lease Writer', 'ipi' => '', 'share' => '100' ), 5 => array( 'name' => '', 'ipi' => '', 'share' => '' ) ) ) );
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $usa = $a->ok; }
+check( 'editor save on a unique version: no publishers sent and not said to be shown keeps them', array( $names( $ue ), $names( $ue, 'publisher' ) ), array( 'Lease Writer', 'Lease Pub' ) );
+$_POST['revision']     = (int) Songpress_Songs::get( $ue )->revision;
+$_POST['credit_roles'] = array( 'writer', 'performer', 'producer', 'publisher' );
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $usa = $a->ok; }
+check( 'editor save on a unique version: the last publisher can be taken off, and the original keeps its own', array( $usa, $names( $ue ), $names( $ue, 'publisher' ), $names( $ue, 'performer' ), '' !== $names( $uo, 'publisher' ) ), array( true, 'Lease Writer', '', '', true ) );
+$uf = Songpress_Songs::create_version( $uo, 1 );
+$_POST = array( 'song_id' => $uf, 'revision' => (int) Songpress_Songs::get( $uf )->revision, 'title' => 'Uniq Family', 'stage' => 'Demo', 'credit_roles' => array( 'writer', 'performer', 'producer', 'publisher' ) );
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $usa = $a->ok; }
+check( 'editor save on a following version: its writers and publishers stay the original\'s whatever the form says', array( $names( $uf ), $names( $uf, 'publisher' ) ), array( $names( $uo ), $names( $uo, 'publisher' ) ) );
 $_POST = array();
 // the one-time catch-up
 $co  = Songpress_Songs::create( array( 'title' => 'Catch Family', 'musical_key' => 'D', 'tempo' => '80', 'lyrics' => 'catch words' ), 1 );
