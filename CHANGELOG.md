@@ -6,6 +6,9 @@ Every version, newest first. readme.txt keeps only the latest twenty.
 * Works editor: Versions is now the list of versions and one row of buttons: Add a version, Duplicate version and Delete. The long explanations and the Serial number part are gone; the Serial number box in Basics has the same help beside it.
 * Delete in Versions takes two clicks, like the trash icon at the top. The first click turns it red and says that a delete cannot be undone, and on an original work that its versions stay.
 
+## 0.72.332
+* Works editor: Notation is shorter. The Rhymes button, the Sections chips, Credits, All ChordPro directives and ChordPro reference are gone from under the boxes. The line that counts syllables stays. The ChordPro tool keeps its sections, credits and directives, and the phone editor and Sessions keep Rhymes.
+
 ## 0.72.331
 * Works editor: an original work with no release of its own shows the empty cover art frame, the same as any other work without a cover, with the reason inside it. It used to show only a line of text. Covers still belong to versions, so a picture dropped on that work is not uploaded and the reason shows.
 
