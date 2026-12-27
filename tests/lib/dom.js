@@ -48,7 +48,7 @@ Object.defineProperties(El.prototype, {
     },
     set: function (v) { if (this.tagName === 'OPTION') this.attrs.value = String(v); else if (this.tagName === 'SELECT') this.picked = this.options.filter(function (o) { return o.value === String(v); })[0]; else if (this.type === 'hidden') this.attrs.value = this.val = String(v); else this.val = String(v); }
   },
-  classList: { get: function () { var e = this, l = e.className.split(/\s+/).filter(Boolean); return { contains: function (c) { return l.indexOf(c) > -1; }, add: function (c) { if (l.indexOf(c) < 0) e.className = l.concat(c).join(' '); }, remove: function (c) { e.className = l.filter(function (x) { return x !== c; }).join(' '); } }; } }
+  classList: { get: function () { var e = this, l = e.className.split(/\s+/).filter(Boolean); return { contains: function (c) { return l.indexOf(c) > -1; }, add: function (c) { if (l.indexOf(c) < 0) e.className = l.concat(c).join(' '); }, remove: function (c) { e.className = l.filter(function (x) { return x !== c; }).join(' '); }, toggle: function (c, on) { e.classList[(on === undefined ? l.indexOf(c) < 0 : on) ? 'add' : 'remove'](c); } }; } }
 });
 
 function fits(e, q) { // tag, .class, #id and [attribute] tests, with spaces for "somewhere inside"

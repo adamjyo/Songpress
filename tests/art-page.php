@@ -19,6 +19,7 @@ function absint( $n ) { return abs( (int) $n ); }
 function get_option( $k, $d = false ) { return $d; }
 function admin_url( $p ) { return '/wp-admin/' . $p; }
 function add_query_arg( $k, $v, $u = '' ) { return is_array( $k ) ? $v . '?' . http_build_query( $k ) : $u . '?' . $k . '=' . $v; }
+function remove_query_arg( $k, $u = '' ) { return $u; }
 function wp_create_nonce( $a ) { return 'nonce-' . $a; }
 function wp_nonce_field() { return ''; }
 function wp_max_upload_size() { return 64000000; }

@@ -280,11 +280,11 @@ function thumbData(){try{var c=document.createElement('canvas');c.width=c.height
 function fname(){var s=($('spa-serial').value||'').trim(),n=($('spa-name').value||'cover').trim();return (s&&n.indexOf(s)<0?s+' ':'')+n}
 /* cover is the work the picture goes on ({serial, title}), or nothing to save the project alone */
 function save(cover){
- var fd=new FormData();fd.append('action','songpress_art_save');fd.append('nonce',C.nonce);fd.append('id',id);fd.append('name',$('spa-name').value);fd.append('serial',$('spa-serial').value);fd.append('layers',JSON.stringify(L,function(k,v){return k.charAt(0)==='_'?undefined:v}));fd.append('thumb',thumbData());
+ var fd=new FormData();fd.append('action','songpress_art_save');fd.append('nonce',C.nonce);fd.append('id',id);fd.append('for',C.for||0);fd.append('name',$('spa-name').value);fd.append('serial',$('spa-serial').value);fd.append('layers',JSON.stringify(L,function(k,v){return k.charAt(0)==='_'?undefined:v}));fd.append('thumb',thumbData());
  say(cover?'Rendering the cover…':'Saving…');
  var go=function(b){if(b){fd.append('file',b,'cover-'+Date.now()+ext());if(cover)fd.append('set_cover','1')}
   return fetch(C.ajax,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(!j.success){say((j.data&&j.data.message)||'Could not save');return}
-   id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the cover of '+cover.serial+' '+cover.title+(used<w?' (shrunk to '+used+'px to fit this server\'s upload limit)':'')+'.':(j.data.note||'Saved. Add the work\'s serial to set it as the cover.')):(j.data.note||'Saved.'));if(!C.id){C.id=id;history.replaceState(null,'',j.data.url)}refreshList(j.data.id)}).catch(function(){say('Could not save')})};
+   id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the cover of '+cover.serial+' '+cover.title+(used<w?' (shrunk to '+used+'px to fit this server\'s upload limit)':'')+'.':(j.data.note||'Saved. Add the work\'s serial to set it as the cover.')):(j.data.note||'Saved.'));if(!C.id||(C.for||0)!==(j.data.for||0)){C.id=id;history.replaceState(null,'',j.data.url)}onWork(j.data);refreshList(j.data.id)}).catch(function(){say('Could not save')})};
  var w=1000,used=w,fit=function(x){return blob(x,cover?mime():'image/png').then(function(b){if(cover&&C.max&&b.size>C.max*0.9&&x>600){return fit(Math.round(x*0.8))}used=x;return b})};
  return fit(w).then(go,function(){say('A picture on this project could not be copied into the cover (it is hosted elsewhere). Save the project without the cover, or upload that picture here.')});
 }
@@ -315,10 +315,13 @@ document.addEventListener('keydown',function(e){var tg=(e.target.tagName||'');if
  var l=L[sel];if(!l||l.type==='canvas'||tool!=='move')return;
  if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();snap();L.splice(sel,1);sel=Math.max(0,Math.min(sel,L.length-1));dirty=true;all();return}
  var st=e.shiftKey?2:0.5,mv={ArrowLeft:[-st,0],ArrowRight:[st,0],ArrowUp:[0,-st],ArrowDown:[0,st]}[e.key];if(mv){e.preventDefault();snap();l.x=Math.round((l.x+mv[0])*10)/10;l.y=Math.round((l.y+mv[1])*10)/10;dirty=true;draw();props()}});
-/* projects on the left */
+/* projects on the left. C.for is the work you came from: every project you open is for that work, and another work's project opens as a copy, so that work keeps its own. */
+function onWork(d){if(d.serial)C.serial=d.serial;if(!d.for||d.for===C.for)return;C.for=d.for;document.querySelectorAll('#spa-plist a, .spa-projects a.spa-plus').forEach(function(a){a.setAttribute('href',a.getAttribute('href').replace(/([?&]for=)\d+/,'$1'+d.for))})}
 function refreshList(cur){document.querySelectorAll('#spa-plist li').forEach(function(li){li.classList.toggle('on',+li.getAttribute('data-id')===cur)});var has=document.querySelector('#spa-plist li[data-id="'+cur+'"]');if(!has){var li=document.createElement('li');li.setAttribute('data-id',cur);li.className='on';li.innerHTML='<a href="'+esc(location.href)+'"><span class="spa-pt"></span><span class="spa-pn">x</span></a>';$('spa-plist').insertBefore(li,$('spa-plist').firstChild);has=li}
  var t=thumbData(),sp=has.querySelector('.spa-pt');if(t)sp.innerHTML='<img alt="" src="'+t+'">';var pn=has.querySelector('.spa-pn');if(pn&&pn.firstChild)pn.firstChild.nodeValue=$('spa-name').value||'Untitled art'}
-$('spa-plist').addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;var li=a.closest('li');if(li&&+li.getAttribute('data-id')===id)return;e.preventDefault();askOpen(li,a.href)});
+$('spa-plist').addEventListener('click',function(e){var a=e.target.closest('a');if(!a)return;var li=a.closest('li');if(li&&+li.getAttribute('data-id')===id)return;
+ if(C.for&&$('spa-serial').value.trim()===C.serial){if(dirty&&!window.confirm('This art has changes that are not saved. Leave without saving?')){e.preventDefault();return}dirty=false;return}
+ e.preventDefault();askOpen(li,a.href)});
 function askOpen(li,href){var old=document.getElementById('spa-ask');if(old)old.remove();var nm=li.querySelector('.spa-pn').firstChild.nodeValue,ser=li.getAttribute('data-serial')||'',ed=li.getAttribute('data-edit')||'',pid=li.getAttribute('data-id');
  var d=document.createElement('div');d.id='spa-ask';d.className='spa-ask';d.innerHTML='<div class="spa-askbox" role="dialog"><h4></h4><p></p><div class="spa-askbtns"></div></div>';document.body.appendChild(d);
  d.querySelector('h4').textContent=nm;var cur=($('spa-serial').value||'').trim(),tgt=cur||ser;d.querySelector('p').textContent='Is this a new project? A new one starts as a copy and is added to '+(tgt?'the work '+tgt:'no work yet')+'. Or update the old one.';
@@ -362,4 +365,5 @@ $('spa-logofile').onchange=function(e){uploadLogos(e.target.files);e.target.valu
 (function(){var e=$('spa-logos');['dragenter','dragover'].forEach(function(n){e.addEventListener(n,function(ev){if(ev.dataTransfer&&[].indexOf.call(ev.dataTransfer.types||[],'Files')>-1){ev.preventDefault();e.classList.add('over')}})});e.addEventListener('dragleave',function(){e.classList.remove('over')});e.addEventListener('drop',function(ev){e.classList.remove('over');if(ev.dataTransfer&&ev.dataTransfer.files&&ev.dataTransfer.files.length){ev.preventDefault();uploadLogos(ev.dataTransfer.files)}})})();
 libCall('el','list');
 setTool('move');all();
+if(C.copy)say('This is a copy of "'+C.copy.name+'"'+(C.serial?' for '+C.serial:'')+'. '+(C.copy.serial?C.copy.serial+' keeps its own project and cover.':'The project itself stays as it is.'));
 })();

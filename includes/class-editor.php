@@ -29,7 +29,7 @@ class Songpress_Editor {
 	}
 
 	public static function list_url() {
-		return remove_query_arg( array( 'songpress_post', 'action', '_wpnonce', 'sp_edit', 'sp_saved', 'sp_err', 'sp_noacct', 'sp_shares', 'sp_dropped', 'sp_deleted', 'sp_archived', 'sp_tab', 'sp_song', 'sp_view', 'sp_page', 'sp_members', 'saved', 'err', 'done', 'skipped', 'accounts', 'left', 'nomedia', 'profile', 'kind', 'loaded', 'b', 'p', 'loaderr', 'artist', 'checked', 'person', 'type', 'm_ok', 'm_err' ), self::return_base() );
+		return remove_query_arg( array( 'songpress_post', 'action', '_wpnonce', 'art', 'from', 'to', 'for', 'sp_edit', 'sp_saved', 'sp_err', 'sp_noacct', 'sp_shares', 'sp_dropped', 'sp_deleted', 'sp_archived', 'sp_tab', 'sp_song', 'sp_view', 'sp_page', 'sp_members', 'saved', 'err', 'done', 'skipped', 'accounts', 'left', 'nomedia', 'profile', 'kind', 'loaded', 'b', 'p', 'loaderr', 'artist', 'checked', 'person', 'type', 'm_ok', 'm_err' ), self::return_base() );
 	}
 
 	public static function edit_url( $id ) {
@@ -365,12 +365,11 @@ class Songpress_Editor {
 	}
 
 	/** The popup that holds the ChordPro tool (same page as the public tool, in a frame). Text goes in and out by message; nothing is sent anywhere. */
-	/** The Art studio for a work: its latest project if it has one, otherwise a new one for it. */
+	/** The Art studio for a work: its latest project if it has one, otherwise a new one. Either way the studio stays on this work (see Songpress_Art::url()). */
 	public static function art_url( $song_id ) {
 		global $wpdb;
 		$pid  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'art' ) . ' WHERE song_id = %d ORDER BY updated_at DESC, id DESC LIMIT 1', (int) $song_id ) ); // phpcs:ignore WordPress.DB
-		$base = self::list_url();
-		return $pid ? add_query_arg( array( 'sp_page' => 'art', 'art' => $pid ), $base ) : add_query_arg( array( 'sp_page' => 'art', 'art' => 'new', 'song' => (int) $song_id ), $base );
+		return Songpress_Art::url( $pid ? $pid : 'new', (int) $song_id );
 	}
 
 	/** The Share button and its popup: the public link for this work (no login, never shows splits, codes, notes or money), to copy or send through the device's share sheet. */

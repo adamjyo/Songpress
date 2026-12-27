@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.344
+* Art studio: it opens on the work you came from. After making art for one work, the next work's art tool could still show the last work's serial.
+* Art studio: from a work, any project you open is for that work. Another work's project opens as a copy, without the question that used to come first, so that work keeps its own project and cover. To change that work's own art, open the art tool from it.
+
 ## 0.72.343
 * Art studio: Google pictures now come from Nano Banana 3, about 3.7 cents a picture. Google plans to stop the model used before it on March 15, 2027. Your key and the three square pictures per press stay the same.
 * Art studio: when Google is slow, a press stops after two minutes and keeps the pictures it has already made.
