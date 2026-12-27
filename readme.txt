@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.334
+Stable tag: 0.72.335
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.335 =
+* Works editor: the audio under the cover art is one play button. The playhead and the time are gone from there, because the song plays in the player bar and on the Radio page, which have both. Dropping an audio file on the editor still adds or replaces it, and the trash button still removes it.
 
 = 0.72.334 =
 * Works editor: Lyrics, Chords and lyrics and ChordPro are three columns side by side, lined up and equally tall, each with its syllable line under it. The chord sheet stays full width below them. In a narrow window or on a phone they stay under each other. In its column Chords and lyrics scrolls sideways instead of wrapping, so chords stay over their words, and the letters in the three boxes are one size smaller (13 instead of 14) so more of a line fits.
@@ -126,6 +129,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Toolbar: the buttons over the tool are now an icon toolbar in groups (Transpose, Edit, Convert, File, More), with a short caption under each icon (captions fold away on a phone). The Verse, Chorus and Bridge buttons are gone from it, and from the Transcriber's toolbar; they are in the middle column. The help line and the ChordPro reference under the chart box are gone from the tool (the work editor keeps its reference).
 * Chord diagrams fixed: slash chords (G/B, D/F#, C/G, Am/G and the rest) were drawn as the plain chord with the wrong bass note; barre chords from the nut (F, Bb, Fm) had no barre line; Cm, Gm, B and Bm were drawn stretched from the nut out to the 5th fret instead of as barres at the 3rd or 2nd fret; and many chords (add9, 6, 9, dim, aug, sus, 7sus4, m7b5, 5 and more) had no diagram. Every chord now plays only its own notes with the right lowest note, which a new test checks for 901 chord names.
 * Chord diagrams you can change: tap a diagram in the middle column to open it, tap the strings and frets to change the shape, set the starting fret, and Save to chart. The shape is saved in the chart as a ChordPro {define} line, so the sheet, the print and the PDF use it, and other ChordPro apps read it too. Back to the standard shape takes the line out.
-
-= 0.72.314 =
-* ChordPro tool: Photo to ChordPro. A new Photo or file → ChordPro button reads a chord chart, lead sheet or lyric sheet and puts it in the editor as ChordPro: chords in brackets inside the words, the title and other details at the top, and verses, choruses and bridges marked where the page labels them. It takes up to 3 photos for a song that runs over several pages, a PDF (its first 3 pages, drawn as pictures in the browser with PDF.js, which now ships in assets/vendor/pdfjs), a Word file (.docx, whose text is sent) or a Pages file. A Pages file is read from the preview Pages keeps inside it: every page when it holds a PDF preview, otherwise only the first page, so for a Pages file of several pages export it to PDF in Pages first. Old Word files (.doc) are not read. On a phone a Camera button takes the photo straight away. Check the chart against the original, then save it as usual; nothing is saved by itself. It is in the ChordPro tool, the work editor's ChordPro box and the Transcriber, for anyone logged in who can use the Transcriber. It uses Groq's vision model with the same Groq key as the Transcriber (SongPress Settings), so no new key is needed. The pictures or text are made in the browser, sent to Groq to be read and not kept on the site.

@@ -154,7 +154,7 @@ class Songpress_Editor {
 		$root = 0 === $version; // a work of its own always looks like one; release details belong to versions
 		// A version follows its original's key, tempo, time signature, words, charts, writers and publishers until it is ticked Unique.
 		$follows = $song && ! $root && ! Songpress_Songs::is_unique( $song );
-		// Cover art and an audio player sit beside Basics on every work, the original included.
+		// Cover art, with a play button under it, sits beside Basics on every work, the original included.
 		$media  = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="media"><h3>' . esc_html__( 'Art and audio', 'songpress' ) . '</h3><p class="spe-drop" id="spe-msg" aria-live="polite"></p><div class="spe-grid">';
 		$media .= self::cover_box( $song );
 		$media .= '<div class="spe-audcol">' . self::stream_widget() . self::media_box( 'audio', __( 'Audio', 'songpress' ), 'audio/*', (int) self::f( $song, 'audio_id' ), self::f( $song, 'audio_url' ) ) . '</div>';
@@ -853,7 +853,7 @@ class Songpress_Editor {
 	}
 
 	/**
-	 * One drop target. Cover art: drop an image on it or click it to pick one from the computer. Audio: a player; drop a file
+	 * One drop target. Cover art: drop an image on it or click it to pick one from the computer. Audio: a play button; drop a file
 	 * on it or click it to choose from the WordPress Media Library. No upload buttons and no link boxes.
 	 */
 	private static function media_box( $field, $label, $accept, $id, $url, $tool_url = '' ) {
@@ -867,7 +867,7 @@ class Songpress_Editor {
 		$o  .= '<input type="hidden" name="' . esc_attr( $field ) . '_id" value="' . (int) $id . '"><input type="hidden" class="spe-clr" name="' . esc_attr( $field ) . '_clear" value="0"><input type="hidden" name="' . esc_attr( $field ) . '_url" value="' . esc_attr( $url ) . '">';
 		$rml = $is_img ? __( 'Remove the cover art', 'songpress' ) : __( 'Remove the audio', 'songpress' );
 		$o  .= '<div class="spe-mrow ' . ( $is_img ? 'art' : 'audio' ) . '"><button type="button" class="spe-rm spe-ib danger" title="' . esc_attr( $rml ) . '" aria-label="' . esc_attr( $rml ) . '"' . ( '' === $src ? ' hidden' : '' ) . '>' . self::ico( 'trash' ) . '</button>';
-		$o  .= '<div class="spe-prev' . ( $is_img ? ' spe-dz' : ' spe-player' ) . '" data-ph="' . esc_attr( $ph ) . '" title="' . esc_attr( ( ! $is_img && '' !== $src ) ? rawurldecode( wp_basename( (string) wp_parse_url( $src, PHP_URL_PATH ) ) ) : $ph ) . '" tabindex="0" role="button">' . ( '' !== $src ? ( $is_img ? '<img src="' . esc_url( $src ) . '" alt="">' : '<audio preload="metadata" src="' . esc_url( $src ) . '"></audio>' ) : '' ) . '</div></div>';
+		$o  .= '<div class="spe-prev' . ( $is_img ? ' spe-dz' : ' spe-player' ) . '" data-ph="' . esc_attr( $ph ) . '" title="' . esc_attr( ( ! $is_img && '' !== $src ) ? rawurldecode( wp_basename( (string) wp_parse_url( $src, PHP_URL_PATH ) ) ) : $ph ) . '" tabindex="0" role="button">' . ( '' !== $src ? ( $is_img ? '<img src="' . esc_url( $src ) . '" alt="">' : '<audio preload="none" src="' . esc_url( $src ) . '"></audio>' ) : '' ) . '</div></div>';
 		$o  .= '<input type="file" class="spe-pick" accept="' . esc_attr( $accept ) . '" hidden></div>';
 		return $o;
 	}
@@ -1064,7 +1064,7 @@ class Songpress_Editor {
 			. '<em class="spe-wavmsg" aria-live="polite"></em></span>';
 	}
 
-	/** The audio player: play and pause, a playhead you can drag, and the length (assets/editor-player.js). On the desktop it plays through the player bar. */
+	/** The play button under the cover art (assets/editor-player.js). On the desktop it plays through the player bar, which has the playhead and the time. */
 	private static function player_script( $song = null ) {
 		$f = SONGPRESS_DIR . 'assets/editor-player.js';
 		if ( ! is_readable( $f ) ) {
@@ -1075,7 +1075,7 @@ class Songpress_Editor {
 			't'  => $song ? Songpress_Songs::display_title( $song ) : '',
 			'b'  => $song && class_exists( 'Songpress_Radio' ) ? Songpress_Radio::by( $song ) : '',
 		);
-		$i = array( 'play' => __( 'Play', 'songpress' ), 'pause' => __( 'Pause', 'songpress' ), 'head' => __( 'Playhead', 'songpress' ) );
+		$i = array( 'play' => __( 'Play', 'songpress' ), 'pause' => __( 'Pause', 'songpress' ) );
 		return '<script data-sp-track="' . esc_attr( wp_json_encode( $track ) ) . '" data-sp-i="' . esc_attr( wp_json_encode( $i ) ) . '">' . file_get_contents( $f ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
 	}
 
@@ -1119,7 +1119,7 @@ var rm=e.target.closest(".spe-rm");if(rm){var b=rm.closest(".spe-media");b.query
 var c=e.target.closest("#spe-copy");if(c){var i=document.getElementById("spe-share");i.select();try{navigator.clipboard.writeText(i.value);c.textContent="Copied";}catch(err){document.execCommand("copy");}}
 });
 function msg(t){var m=document.getElementById("spe-msg");if(m)m.textContent=t;}
-function show(d){var b=root.querySelector(".spe-media[data-field="+d.field+"]");if(!b)return;b.querySelector("input[type=hidden]").value=d.id;b.querySelector(".spe-clr").value="0";var u=b.querySelector("input[name$='_url']");if(u)u.value="";var p=b.querySelector(".spe-prev");p.innerHTML="";if(d.field==="art"&&d.thumb){var im=document.createElement("img");im.src=d.thumb;im.alt="";p.appendChild(im);}else if(d.field==="audio"&&d.url){try{p.title=decodeURIComponent(String(d.url).split("?")[0].split("/").pop())}catch(er){p.title=d.name||""}var au=document.createElement("audio");au.preload="metadata";au.src=d.url;p.appendChild(au);if(window.speAP)window.speAP(p);var ch=b.querySelector(".spe-change");if(ch)ch.hidden=false;}else{p.textContent=d.name||"Uploaded";}b.querySelector(".spe-rm").hidden=false;msg("Added "+(d.name||"file")+".");if(d.field==="audio"){if(d.info)fill(d.info);else if(d.id)info(d.id);}}
+function show(d){var b=root.querySelector(".spe-media[data-field="+d.field+"]");if(!b)return;b.querySelector("input[type=hidden]").value=d.id;b.querySelector(".spe-clr").value="0";var u=b.querySelector("input[name$='_url']");if(u)u.value="";var p=b.querySelector(".spe-prev");p.innerHTML="";if(d.field==="art"&&d.thumb){var im=document.createElement("img");im.src=d.thumb;im.alt="";p.appendChild(im);}else if(d.field==="audio"&&d.url){try{p.title=decodeURIComponent(String(d.url).split("?")[0].split("/").pop())}catch(er){p.title=d.name||""}var au=document.createElement("audio");au.preload="none";au.src=d.url;p.appendChild(au);if(window.speAP)window.speAP(p);var ch=b.querySelector(".spe-change");if(ch)ch.hidden=false;}else{p.textContent=d.name||"Uploaded";}b.querySelector(".spe-rm").hidden=false;msg("Added "+(d.name||"file")+".");if(d.field==="audio"){if(d.info)fill(d.info);else if(d.id)info(d.id);}}
 /* What the audio file's name says ("... [2008] Suno | 106bpm | G (Punk)") goes in the work's fields: tempo, key, genre, and the performer. */
 function info(id){var fd=new FormData();fd.append("action","songpress_audio_info");fd.append("nonce",CFG.nonce);fd.append("id",id);fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(j&&j.success)fill(j.data);}).catch(function(){});}
 function put(n,v){var i=root.querySelector("[name='"+n+"']");if(!i||v===""||v==null||String(i.value)===String(v))return false;i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return true;}

@@ -1,7 +1,7 @@
 <?php
 // Prints the editor's inline scripts (autosave, the editor's own script, the one-page sections script) and the
 // Previous / Next guard script as JSON, for tests/step-guard.js and tests/editor-sections.js, and the cover art boxes for
-// tests/editor-cover.js.
+// tests/editor-cover.js, and the audio boxes for tests/editor-player.js.
 // Run by those tests: php tests/editor-scripts.php
 define( 'ABSPATH', '/' );
 define( 'SONGPRESS_DIR', dirname( __DIR__ ) . '/' );
@@ -15,6 +15,8 @@ function esc_html( $s ) { return esc_attr( $s ); }
 function esc_html__( $s ) { return esc_attr( $s ); }
 function esc_url( $s ) { return esc_attr( $s ); }
 function wp_get_attachment_image_url( $id ) { return 'https://site.test/art-' . (int) $id . '.jpg'; }
+function wp_basename( $p ) { return basename( $p ); }
+function wp_parse_url( $u, $c = -1 ) { return parse_url( $u, $c ); }
 class Songpress_Caps { public static function can( $c ) { return false; } }
 require SONGPRESS_DIR . 'includes/class-media.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
@@ -39,4 +41,10 @@ foreach ( array(
 	$covers[ $k ] = $c->invoke( null, (object) ( $row + array( 'id' => 5, 'art_url' => '' ) ) );
 }
 $covers['new_work'] = $c->invoke( null, null );
-echo json_encode( array( 'covers' => $covers, 'autosave' => $m->invoke( null ), 'editor' => $e->invoke( null ), 'sections' => $x->invoke( null ), 'guard' => method_exists( 'Songpress_Steps', 'guard_js' ) ? Songpress_Steps::guard_js() : '' ) );
+$a = new ReflectionMethod( 'Songpress_Editor', 'media_box' );
+$a->setAccessible( true );
+$audio = array(
+	'none' => $a->invoke( null, 'audio', 'Audio', 'audio/*', 0, '' ),
+	'song' => $a->invoke( null, 'audio', 'Audio', 'audio/*', 0, 'https://site.test/up/song.mp3' ),
+);
+echo json_encode( array( 'covers' => $covers, 'audio' => $audio, 'autosave' => $m->invoke( null ), 'editor' => $e->invoke( null ), 'sections' => $x->invoke( null ), 'guard' => method_exists( 'Songpress_Steps', 'guard_js' ) ? Songpress_Steps::guard_js() : '' ) );
