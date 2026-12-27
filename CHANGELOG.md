@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.343
+* Art studio: Google pictures now come from Nano Banana 3, about 3.7 cents a picture. Google plans to stop the model used before it on March 15, 2027. Your key and the three square pictures per press stay the same.
+* Art studio: when Google is slow, a press stops after two minutes and keeps the pictures it has already made.
+
 ## 0.72.342
 * Art studio: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it. It used to say only "Saved."
 * Art studio: Apply to serial on an original work with no release of its own no longer says that the cover was set. It says that the cover goes on one of its versions.

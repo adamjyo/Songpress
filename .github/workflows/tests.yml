@@ -33,6 +33,7 @@ jobs:
           php tests/versions.php
           php tests/photochart-page.php
           php tests/works-pager.php
+          php tests/art-gemini.php
       - name: JavaScript tests
         run: |
           node tests/session-merge.js
