@@ -2472,10 +2472,6 @@ html.sp-th-auto :is(img,video,picture,svg image,.sp-face,.songpress-thumb,.sp-si
 .sp-hc-genre :is(.songpress-genre,.songpress-ch-genre),.sp-hc-inc :is(.songpress-income,.songpress-ch-income),.sp-hc-wr :is(.songpress-writers,.songpress-ch-writer),.sp-hc-band :is(.songpress-rowlink>.songpress-icons:not(.songpress-writers):not(.songpress-labels),.songpress-ch-artist),.sp-hc-regs :is(.songpress-regs,.songpress-ch-regs){visibility:hidden;overflow:hidden;width:0;min-width:0}
 .sp-colbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:34px;margin-left:6px;border-radius:0;border:1px solid var(--sp-line);background:transparent;color:var(--sp-text);cursor:pointer;vertical-align:middle}
 .sp-colbtn:hover,.sp-colbtn[aria-expanded=true]{border-color:var(--sp-accent);color:var(--sp-accent)}
-.sp-colmenu{position:absolute;z-index:60;min-width:230px;background:var(--sp-card);border:2px solid var(--sp-accent);border-radius:0;padding:12px 16px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
-.sp-colmenu b{display:block;font-size:16px;margin:0 0 6px}
-.sp-colmenu label{display:flex;gap:10px;align-items:center;padding:6px 0;font-size:16px;cursor:pointer}
-.sp-colmenu input{width:18px;height:18px}
 .spr-pop{position:absolute;z-index:70;max-width:320px;background:var(--sp-card);border:2px solid var(--sp-accent);border-radius:0;padding:14px 16px;color:var(--sp-text);font-size:15px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 .spr-pop b{display:block;font-size:17px;margin:0 0 6px}.spr-pop a{color:var(--sp-accent);font-weight:600}
 /* Search boxes: a lighter field with a magnifier, so they stand out; they search as you type, so no Search buttons */
@@ -2706,7 +2702,8 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .songpress-lockhead .songpress-search input[type=search]{height:40px!important;box-sizing:border-box;width:100%;font-size:15px}
 .songpress-lockhead .songpress-searchbar .sp-colbtn{width:40px;height:40px;margin:0}
 .songpress-lockhead .songpress-searchbar .sp-filtbtn{width:auto;padding:0 13px;gap:8px;font-family:var(--sp-disp);font-size:18px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
-.sp-filtbtn>span{padding-top:.08em}
+.sp-filtbtn>span{padding-top:.08em;white-space:nowrap}
+.sp-filtbtn>.sp-filtshort{display:none}
 .sp-main .spe-top .sp-filtbtn.on{background:#F4F6FF;border-color:#F4F6FF;color:#14182B}
 .sp-filtn{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:20px;box-sizing:border-box;padding:0 5px;background:#14182B;color:#F4F6FF;font:700 12px/1 Archivo,Inter,system-ui,sans-serif;letter-spacing:0}
 .sp-filtn[hidden]{display:none}
@@ -2738,13 +2735,17 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 
 /* Works: the Filter panel */
 .sp-filt{position:relative}
-.sp-filtmenu{position:absolute;right:0;top:calc(100% + 14px);z-index:70;display:block;width:440px;max-width:calc(100vw - 32px);box-sizing:border-box;margin:0;padding:18px 20px;background:var(--sp-rail,#0A0E1C);border:1px solid #56618F;border-radius:0;box-shadow:0 18px 44px rgba(0,0,0,.55);color:#F4F6FF}
+.sp-filtmenu{position:absolute;right:0;top:calc(100% + 14px);z-index:70;display:block;width:440px;max-width:calc(100vw - 32px);max-height:calc(100vh - 184px);overflow:auto;box-sizing:border-box;margin:0;padding:18px 20px;background:var(--sp-rail,#0A0E1C);border:1px solid #56618F;border-radius:0;box-shadow:0 18px 44px rgba(0,0,0,.55);color:#F4F6FF}
 .sp-filtmenu[hidden]{display:none}
 .sp-filtgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .sp-filtgrid label{display:block;min-width:0;margin:0}
 .sp-filtgrid label>span{display:block;margin:0 0 4px;font:400 17px/1.1 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase}
 .sp-main .spe-top .sp-filtgrid select{width:100%;height:36px;box-sizing:border-box;padding:0 10px;background-color:var(--sp-field,#222A49)!important;border:1px solid var(--sp-field,#222A49)!important;border-radius:0;color:#F4F6FF;font-size:15px}
 .sp-main .spe-top .sp-filtgrid select.on{box-shadow:inset 0 0 0 2px var(--sp-accent)}
+.sp-filtcols{min-width:0;margin:18px 0 0;padding:0;border:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 12px}
+.sp-filtcols legend{margin:0 0 4px;padding:0;color:inherit;font:400 17px/1.1 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase}
+.sp-filtcols label{display:flex;align-items:center;gap:8px;min-width:0;margin:0;padding:5px 0;font-size:15px;cursor:pointer}
+.sp-filtcols input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--sp-accent)}
 .sp-filtfoot{display:flex;align-items:center;gap:8px;margin-top:18px}
 .sp-filtcount{margin-right:auto;font-size:14px;font-weight:600}
 .sp-app .sp-filtfoot :is(.sp-filtclear,.sp-filtdone){flex:none;height:36px;min-height:0;box-sizing:border-box;margin:0;padding:.08em 14px 0;font:400 17px/1 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase;display:inline-flex;align-items:center}
@@ -3081,7 +3082,8 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
  .sp-main .songpress-lockhead{margin:-16px -16px 0}
  .sp-main .songpress-lockhead .songpress-searchbar.spe-top{padding:12px 16px}
  .sp-main .songpress-lockhead .songpress-search input[type=search]{background-color:var(--sp-bg,#12172B)!important;border-color:var(--sp-bg,#12172B)!important}
- .songpress-lockhead .songpress-searchbar .sp-colbtn:not(.sp-filtbtn){display:none}
+ .sp-filtbtn>.sp-filtlong,.sp-filtcols{display:none}
+ .sp-filtbtn>.sp-filtshort{display:inline}
  .songpress-lockhead a.songpress-add>span{display:none}
  .sp-main .songpress-lockhead a.songpress-add{width:44px;padding:0;justify-content:center}
  .songpress-listbar{padding:10px 16px}

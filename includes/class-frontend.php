@@ -429,7 +429,7 @@ class Songpress_Frontend {
 		$search .= '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search songs, people, lyrics, style', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '"></form>';
 		$bulk    = $desktop && ( Songpress_Caps::can( 'edit_any' ) || Songpress_Caps::can( 'edit_own' ) );
 		if ( $desktop ) { // the page name, search and tools on the band; how many, what is filtered and the pages under it. Both stay at the top while the list moves.
-			$out .= '<div class="songpress-lockhead"><div class="songpress-searchbar spe-top"><h2>' . esc_html__( 'Works', 'songpress' ) . '</h2>' . $search . Songpress_Filters::ui( $uid, (int) $res['total'], array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => $dir, 'sp_n' => 100 !== $len ? $len : '' ) ) . self::columns_ui() . $add . '</div>'
+			$out .= '<div class="songpress-lockhead"><div class="songpress-searchbar spe-top"><h2>' . esc_html__( 'Works', 'songpress' ) . '</h2>' . $search . Songpress_Filters::ui( $uid, (int) $res['total'], array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => $dir, 'sp_n' => 100 !== $len ? $len : '' ) ) . self::badges_js() . $add . '</div>'
 				. '<div class="songpress-listbar">' . $lenbox . Songpress_Filters::chips() . ( $bulk ? '<button type="button" class="songpress-bulktoggle" aria-pressed="false">' . esc_html__( 'Bulk edit', 'songpress' ) . '</button>' : '' ) . $pager . '</div></div>';
 		} else {
 			$out .= '<div class="songpress-searchbar">' . $search . '</div><script>' . file_get_contents( SONGPRESS_DIR . 'assets/filters.js' ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions -- the list follows the search box as you type, on phones too
@@ -648,24 +648,13 @@ class Songpress_Frontend {
 		return $o . '</span>';
 	}
 
-	/**
-	 * The Works list's Columns icon (next to Bulk edit): tick which columns show; kept in this browser. Also makes the
-	 * Registered badges explain themselves when tapped. The choice is applied before the list draws, so nothing jumps.
-	 */
-	private static function columns_ui() {
-		$cols = array( 'genre' => __( 'Genre', 'songpress' ), 'inc' => __( 'Income', 'songpress' ), 'wr' => __( 'Writers', 'songpress' ), 'band' => __( 'Band', 'songpress' ), 'regs' => __( 'Registered', 'songpress' ) );
-		$o    = '<button type="button" class="sp-colbtn" aria-expanded="false" aria-label="' . esc_attr__( 'Columns', 'songpress' ) . '" title="' . esc_attr__( 'Columns', 'songpress' ) . '"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M15 4v16"/></svg></button>';
-		$o   .= '<script>(function(){var K="sp_cols_hidden",h=[];try{h=JSON.parse(localStorage.getItem(K)||"[]")}catch(e){}h.forEach(function(c){document.documentElement.classList.add("sp-hc-"+c)});'
-			. 'var b=document.currentScript.previousElementSibling,L=' . wp_json_encode( $cols ) . ',T=' . wp_json_encode( __( 'Show columns', 'songpress' ) ) . ',m=null;'
-			. 'function close(){if(m){m.remove();m=null;b.setAttribute("aria-expanded","false")}}'
-			. 'b.addEventListener("click",function(e){e.preventDefault();e.stopPropagation();if(m){close();return}m=document.createElement("div");m.className="sp-colmenu";var x="<b>"+T+"</b>";Object.keys(L).forEach(function(k){x+="<label><input type=checkbox value=\""+k+"\""+(h.indexOf(k)<0?" checked":"")+"> "+L[k]+"</label>"});m.innerHTML=x;document.body.appendChild(m);var r=b.getBoundingClientRect();m.style.left=(r.left+window.scrollX)+"px";m.style.top=(r.bottom+window.scrollY+6)+"px";b.setAttribute("aria-expanded","true");'
-			. 'm.addEventListener("change",function(ev){var k=ev.target.value;h=h.filter(function(c){return c!==k});if(!ev.target.checked)h.push(k);document.documentElement.classList.toggle("sp-hc-"+k,!ev.target.checked);try{localStorage.setItem(K,JSON.stringify(h))}catch(e){}});m.addEventListener("click",function(ev){ev.stopPropagation()})});'
-			. 'document.addEventListener("click",close);document.addEventListener("keydown",function(e){if(e.key==="Escape")close()});'
-			. 'if(window.__spBadges)return;window.__spBadges=1;var p=null,OPEN=' . wp_json_encode( __( 'Open this work', 'songpress' ) ) . ';function shut(){if(p){p.remove();p=null}}'
+	/** Makes the Registered badges explain themselves when tapped. Once per page: the player bar can put a new page in the same window. */
+	private static function badges_js() {
+		return '<script>(function(){'
+			. 'var B=document.querySelector(".songpress-searchbar");if(!B||B.spBadges)return;B.spBadges=1;var p=null,OPEN=' . wp_json_encode( __( 'Open this work', 'songpress' ) ) . ';function shut(){if(p){p.remove();p=null}}'
 			. 'function show(i){shut();var a=i.closest("a");p=document.createElement("div");p.className="spr-pop";var t=document.createElement("b");t.textContent=i.textContent.replace(/^✓\s*/,"")+": "+(i.getAttribute("data-what")||"");var d=document.createElement("div");d.textContent=i.getAttribute("title")||"";p.appendChild(t);p.appendChild(d);if(a){var l=document.createElement("a");l.href=a.href;l.textContent=OPEN;var w=document.createElement("p");w.style.margin="8px 0 0";w.appendChild(l);p.appendChild(w)}document.body.appendChild(p);var r=i.getBoundingClientRect();p.style.left=Math.max(8,Math.min(r.left+window.scrollX-120,window.innerWidth-340))+"px";p.style.top=(r.bottom+window.scrollY+8)+"px"}'
 			. 'document.addEventListener("click",function(e){var i=e.target.closest&&e.target.closest(".spr-meter i");if(i){e.preventDefault();e.stopPropagation();show(i);return}if(p&&!e.target.closest(".spr-pop"))shut()},true);'
 			. 'document.addEventListener("keydown",function(e){if(e.key==="Escape")shut();var i=e.target.closest&&e.target.closest(".spr-meter i");if(i&&(e.key==="Enter"||e.key===" ")){e.preventDefault();show(i)}});})();</script>';
-		return $o;
 	}
 
 	/** The form around the list and its bar of bulk actions, which shows when something is ticked. */
