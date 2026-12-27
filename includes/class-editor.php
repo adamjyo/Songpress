@@ -985,18 +985,27 @@ class Songpress_Editor {
 		$id = (int) $song->id;
 		$o  = '<section class="spe-panel adv" data-panel="versions"><h3>' . esc_html__( 'Versions', 'songpress' ) . '</h3>';
 		$res = Songpress_Songs::query( array( 'family_id' => (int) $song->family_id, 'per_page' => 100, 'archived' => 'any' ) );
-		$o  .= '<h4>' . esc_html__( 'This song and its versions', 'songpress' ) . '</h4><ul class="spe-versions">';
+		$o  .= '<ul class="spe-versions">';
 		foreach ( $res['rows'] as $v ) {
 			$o .= '<li><a href="' . esc_url( self::edit_url( $v->id ) ) . '"><span class="songpress-serial">' . esc_html( $v->serial ) . '</span> ' . esc_html( Songpress_Songs::display_title( $v ) ) . '</a>' . ( Songpress_Songs::is_unique( $v ) ? ' <span class="spe-uniqbadge">' . esc_html__( 'Unique', 'songpress' ) . '</span>' : '' ) . ( $v->archived_at ? ' <em>' . esc_html__( '(archived)', 'songpress' ) . '</em>' : '' ) . ( (int) $v->id === $id ? ' <em>' . esc_html__( '(this one)', 'songpress' ) . '</em>' : '' ) . '</li>';
 		}
 		$o .= '</ul>';
+		// One row: add, duplicate, delete. Delete sits beside the others, so it takes two clicks and says it cannot be undone (assets/delete-guard.js).
+		$row = '';
 		if ( Songpress_Caps::can( 'create' ) ) {
-			$o .= '<p class="spe-help">' . esc_html__( 'A version is a new recording, arrangement or release of this song. It gets the next number, like 0012-01. It follows this work\'s key, tempo, time signature, words, charts, writers and publishers until you tick Unique beside its Release heading. Performers and producers are always its own and start empty. Nothing you change on a version affects the original or the other versions.', 'songpress' ) . '</p>';
-			$o .= self::post_form( 'songpress_new_version', 'songpress_new_version', $id, array(), __( 'Add a version', 'songpress' ) );
-			$o .= '<p class="spe-help">' . esc_html__( 'Duplicate version makes a full copy of this one as the next version: release details, art, audio and everyone credited. The ISRC, UPC and streaming links are left off.', 'songpress' ) . '</p>' . self::post_form( 'songpress_dup_version', 'songpress_dup_version', $id, array(), __( 'Duplicate version', 'songpress' ) );
+			$row .= self::post_form( 'songpress_new_version', 'songpress_new_version', $id, array(), __( 'Add a version', 'songpress' ) )
+				. self::post_form( 'songpress_dup_version', 'songpress_dup_version', $id, array(), __( 'Duplicate version', 'songpress' ) );
 		}
-		if ( Songpress_Caps::can( 'edit_any' ) ) {
-			$o .= '<h4>' . esc_html__( 'Serial number', 'songpress' ) . '</h4><p class="spe-help">' . esc_html__( 'To change this song\'s number, type it in the Serial number box at the top of Basics. A work is 0012 and its versions are 0012-01, 0012-02: give a version a plain number like 0300 to make it a work of its own, or 0012-04 to make it a version of 0012.', 'songpress' ) . '</p>';
+		if ( Songpress_Caps::can( 'delete' ) ) {
+			$again = 0 === (int) $song->version_no && count( $res['rows'] ) > 1
+				? __( 'Click again to delete. Its versions stay. This cannot be undone.', 'songpress' )
+				: __( 'Click again to delete. This cannot be undone.', 'songpress' );
+			$row  .= '<form method="post" class="spe-inline spe-del" data-confirm="2" data-again="' . esc_attr( $again ) . '" data-busy-text="' . esc_attr( self::deleting_text() ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
+				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( Songpress_Steps::after_delete( $id, self::list_url() ) ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
+				. '<button type="submit" class="spe-btn danger">' . esc_html__( 'Delete', 'songpress' ) . '</button></form>';
+		}
+		if ( '' !== $row ) {
+			$o .= '<div class="spe-verbtns">' . $row . '</div>';
 		}
 		if ( Songpress_Songs::ARCHIVING && Songpress_Caps::can( 'archive' ) ) {
 			$archived = ! empty( $song->archived_at );
@@ -1005,15 +1014,6 @@ class Songpress_Editor {
 				$o .= '<p class="spe-help">' . ( 0 === (int) $song->version_no ? esc_html__( 'Archiving the original work also archives all of its versions. Nothing is deleted, and the serial numbers stay reserved.', 'songpress' ) : esc_html__( 'Archiving hides this version. Nothing is deleted, and its serial number stays reserved.', 'songpress' ) ) . '</p>';
 			}
 			$o .= self::post_form( 'songpress_archive', 'songpress_archive', $id, array( 'do' => $archived ? 'restore' : 'archive' ), $archived ? __( 'Restore this song', 'songpress' ) : __( 'Archive this song', 'songpress' ), $archived ? 'spe-btn' : 'spe-btn danger' );
-		}
-		if ( Songpress_Caps::can( 'delete' ) ) {
-			$after = Songpress_Steps::after_delete( $id, self::list_url() );
-			$o   .= '<h4>' . esc_html__( 'Delete', 'songpress' ) . '</h4><p class="spe-help">' . esc_html( 0 === (int) $song->version_no
-				? __( 'This removes this original work, its credits, codes, links and earnings. Its versions stay. This cannot be undone.', 'songpress' )
-				: __( 'This removes the song, its credits, codes, links, history and earnings. This cannot be undone.', 'songpress' ) ) . ' ' . esc_html__( 'A backup is saved first. Files in the Media Library stay, and the serial number is never given to another work.', 'songpress' ) . '</p>';
-			$o   .= '<form method="post" class="spe-inline spe-del" data-busy-text="' . esc_attr( self::deleting_text() ) . '" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_delete', '_wpnonce', true, false )
-				. '<input type="hidden" name="action" value="songpress_delete"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_after" value="' . esc_url( $after ) . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '">'
-				. '<button type="submit" class="spe-btn danger">' . esc_html( 0 === (int) $song->version_no ? __( 'Delete this work', 'songpress' ) : __( 'Delete this version', 'songpress' ) ) . '</button></form>';
 		}
 		$hist = Songpress_History::for_song( $id );
 		if ( $hist ) {

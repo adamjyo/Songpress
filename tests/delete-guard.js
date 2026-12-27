@@ -58,14 +58,24 @@ function form(b, data) { return { dataset: Object.assign({}, data), querySelecto
   check('the second click stops the timer', c.pending(), 0);
 })();
 
-// The Delete button on the Versions tab: one click
+// The Delete button in Versions sits in a row with Add a version and Duplicate version: two clicks, and it says what the second one does
 (function () {
-  var c = clock(), b = button(false, 'Delete this work'), f = form(b, { busyText: 'Deleting…' });
-  check('one click sends the delete', G.guard(f, c), true);
+  var c = clock(), again = 'Click again to delete. This cannot be undone.', b = button(false, 'Delete'), f = form(b, { confirm: '2', again: again, busyText: 'Deleting…' });
+  check('one click only asks', [G.guard(f, c), b.textContent, b.classList.contains('armed')], [false, again, true]);
+  c.pass(4001);
+  check('after four seconds it is plain again', [b.textContent, b.classList.contains('armed')], ['Delete', false]);
+  check('so the next click asks again', G.guard(f, c), false);
+  check('the second click sends the delete', G.guard(f, c), true);
   check('its words change while deleting', [b.textContent, b.classList.contains('busy')], ['Deleting…', true]);
   check('a second click sends nothing', G.guard(f, c), false);
   G.reset(f, c);
-  check('its words come back', [b.textContent, f.dataset.busy], ['Delete this work', '']);
+  check('its words come back', [b.textContent, f.dataset.busy], ['Delete', '']);
+})();
+
+// Every delete button the editor prints asks twice
+(function () {
+  var forms = require('fs').readFileSync(require('path').join(__dirname, '../includes/class-editor.php'), 'utf8').match(/<form method="post" class="[^"]*\bspe-del"[^>]*>?/g) || [];
+  check('the editor has two delete forms, and both take two clicks', forms.map(function (t) { return t.indexOf('data-confirm="2"') > -1; }), [true, true]);
 })();
 
 // A form with no button is left alone
