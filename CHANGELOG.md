@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.337
+* Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
+* Works: the Filter button, the list following the search box, and the explanations on the Registered badges no longer stop working when you come back to Works while a song plays in the player bar.
+
 ## 0.72.336
 * A new look for every page, dark blue with your gold accent: Bebas Neue for headings and labels, Archivo for titles and fields, IBM Plex Mono for lyrics and ChordPro, square corners and a blue band at the top of each page. Light mode, Large and Extra large text, tablet and phone follow it. The fonts come with the plugin.
 * Menu: Works, Notes, Radio, Sessions, Money and Stats, then More with Calendar, Pitch, ChordPRO and App Usage. Your name is at the bottom and opens My page, Shortcuts, Settings and Log out; the notification bell is beside it.

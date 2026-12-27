@@ -1,7 +1,7 @@
 <?php
 /**
- * The Filter button on the Works list: Status, Genre, Writer, Band, Registered and Year written, on their own or together
- * with each other and with the search box. Every place that reads the list (the list itself, its pages, Export catalog,
+ * The Filter & columns button on the Works list. Its panel filters by Status, Genre, Writer, Band, Registered and Year
+ * written, on their own or together with each other and with the search box, and ticks which columns show. Every place that reads the list (the list itself, its pages, Export catalog,
  * Previous / Next in the editor) asks here, so they all mean the same works.
  */
 
@@ -153,23 +153,32 @@ class Songpress_Filters {
 		return $out;
 	}
 
-	/** The Filter button and its panel. $total is how many works the list shows now; $keep is what else is in the address (search, sort, page size). */
+	/** The columns that can be hidden. The names go into sp-hc-* classes and into what each browser has saved, so they stay as they are. */
+	private static function columns() {
+		return array( 'genre' => __( 'Genre', 'songpress' ), 'inc' => __( 'Income', 'songpress' ), 'wr' => __( 'Writers', 'songpress' ), 'band' => __( 'Band', 'songpress' ), 'regs' => __( 'Registered', 'songpress' ) );
+	}
+
+	/** The Filter & columns button and its panel. $total is how many works the list shows now; $keep is what else is in the address (search, sort, page size). */
 	public static function ui( $uid, $total, array $keep ) {
 		$on = self::params();
 		$n  = count( $on );
-		$o  = '<div class="sp-filt"><button type="button" class="sp-colbtn sp-filtbtn' . ( $n ? ' on' : '' ) . '" aria-expanded="false" aria-controls="sp-filtmenu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><span>' . esc_html__( 'Filter', 'songpress' ) . '</span><b class="sp-filtn"' . ( $n ? '' : ' hidden' ) . '>' . (int) $n . '</b></button>';
-		$o .= '<form method="get" class="sp-filtmenu" id="sp-filtmenu" hidden role="group" aria-label="' . esc_attr__( 'Filter the works', 'songpress' ) . '"><div class="sp-filtgrid">';
+		$o  = '<div class="sp-filt"><button type="button" class="sp-colbtn sp-filtbtn' . ( $n ? ' on' : '' ) . '" aria-expanded="false" aria-controls="sp-filtmenu"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><span class="sp-filtlong">' . esc_html__( 'Filter & columns', 'songpress' ) . '</span><span class="sp-filtshort">' . esc_html__( 'Filter', 'songpress' ) . '</span><b class="sp-filtn"' . ( $n ? '' : ' hidden' ) . '>' . (int) $n . '</b></button>';
+		$o .= '<form method="get" class="sp-filtmenu" id="sp-filtmenu" hidden role="group" aria-label="' . esc_attr__( 'Filter the works and pick columns', 'songpress' ) . '"><div class="sp-filtgrid">';
 		foreach ( self::options( $uid ) as $k => $d ) {
 			$v = $on[ $k ] ?? '';
 			$o .= '<label><span>' . esc_html( $d[0] ) . '</span><select name="' . esc_attr( $k ) . '"' . ( '' !== $v ? ' class="on"' : '' ) . '><option value="">' . esc_html__( 'Any', 'songpress' ) . '</option>' . self::choices( $d[1], $v ) . '</select></label>';
 		}
-		$o .= '</div>';
+		$o .= '</div><fieldset class="sp-filtcols"><legend>' . esc_html__( 'Show columns', 'songpress' ) . '</legend>';
+		foreach ( self::columns() as $k => $l ) { // no name, so the address never carries them; filters.js ticks and keeps them
+			$o .= '<label><input type="checkbox" value="' . esc_attr( $k ) . '" checked><span>' . esc_html( $l ) . '</span></label>';
+		}
+		$o .= '</fieldset>';
 		foreach ( $keep as $k => $v ) {
 			if ( '' !== (string) $v ) {
 				$o .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
 			}
 		}
-		$o .= '<div class="sp-filtfoot"><span class="sp-filtcount" aria-live="polite">' . esc_html( self::count_text( $total ) ) . '</span><a class="spe-btn sp-filtclear" href="' . esc_url( self::without( array_keys( self::KEYS ) ) ) . '"' . ( $n ? '' : ' hidden' ) . '>' . esc_html__( 'Clear all', 'songpress' ) . '</a><button type="submit" class="spe-save sp-filtdone">' . esc_html__( 'Done', 'songpress' ) . '</button></div></form></div>';
+		$o .= '<div class="sp-filtfoot"><span class="sp-filtcount" aria-live="polite">' . esc_html( self::count_text( $total ) ) . '</span><a class="spe-btn sp-filtclear" href="' . esc_url( self::without( array_keys( self::KEYS ) ) ) . '"' . ( $n ? '' : ' hidden' ) . '>' . esc_html__( 'Clear filters', 'songpress' ) . '</a><button type="submit" class="spe-save sp-filtdone">' . esc_html__( 'Done', 'songpress' ) . '</button></div></form></div>';
 		return $o . self::js();
 	}
 
