@@ -617,7 +617,7 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
 @media (max-width:760px){.spe-hero{grid-template-columns:1fr}}
 .spe-hero [data-field=art] .spe-prev:empty{aspect-ratio:1;border:1px dashed var(--f-line);border-radius:12px}
 .spe-hero #spe-msg:empty{display:none}
-/* drop targets: cover art box and audio player */
+/* drop targets: cover art box and audio box */
 .spe-prev.spe-dz,.spe-prev.spe-player{cursor:pointer;border:1px dashed var(--f-line);border-radius:12px;display:flex;align-items:center;justify-content:center;text-align:center;overflow:hidden;color:var(--sp-mute);font-size:13px;line-height:1.4}
 .spe-prev.spe-dz{aspect-ratio:1;padding:10px}
 .spe-prev.spe-player{min-height:54px;padding:6px}
@@ -1031,10 +1031,11 @@ body.admin-bar .sp-side{top:32px;height:calc(100vh - 32px);height:calc(100dvh - 
 
 .sp-app .spe-prev.spe-player audio{display:none}
 .sp-app .spe-prev.spe-player:has(.spe-ap){cursor:default}
-.sp-app .spe-ap{display:flex;align-items:center;gap:10px;width:100%;padding:6px 4px}
-.sp-app .spe-ap-b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:38px;height:38px;border-radius:50%;border:0;background:var(--sp-accent,#f5a524);color:#111;cursor:pointer;padding:0}
-.sp-app .spe-ap-r{flex:1;min-width:60px;height:24px;accent-color:var(--sp-accent,#f5a524);cursor:pointer;margin:0;padding:0;background:none;border:0}
-.sp-app .spe-ap-t{flex:none;font-size:12px;font-variant-numeric:tabular-nums;color:var(--sp-mute,#9aa0a6);white-space:nowrap}
+/* the play button, centered under the cover art, with Remove at the right edge */
+.sp-app .spe-mrow.audio:has(.spe-ap){position:relative}
+.sp-app .spe-mrow.audio:has(.spe-ap) .spe-rm{position:absolute;right:0;top:50%;transform:translateY(-50%)}
+.sp-app .spe-ap{display:flex;align-items:center;justify-content:center;width:100%;padding:4px 0}
+.sp-app .spe-ap-b{flex:none;display:inline-flex;align-items:center;justify-content:center;width:52px;height:52px;border-radius:50%;border:0;background:var(--sp-accent,#f5a524);color:#111;cursor:pointer;padding:0}
 
 .sp-app .spe-artsel{display:flex;align-items:center;gap:8px}
 .sp-app .spe-artsel select{flex:1;min-width:0}
