@@ -413,11 +413,14 @@ class Songpress_Frontend {
 			$pg    = min( $pg, $pages );
 			$from  = (int) $res['total'] ? ( $pg - 1 ) * $len + 1 : 0;
 			$to    = min( (int) $res['total'], $pg * $len );
-			$prev  = $pg > 1 ? '<a class="songpress-pg" rel="prev" aria-label="' . esc_attr__( 'Previous page', 'songpress' ) . '" href="' . esc_url( add_query_arg( 'sp_pg', $pg > 2 ? $pg - 1 : false ) ) . '">&lsaquo;</a>' : '<span class="songpress-pg off" aria-hidden="true">&lsaquo;</span>';
-			$next  = $pg < $pages ? '<a class="songpress-pg" rel="next" aria-label="' . esc_attr__( 'Next page', 'songpress' ) . '" href="' . esc_url( add_query_arg( 'sp_pg', $pg + 1 ) ) . '">&rsaquo;</a>' : '<span class="songpress-pg off" aria-hidden="true">&rsaquo;</span>';
+			$at    = function ( $n ) { // the same list (search, filters, sort, how many) at page $n; the messages a finished delete or bulk edit left in the address stay behind
+				return add_query_arg( array( 'sp_pg' => 1 === $n ? false : $n, 'sp_deleted' => false, 'sp_bulk' => false, 'sp_bskip' => false, 'sp_err' => false ) );
+			};
+			$prev  = $pg > 1 ? '<a class="songpress-pg" rel="prev" aria-label="' . esc_attr__( 'Previous page', 'songpress' ) . '" href="' . esc_url( $at( $pg - 1 ) ) . '">&lsaquo;</a>' : '<span class="songpress-pg off" aria-hidden="true">&lsaquo;</span>';
+			$next  = $pg < $pages ? '<a class="songpress-pg" rel="next" aria-label="' . esc_attr__( 'Next page', 'songpress' ) . '" href="' . esc_url( $at( $pg + 1 ) ) . '">&rsaquo;</a>' : '<span class="songpress-pg off" aria-hidden="true">&rsaquo;</span>';
 			/* translators: 1: first row, 2: last row, 3: total search results */
 			$range = sprintf( __( '%1$s to %2$s of %3$s', 'songpress' ), number_format_i18n( $from ), number_format_i18n( $to ), number_format_i18n( (int) $res['total'] ) );
-			$pager = '<nav class="songpress-pager" aria-label="' . esc_attr__( 'Pages', 'songpress' ) . '">' . $prev . '<span class="songpress-pgn">' . esc_html( $range ) . '</span>' . $next . $exp . '</nav>';
+			$pager = '<nav class="songpress-pager" aria-label="' . esc_attr__( 'Pages', 'songpress' ) . '">' . self::page_numbers( $pg, $pages, $at ) . '<span class="songpress-pgstep">' . $prev . '<span class="songpress-pgn">' . esc_html( $range ) . '</span>' . $next . '</span>' . $exp . '</nav>';
 		}
 		$search = '<form method="get" class="songpress-search">' . ( $desktop && 100 !== $len ? '<input type="hidden" name="sp_n" value="' . (int) $len . '">' : '' );
 		foreach ( $filt as $k => $v ) {
@@ -601,6 +604,48 @@ class Songpress_Frontend {
 		$o    .= '<div class="spe-dlgbar"><button type="button" class="spe-save" id="sp-sh-copy">' . esc_html__( 'Copy link', 'songpress' ) . '</button><a class="spe-btn" target="_blank" rel="noopener" href="' . esc_url( Songpress_Export::url( 'work', array( 'song' => (int) $id ) ) ) . '">' . esc_html__( 'Export PDF', 'songpress' ) . '</a>' . ( '' !== trim( (string) $s->chordpro ) ? '<a class="spe-btn songpress-print" target="_blank" rel="noopener" href="' . esc_url( Songpress_ChordTool::url() . '&sheet=1&song=' . (int) $id ) . '">' . esc_html__( 'Print chord sheet', 'songpress' ) . '</a>' : '' ) . '<button type="button" class="spe-btn" id="sp-sh-send" hidden>' . esc_html__( 'Share with an app', 'songpress' ) . '</button><button class="spe-link" value="close">' . esc_html__( 'Close', 'songpress' ) . '</button></div></form></dialog>';
 		$o    .= '<script>(function(){var d=document.getElementById("sp-sh-dlg"),o=document.getElementById("sp-sh-open"),i=document.getElementById("sp-sh-link"),c=document.getElementById("sp-sh-copy"),s=document.getElementById("sp-sh-send");if(!d||!o)return;o.addEventListener("click",function(){if(d.showModal){d.showModal();}else{d.setAttribute("open","");}i.select();});c.addEventListener("click",function(){i.select();var done=function(){c.textContent="Copied";setTimeout(function(){c.textContent="Copy link";},1800);};if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(i.value).then(done,function(){document.execCommand("copy");done();});}else{document.execCommand("copy");done();}});if(navigator.share){s.hidden=false;s.addEventListener("click",function(){navigator.share({title:i.getAttribute("data-title"),url:i.value}).catch(function(){});});}d.addEventListener("click",function(e){if(e.target===d){d.close();}});})();</script>';
 		return $o;
+	}
+
+	/**
+	 * Which page numbers the Works list shows: the first, the last and the ones round this page. Never more than seven places, so
+	 * the row keeps its length from page to page. A gap is array( first, last ) of the pages it stands for.
+	 */
+	public static function page_slots( $pg, $pages ) {
+		if ( $pages <= 7 ) {
+			return range( 1, max( 1, $pages ) );
+		}
+		if ( $pg <= 4 ) {
+			return array( 1, 2, 3, 4, 5, array( 6, $pages - 1 ), $pages );
+		}
+		if ( $pg >= $pages - 3 ) {
+			return array_merge( array( 1, array( 2, $pages - 5 ) ), range( $pages - 4, $pages ) );
+		}
+		return array( 1, array( 2, $pg - 2 ), $pg - 1, $pg, $pg + 1, array( $pg + 2, $pages - 1 ), $pages );
+	}
+
+	/**
+	 * The page numbers beside the Works list's arrows. The dots are a menu of the pages they stand for, so every page is one pick away.
+	 * SPGO is the player bar's way to change page while a song plays (assets/pbar.js). $at gives the address of a page.
+	 */
+	public static function page_numbers( $pg, $pages, $at ) {
+		if ( $pages < 2 ) {
+			return '';
+		}
+		$o = '<span class="songpress-pgs">';
+		foreach ( self::page_slots( $pg, $pages ) as $s ) {
+			if ( is_array( $s ) ) {
+				$o .= '<select class="songpress-pg songpress-pgjump" aria-label="' . esc_attr( sprintf( /* translators: 1: first page, 2: last page */ __( 'Go to a page from %1$s to %2$s', 'songpress' ), number_format_i18n( $s[0] ), number_format_i18n( $s[1] ) ) ) . '" onchange="var u=this.value;this.selectedIndex=0;if(u){window.SPGO?SPGO(u):location.href=u}"><option value="" selected>&hellip;</option>';
+				foreach ( range( $s[0], $s[1] ) as $n ) {
+					$o .= '<option value="' . esc_url( $at( $n ) ) . '">' . esc_html( number_format_i18n( $n ) ) . '</option>';
+				}
+				$o .= '</select>';
+			} elseif ( $s === $pg ) {
+				$o .= '<span class="songpress-pg on" aria-current="page">' . esc_html( number_format_i18n( $s ) ) . '</span>';
+			} else {
+				$o .= '<a class="songpress-pg" aria-label="' . esc_attr( sprintf( /* translators: %s: page number */ __( 'Page %s', 'songpress' ), number_format_i18n( $s ) ) ) . '" href="' . esc_url( $at( $s ) ) . '">' . esc_html( number_format_i18n( $s ) ) . '</a>';
+			}
+		}
+		return $o . '</span>';
 	}
 
 	/**

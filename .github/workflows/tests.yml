@@ -32,6 +32,7 @@ jobs:
           php tests/run.php
           php tests/versions.php
           php tests/photochart-page.php
+          php tests/works-pager.php
       - name: JavaScript tests
         run: |
           node tests/session-merge.js
