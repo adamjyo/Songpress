@@ -324,7 +324,7 @@ class Songpress_Art {
 		'togetherdev' => 'Together AI, FLUX.2 dev (about 1.5 cents a picture)',
 		'together'    => 'Together AI, Juggernaut Lightning Flux (about 0.2 cents a picture)',
 		'openai'      => 'OpenAI GPT Image (about 1 cent a picture)',
-		'gemini'      => 'Google Nano Banana, Gemini image (about 4 cents a picture)',
+		'gemini'      => 'Google Nano Banana 2 Lite, Gemini image (about 3.4 cents a picture)',
 		'horde'       => 'AI Horde (free, no key, can queue)',
 	);
 
@@ -562,15 +562,15 @@ class Songpress_Art {
 		self::keep_files( $tmps );
 	}
 
-	/** Google Nano Banana (Gemini image): three pictures, one request each, with the site's own key. */
+	/** Google Nano Banana 2 Lite (Gemini image): three square pictures, one request each, with the site's own key. */
 	private static function gemini_run( $prompt ) {
 		$key = self::tk_key( 'gemini' );
 		if ( '' === $key ) {
 			wp_send_json_error( array( 'message' => __( 'Add your Google Gemini key first.', 'songpress' ), 'need_key' => true ), 400 );
 		}
 		require_once ABSPATH . 'wp-admin/includes/file.php';
-		$model = apply_filters( 'songpress_art_gemini_model', 'gemini-2.5-flash-image' );
-		$body  = wp_json_encode( array( 'contents' => array( array( 'parts' => array( array( 'text' => $prompt . ' Make it a square picture.' ) ) ) ), 'generationConfig' => array( 'responseModalities' => array( 'IMAGE' ) ) ) );
+		$model = apply_filters( 'songpress_art_gemini_model', 'gemini-3.1-flash-lite-image' );
+		$body  = wp_json_encode( array( 'contents' => array( array( 'parts' => array( array( 'text' => $prompt ) ) ) ), 'generationConfig' => array( 'responseModalities' => array( 'IMAGE' ), 'imageConfig' => array( 'aspectRatio' => '1:1', 'imageSize' => '1K' ) ) ) );
 		$tmps  = array();
 		$msg   = '';
 		$code  = 0;
@@ -589,6 +589,9 @@ class Songpress_Art {
 			}
 			$found = false;
 			foreach ( (array) ( $j['candidates'][0]['content']['parts'] ?? array() ) as $part ) {
+				if ( ! empty( $part['thought'] ) ) {
+					continue; // a draft made while thinking, not the finished picture
+				}
 				$b64 = $part['inlineData']['data'] ?? ( $part['inline_data']['data'] ?? '' );
 				if ( '' !== $b64 ) {
 					$bin = base64_decode( (string) $b64, true ); // phpcs:ignore
