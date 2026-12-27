@@ -129,6 +129,17 @@ class Songpress_Art {
 		return $wpdb->get_results( "SELECT a.id, a.name, a.song_id, a.preview_url, a.updated_at, s.serial FROM {$t} a LEFT JOIN {$s} s ON s.id = a.song_id ORDER BY a.updated_at DESC, a.id DESC LIMIT 500" ); // phpcs:ignore WordPress.DB
 	}
 
+	/** The studio's address for a project (or 'new'), on the work the art is for: every link on the page carries that work, so opening another project never changes it. */
+	public static function url( $art, $for = 0 ) {
+		return add_query_arg( array( 'sp_page' => 'art', 'art' => $art, 'for' => $for ? (int) $for : false ), remove_query_arg( 'song', Songpress_Editor::list_url() ) );
+	}
+
+	private static function song_id( $serial ) {
+		global $wpdb;
+		$ser = Songpress_Journal::serial_in( sanitize_text_field( (string) $serial ) );
+		return '' === $ser ? 0 : (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE serial = %s', $ser ) ); // phpcs:ignore WordPress.DB
+	}
+
 	/* ---------- handlers ---------- */
 
 	public static function ajax_save() {
@@ -140,8 +151,7 @@ class Songpress_Art {
 		$id     = absint( $_POST['id'] ?? 0 );
 		$name   = mb_substr( sanitize_text_field( wp_unslash( $_POST['name'] ?? '' ) ), 0, 191 );
 		$layers = self::norm_layers( json_decode( wp_unslash( $_POST['layers'] ?? '[]' ), true ) );
-		$ser    = Songpress_Journal::serial_in( sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
-		$sid    = '' === $ser ? 0 : (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE serial = %s', $ser ) ); // phpcs:ignore WordPress.DB
+		$sid    = self::song_id( wp_unslash( $_POST['serial'] ?? '' ) );
 		$row    = array( 'song_id' => $sid, 'name' => '' === $name ? __( 'Untitled art', 'songpress' ) : $name, 'layers' => wp_json_encode( $layers ), 'updated_at' => current_time( 'mysql' ) );
 		$cover  = false;
 		$song   = $sid ? Songpress_Songs::get( $sid ) : null;
@@ -181,7 +191,9 @@ class Songpress_Art {
 			$id = (int) $wpdb->insert_id;
 		}
 		self::save_thumb( $id, wp_unslash( $_POST['thumb'] ?? '' ) );
-		wp_send_json_success( array( 'id' => $id, 'song_id' => $sid, 'preview_url' => $row['preview_url'] ?? '', 'cover' => $cover, 'note' => self::cover_note( $song, $cover ), 'url' => add_query_arg( array( 'sp_page' => 'art', 'art' => $id ), Songpress_Editor::list_url() ) ) );
+		$for = absint( $_POST['for'] ?? 0 );
+		$for = $for && $sid ? $sid : $for; // a serial typed by hand is the work the studio is on from here
+		wp_send_json_success( array( 'id' => $id, 'song_id' => $sid, 'preview_url' => $row['preview_url'] ?? '', 'cover' => $cover, 'note' => self::cover_note( $song, $cover ), 'serial' => $song ? $song->serial : '', 'for' => $for, 'url' => self::url( $id, $for ) ) );
 	}
 
 	/** Pure: what to say after a save that did not set the work's cover. Empty when it did, or when the project has no work. */
@@ -813,15 +825,21 @@ class Songpress_Art {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'That art project does not exist.', 'songpress' ) . '</p></div>';
 		}
 		$serial = '';
+		$for    = absint( $_GET['for'] ?? ( $_GET['song'] ?? 0 ) ); // phpcs:ignore WordPress.Security.NonceVerification -- the work the art is for
+		$for    = $for && Songpress_Songs::get( $for ) ? $for : 0;
 		$from   = ( ! $p && isset( $_GET['from'] ) ) ? self::get( absint( $_GET['from'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification
-		$sid    = $p ? (int) $p->song_id : ( $from ? (int) $from->song_id : ( isset( $_GET['song'] ) ? absint( $_GET['song'] ) : 0 ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		if ( $from && ! empty( $_GET['to'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
-			$to_ser = Songpress_Journal::serial_in( sanitize_text_field( wp_unslash( $_GET['to'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
-			$to_id  = '' === $to_ser ? 0 : (int) $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE serial = %s', $to_ser ) ); // phpcs:ignore WordPress.DB
-			if ( $to_id ) {
-				$sid = $to_id; // The new art belongs to the work it is being added to.
-			}
+			$for = self::song_id( wp_unslash( $_GET['to'] ) ); // phpcs:ignore WordPress.Security.NonceVerification -- the new art belongs to the work it is being added to
+			$sid = $for;
+		} else {
+			$sid = $for ? $for : (int) ( $p->song_id ?? ( $from->song_id ?? 0 ) );
 		}
+		if ( $p && $for && (int) $p->song_id !== $for ) { // a project made for another work: this one gets a copy, so that work keeps its project
+			$from = $p;
+			$p    = null;
+		}
+		$copy  = $from && $for && (int) $from->song_id !== $for ? $from : null;
+		$whose = $copy ? Songpress_Songs::get( (int) $copy->song_id ) : null;
 		if ( $sid && ( $s = Songpress_Songs::get( $sid ) ) ) { // phpcs:ignore WordPress.CodeAnalysis.AssignmentInCondition
 			$serial = $s->serial;
 		}
@@ -833,6 +851,8 @@ class Songpress_Art {
 			'id'     => (int) ( $p ? $p->id : 0 ),
 			'name'   => $p ? $p->name : ( $from ? ( ( isset( $s ) && $s && (int) $sid !== (int) $from->song_id && '' !== (string) $s->title ) ? $s->title : sprintf( /* translators: %s: art project name */ __( '%s (new)', 'songpress' ), $from->name ) ) : ( $s->title ?? '' ) ),
 			'serial' => $serial,
+			'for'    => $for, // the work you came from: 0 when the studio was opened on its own
+			'copy'   => $copy ? array( 'name' => $copy->name, 'serial' => $whose ? $whose->serial : '' ) : null,
 			'layers' => $layers,
 			'ajax'   => admin_url( 'admin-ajax.php' ),
 			'nonce'  => wp_create_nonce( 'songpress_art' ),
@@ -859,10 +879,10 @@ class Songpress_Art {
 		$st = 'fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"';
 		$o  = '<div class="songpress sp-app sp-editor sp-art"><div class="spa-app" id="spa-app">';
 		// left: projects, elements, templates
-		$o .= '<aside class="spa-projects"><div class="spa-head"><h3>' . $tr( 'Projects' ) . '</h3><a class="spa-plus" href="' . esc_url( add_query_arg( array( 'sp_page' => 'art', 'art' => 'new' ), Songpress_Editor::list_url() ) ) . '" title="' . esc_attr__( 'New art', 'songpress' ) . '">+</a></div><ul class="spa-plist" id="spa-plist">';
+		$o .= '<aside class="spa-projects"><div class="spa-head"><h3>' . $tr( 'Projects' ) . '</h3><a class="spa-plus" href="' . esc_url( self::url( 'new', $for ) ) . '" title="' . esc_attr__( 'New art', 'songpress' ) . '">+</a></div><ul class="spa-plist" id="spa-plist">';
 		foreach ( self::all() as $r ) {
 			$th = '' !== (string) $r->preview_url ? (string) $r->preview_url : self::thumb_for( $r->id );
-			$o .= '<li data-id="' . (int) $r->id . '" data-song="' . (int) $r->song_id . '" data-serial="' . esc_attr( (string) $r->serial ) . '" data-edit="' . ( (int) $r->song_id ? esc_url( Songpress_Editor::edit_url( (int) $r->song_id ) ) : '' ) . '"' . ( $p && (int) $p->id === (int) $r->id ? ' class="on"' : '' ) . '><a href="' . esc_url( add_query_arg( array( 'sp_page' => 'art', 'art' => (int) $r->id ), Songpress_Editor::list_url() ) ) . '"><span class="spa-pt">' . ( '' !== $th ? '<img src="' . esc_url( $th ) . '" alt="" loading="lazy">' : '' ) . '</span><span class="spa-pn">' . esc_html( $r->name ) . ( '' !== (string) $r->serial ? '<small>' . esc_html( $r->serial ) . '</small>' : '' ) . '</span></a></li>';
+			$o .= '<li data-id="' . (int) $r->id . '" data-song="' . (int) $r->song_id . '" data-serial="' . esc_attr( (string) $r->serial ) . '" data-edit="' . ( (int) $r->song_id ? esc_url( Songpress_Editor::edit_url( (int) $r->song_id ) ) : '' ) . '"' . ( $p && (int) $p->id === (int) $r->id ? ' class="on"' : '' ) . '><a href="' . esc_url( self::url( (int) $r->id, $for ) ) . '"><span class="spa-pt">' . ( '' !== $th ? '<img src="' . esc_url( $th ) . '" alt="" loading="lazy">' : '' ) . '</span><span class="spa-pn">' . esc_html( $r->name ) . ( '' !== (string) $r->serial ? '<small>' . esc_html( $r->serial ) . '</small>' : '' ) . '</span></a></li>';
 		}
 		$o .= '</ul>';
 		$o .= '<div class="spa-head"><h3>' . $tr( 'Elements' ) . '</h3><button type="button" class="spa-plus" id="spa-elsave" title="' . esc_attr__( 'Save the selected layer to reuse on other art', 'songpress' ) . '">+</button></div><div class="spa-els" id="spa-els"></div>';
