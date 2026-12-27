@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.346
+* Work editor: the Unique tick on a version now shows as a real checkbox beside Release, in the dark and light looks. A style meant for the text boxes had squeezed it to no width. It saves the moment you click it, and music keeps playing.
+* A version is Unique only when you tick it. Saving, copying a version, a writing session, the phone editor, a transcribed chart and the one-time catch-up of 0.72.320 no longer tick it for you. Versions already ticked are not changed by this update.
+* A version that is not Unique has its original work's key, tempo, time signature, words, charts, writers and publishers. The phone editor shows those words read-only there, and a session or a transcribed chart says to tick Unique first. Nothing typed is lost: a version's own words are kept under Earlier versions, and a blank on the original never wipes what a version has.
+
 ## 0.72.345
 * Works: every version now has an original work. Once, after this update, SongPress takes a backup and then goes through the works that have versions but no original. A version without an ISRC becomes the original itself and keeps its audio, cover and release details. When every version has an ISRC, the lowest-numbered one is copied to make the original, without the release details, and the version stays as it is. If the backup cannot be written, nothing is changed and Health says so.
 * Health: a list of every work this changed, with the number each version had before and the name of the backup.

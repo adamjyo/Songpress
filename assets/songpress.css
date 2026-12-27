@@ -223,7 +223,7 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spe-field{display:flex;flex-direction:column;gap:4px;margin:0 0 12px;min-width:0}
 .spe-grid .spe-field{margin:0}
 .spe-field>span,.spe-label{font-size:18px;color:#F4F6FF;font-family:var(--sp-disp);font-weight:400;letter-spacing:.04em;text-transform:uppercase}
-.spe-editor input,.sp-editor input:not([type=file]):not([type=hidden]),.sp-editor select,.sp-editor textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:0;border:1px solid var(--f-line);background:var(--f-bg);color:var(--sp-text);font:inherit;font-size:16px;box-shadow:none;margin:0}
+.spe-editor input:not(:where([type=checkbox],[type=radio])),.sp-editor input:not([type=file]):not([type=hidden]):not(:where([type=checkbox],[type=radio])),.sp-editor select,.sp-editor textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:0;border:1px solid var(--f-line);background:var(--f-bg);color:var(--sp-text);font:inherit;font-size:16px;box-shadow:none;margin:0}
 .sp-editor textarea{min-height:90px;resize:vertical;line-height:1.45}
 .sp-editor textarea.spe-chart{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;min-height:260px}
 .sp-editor input:focus,.sp-editor select:focus,.sp-editor textarea:focus{outline:2px solid var(--sp-accent);outline-offset:1px}
@@ -466,7 +466,7 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spa-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .spa-tools .spe-btn.on{background:#c9a24a;color:#14161a;border-color:#c9a24a}
 .spa-tl{display:flex;gap:6px;align-items:center;font-size:12px;opacity:.85}
-.spa-tl input{width:90px}
+.spa-tl input{width:90px}.spa-tl input[type=checkbox]{width:auto}
 .spa-tools input[type=color]{width:34px;height:30px;padding:0;border:1px solid #4E5A88;background:none;border-radius:0}
 .spa-ai{border:1px solid #3E4875;border-radius:0;padding:12px;margin:0 0 12px;background:var(--sp-field,#222A49)}
 .spa-ai[hidden],.spa-aikey[hidden]{display:none!important}
@@ -2533,9 +2533,13 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spe-stpill.purple{background:rgba(167,123,255,.18);color:#c9a7ff;border-color:transparent}.spe-stpill.gold{background:rgba(245,196,96,.14);color:#f5c460;border-color:transparent}.spe-stpill.red{background:rgba(255,138,143,.14);color:#ff8a8f;border-color:transparent}
 .songpress-list li.sp-was{outline:2px solid var(--sp-accent,#f5a524);outline-offset:-2px;border-radius:0;transition:outline-color .6s}
 
-.spe-ownw{display:flex;align-items:center;gap:8px;margin:12px 0 4px;cursor:pointer}.spe-ownw input{width:20px;height:20px}
-.spe-uniq{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;cursor:pointer;color:var(--sp-text,inherit)}
-.spe-uniq input{width:18px;height:18px;margin:0}
+.spe-uniq{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;cursor:pointer;color:var(--sp-text,inherit);min-height:28px}
+.sp-app .spe-uniq input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-block;flex:none;box-sizing:border-box;width:22px!important;height:22px;min-width:22px;min-height:22px;padding:0;margin:0;border:2px solid #c3c7ce!important;border-radius:6px;background:transparent!important;cursor:pointer;position:relative}
+.sp-app .spe-uniq input[type=checkbox]:checked{border-color:var(--sp-accent,#f5a524)!important;background:var(--sp-accent,#f5a524)!important}
+.sp-app .spe-uniq input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:0;width:6px;height:12px;box-sizing:border-box;border:solid #14192F;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.sp-app .spe-uniq input[type=checkbox]:focus-visible{outline:2px solid var(--sp-accent,#f5a524);outline-offset:2px}
+.sp-app .spe-uniq input[type=checkbox]:disabled{opacity:.5;cursor:default}
+.spe-uniqmsg{font-family:Archivo,system-ui,-apple-system,sans-serif;font-size:14px;font-style:normal;font-weight:400;line-height:1.3;letter-spacing:0;text-transform:none;color:var(--sp-soft)}.spe-uniqmsg.bad{color:#ff8a8f}
 .spe-uniqbadge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:0;border:1px solid rgba(96,150,255,.5);background:rgba(96,150,255,.14);color:#8db4ff;font-size:15px;vertical-align:middle;font-family:var(--sp-disp);font-weight:400;letter-spacing:.04em;text-transform:uppercase}
 fieldset.spe-inherit{border:0;margin:0;padding:0;min-width:0}
 .spe-inherit input,.spe-inherit select,.spe-inherit textarea{opacity:.6;cursor:not-allowed}

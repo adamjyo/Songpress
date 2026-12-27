@@ -151,7 +151,7 @@ class Songpress_Install {
 			Songpress_Songs::roots_batch( 100 );
 			delete_transient( 'songpress_roots_out_lock' );
 		}
-		// 0.72.320: versions whose key, words or writers already differ from their original's are ticked Unique; the rest follow it.
+		// 0.72.320: versions that match their original but for blanks take its key, words and writers. Nothing is ticked Unique (0.72.346).
 		$um = get_option( 'songpress_unique_marked' );
 		if ( empty( $um['done'] ) && get_option( 'songpress_ownw_col' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
 			set_transient( 'songpress_roots_out_lock', 1, 120 );

@@ -1110,6 +1110,11 @@ class Songpress_Sessions {
 			}
 			Songpress_Songs::replace_credits( $sid, $writers );
 		} else {
+			$work = Songpress_Songs::get( $sid );
+			if ( Songpress_Songs::follows( $work ) && self::changes_shared( $work, $data, $writers ) ) { // it has the original's, so these would not stay; the session keeps them
+				/* translators: %s: serial number */
+				return sprintf( __( 'Work %s uses its original work\'s words and writers, so nothing was changed. Tick Unique on it first, then press this again.', 'songpress' ), (string) $work->serial );
+			}
 			if ( $data ) {
 				Songpress_Songs::update( $sid, $data );
 			}
@@ -1130,6 +1135,33 @@ class Songpress_Sessions {
 		$wpdb->insert( self::t( 'session_chat' ), array( 'session_id' => (int) $s->id, 'author' => self::me_name(), 'user_id' => get_current_user_id(), 'kind' => 'work', 'body' => wp_json_encode( array( 'serial' => (string) $song->serial, 'title' => (string) $song->title, 'new' => $new ) ), 'audio_url' => '', 'created_at' => $now ) );
 		Songpress_Audit::log( 'sessions', $new ? 'Made a work from a session' : 'Updated a work from a session', (string) $song->serial . ' ' . $song->title );
 		return array( (int) $sid, (string) $song->serial, $new );
+	}
+
+	/** Would a session's words, chart or writers change what a work has? A share left blank in the session does not count. */
+	private static function changes_shared( $work, array $data, array $writers ) {
+		foreach ( array( 'lyrics', 'chordpro' ) as $f ) {
+			if ( isset( $data[ $f ] ) && trim( str_replace( "\r\n", "\n", (string) $data[ $f ] ) ) !== trim( str_replace( "\r\n", "\n", (string) $work->$f ) ) ) {
+				return true;
+			}
+		}
+		$has = array();
+		foreach ( Songpress_Songs::credits( (int) $work->id ) as $c ) {
+			if ( 'writer' === $c->role ) {
+				$has[ strtolower( trim( (string) $c->name ) ) ] = (float) $c->share;
+			}
+		}
+		$want = array();
+		foreach ( $writers as $w ) {
+			$k = strtolower( trim( (string) $w['name'] ) );
+			if ( '' === $k ) {
+				continue;
+			}
+			$want[ $k ] = 1;
+			if ( ! isset( $has[ $k ] ) || ( '' !== trim( (string) $w['share'] ) && abs( (float) $w['share'] - $has[ $k ] ) > 0.001 ) ) {
+				return true;
+			}
+		}
+		return $want && count( $want ) !== count( $has );
 	}
 
 	/* ---------- handlers ---------- */

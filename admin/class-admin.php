@@ -15,6 +15,7 @@ class Songpress_Admin {
 		add_action( 'admin_post_songpress_own_writers', array( __CLASS__, 'handle_own_writers' ) );
 		add_action( 'admin_post_songpress_unique', array( __CLASS__, 'handle_unique' ) );
 		add_action( 'admin_post_songpress_set_serial', array( __CLASS__, 'handle_set_serial' ) );
+		add_action( 'wp_ajax_songpress_unique_ajax', array( __CLASS__, 'handle_unique_ajax' ) );
 		add_action( 'wp_ajax_songpress_set_serial_ajax', array( __CLASS__, 'handle_set_serial_ajax' ) );
 		add_action( 'admin_post_songpress_settings', array( __CLASS__, 'handle_settings' ) );
 		add_action( 'admin_post_songpress_export', array( __CLASS__, 'handle_export' ) );
@@ -664,7 +665,7 @@ class Songpress_Admin {
 		$data = Songpress_Songs::sanitize( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized per field inside.
 		// A version that follows its original shows the original's key, tempo, time, words, charts, writers and publishers greyed: they
 		// are never saved from here, so a stray edit or an old autosave cannot change them. Ticking Unique makes them its own.
-		$follows = $id && ! empty( $current ) && 0 !== (int) $current->version_no && ! Songpress_Songs::is_unique( $current );
+		$follows = $id && ! empty( $current ) && Songpress_Songs::follows( $current );
 		if ( $follows ) {
 			$data = array_diff_key( $data, array_flip( Songpress_Songs::INHERITED_FIELDS ) );
 		}
@@ -868,7 +869,21 @@ class Songpress_Admin {
 		self::back( 'songpress-song', array( 'song' => $id, 'saved' => 1, 'tab' => 'people' ) );
 	}
 
-	/** The Unique tick beside a version's Release heading. */
+	/** The Unique tick beside a version's Release heading (assets/editor-unique.js): saved on its own, so the page stays and music keeps playing. */
+	public static function handle_unique_ajax() {
+		check_ajax_referer( 'songpress_unique' );
+		$id = absint( $_POST['song_id'] ?? 0 );
+		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) ) {
+			wp_send_json_error( array( 'msg' => __( 'Not allowed.', 'songpress' ) ), 403 );
+		}
+		if ( ! Songpress_Songs::set_unique( $id, ! empty( $_POST['unique'] ) ) ) {
+			wp_send_json_error( array( 'msg' => __( 'Only a version can be Unique.', 'songpress' ) ) );
+		}
+		$now = Songpress_Songs::get( $id );
+		wp_send_json_success( array( 'unique' => Songpress_Songs::is_unique( $now ), 'revision' => (int) $now->revision ) );
+	}
+
+	/** The same tick, sent by a page that was open before 0.72.346. */
 	public static function handle_unique() {
 		check_admin_referer( 'songpress_unique' );
 		$id = absint( $_POST['song_id'] ?? 0 );

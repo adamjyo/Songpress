@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.345
+Stable tag: 0.72.346
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.346 =
+* Work editor: the Unique tick on a version now shows as a real checkbox beside Release, in the dark and light looks. A style meant for the text boxes had squeezed it to no width. It saves the moment you click it, and music keeps playing.
+* A version is Unique only when you tick it. Saving, copying a version, a writing session, the phone editor, a transcribed chart and the one-time catch-up of 0.72.320 no longer tick it for you. Versions already ticked are not changed by this update.
+* A version that is not Unique has its original work's key, tempo, time signature, words, charts, writers and publishers. The phone editor shows those words read-only there, and a session or a transcribed chart says to tick Unique first. Nothing typed is lost: a version's own words are kept under Earlier versions, and a blank on the original never wipes what a version has.
 
 = 0.72.345 =
 * Works: every version now has an original work. Once, after this update, SongPress takes a backup and then goes through the works that have versions but no original. A version without an ISRC becomes the original itself and keeps its audio, cover and release details. When every version has an ISRC, the lowest-numbered one is copied to make the original, without the release details, and the version stays as it is. If the backup cannot be written, nothing is changed and Health says so.
@@ -123,9 +128,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.325 =
 * Chord sheet: the copyright lines are a footer, as in a Word document. Their last line ends 0.6 inch above the bottom of the paper on every page, wherever the lyrics stop, and they repeat on each page of a longer chart. The lyrics and chords stop above them and go on in the next column or on the next page, so nothing runs into them, also where {column_break} or {new_page} sets the columns. A footer of several lines keeps room for all of them. A single section too tall for a whole page makes that page longer rather than lose lines.
-
-= 0.72.324 =
-* Chord sheet: the copyright lines sit at the foot of the page, on screen and in print. Printing used to pin them to the window rather than the page, so on a short song they floated well above the bottom. On a chart of several pages they are on page one. They never cover lyrics: on a full page they follow the last line.
-* ChordPro tags follow chordpro.org: one tag to a line. From work writes the top of the chart in the sheet's order: {title}, one {composer} per writer, {time}, {tempo}, then the chart's own {key}, with the chart's other tags after them as they were. An older chart gets this order the next time From work is pressed; the names on its {authors} line become {composer} lines, and none is lost.
-* The Credits picker's Writer writes {composer: Name}, one line per person (it wrote {authors}). {authors}, {author}, {writers}, {writer}, {composer}, {lyricist} and {meta: composer Name} are all read as writers on the sheet.
-* A line of tags typed as the sheet shows them, such as {time: 4/4} | {tempo: 76} | {key: G}, is read as those tags everywhere SongPress reads a chart, and .pro and Copy write it back one tag to a line, so other ChordPro programs read it.

@@ -68,6 +68,7 @@ class Songpress_Songs {
 	}
 	public static function display_title( $s ) { return $s->title; }
 	public static function is_unique( $s ) { return ! empty( $s->own_writers ); }
+	public static function follows( $s ) { return 0 !== (int) $s->version_no && empty( $s->own_writers ); }
 	public static function merge_options( $a, $b ) { return array_filter( array_merge( $a, $b ) ); }
 	public static function query( $a ) { return array( 'rows' => array(), 'total' => 0 ); }
 	public static function effective_status( $s ) { return 'Demo'; }
