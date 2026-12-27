@@ -59,6 +59,12 @@ class Songpress_History {
 				return __( 'Created as a version of an earlier song', 'songpress' );
 			case 'serial_changed':
 				return sprintf( /* translators: 1: old serial, 2: new serial */ __( 'Serial number changed from %1$s to %2$s', 'songpress' ), (string) ( $d['from'] ?? '' ), (string) ( $d['serial'] ?? '' ) );
+			case 'version_to_original':
+				return sprintf( /* translators: 1: old serial, 2: new serial */ __( 'Was version %1$s, now the original work %2$s', 'songpress' ), (string) ( $d['from'] ?? '' ), (string) ( $d['serial'] ?? '' ) );
+			case 'original_made':
+				return sprintf( /* translators: %s: serial number */ __( 'Made as the original work, copied from %s', 'songpress' ), (string) ( $d['from'] ?? '' ) );
+			case 'original_copied':
+				return sprintf( /* translators: %s: serial number */ __( 'Original work %s made from this version', 'songpress' ), (string) ( $d['serial'] ?? '' ) );
 			case 'duplicated':
 				return sprintf( /* translators: %s: serial number */ __( 'Duplicated from %s', 'songpress' ), (string) ( $d['from'] ?? '' ) );
 			case 'version_made':
