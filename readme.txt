@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.337
+Stable tag: 0.72.338
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,9 +30,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
-= 0.72.337 =
+= 0.72.338 =
 * Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
 * Works: the Filter button, the list following the search box, and the explanations on the Registered badges no longer stop working when you come back to Works while a song plays in the player bar.
+
+= 0.72.337 =
+* Works: page numbers beside the arrows at the top right. Click a number to go straight to that page; the page you are on is gold. The dots between the numbers open a menu of the pages they stand for. Your search, filters, sort and Show count stay on.
 
 = 0.72.336 =
 * A new look for every page, dark blue with your gold accent: Bebas Neue for headings and labels, Archivo for titles and fields, IBM Plex Mono for lyrics and ChordPro, square corners and a blue band at the top of each page. Light mode, Large and Extra large text, tablet and phone follow it. The fonts come with the plugin.
@@ -126,8 +129,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.318 =
 * Chord sheet: the Key on the third row is the key the chords are in, and it moves with transposing. For a chart that belongs to a work, the work's key is shown after it as "Transposed from Bb" whenever the two differ (Time - 6/8 | Tempo - 72 | Key - G | Transposed from Bb); when they are the same key (Bb and A# count as the same), only the Key shows. The chord key is the chart's own {key}; a chart with no {key} takes it from its chords (the first or last chord, whichever is played more).
 * From work no longer writes the work's key into the chart, since the chart's {key} is the key its chords are in. It still writes {t}, {authors}, {time} and {tempo}.
-
-= 0.72.317 =
-* Chord sheet heading: the title on the first row, the writers on the second and the time signature, tempo and key on the third, each separated by " | " (Time - 6/8 | Tempo - 72 | Key - G). The chart itself stays in ChordPro; the " | " is only how the sheet shows it. For a chart that belongs to a work, the title, writers, time signature, tempo and key come from the work's information and win over the chart's own; where the work has none (no tempo, say), the chart's own is used. A chart with no work shows its own, and writers written as "A, B" in the chart show as A | B.
-* Work editor's ChordPro tool: a From work button in the toolbar puts the work's title, writers, time signature, tempo and key at the top of the chart as ChordPro directives, {t}, {authors}, {time}, {tempo} and {key}, replacing the chart's own lines for those, with a blank row before the song. A key change later in the song is left alone.
-* The work's details on the tool's page are now written so a title or chart can never break out of the page's script.
