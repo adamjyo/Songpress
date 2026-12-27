@@ -1035,6 +1035,7 @@ class Songpress_Editor {
 			}
 			$o .= self::post_form( 'songpress_archive', 'songpress_archive', $id, array( 'do' => $archived ? 'restore' : 'archive' ), $archived ? __( 'Restore this song', 'songpress' ) : __( 'Archive this song', 'songpress' ), $archived ? 'spe-btn' : 'spe-btn danger' );
 		}
+		$o   .= Songpress_UniqueOff::box( $id );
 		$hist = Songpress_History::for_song( $id );
 		if ( $hist ) {
 			$o .= '<details class="spe-histbox"><summary>' . esc_html__( 'History', 'songpress' ) . '</summary><ul class="spe-history">';

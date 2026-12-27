@@ -383,9 +383,10 @@ class Songpress_Uploads {
 
 	/**
 	 * Work one song's money out again for its people, every quarter and every source (DistroKid for performers, ASCAP, MLC and CCLI for writers).
-	 * Writer credits are shared across a work's releases, so a song's whole family is redone. Returns how many quarter lines were redone.
+	 * Writer credits are shared across a work's releases, so a song's whole family is redone. $srcs: only these sources.
+	 * Returns how many quarter lines were redone.
 	 */
-	public static function rebuild_song_people( $song_id, $family = true ) {
+	public static function rebuild_song_people( $song_id, $family = true, array $srcs = array( 'distrokid', 'mlc', 'ascap', 'ccli' ) ) {
 		global $wpdb;
 		$e   = Songpress_Install::table( 'earnings' );
 		$p   = Songpress_Install::table( 'person_earnings' );
@@ -396,6 +397,9 @@ class Songpress_Uploads {
 		$n   = 0;
 		foreach ( $ids as $id ) {
 			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT quarter, src, SUM(amount) AS amt FROM {$e} WHERE song_id = %d AND src IN ('distrokid','mlc','ascap','ccli') GROUP BY quarter, src", $id ) ) as $r ) { // phpcs:ignore WordPress.DB
+				if ( ! in_array( $r->src, $srcs, true ) ) {
+					continue;
+				}
 				$rows = self::people_rows( $id, $r->quarter, $r->src, (float) $r->amt );
 				if ( ! $rows && ! self::has_payees( $id, $r->src ) ) {
 					continue; // nobody is credited for this source: leave what the old catalog had

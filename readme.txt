@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.344
+Stable tag: 0.72.345
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.345 =
+* Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. A version with no original work is left as it is.
+* A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's.
+* Settings, Health, Unique turned off lists every version that changed. Each version's own screen keeps everything it held before, whole.
 
 = 0.72.344 =
 * Art studio: it opens on the work you came from. After making art for one work, the next work's art tool could still show the last work's serial.
@@ -125,6 +130,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * ChordPro tags follow chordpro.org: one tag to a line. From work writes the top of the chart in the sheet's order: {title}, one {composer} per writer, {time}, {tempo}, then the chart's own {key}, with the chart's other tags after them as they were. An older chart gets this order the next time From work is pressed; the names on its {authors} line become {composer} lines, and none is lost.
 * The Credits picker's Writer writes {composer: Name}, one line per person (it wrote {authors}). {authors}, {author}, {writers}, {writer}, {composer}, {lyricist} and {meta: composer Name} are all read as writers on the sheet.
 * A line of tags typed as the sheet shows them, such as {time: 4/4} | {tempo: 76} | {key: G}, is read as those tags everywhere SongPress reads a chart, and .pro and Copy write it back one tag to a line, so other ChordPro programs read it.
-
-= 0.72.323 =
-* Print / Save PDF works in the SongPress Mac app (0.7.0): the work editor's chord sheet, the ChordPRO tool, exports and agreements open the Mac's Print window, where PDF > Save as PDF saves a PDF. The app ignored these buttons before. On an older app, the chord sheet's button says to update it (SongPress > Check for Updates…). A printed chord sheet is transposed the same as on screen.

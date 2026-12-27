@@ -137,6 +137,7 @@ require __DIR__ . '/../includes/class-art.php';
 require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
+require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
@@ -1937,6 +1938,8 @@ $get0 = $_GET;
 $_GET = array( 'sp_genre' => ' Sea Shanty ', 'sp_year' => '19x', 'sp_reg' => 'nope', 'sp_band' => array( 'x' ) );
 check( 'filter: the address is read, nonsense left out', Songpress_Filters::params(), array( 'sp_genre' => 'Sea Shanty' ) );
 $_GET = $get0;
+
+require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

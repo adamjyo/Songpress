@@ -77,6 +77,12 @@ class Songpress_History {
 			case 'unique_off':
 			case 'own_writers_off':
 				return __( 'Unique unticked: follows the original work again', 'songpress' );
+			case 'unique_cleared':
+				return sprintf( /* translators: %s: what it held, such as "Key: E; Lyrics" */ __( 'Unique turned off on every version. It follows the original work now; before that it held: %s', 'songpress' ), Songpress_UniqueOff::was_line( $d['was'] ?? array() ) );
+			case 'unique_filled':
+				return sprintf( /* translators: 1: what was filled in, 2: serial number */ __( 'Had none of its own, so it took these from %2$s: %1$s', 'songpress' ), implode( ', ', array_map( array( 'Songpress_UniqueOff', 'label' ), (array) ( $d['fields'] ?? array() ) ) ), (string) ( $d['from'] ?? '' ) );
+			case 'held_before':
+				return __( 'What it held before Unique was turned off was kept', 'songpress' );
 			case 'archived':
 				return __( 'Archived', 'songpress' );
 			case 'restored':

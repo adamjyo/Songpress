@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.345
+* Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. A version with no original work is left as it is.
+* A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's.
+* Settings, Health, Unique turned off lists every version that changed. Each version's own screen keeps everything it held before, whole.
+
 ## 0.72.344
 * Art studio: it opens on the work you came from. After making art for one work, the next work's art tool could still show the last work's serial.
 * Art studio: from a work, any project you open is for that work. Another work's project opens as a copy, without the question that used to come first, so that work keeps its own project and cover. To change that work's own art, open the art tool from it.

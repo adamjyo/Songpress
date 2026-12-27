@@ -147,9 +147,16 @@ class Songpress_Install {
 		}
 		// 0.72.320: versions whose key, words or writers already differ from their original's are ticked Unique; the rest follow it.
 		$um = get_option( 'songpress_unique_marked' );
-		if ( empty( $um['done'] ) && get_option( 'songpress_ownw_col' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+		if ( empty( $um['done'] ) && ! get_option( Songpress_UniqueOff::OPTION ) && get_option( 'songpress_ownw_col' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
 			set_transient( 'songpress_roots_out_lock', 1, 120 );
 			Songpress_Songs::unique_batch( 100 );
+			delete_transient( 'songpress_roots_out_lock' );
+			$um = get_option( 'songpress_unique_marked' );
+		}
+		// Once, after that: no version is Unique any more (Adam, 2026-12-27). From here on the catch-up above can never mark one again.
+		if ( ! empty( $um['done'] ) && ! Songpress_UniqueOff::done() && ! get_transient( Songpress_UniqueOff::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_UniqueOff::batch( 50 );
 			delete_transient( 'songpress_roots_out_lock' );
 		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
