@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.341
+Stable tag: 0.72.342
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.342 =
+* Art studio: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it. It used to say only "Saved."
+* Art studio: Apply to serial on an original work with no release of its own no longer says that the cover was set. It says that the cover goes on one of its versions.
+* While a song plays, what a page brings into view stops above the player bar instead of behind it.
 
 = 0.72.341 =
 * Work editor: Publishers, Writers, Performers and Producers show only the people who are there, each on a card with their picture or initials and the IPI and share they have, and an Add button. A group with nobody in it is just its name and the button; no more blank fields.
@@ -122,11 +127,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.321 =
 * Chord sheet and From work: a version now takes the original work's key, tempo and time signature (set in its Basics since 0.72.320). A Unique version keeps its own and takes the original's only where it has none, so the third row (Time | Tempo | Key) and From work's {time} and {tempo} come back. When neither the work nor the chart has a key, the sheet shows the key the chords are in.
-
-= 0.72.320 =
-* Works editor: the original work now shows its Key, Tempo and Time signature in Basics. Every version follows them, and also follows the original's lyrics, chords and lyrics, ChordPro chart, writers and publishers, so the chord sheet heading of a version shows the original's key, tempo, time and writers.
-* A Unique tick beside a version's Release heading makes that version independent: its key, tempo, time signature, words, charts, writers and publishers become its own, for a rewrite, another artist's cut or a leased song. Its performers, producers and release details were already its own. Nothing on a unique version reaches the original or the other versions, and changes on the original no longer reach it. Unticking it (after a question) takes the original's details again; its own words stay in the lyric history.
-* On a version that is not unique, those details show greyed with a note to tick Unique, and the save never changes them. If the chord tool, a session or the phone editor gives a version its own words, chart, key or writers, it is ticked Unique by itself so the change stays on that version.
-* The Versions list and the released versions on the original work mark unique versions with a Unique label.
-* The older "This version has its own writers" tick is now part of Unique. Versions that had it ticked are unique.
-* Once, on update: versions whose key, tempo, time signature, words, charts, writers or publishers already differed from their original's are ticked Unique, so nothing on them is lost (a backup is taken first). Every other version takes the original's values where it had none.

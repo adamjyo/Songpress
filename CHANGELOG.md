@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.342
+* Art studio: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it. It used to say only "Saved."
+* Art studio: Apply to serial on an original work with no release of its own no longer says that the cover was set. It says that the cover goes on one of its versions.
+* While a song plays, what a page brings into view stops above the player bar instead of behind it.
+
 ## 0.72.341
 * Work editor: Publishers, Writers, Performers and Producers show only the people who are there, each on a card with their picture or initials and the IPI and share they have, and an Add button. A group with nobody in it is just its name and the button; no more blank fields.
 * Click a card to change the person, IPI or share, or to remove them. Add opens one empty card, and closing it without a name leaves nothing behind. Changes save as before. Writers, Performers and Producers sit side by side, blue still means this version only, and a version that follows the original shows its people without buttons.
