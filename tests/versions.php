@@ -1148,6 +1148,13 @@ check( 'art element keeps a picture layer with its flip', array( $el['name'], $e
 check( 'art element refuses an empty picture and a canvas', array( Songpress_Art::norm_lib_item( 'el', array( 'layer' => array( 'type' => 'image', 'src' => '' ) ) ), Songpress_Art::norm_lib_item( 'el', array( 'layer' => array( 'type' => 'canvas' ) ) ), Songpress_Art::norm_lib_item( 'el', 'x' ) ), array( null, null, null ) );
 $tp = Songpress_Art::norm_lib_item( 'tpl', array( 'name' => 'Badge', 'layers' => array( array( 'type' => 'canvas' ), array( 'type' => 'shape', 'color' => '#f5a623' ), array( 'type' => 'text', 'text' => 'Hi' ) ) ) );
 check( 'art template keeps the layers above the canvas', array( $tp['name'], count( $tp['layers'] ), $tp['layers'][0]['type'] ), array( 'Badge', 2, 'shape' ) );
+// saving art says what became of the work's cover: Save project leaves it alone, and an original with no release has no cover to set
+$av = (object) array( 'serial' => '9001-01', 'version_no' => 1, 'rollup' => 0 );
+$ao = (object) array( 'serial' => '9001', 'version_no' => 0, 'rollup' => 1 );
+check( 'art: Save project says that the cover was not changed', Songpress_Art::cover_note( $av, false ), 'Project saved. The cover of 9001-01 was not changed. To put this art on it, press Apply to serial.' );
+check( 'art: a cover that was set needs no such note', Songpress_Art::cover_note( $av, true ), '' );
+check( 'art: an original with no release says that covers go on its versions', array( Songpress_Art::cover_note( $ao, true ), Songpress_Art::cover_note( $ao, false ) ), array_fill( 0, 2, 'Project saved. 9001 has no release of its own, so it has no cover. Type the serial of one of its versions and press Apply to serial.' ) );
+check( 'art: a project with no work says nothing about a cover', Songpress_Art::cover_note( null, false ), '' );
 check( 'art template with nothing on it is refused', Songpress_Art::norm_lib_item( 'tpl', array( 'layers' => array( array( 'type' => 'canvas' ) ) ) ), null );
 $lg = Songpress_Art::norm_lib_item( 'logo', array( 'name' => 'Red Beard', 'url' => 'https://x.com/rb.png' ) );
 check( 'art band logo keeps its name and address, and refuses one with no address', array( $lg['name'], $lg['url'], Songpress_Art::norm_lib_item( 'logo', array( 'name' => 'x', 'url' => 'javascript:alert(1)' ) ) ), array( 'Red Beard', 'https://x.com/rb.png', null ) );
@@ -1522,6 +1529,18 @@ $_POST = array( 'song_id' => $ue, 'revision' => (int) Songpress_Songs::get( $ue 
 try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $usa = $a->ok; }
 $uge = Songpress_Songs::get( $ue );
 check( 'editor save on a unique version: its key, words, writers and publishers save', array( $uge->musical_key, $uge->lyrics, $names( $ue ), $names( $ue, 'publisher' ), Songpress_Songs::get( $uo )->musical_key, $names( $uo ) ), array( 'F#', 'its own words', 'Lease Writer', 'Lease Pub', 'Bb', 'Adam Page,Josh G' ) );
+// a page that showed the writers and publishers says so (credit_roles): nobody listed then means everybody was taken off, on that version only
+$_POST = array( 'song_id' => $ue, 'revision' => (int) Songpress_Songs::get( $ue )->revision, 'title' => 'Uniq Family', 'stage' => 'Demo', 'credits' => array( 'writer' => array( 3 => array( 'name' => 'Lease Writer', 'ipi' => '', 'share' => '100' ), 5 => array( 'name' => '', 'ipi' => '', 'share' => '' ) ) ) );
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $usa = $a->ok; }
+check( 'editor save on a unique version: no publishers sent and not said to be shown keeps them', array( $names( $ue ), $names( $ue, 'publisher' ) ), array( 'Lease Writer', 'Lease Pub' ) );
+$_POST['revision']     = (int) Songpress_Songs::get( $ue )->revision;
+$_POST['credit_roles'] = array( 'writer', 'performer', 'producer', 'publisher' );
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $usa = $a->ok; }
+check( 'editor save on a unique version: the last publisher can be taken off, and the original keeps its own', array( $usa, $names( $ue ), $names( $ue, 'publisher' ), $names( $ue, 'performer' ), '' !== $names( $uo, 'publisher' ) ), array( true, 'Lease Writer', '', '', true ) );
+$uf = Songpress_Songs::create_version( $uo, 1 );
+$_POST = array( 'song_id' => $uf, 'revision' => (int) Songpress_Songs::get( $uf )->revision, 'title' => 'Uniq Family', 'stage' => 'Demo', 'credit_roles' => array( 'writer', 'performer', 'producer', 'publisher' ) );
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $usa = $a->ok; }
+check( 'editor save on a following version: its writers and publishers stay the original\'s whatever the form says', array( $names( $uf ), $names( $uf, 'publisher' ) ), array( $names( $uo ), $names( $uo, 'publisher' ) ) );
 $_POST = array();
 // the one-time catch-up
 $co  = Songpress_Songs::create( array( 'title' => 'Catch Family', 'musical_key' => 'D', 'tempo' => '80', 'lyrics' => 'catch words' ), 1 );

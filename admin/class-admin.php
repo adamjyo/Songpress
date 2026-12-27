@@ -699,10 +699,11 @@ class Songpress_Admin {
 		$posted = isset( $_POST['credits'] ) && is_array( $_POST['credits'] ) ? wp_unslash( $_POST['credits'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each field sanitized in replace_credits().
 		// A version that follows its original keeps the writers and publishers it has (the original's). So does a version whose form
 		// sent no writers or publishers at all (greyed boxes are not sent), so a save from a page shown before Unique was ticked
-		// cannot empty them.
+		// cannot empty them. A form that did show them says so (credit_roles), and then nobody listed means everybody was taken off.
+		$shown   = isset( $_POST['credit_roles'] ) && is_array( $_POST['credit_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['credit_roles'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- keys only.
 		$keep_wp = array();
 		foreach ( Songpress_Songs::OWN_WRITER_ROLES as $role ) {
-			if ( $follows || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) ) ) {
+			if ( $follows || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) && ! in_array( $role, $shown, true ) ) ) {
 				$keep_wp[] = $role;
 				unset( $posted[ $role ] );
 			}
@@ -741,7 +742,6 @@ class Songpress_Admin {
 		// The original work shows performers but not producers: keep the per-recording people of any role the form did not send.
 		$cur      = Songpress_Songs::get( $id );
 		$keep_own = $cur && 0 === (int) $cur->version_no;
-		$shown    = isset( $_POST['credit_roles'] ) && is_array( $_POST['credit_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['credit_roles'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- keys only.
 		if ( $keep_own ) {
 			foreach ( Songpress_Songs::credits( $id ) as $c ) {
 				if ( ! in_array( $c->role, Songpress_Songs::SHARED_ROLES, true ) && ! isset( $posted[ $c->role ] ) && ! in_array( $c->role, $shown, true ) ) {
