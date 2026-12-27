@@ -1569,7 +1569,7 @@ check( 'catch-up: a blank version takes the original\'s key, tempo and words', a
 check( 'catch-up: versions with their own key or writers are not ticked Unique, and keep them', array( Songpress_Songs::is_unique( $c2 ), $c2->musical_key, Songpress_Songs::is_unique( $c3 ), $names( $cv3 ) ), array( false, 'E', false, 'Someone Else' ) );
 check( 'catch-up: runs once', Songpress_Songs::unique_batch( 2 ), true );
 
-// ---- only the tick makes a version Unique (0.72.346) ----
+// ---- only the tick makes a version Unique (0.72.348) ----
 $marks = function () { return (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs WHERE own_writers <> 0' ); };
 $m0    = $marks();
 $bodies = function ( $id ) { return array_map( function ( $r ) { return $r['body']; }, Songpress_LyricVersions::of( $id ) ); };
@@ -1606,8 +1606,8 @@ if ( ! function_exists( 'get_transient' ) ) { function get_transient( $k ) { ret
 if ( ! function_exists( 'set_transient' ) ) { function set_transient( $k, $v, $t = 0 ) { $GLOBALS['sp_trans'][ $k ] = $v; return true; } }
 if ( ! function_exists( 'delete_transient' ) ) { function delete_transient( $k ) { unset( $GLOBALS['sp_trans'][ $k ] ); return true; } }
 if ( ! function_exists( 'wp_validate_redirect' ) ) { function wp_validate_redirect( $u, $d = '' ) { return $u; } }
-if ( ! function_exists( 'wp_safe_redirect' ) ) { function wp_safe_redirect( $u ) { throw new SP_Json_Answer( true, $u ); } }
-$goes = function ( $fn ) { try { call_user_func( $fn ); } catch ( SP_Json_Answer $a ) { return (string) $a->data; } return null; };
+if ( ! function_exists( 'wp_safe_redirect' ) ) { function wp_safe_redirect( $u ) { throw new SP_Went( $u ); } }
+$goes = function ( $fn ) { try { call_user_func( $fn ); } catch ( SP_Went $e ) { return $e->getMessage(); } return null; };
 $get1 = $_GET;
 $_GET = array();
 $tp   = Songpress_PhoneEdit::render( $tv );
@@ -2189,6 +2189,143 @@ while ( empty( $GLOBALS['opts']['songpress_roots_made']['done'] ) && $pages < 10
 $copies = (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_songs WHERE version_no = 0 AND rollup = 1 AND serial >= '2001' AND serial <= '3200'" );
 $turned = (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_songs WHERE version_no = 0 AND rollup = 0 AND serial >= '2001' AND serial <= '3200'" );
 check( 'large catalog: 1,200 families over several page loads, each with one root', array( $pages > 5, $copies, $turned, count( $GLOBALS['opts']['songpress_roots_made']['made'] ), $GLOBALS['sp_trans'] ), array( true, 400, 800, 1200, array() ) );
+
+// ---- One ISRC, one work (Adam, 2026-12-27: "only one work should have each unique ISRC# there should be no duplicates") ----
+$W    = $GLOBALS['wpdb'];
+$one  = function ( $title ) { $r = Songpress_Songs::create( array( 'title' => $title ), 1 ); return array( $r, Songpress_Songs::create_version( $r, 1 ) ); };
+$has  = function ( $id, $kind = 'isrc' ) { $o = array(); foreach ( Songpress_Songs::identifiers( $id ) as $c ) { if ( $kind === $c->kind ) { $o[] = $c->value; } } return $o; };
+$raw  = function ( $id, $code ) use ( $W ) { $W->insert( 'wp_songpress_identifiers', array( 'song_id' => $id, 'kind' => 'isrc', 'value' => $code ) ); };
+$ser  = function ( $id ) { return (string) Songpress_Songs::get( $id )->serial; };
+$sale = function ( $key, $id, $code, $money, $month = '2024-05' ) use ( $W ) { $W->insert( 'wp_songpress_stats', array( 'row_key' => $key, 'month' => $month, 'store' => 'Spotify', 'title' => 'x', 'isrc' => $code, 'song_id' => $id, 'units' => 10, 'earnings' => $money ) ); };
+$paid = function ( $id, $q = '2024-Q2' ) use ( $W ) { return round( (float) $W->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings WHERE song_id = " . (int) $id . " AND quarter = '$q' AND src = 'distrokid'" ), 2 ); };
+$fresh = function () { foreach ( Songpress_Backup::all() as $b ) { array_map( 'unlink', (array) glob( Songpress_Backup::dir() . '/' . $b['file'] . '*' ) ); } };
+$dups = function () { return array_filter( Songpress_Isrc::holders(), function ( $h ) { return count( $h ) > 1; } ); };
+list( $oa, $oa1 ) = $one( 'One Work <A>' );
+list( $ob, $ob1 ) = $one( 'One Work B' );
+Songpress_Songs::replace_identifiers( $oa1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00001' ) ), 1 );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => 'qzone 2600001' ), array( 'kind' => 'upc', 'value' => '123456789012' ) ), 1 );
+check( 'one isrc: a number another work has is not saved, however it is typed; the rest is', array( $has( $ob1 ), $has( $ob1, 'upc' ), $has( $oa1 ) ), array( array(), array( '123456789012' ), array( 'QZ-ONE-26-00001' ) ) );
+check( 'one isrc: the save says which number and which work has it', Songpress_Songs::$isrc_taken, array( array( 'code' => 'qzone 2600001', 'holder' => $oa1, 'kept' => '' ) ) );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00002' ), array( 'kind' => 'isrc', 'value' => 'QZONE2600002' ), array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00003' ) ), 1 );
+check( 'one isrc: a free number saves, the same number twice on one work is kept once, a second number stays', array( $has( $ob1 ), Songpress_Songs::$isrc_taken ), array( array( 'QZ-ONE-26-00002', 'QZ-ONE-26-00003' ), array() ) );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => 'QZONE2600001' ), array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00003' ) ), 1 );
+check( 'one isrc: typing a taken number over a work\'s own number does not lose its own', array( $has( $ob1 ), Songpress_Songs::$isrc_taken[0]['kept'] ), array( array( 'QZ-ONE-26-00003', 'QZ-ONE-26-00002' ), 'QZ-ONE-26-00002' ) );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => '' ), array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00003' ) ), 1 );
+check( 'one isrc: emptying the box still takes a number off', $has( $ob1 ), array( 'QZ-ONE-26-00003' ) );
+Songpress_Songs::replace_identifiers( $oa1, array(), 1 );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => 'QZONE2600001' ) ), 1 );
+check( 'one isrc: once the first work lets go of it, the number can be typed on another', array( $has( $ob1 ), Songpress_Songs::$isrc_taken ), array( array( 'QZONE2600001' ), array() ) );
+// a duplicate from before: an unrelated save must not quietly take the number off
+$raw( $oa1, 'QZONE2600001' );
+Songpress_Songs::replace_identifiers( $oa1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00001' ), array( 'kind' => 'upc', 'value' => '1' ) ), 1 );
+check( 'one isrc: a duplicate that was already there is left for the list, not dropped by a save', array( count( $has( $oa1 ) ), count( $has( $ob1 ) ), Songpress_Songs::$isrc_taken ), array( 1, 1, array() ) );
+// an original holds no ISRC: its own version may take the number from it
+list( $oc, $oc1 ) = $one( 'One Work C' );
+$raw( $oc, 'QZONE2600010' );
+Songpress_Songs::replace_identifiers( $oc1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00010' ) ), 1 );
+check( 'one isrc: a version takes the number its own original still had', array( $has( $oc ), $has( $oc1 ), Songpress_Songs::$isrc_taken ), array( array(), array( 'QZ-ONE-26-00010' ), array() ) );
+// a row left behind by a work that is gone holds nothing
+$raw( 999999, 'QZONE2600011' );
+Songpress_Songs::replace_identifiers( $oa1, array( array( 'kind' => 'isrc', 'value' => 'QZONE2600001' ), array( 'kind' => 'isrc', 'value' => 'QZONE2600011' ) ), 1 );
+check( 'one isrc: a number left behind by a deleted work is free', $has( $oa1 ), array( 'QZONE2600001', 'QZONE2600011' ) );
+
+// the editor's own save: everything else saves, and the answer names the work with a link
+$_POST = array( 'song_id' => $oc1, 'revision' => (int) Songpress_Songs::get( $oc1 )->revision, 'title' => 'One Work C', 'stage' => 'Demo', 'album' => 'Kept Album', 'codes' => array( 'isrc0' => array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00011' ), 'upc0' => array( 'kind' => 'upc', 'value' => '777' ) ) );
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $ans = $a; }
+$tk = $ans->data['taken'][0] ?? array();
+check( 'one isrc, editor: the work saves without the taken number and keeps its own', array( $ans->ok, Songpress_Songs::get( $oc1 )->album, $has( $oc1, 'upc' ), $has( $oc1 ) ), array( true, 'Kept Album', array( '777' ), array( 'QZ-ONE-26-00010' ) ) );
+check( 'one isrc, editor: the answer names the work that has it, with a link', array( $tk['code'] ?? '', $tk['work'] ?? '', $tk['url'] ?? '', $tk['kept'] ?? '' ), array( 'QZ-ONE-26-00011', $ser( $oa1 ) . ' One Work <A>', 'https://site.test/edit/' . $oa1, 'QZ-ONE-26-00010' ) );
+$_POST['revision'] = (int) Songpress_Songs::get( $oc1 )->revision;
+$_POST['codes']['isrc0']['value'] = 'QZ-ONE-26-00010';
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $ans = $a; }
+check( 'one isrc, editor: nothing to say once the number is its own', $ans->data['taken'] ?? null, array() );
+$_POST = array();
+$note = Songpress_Isrc::taken_html( 'QZONE2600011.' . $oa1 . ',<b>.1,QZONE2600011.0' );
+check( 'one isrc: the message on a full page load links the work and escapes its name', array( substr_count( $note, '<a ' ), false !== strpos( $note, 'href="https://site.test/edit/' . $oa1 . '"' ), false !== strpos( $note, 'One Work &lt;A&gt;' ), false === strpos( $note, '<b>.1' ) ), array( 1, true, true, true ) );
+
+// Corrections
+$nvers = (int) $W->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs' );
+$crx   = Songpress_Corrections::apply( array( array( $ob1, 'isrc', 'QZ-ONE-26-00011' ), array( -$ob, 'isrc', 'QZONE2600011' ), array( $ob1, 'isrc', 'qz-one-26-00001' ) ), array() );
+check( 'one isrc, Corrections: a taken number is skipped, no empty version is made for it, and the work that has it is named', array( $crx['codes'], (int) $W->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs' ) - $nvers, $has( $ob1 ), $crx['skipped'] ), array( 0, 0, array( 'QZONE2600001' ), array( 'ISRC QZ-ONE-26-00011 is already on ' . $ser( $oa1 ) . ' One Work <A>', 'ISRC QZONE2600011 is already on ' . $ser( $oa1 ) . ' One Work <A>' ) ) );
+
+// taking the release information off an original: the number may be typed another way on another work
+list( $od, $od1 ) = $one( 'One Work D' );
+list( $oe, $oe1 ) = $one( 'One Work E' );
+$raw( $od, 'QZ-ONE-26-00020' );
+$raw( $oe1, 'QZONE2600020' );
+Songpress_Songs::clear_release( $od, 1 );
+check( 'one isrc, original cleared: a number another work has, typed another way, is not carried onto a version', array( $has( $od ), array_column( (array) $W->get_results( "SELECT i.song_id FROM wp_songpress_identifiers i WHERE i.kind = 'isrc' AND REPLACE(i.value,'-','') = 'QZONE2600020'" ), 'song_id' ) ), array( array(), array( $oe1 ) ) );
+
+// bringing one work back from a backup
+list( $of, $of1 ) = $one( 'One Work F' );
+Songpress_Songs::replace_identifiers( $of1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00030' ), array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00031' ), array( 'kind' => 'upc', 'value' => '888' ) ), 1 );
+$ofs = $ser( $of );
+$bk  = Songpress_Backup::snapshot( 'one isrc test' );
+Songpress_Songs::delete( $of1 );
+Songpress_Songs::replace_identifiers( $oe1, array( array( 'kind' => 'isrc', 'value' => 'QZONE2600030' ) ), 1 );
+list( $bok, $bmsg ) = Songpress_Backup::restore_work( $bk, $ofs );
+check( 'one isrc, brought back from a backup: a number another work has now is left out, the rest comes back', array( $bok, $has( $of1 ), $has( $of1, 'upc' ), $has( $oe1 ) ), array( true, array( 'QZ-ONE-26-00031' ), array( '888' ), array( 'QZONE2600030' ) ) );
+check( 'one isrc, brought back from a backup: the message says which work has it', false !== strpos( $bmsg, 'QZ-ONE-26-00030 is already on ' . $ser( $oe1 ) . ' One Work E' ), true );
+
+// the plain cases: the same number twice on one work, and an original that shares its own version's number
+list( $og, $og1 ) = $one( 'One Work G' );
+$raw( $og1, 'QZ-ONE-26-00040' );
+$raw( $og1, 'QZONE2600040' );
+$raw( $og, 'QZONE2600040' );
+$sale( 'one-g', $og, 'QZONE2600040', 3.0 );
+$sale( 'one-gx', $og, 'QZONE2600041', 1.0 );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $og, 'quarter' => '2024-Q2', 'src' => 'distrokid', 'amount' => 4.0 ) );
+$sold = (float) $W->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings" );
+$fresh(); // only the newest backups are kept, so counting needs an empty folder
+$nb   = count( Songpress_Backup::all() );
+$td   = Songpress_Isrc::tidy();
+check( 'one isrc, plain cases: one copy stays, on the version, with its sales money', array( $has( $og1 ), $has( $og ), $paid( $og ), $paid( $og1 ) ), array( array( 'QZ-ONE-26-00040' ), array(), 1.0, 3.0 ) );
+check( 'one isrc, plain cases: a backup first, no money lost, and a list of what changed', array( count( Songpress_Backup::all() ) - $nb, round( (float) $W->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings" ) - $sold, 2 ), in_array( array( 'QZONE2600040', $ser( $og ), $ser( $og1 ) ), $td['roots'], true ), in_array( array( 'QZONE2600040', $ser( $og1 ), $ser( $og1 ) ), $td['repeats'], true ) ), array( 1, 0.0, true, true ) );
+check( 'one isrc, plain cases: written in the original\'s history', false !== strpos( (string) $W->get_var( 'SELECT detail FROM wp_songpress_history WHERE song_id = ' . (int) $og . " AND action = 'codes' ORDER BY id DESC LIMIT 1" ), 'QZONE2600040' ), true );
+check( 'one isrc, plain cases: only that number\'s sales move', (int) $W->get_var( "SELECT song_id FROM wp_songpress_stats WHERE row_key = 'one-gx'" ), $og );
+$nb = count( Songpress_Backup::all() );
+$td = Songpress_Isrc::tidy();
+check( 'one isrc, plain cases: running it again finds nothing and takes no backup', array( $td['roots'], $td['repeats'], count( Songpress_Backup::all() ) - $nb ), array( array(), array(), 0 ) );
+check( 'one isrc: two works that both have a number are never settled by themselves', isset( $dups()['QZONE2600001'] ), true );
+
+// the list: one press keeps the number on the work he picks
+$sale( 'one-1', $oa1, 'QZONE2600001', 5.0 );
+$sale( 'one-2', $ob1, 'QZ-ONE-26-00001', 2.0 );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $oa1, 'quarter' => '2024-Q2', 'src' => 'distrokid', 'amount' => 5.0 ) );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $ob1, 'quarter' => '2024-Q2', 'src' => 'distrokid', 'amount' => 9.0 ) );
+unset( $GLOBALS['opts']['songpress_isrc_report'] );
+$html = Songpress_Isrc::report_html();
+$li   = substr( $html, (int) strpos( $html, 'QZONE2600001' ), 3000 );
+check( 'one isrc, list: shows each work with a link, its sales and a button, even before any check has run', array( false !== strpos( $li, 'href="https://site.test/edit/' . $oa1 . '"' ), false !== strpos( $li, 'href="https://site.test/edit/' . $ob1 . '"' ), false !== strpos( $li, '$5.00' ), false !== strpos( $li, '$2.00' ), substr_count( substr( $li, 0, (int) strpos( $li, '</li></ul>' ) ), 'Keep it here' ), false === strpos( $html, 'One Work <A>' ) ), array( true, true, true, true, 2, true ) );
+$fresh();
+$nb = count( Songpress_Backup::all() );
+$kh = Songpress_Isrc::keep_here( 'QZ-ONE-26-00001', $oa1 );
+check( 'one isrc, Keep it here: only the picked work has the number, and its sales money comes along', array( $has( $oa1 ), $has( $ob1 ), $paid( $oa1 ), $paid( $ob1 ), isset( $dups()['QZONE2600001'] ) ), array( array( 'QZONE2600001', 'QZONE2600011' ), array(), 7.0, 7.0, false ) );
+check( 'one isrc, Keep it here: a backup first, and a message saying what moved', array( count( Songpress_Backup::all() ) - $nb, $kh[0], false !== strpos( $kh[1], $ser( $oa1 ) ), false !== strpos( $kh[1], $ser( $ob1 ) ), false !== strpos( $kh[1], '$2.00' ) ), array( 1, true, true, true, true ) );
+check( 'one isrc, Keep it here: written in the history of the work that lost it', false !== strpos( (string) $W->get_var( 'SELECT detail FROM wp_songpress_history WHERE song_id = ' . (int) $ob1 . " AND action = 'codes' ORDER BY id DESC LIMIT 1" ), $ser( $oa1 ) ), true );
+$nb = count( Songpress_Backup::all() );
+check( 'one isrc, Keep it here: a second press, or a work that never had it, changes nothing', array( Songpress_Isrc::keep_here( 'QZONE2600001', $oa1 )[0], Songpress_Isrc::keep_here( 'QZONE2600001', $og1 )[0], Songpress_Isrc::keep_here( '', $oa1 )[0], count( Songpress_Backup::all() ) - $nb, $has( $oa1 ) ), array( false, false, false, 0, array( 'QZONE2600001', 'QZONE2600011' ) ) );
+
+// the button on Health, and nothing is changed when no backup can be saved
+class SP_Went extends Exception {}
+if ( ! function_exists( 'wp_safe_redirect' ) ) { function wp_safe_redirect( $u ) { throw new SP_Went( $u ); } }
+list( $oh, $oh1 ) = $one( 'One Work H' );
+list( $oi, $oi1 ) = $one( 'One Work I' );
+$raw( $oh1, 'QZONE2600050' );
+$raw( $oi1, 'QZ-ONE-26-00050' );
+$raw( $oi, 'QZONE2600050' );
+$tmp0 = $GLOBALS['sp_tmp'];
+$GLOBALS['sp_tmp'] = '/dev/null/none';
+$kh = @Songpress_Isrc::keep_here( 'QZONE2600050', $oh1 );
+$td = @Songpress_Isrc::tidy();
+$GLOBALS['sp_tmp'] = $tmp0;
+check( 'one isrc: when no backup can be saved, neither the button nor the one-time pass changes anything', array( $kh[0], $td['failed'], $has( $oh1 ), $has( $oi1 ), $has( $oi ) ), array( false, true, array( 'QZONE2600050' ), array( 'QZ-ONE-26-00050' ), array( 'QZONE2600050' ) ) );
+$press = function ( $code, $id ) { $_POST = array( 'isrc' => $code, 'song_id' => (string) $id ); try { Songpress_Health::handle_isrc_keep(); } catch ( SP_Went $e ) { return rawurldecode( rawurldecode( $e->getMessage() ) ); /* the stand-in add_query_arg() encodes once more */ } return ''; };
+$went = $press( 'QZONE2600050', $oh1 );
+check( 'one isrc, the button: the number stays on the picked work alone', array( $has( $oh1 ), $has( $oi1 ), $has( $oi ) ), array( array( 'QZONE2600050' ), array(), array() ) );
+check( 'one isrc, the button: back to the list on Health with a message saying what was done', array( false !== strpos( $went, 'sp_page=health' ), false !== strpos( $went, 'i_ok=QZONE2600050 is now only on ' . $ser( $oh1 ) ), '#sp-isrc' === substr( $went, -8 ) ), array( true, true, true ) );
+check( 'one isrc, the button: a second press says nothing changed', false !== strpos( $press( 'QZONE2600050', $oh1 ), 'i_err=Nothing changed' ), true );
+$_POST = array();
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

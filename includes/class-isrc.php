@@ -8,8 +8,11 @@
  *  - held by one work: lines (and their money) sitting on any other work move to it;
  *  - held by no work: when its lines sit on one version that has no ISRC, that version gets it; when they sit on an
  *    original whose family has exactly one version without an ISRC, that version gets it and the lines move there;
- *  - held by several works: nothing is guessed; it is listed on the Health screen.
+ *  - held by several works: nothing is guessed; it is listed on the Health screen, where one press keeps it on one of them.
  * Money moves by quarter (DistroKid earnings), and people's DistroKid shares follow it.
+ *
+ * One ISRC, one work (Adam, 2026-12-27): the editor, Corrections and bringing a work back from a backup all ask other_holder()
+ * before a work gets an ISRC, and leave the number out, naming the work that has it, when another work does.
  *
  * @package SongPress
  */
@@ -46,6 +49,230 @@ class Songpress_Isrc {
 			}
 		}
 		return $out;
+	}
+
+	/* ---------- one ISRC, one work ---------- */
+
+	/**
+	 * The work, other than this one, that has an ISRC, or 0. Codes are compared by their letters and digits only. This work's own
+	 * original does not count: an original holds no ISRC, so its version may take the number from it (see off_root()).
+	 */
+	public static function other_holder( $code, $song_id ) {
+		$ids = array_diff( self::holders()[ self::norm( $code ) ] ?? array(), array( (int) $song_id ) );
+		$me  = $ids ? Songpress_Songs::get( (int) $song_id ) : null;
+		foreach ( $ids as $id ) {
+			$s = Songpress_Songs::get( $id );
+			if ( $s && ! ( $me && 0 === (int) $s->version_no && (int) $s->family_id === (int) $me->family_id ) ) {
+				return (int) $id;
+			}
+		}
+		return 0;
+	}
+
+	/** Take an ISRC off a version's own original, because the version has it now. */
+	public static function off_root( $code, $song_id ) {
+		$me = Songpress_Songs::get( (int) $song_id );
+		if ( ! $me || 0 === (int) $me->version_no ) {
+			return;
+		}
+		foreach ( self::holders()[ self::norm( $code ) ] ?? array() as $id ) {
+			$s = (int) $id === (int) $me->id ? null : Songpress_Songs::get( $id );
+			if ( $s && 0 === (int) $s->version_no && (int) $s->family_id === (int) $me->family_id ) {
+				self::take_off( $code, $id, (int) $me->id );
+			}
+		}
+	}
+
+	/** Take an ISRC off one work, with a line in its history saying which work keeps it. */
+	private static function take_off( $code, $id, $keeper ) {
+		global $wpdb;
+		$t = self::t( 'identifiers' );
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, value FROM {$t} WHERE song_id = %d AND kind = 'isrc'", (int) $id ) ) as $r ) { // phpcs:ignore WordPress.DB
+			if ( self::norm( $r->value ) === self::norm( $code ) ) {
+				$wpdb->delete( $t, array( 'id' => (int) $r->id ) );
+			}
+		}
+		/* translators: 1: ISRC, 2: work */
+		Songpress_History::log( (int) $id, 'codes', array( 'after' => sprintf( __( 'ISRC %1$s taken off, kept on %2$s', 'songpress' ), self::norm( $code ), self::work_name( $keeper ) ) ) );
+	}
+
+	/** "0012-01 Title". */
+	public static function work_name( $id ) {
+		$s = Songpress_Songs::get( (int) $id );
+		return $s ? trim( $s->serial . ' ' . $s->title ) : '#' . (int) $id;
+	}
+
+	/** "ISRC QZ... is already on 0012-01 Title", for messages in plain words. */
+	public static function taken_text( $code, $holder ) {
+		/* translators: 1: ISRC, 2: work */
+		return sprintf( __( 'ISRC %1$s is already on %2$s', 'songpress' ), $code, self::work_name( $holder ) );
+	}
+
+	/** What the editor shows for the numbers a save left out (Songpress_Songs::$isrc_taken): the number, the work that has it and its page. */
+	public static function taken_rows() {
+		return array_map( function ( $x ) {
+			return array( 'code' => $x['code'], 'work' => self::work_name( $x['holder'] ), 'url' => Songpress_Editor::edit_url( $x['holder'] ), 'kept' => $x['kept'] );
+		}, Songpress_Songs::$isrc_taken );
+	}
+
+	/** The same, short enough for an address: CODE.holder,CODE.holder. */
+	public static function taken_arg() {
+		return implode( ',', array_map( function ( $x ) {
+			return self::norm( $x['code'] ) . '.' . (int) $x['holder'];
+		}, Songpress_Songs::$isrc_taken ) );
+	}
+
+	/** The message for a full page load, from taken_arg(). */
+	public static function taken_html( $arg ) {
+		$o = '';
+		foreach ( explode( ',', (string) $arg ) as $x ) {
+			if ( ! preg_match( '/^([A-Z0-9]{1,64})\.([1-9]\d*)$/', $x, $m ) || ! Songpress_Songs::get( (int) $m[2] ) ) {
+				continue;
+			}
+			$link = '<a href="' . esc_url( Songpress_Editor::edit_url( (int) $m[2] ) ) . '">' . esc_html( self::work_name( (int) $m[2] ) ) . '</a>';
+			/* translators: 1: ISRC, 2: link to a work */
+			$o .= '<p class="spe-note warn">' . sprintf( esc_html__( 'ISRC %1$s is already on %2$s, so it was not saved here. Everything else was saved.', 'songpress' ), esc_html( $m[1] ), $link ) . '</p>';
+		}
+		return $o;
+	}
+
+	/**
+	 * The duplicates with only one right answer: the same ISRC twice on one work (one copy stays), and an original that shares its
+	 * own version's ISRC (it stays on the version, and that ISRC's sales go there). A number on two works that could each be
+	 * right is never touched here: it waits on the Health screen. A backup comes first, unless one was just taken.
+	 * Returns repeats and roots as lists of array( ISRC, taken off, kept on ), and failed when no backup could be saved.
+	 */
+	public static function tidy( $backed_up = false ) {
+		global $wpdb;
+		$t     = self::t( 'identifiers' );
+		$out   = array( 'repeats' => array(), 'roots' => array(), 'failed' => false );
+		$seen  = array();
+		$extra = array();
+		foreach ( (array) $wpdb->get_results( "SELECT i.id, i.song_id, i.value FROM {$t} i JOIN " . self::t( 'songs' ) . " s ON s.id = i.song_id WHERE i.kind = 'isrc' ORDER BY i.id" ) as $r ) { // phpcs:ignore WordPress.DB
+			$c = self::norm( $r->value );
+			$k = (int) $r->song_id . '|' . $c;
+			if ( '' !== $c && isset( $seen[ $k ] ) ) {
+				$extra[] = array( (int) $r->id, (int) $r->song_id, $c );
+			}
+			$seen[ $k ] = true;
+		}
+		$roots = array();
+		foreach ( self::holders() as $code => $ids ) {
+			if ( count( $ids ) < 2 ) {
+				continue;
+			}
+			$works = array_filter( array_map( array( 'Songpress_Songs', 'get' ), $ids ) );
+			foreach ( $works as $r ) {
+				foreach ( 0 === (int) $r->version_no ? $works : array() as $v ) {
+					if ( (int) $v->version_no > 0 && (int) $v->family_id === (int) $r->family_id ) {
+						$roots[] = array( (string) $code, (int) $r->id, (int) $v->id );
+						break;
+					}
+				}
+			}
+		}
+		if ( ! $extra && ! $roots ) {
+			return $out;
+		}
+		if ( ! $backed_up && '' === Songpress_Backup::snapshot( 'before sorting out repeated ISRCs' ) ) {
+			$out['failed'] = true;
+			return $out;
+		}
+		$serial = function ( $id ) {
+			return (string) ( Songpress_Songs::get( $id )->serial ?? '#' . $id );
+		};
+		foreach ( $extra as $x ) {
+			$wpdb->delete( $t, array( 'id' => $x[0] ) );
+			/* translators: %s: ISRC */
+			Songpress_History::log( $x[1], 'codes', array( 'after' => sprintf( __( 'ISRC %s was here twice, one copy kept', 'songpress' ), $x[2] ) ) );
+			$out['repeats'][] = array( $x[2], $serial( $x[1] ), $serial( $x[1] ) );
+		}
+		foreach ( $roots as $x ) {
+			self::take_off( $x[0], $x[1], $x[2] );
+			$out['roots'][] = array( $x[0], $serial( $x[1] ), $serial( $x[2] ) );
+		}
+		$rep = $roots ? self::fix_all( array_column( $roots, 0 ) ) : array( 'moved_lines' => 0, 'moved_amount' => 0.0 );
+		Songpress_Audit::log( 'songs', 'Sorted out repeated ISRCs', '', array( 'repeats removed' => count( $extra ), 'taken off originals' => count( $roots ), 'lines moved' => $rep['moved_lines'], 'money moved' => $rep['moved_amount'] ) );
+		$log = get_option( 'songpress_isrc_tidied', array() );
+		update_option( 'songpress_isrc_tidied', array_slice( array_merge( $out['roots'], $out['repeats'], is_array( $log ) ? $log : array() ), 0, 200 ), false );
+		return $out;
+	}
+
+	/**
+	 * Health list, Keep it here: one work keeps the ISRC, every other work gives it up, and that ISRC's DistroKid sales (with their
+	 * money) go to the work that keeps it. A backup is taken first. Returns array( done, message ).
+	 */
+	public static function keep_here( $code, $song_id ) {
+		$code = self::norm( $code );
+		$ids  = self::holders()[ $code ] ?? array();
+		if ( ! in_array( (int) $song_id, $ids, true ) || count( $ids ) < 2 ) {
+			return array( false, __( 'Nothing changed: that ISRC is not on more than one work any more.', 'songpress' ) );
+		}
+		if ( '' === Songpress_Backup::snapshot( 'before keeping an ISRC on one work' ) ) {
+			return array( false, __( 'Could not save a backup first, so nothing was changed. Check that the uploads folder is writable.', 'songpress' ) );
+		}
+		$off = array();
+		foreach ( $ids as $id ) {
+			if ( (int) $id !== (int) $song_id ) {
+				self::take_off( $code, $id, (int) $song_id );
+				$off[] = self::work_name( $id );
+			}
+		}
+		$rep = self::fix_all( array( $code ) );
+		Songpress_Audit::log( 'songs', 'Kept an ISRC on one work', self::work_name( $song_id ), array( 'isrc' => $code, 'taken off' => implode( ', ', $off ), 'lines moved' => $rep['moved_lines'], 'money moved' => $rep['moved_amount'] ) );
+		/* translators: 1: ISRC, 2: work that keeps it, 3: works that gave it up */
+		$msg = sprintf( __( '%1$s is now only on %2$s. Taken off: %3$s.', 'songpress' ), $code, self::work_name( $song_id ), implode( ', ', $off ) );
+		if ( $rep['moved_lines'] ) {
+			/* translators: 1: number of sales lines, 2: money */
+			$msg .= ' ' . sprintf( _n( '%1$d sales line (%2$s) moved with it.', '%1$d sales lines (%2$s) moved with it.', $rep['moved_lines'], 'songpress' ), $rep['moved_lines'], Songpress_Money::money( $rep['moved_amount'] ) );
+		}
+		return array( true, $msg . ' ' . __( 'A backup was taken first.', 'songpress' ) );
+	}
+
+	/** Health list: every ISRC on more than one work as it is right now, with a button to keep it on one of them, and what was sorted out before. */
+	public static function several_html() {
+		global $wpdb;
+		$two = array_filter( self::holders(), function ( $h ) {
+			return count( $h ) > 1;
+		} );
+		$o = '';
+		if ( $two ) {
+			$sales = array();
+			foreach ( (array) $wpdb->get_results( 'SELECT isrc, song_id, COUNT(*) AS n, SUM(earnings) AS a FROM ' . self::t( 'stats' ) . " WHERE isrc <> '' GROUP BY isrc, song_id" ) as $r ) { // phpcs:ignore WordPress.DB
+				$k           = self::norm( $r->isrc ) . '|' . (int) $r->song_id;
+				$sales[ $k ] = array( ( $sales[ $k ][0] ?? 0 ) + (int) $r->n, ( $sales[ $k ][1] ?? 0 ) + (float) $r->a );
+			}
+			ksort( $two );
+			$can = Songpress_Caps::can( 'settings' );
+			/* translators: %d: count */
+			$o .= '<h4 id="sp-isrc-two">' . esc_html( sprintf( __( 'The same ISRC on more than one work: %d', 'songpress' ), count( $two ) ) ) . '</h4><p class="spe-help">' . esc_html__( 'An ISRC belongs to one work. Press Keep it here on the work that should have it: the number comes off the others, and its DistroKid sales and their money go to that work. A backup is taken first.', 'songpress' ) . '</p><ul class="spi-two">';
+			foreach ( $two as $code => $ids ) {
+				$o .= '<li><b>' . esc_html( $code ) . '</b><ul>';
+				foreach ( $ids as $id ) {
+					$x = $sales[ $code . '|' . $id ] ?? array( 0, 0.0 );
+					/* translators: 1: number of sales lines, 2: money */
+					$n  = $x[0] ? sprintf( _n( '%1$d sales line, %2$s', '%1$d sales lines, %2$s', $x[0], 'songpress' ), $x[0], Songpress_Money::money( $x[1] ) ) : __( 'no sales lines', 'songpress' );
+					$o .= '<li><a href="' . esc_url( Songpress_Editor::edit_url( $id ) ) . '">' . esc_html( self::work_name( $id ) ) . '</a><span>' . esc_html( $n ) . '</span>';
+					if ( $can ) {
+						$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_isrc_keep', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_isrc_keep"><input type="hidden" name="isrc" value="' . esc_attr( $code ) . '"><input type="hidden" name="song_id" value="' . (int) $id . '"><button class="spe-btn" type="submit">' . esc_html__( 'Keep it here', 'songpress' ) . '</button></form>';
+					}
+					$o .= '</li>';
+				}
+				$o .= '</ul></li>';
+			}
+			$o .= '</ul>';
+		}
+		$log = get_option( 'songpress_isrc_tidied', array() );
+		if ( is_array( $log ) && $log ) {
+			/* translators: %d: count */
+			$o .= '<details class="spe-moneyd"><summary>' . esc_html( sprintf( __( 'Repeated ISRCs sorted out for you: %d', 'songpress' ), count( $log ) ) ) . '</summary><ul class="spa-list">';
+			foreach ( $log as $x ) {
+				/* translators: 1: serial of the original, 2: serial of its version */
+				$o .= '<li><b>' . esc_html( $x[0] ) . '</b> ' . esc_html( $x[1] === $x[2] ? sprintf( /* translators: %s: serial */ __( 'was on %s twice, one copy kept', 'songpress' ), $x[1] ) : sprintf( __( 'taken off the original %1$s, kept on its version %2$s', 'songpress' ), $x[1], $x[2] ) ) . '</li>';
+			}
+			$o .= '</ul></details>';
+		}
+		return $o;
 	}
 
 	/**
@@ -98,8 +325,9 @@ class Songpress_Isrc {
 
 	/**
 	 * Run the whole check. Returns and stores the report (option songpress_isrc_report).
+	 * With a list of ISRCs, only the sales of those move: nothing else changes and the stored report stays.
 	 */
-	public static function fix_all() {
+	public static function fix_all( array $only = array() ) {
 		global $wpdb;
 		$st      = self::t( 'stats' );
 		$songs   = self::t( 'songs' );
@@ -109,7 +337,7 @@ class Songpress_Isrc {
 		$by      = array();
 		foreach ( $lines as $l ) {
 			$c = self::norm( $l->isrc );
-			if ( '' !== $c ) {
+			if ( '' !== $c && ( ! $only || in_array( $c, $only, true ) ) ) {
 				$by[ $c ][] = $l;
 			}
 		}
@@ -179,6 +407,9 @@ class Songpress_Isrc {
 			return $b[2] <=> $a[2];
 		} );
 		$rep['moved_amount'] = round( $rep['moved_amount'], 2 );
+		if ( $only ) {
+			return $rep;
+		}
 		update_option( 'songpress_isrc_report', $rep, false );
 		if ( class_exists( 'Songpress_Audit' ) && ( $rep['moved_lines'] || $rep['learned'] ) ) {
 			Songpress_Audit::log( 'money', 'ISRC check', '', array( 'lines moved' => $rep['moved_lines'], 'money moved' => $rep['moved_amount'], 'ISRCs added' => count( $rep['learned'] ) ) );
@@ -256,7 +487,7 @@ class Songpress_Isrc {
 	/** The Health screen's list: what the last check did and what it left for a person. */
 	public static function report_html() {
 		$r = get_option( 'songpress_isrc_report' );
-		$o = self::unmatched_html() . self::misc_html();
+		$o = self::several_html() . self::unmatched_html() . self::misc_html();
 		if ( ! is_array( $r ) ) {
 			return $o;
 		}
@@ -268,13 +499,6 @@ class Songpress_Isrc {
 			return $s ? $s->serial . ' ' . $s->title : '#' . (int) $id;
 		};
 		$o .= '<h3>' . esc_html__( 'ISRC check', 'songpress' ) . '</h3><p class="spe-help">' . esc_html( sprintf( /* translators: 1: time, 2: lines, 3: money, 4: codes */ __( 'Last run %1$s UTC: %2$d sales lines moved to the work holding their ISRC (%3$s), %4$d ISRCs added to versions.', 'songpress' ), $r['at'], (int) $r['moved_lines'], Songpress_Money::money( $r['moved_amount'] ), count( (array) $r['learned'] ) ) ) . '</p>';
-		if ( ! empty( $r['several'] ) ) {
-			$o .= '<h4>' . esc_html__( 'The same ISRC on more than one work (fix by hand)', 'songpress' ) . '</h4><ul class="spa-list">';
-			foreach ( $r['several'] as $code => $ids ) {
-				$o .= '<li><b>' . esc_html( $code ) . '</b> ' . esc_html( implode( ', ', array_map( $serial, (array) $ids ) ) ) . '</li>';
-			}
-			$o .= '</ul>';
-		}
 		if ( ! empty( $r['unplaced'] ) ) {
 			$o .= '<h4>' . esc_html( sprintf( /* translators: %d: count */ __( 'DistroKid ISRCs not in SongPress: %d (enter each on the right version, then press Check ISRCs now)', 'songpress' ), count( $r['unplaced'] ) ) ) . '</h4><ul class="spa-list">';
 			foreach ( $r['unplaced'] as $code => $d ) {

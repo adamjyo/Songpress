@@ -8,7 +8,7 @@
   var TRIES = 40, WAIT = 250; // up to ten seconds for the autosave to finish
 
   /* Wires one tick. env: { send(on) -> Promise of the JSON answer, ask(text) -> bool, pending() -> true while the autosave
-     still has changes to save, kick() asks it to save now, later(fn, ms), revision(n), reload(), say(text, bad), text: {...} }. */
+     still has changes to save, refused() -> true while an ISRC that could not be saved is on the page, kick() asks it to save now, later(fn, ms), revision(n), reload(), say(text, bad), text: {...} }. */
   function bind(box, env) {
     if (!box || box.spUniqueBound) return null;
     box.spUniqueBound = true;
@@ -38,7 +38,8 @@
           was = !!j.data.unique;
           box.checked = was;
           env.revision(j.data.revision); // so something typed in this moment still saves
-          settled(function () { busy = false; env.reload(); }, function () { back(T.stuck || 'Saved. Some typing is not saved yet, so this page was left as it is.'); }); // never load the page over unsaved typing
+          function stay() { back(T.stuck || 'Saved. Some typing is not saved yet, so this page was left as it is.'); }
+          settled(function () { if (env.refused()) { stay(); return; } busy = false; env.reload(); }, stay); // never load the page over unsaved typing, or over an ISRC that was turned away
         }, function () { back(T.failed || 'Not changed. Try again.'); });
       }, function () { back(T.wait || 'Not changed: your last edits are still saving. Try again in a moment.'); });
     }
@@ -59,6 +60,7 @@
     ask: function (t) { return root.confirm(t); },
     say: function (t, bad) { if (msg) { msg.textContent = t; msg.className = 'spe-uniqmsg' + (bad ? ' bad' : ''); } },
     pending: function () { return !!(unsaved && unsaved()); },
+    refused: function () { return !!(f && f.querySelector('.spe-isrcmsg')); },
     kick: function () { try { f.dispatchEvent(new root.Event('submit', { cancelable: true })); } catch (e) {} },
     later: function (fn, ms) { root.setTimeout(fn, ms); },
     revision: function (n) { if (f && f.elements.revision && n) f.elements.revision.value = n; },

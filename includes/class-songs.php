@@ -1074,7 +1074,7 @@ class Songpress_Songs {
 	/**
 	 * One-time catch-up for the Unique tick (0.72.320), a batch at a time: a version that already matches its original in everything
 	 * but blanks takes the original's key, tempo, time, words, charts, writers and publishers. A version with something different of
-	 * its own is left as it is. Nothing is ticked Unique here (it was before 0.72.346): only the tick does that. Returns true once
+	 * its own is left as it is. Nothing is ticked Unique here (it was before 0.72.348): only the tick does that. Returns true once
 	 * every version has been looked at.
 	 */
 	public static function unique_batch( $limit = 100 ) {
@@ -1702,8 +1702,10 @@ class Songpress_Songs {
 		$isrcs  = array_values( array_unique( array_filter( array_map( 'trim', (array) $wpdb->get_col( $wpdb->prepare( "SELECT value FROM {$it0} WHERE song_id = %d AND kind = 'isrc'", (int) $song->id ) ) ) ) ) ); // phpcs:ignore WordPress.DB
 		$unheld = array();
 		$holder = 0;
+		$all    = $isrcs ? Songpress_Isrc::holders() : array();
 		foreach ( $isrcs as $code ) {
-			$h = $wpdb->get_row( $wpdb->prepare( "SELECT s.id, s.family_id FROM {$it0} i JOIN " . Songpress_Install::table( 'songs' ) . " s ON s.id = i.song_id WHERE i.kind = 'isrc' AND TRIM(i.value) = %s AND i.song_id <> %d ORDER BY (s.family_id = %d) DESC, s.version_no ASC LIMIT 1", $code, (int) $song->id, (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
+			$hs = implode( ',', array_map( 'intval', array_diff( $all[ Songpress_Isrc::norm( $code ) ] ?? array(), array( (int) $song->id ) ) ) );
+			$h  = '' === $hs ? null : $wpdb->get_row( $wpdb->prepare( "SELECT id, family_id FROM {$t} WHERE id IN ({$hs}) ORDER BY (family_id = %d) DESC, version_no ASC LIMIT 1", (int) $song->family_id ) ); // phpcs:ignore WordPress.DB
 			if ( ! $h ) {
 				$unheld[] = $code;
 			} elseif ( ! $holder && (int) $h->family_id === (int) $song->family_id ) {
@@ -1756,6 +1758,9 @@ class Songpress_Songs {
 			foreach ( self::RELEASE_IDENTIFIERS as $k ) {
 				$theirs = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$it} WHERE song_id = %d AND kind = %s AND TRIM(value) <> ''", (int) $v->id, $k ) ); // phpcs:ignore WordPress.DB
 				$mine   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$it} WHERE song_id = %d AND kind = %s AND TRIM(value) <> ''", (int) $song->id, $k ) ); // phpcs:ignore WordPress.DB
+				if ( 'isrc' === $k && $isrcs ) {
+					continue; // every ISRC still here is another work's: it only comes off the original
+				}
 				if ( $mine && ! $theirs ) {
 					$wpdb->query( $wpdb->prepare( "UPDATE {$it} SET song_id = %d WHERE song_id = %d AND kind = %s", (int) $v->id, (int) $song->id, $k ) ); // phpcs:ignore WordPress.DB
 					$moved[] = $v->serial . ': ' . strtoupper( $k );
@@ -2017,15 +2022,31 @@ class Songpress_Songs {
 		return $wpdb->get_results( $wpdb->prepare( "SELECT kind, url FROM {$t} WHERE song_id = %d ORDER BY id", $song_id ) );
 	}
 
+	/** The ISRCs the last replace_identifiers() left out because another work has them: code (as typed), holder (a song id), kept (this work's own number that stayed instead, or ''). */
+	public static $isrc_taken = array();
+
 	/**
 	 * Replace a song's codes. Any number, any kind. The ISRC, DistroKid and UPC are dropped from an original work,
 	 * because the original has no release information. Returns the number of codes dropped for that reason.
+	 *
+	 * An ISRC another work has is left out too, and $isrc_taken says which one and who has it. An ISRC this work already had
+	 * stays even if another work has it as well: those are settled on the Health screen, not by an unrelated save. When a taken
+	 * number was typed over one of this work's own, its own stays.
 	 */
 	public static function replace_identifiers( $song_id, array $rows, $version_no ) {
 		global $wpdb;
 		$t       = Songpress_Install::table( 'identifiers' );
 		$dropped = 0;
-		$before  = self::pair_signature( self::identifiers( $song_id ), 'value' );
+		$old     = self::identifiers( $song_id );
+		$before  = self::pair_signature( $old, 'value' );
+		$had     = array();
+		$got     = array();
+		foreach ( $old as $r ) {
+			if ( 'isrc' === $r->kind ) {
+				$had[ Songpress_Isrc::norm( $r->value ) ] = (string) $r->value;
+			}
+		}
+		self::$isrc_taken = array();
 		self::remember( self::get( (int) $song_id ), 'k', '', self::work_codes( (int) $song_id ) );
 		$wpdb->delete( $t, array( 'song_id' => $song_id ) );
 		foreach ( $rows as $r ) {
@@ -2038,7 +2059,32 @@ class Songpress_Songs {
 				++$dropped;
 				continue;
 			}
+			$code = 'isrc' === $kind ? Songpress_Isrc::norm( $value ) : '';
+			if ( '' !== $code ) {
+				if ( isset( $got[ $code ] ) ) {
+					continue; // the same number twice on one work
+				}
+				$got[ $code ] = true;
+				if ( ! isset( $had[ $code ] ) ) {
+					$holder = Songpress_Isrc::other_holder( $code, $song_id );
+					if ( $holder ) {
+						self::$isrc_taken[] = array( 'code' => $value, 'holder' => $holder, 'kept' => '' );
+						continue;
+					}
+					Songpress_Isrc::off_root( $code, $song_id );
+				}
+			}
 			$wpdb->insert( $t, array( 'song_id' => $song_id, 'kind' => substr( $kind, 0, 16 ), 'value' => substr( $value, 0, 64 ) ) );
+		}
+		$lost = array();
+		foreach ( self::$isrc_taken ? array_diff_key( $had, $got ) : array() as $code => $value ) {
+			if ( 12 === strlen( $code ) ) { // a whole ISRC; anything shorter was saved halfway through typing
+				$lost[] = $value;
+			}
+		}
+		foreach ( array_slice( $lost, 0, count( self::$isrc_taken ) ) as $i => $value ) {
+			$wpdb->insert( $t, array( 'song_id' => $song_id, 'kind' => 'isrc', 'value' => $value ) );
+			self::$isrc_taken[ $i ]['kept'] = $value;
 		}
 		$after = self::pair_signature( self::identifiers( $song_id ), 'value' );
 		if ( $after !== $before ) {

@@ -131,7 +131,7 @@ class Songpress_Admin {
 			}
 			$sid = (int) ( $args['song'] ?? 0 );
 			$row = $sid ? Songpress_Songs::get( $sid ) : null;
-			wp_send_json_success( array( 'id' => $sid, 'revision' => $row ? (int) $row->revision : 0, 'serial' => $row ? (string) $row->serial : '', 'meter' => ( $row && Songpress_Caps::can( 'registrations' ) ) ? Songpress_Registrations::meter( $row ) : '', 'warn' => isset( $args['noacct'] ) ? rawurldecode( (string) $args['noacct'] ) : '' ) );
+			wp_send_json_success( array( 'id' => $sid, 'revision' => $row ? (int) $row->revision : 0, 'serial' => $row ? (string) $row->serial : '', 'meter' => ( $row && Songpress_Caps::can( 'registrations' ) ) ? Songpress_Registrations::meter( $row ) : '', 'warn' => isset( $args['noacct'] ) ? rawurldecode( (string) $args['noacct'] ) : '', 'taken' => isset( $args['isrc'] ) ? Songpress_Isrc::taken_rows() : array() ) );
 		}
 		// A form posted from the front-end app carries sp_return: go back there, not to the WordPress admin.
 		$ret = isset( $_POST['sp_return'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sp_return'] ) ), '' ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- every caller has already checked its nonce.
@@ -283,6 +283,9 @@ class Songpress_Admin {
 		}
 		if ( isset( $_GET['dropped'] ) ) {
 			echo '<div class="notice notice-warning"><p>' . esc_html__( 'The ISRC, DistroKid and UPC numbers were not saved because this is the original work. Add a version and enter them there.', 'songpress' ) . '</p></div>';
+		}
+		if ( isset( $_GET['isrc'] ) ) {
+			echo str_replace( '<p class="spe-note warn">', '<p class="notice notice-warning" style="padding:10px 12px">', Songpress_Isrc::taken_html( sanitize_text_field( wp_unslash( $_GET['isrc'] ) ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in taken_html().
 		}
 		if ( isset( $_GET['noacct'] ) ) {
 			/* translators: %s: names */
@@ -795,6 +798,9 @@ class Songpress_Admin {
 		if ( $dropped ) {
 			$args['dropped'] = $dropped;
 		}
+		if ( Songpress_Songs::$isrc_taken ) {
+			$args['isrc'] = Songpress_Isrc::taken_arg();
+		}
 		if ( $unknown ) {
 			$args['noacct'] = rawurlencode( implode( ', ', array_map( 'sanitize_text_field', $unknown ) ) );
 		}
@@ -883,7 +889,7 @@ class Songpress_Admin {
 		wp_send_json_success( array( 'unique' => Songpress_Songs::is_unique( $now ), 'revision' => (int) $now->revision ) );
 	}
 
-	/** The same tick, sent by a page that was open before 0.72.346. */
+	/** The same tick, sent by a page that was open before 0.72.348. */
 	public static function handle_unique() {
 		check_admin_referer( 'songpress_unique' );
 		$id = absint( $_POST['song_id'] ?? 0 );

@@ -1,7 +1,7 @@
 /* Checks the Unique tick beside a version's Release heading (assets/editor-unique.js): it saves on its own the moment it is
    clicked, asks before it is unticked, waits for typing that is still being saved, goes back to what is saved when anything
    fails, and then shows the page again in place, so music keeps playing. Also checks that the page the editor prints has the
-   tick on every version, unticked unless it is saved as Unique, and that the style sheet gives it a size: before 0.72.346 the
+   tick on every version, unticked unless it is saved as Unique, and that the style sheet gives it a size: before 0.72.348 the
    rule for the editor's text boxes squeezed it to no width at all. Run: node tests/unique-tick.js */
 'use strict';
 var cp = require('child_process'), fs = require('fs'), path = require('path');
@@ -23,6 +23,7 @@ function tick(on, opts) {
     text: { ask: 'Sure?', saving: 'Saving', wait: 'Wait', failed: 'Failed', stuck: 'Stuck' },
     ask: function () { L.asked++; return opts.yes !== false; },
     pending: function () { L.looks++; return opts.pending ? opts.pending(L) : false; },
+    refused: function () { return !!opts.refused; },
     kick: function () { L.kicks++; },
     later: function (fn) { L.timers.push(fn); },
     send: function (v) { L.sent.push(v); return opts.send ? opts.send(v) : Promise.resolve({ success: true, data: { unique: v, revision: 9 } }); },
@@ -66,6 +67,8 @@ function flush(L) { // run what is waiting until nothing is
   check('typing that never saves: nothing is sent and the tick goes back', [L.sent, L.box.checked, L.said.pop(), L.reloads], [[], false, ['Wait', true], 0]);
   L = tick(false, { pending: function (l) { return l.sent.length > 0; } }); L.click(); await flush(L);
   check('typed while the tick was saving and not saved: the page is not loaded over it', [L.sent, L.box.checked, L.said.pop(), L.reloads], [[true], true, ['Stuck', true], 0]);
+  L = tick(false, { refused: true }); L.click(); await flush(L);
+  check('an ISRC that could not be saved is on the page: the tick is saved and the note stays', [L.sent, L.box.checked, L.said.pop(), L.reloads], [[true], true, ['Stuck', true], 0]);
   check('safe to run twice on one page', X.bind(L.box, L.env), null);
 
   // the page the editor prints

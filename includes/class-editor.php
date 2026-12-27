@@ -331,7 +331,7 @@ class Songpress_Editor {
 		if ( $song ) {
 			$o .= self::versions_panel( $song );
 		}
-		$o .= '</div></div>' . self::autosave_script() . self::serial_script() . self::unique_script() . self::script() . self::people_script() . self::sections_script() . self::player_script( $song ) . '</div>';
+		$o .= '</div></div>' . self::isrc_script() . self::autosave_script() . self::serial_script() . self::unique_script() . self::script() . self::people_script() . self::sections_script() . self::player_script( $song ) . '</div>';
 		return $o;
 	}
 
@@ -346,6 +346,9 @@ class Songpress_Editor {
 		}
 		if ( isset( $_GET['sp_dropped'] ) ) {
 			$o .= '<p class="spe-note warn">' . esc_html__( 'The ISRC, DistroKid and UPC numbers were not saved because this is the original work. Add a version and enter them there.', 'songpress' ) . '</p>';
+		}
+		if ( isset( $_GET['sp_isrc'] ) ) {
+			$o .= Songpress_Isrc::taken_html( sanitize_text_field( wp_unslash( $_GET['sp_isrc'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		}
 		if ( isset( $_GET['sp_noacct'] ) ) {
 			/* translators: %s: names */
@@ -1069,7 +1072,7 @@ class Songpress_Editor {
 			. 'function put(n,v){var e=f.elements[n];if(e)e.value=v}'
 			. 'window.addEventListener("pageshow",function(e){if(e.persisted){location.reload()}});function swapTop(){fetch(location.href,{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){var d=new DOMParser().parseFromString(h,"text/html"),nt=d.querySelector(".spe-top"),ot=document.querySelector(".spe-top");if(!nt||!ot)return;ot.replaceWith(nt);nt.querySelectorAll("script").forEach(function(x){var n=document.createElement("script");n.text=x.text;x.replaceWith(n)});["spe-nv-form","spe-dup-form"].forEach(function(id){var n=d.getElementById(id),o=document.getElementById(id);if(n){if(o){o.replaceWith(n)}else{f.parentNode.appendChild(n)}}})}).catch(function(){})}'
 			. 'function save(){if(busy){again=true;return}var now=snap();if(now===last)return;busy=true;show(C.saving,false);var d=new FormData(f);d.set("action","songpress_autosave");'
-			. 'fetch(C.ajax,{method:"POST",body:d,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){busy=false;if(j&&j.success){last=now;bad=null;put("revision",j.data.revision);var mt=document.getElementById("spe-meter");if(mt&&j.data.meter){mt.innerHTML=j.data.meter;mt.querySelectorAll(".spr-meter i").forEach(function(b){var g=document.querySelector(".spr-tag[data-reg=\""+b.textContent+"\"]");if(g)g.className="spr-tag "+b.className})}var se=f.elements.serial_edit;if(se&&j.data.serial&&se.dataset.was&&se.dataset.was!==j.data.serial){location.reload();return}if(j.data.id&&!+f.elements.song_id.value){put("song_id",j.data.id);try{var l=new URL(location.href);l.searchParams.set("sp_edit",j.data.id);history.replaceState(null,"",l.toString())}catch(e){}swapTop()}show(C.updated,false)}else{bad=now;if(j&&j.data&&j.data.revision){put("revision",j.data.revision)}var sf=f.elements.serial_edit;if(sf&&j&&j.data&&j.data.serial){sf.value=j.data.serial}show(C.failed+" "+((j&&j.data&&j.data.msg)||""),true)}if(again){again=false;save()}}).catch(function(){busy=false;bad=now;show(C.failed,true)})}'
+			. 'fetch(C.ajax,{method:"POST",body:d,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){busy=false;if(j&&j.success){last=now;bad=null;put("revision",j.data.revision);var mt=document.getElementById("spe-meter");if(mt&&j.data.meter){mt.innerHTML=j.data.meter;mt.querySelectorAll(".spr-meter i").forEach(function(b){var g=document.querySelector(".spr-tag[data-reg=\""+b.textContent+"\"]");if(g)g.className="spr-tag "+b.className})}var se=f.elements.serial_edit;if(se&&j.data.serial&&se.dataset.was&&se.dataset.was!==j.data.serial){location.reload();return}if(j.data.id&&!+f.elements.song_id.value){put("song_id",j.data.id);try{var l=new URL(location.href);l.searchParams.set("sp_edit",j.data.id);history.replaceState(null,"",l.toString())}catch(e){}swapTop()}if(window.SPISRC)SPISRC.show(f,j.data.taken||[]);show(C.updated,false)}else{bad=now;if(j&&j.data&&j.data.revision){put("revision",j.data.revision)}var sf=f.elements.serial_edit;if(sf&&j&&j.data&&j.data.serial){sf.value=j.data.serial}show(C.failed+" "+((j&&j.data&&j.data.msg)||""),true)}if(again){again=false;save()}}).catch(function(){busy=false;bad=now;show(C.failed,true)})}'
 			. 'f.spUnsaved=function(){return busy||snap()!==last};' // Previous / Next ask before leaving only while this is true (assets/step-guard.js)
 			. 'function soon(){clearTimeout(t);t=setTimeout(save,1200)}'
 			. 'f.addEventListener("input",soon);f.addEventListener("change",soon);f.addEventListener("click",function(e){if(e.target.closest("button"))soon()});'
@@ -1127,6 +1130,13 @@ class Songpress_Editor {
 	private static function unique_script() {
 		$f = SONGPRESS_DIR . 'assets/editor-unique.js';
 		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
+	}
+
+	/** The note under an ISRC box when another work has that number (assets/editor-isrc.js). */
+	private static function isrc_script() {
+		$f = SONGPRESS_DIR . 'assets/editor-isrc.js';
+		$t = array( 'taken' => __( 'Not saved. This ISRC is already on', 'songpress' ), 'kept' => __( 'This work keeps', 'songpress' ) );
+		return is_readable( $f ) ? '<script data-sp-isrc="' . esc_attr( wp_json_encode( $t ) ) . '">' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
 	}
 
 	private static function sections_script() {
