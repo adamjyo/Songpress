@@ -9,12 +9,15 @@ defined( 'ABSPATH' ) || defined( 'SONGPRESS_TESTING' ) || exit;
  * - What the original has nothing for, and a version does, moves to the original first (the lowest version number that has it).
  * - What differs from the original is written, whole, to the version's history before anything changes. That record is not in backups
  *   and is never pruned. The version's own screen shows it, and Health lists every version it happened to.
+ * A work whose original was only just made (Songpress_Songs::make_root()) goes the same way, marked Unique or not: nobody ever compared its
+ * versions with that original, and its next save would write over them without a record.
  * Versions with no original work are left as they are. Once done it never runs again, so a version ticked Unique later stays Unique.
  */
 class Songpress_UniqueOff {
 	const OPTION = 'songpress_unique_off';
 	const WAIT   = 'songpress_unique_off_wait'; // after a backup that failed, the next try is an hour later
 	const HELD   = 'held_before';
+	const NEW_ROOT = "'version_to_original','original_made'"; // what make_root() writes to an original's history
 	const PART   = 60000; // history keeps 65,535 bytes a row
 
 	private static function state() {
@@ -38,10 +41,11 @@ class Songpress_UniqueOff {
 			return true;
 		}
 		$t    = Songpress_Install::table( 'songs' );
-		$next = "SELECT DISTINCT family_id FROM {$t} WHERE version_no > 0 AND own_writers = 1 AND family_id > %d ORDER BY family_id LIMIT %d";
+		$new  = 'SELECT s.family_id FROM ' . Songpress_Install::table( 'history' ) . " h JOIN {$t} s ON s.id = h.song_id WHERE h.action IN (" . self::NEW_ROOT . ')';
+		$next = "SELECT DISTINCT family_id FROM {$t} WHERE version_no > 0 AND (own_writers = 1 OR family_id IN ({$new})) AND family_id > %d ORDER BY family_id LIMIT %d";
 		if ( empty( $st['backup'] ) ) {
 			if ( ! $wpdb->get_var( $wpdb->prepare( $next, 0, 1 ) ) ) { // phpcs:ignore WordPress.DB
-				self::save( array( 'done' => 1 ) ); // nothing is marked Unique
+				self::save( array( 'done' => 1 ) ); // nothing is marked Unique, and no original is new
 				return true;
 			}
 			$file = class_exists( 'Songpress_Backup' ) ? (string) Songpress_Backup::snapshot( 'before Unique was turned off' ) : '';
@@ -100,6 +104,8 @@ class Songpress_UniqueOff {
 			return array( 'left' => $on );
 		}
 
+		$new = (bool) $wpdb->get_var( $wpdb->prepare( 'SELECT 1 FROM ' . Songpress_Install::table( 'history' ) . ' WHERE song_id = %d AND action IN (' . self::NEW_ROOT . ') LIMIT 1', (int) $root->id ) ); // phpcs:ignore WordPress.DB
+
 		// What the original has nothing for comes from the first version that has it.
 		$fill  = array();
 		$roles = array();
@@ -129,7 +135,7 @@ class Songpress_UniqueOff {
 		// Keep what will be replaced, for every version, before anything changes.
 		$turn = array();
 		foreach ( $vers as $v ) {
-			if ( empty( $v->own_writers ) && ! $from && ! $again ) {
+			if ( empty( $v->own_writers ) && ! $from && ! $again && ! $new ) {
 				continue; // it follows the original already, and the original is not changing
 			}
 			$v->held = self::differs( $v, $after );

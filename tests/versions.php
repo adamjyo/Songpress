@@ -2,7 +2,7 @@
 // Checks that versions keep their own people and splits, using a SQLite stand-in for $wpdb.
 // Run: php tests/versions.php   (the real plugin runs on MySQL in WordPress; this checks the logic and the SQL shape)
 define( 'ABSPATH', '/x/' );
-class WP_Error { public $code, $msg; function __construct( $c = '', $m = '' ) { $this->code = $c; $this->msg = $m; } function get_error_message() { return $this->msg; } }
+class WP_Error { public $code, $msg; function __construct( $c = '', $m = '' ) { $this->code = $c; $this->msg = $m; } function get_error_message() { return $this->msg; } function get_error_code() { return $this->code; } }
 function is_wp_error( $x ) { return $x instanceof WP_Error; }
 function __( $s ) { return $s; }
 function current_time() { return '2026-01-01 00:00:00'; }
@@ -1938,6 +1938,160 @@ $get0 = $_GET;
 $_GET = array( 'sp_genre' => ' Sea Shanty ', 'sp_year' => '19x', 'sp_reg' => 'nope', 'sp_band' => array( 'x' ) );
 check( 'filter: the address is read, nonsense left out', Songpress_Filters::params(), array( 'sp_genre' => 'Sea Shanty' ) );
 $_GET = $get0;
+
+// ---- every version gets an original work (0.72.345): families that have versions and no NNNN ----
+$wpdb = new FakeWpdb(); // a catalog of its own, with ids no earlier test used
+$wpdb->insert( 'wp_songpress_songs', array( 'id' => 90000, 'serial' => 'x', 'family_id' => 1, 'version_no' => 0 ) );
+$wpdb->delete( 'wp_songpress_songs', array( 'id' => 90000 ) );
+// A family of versions with no original. $vs: version number => array( fields, codes ). Returns version number => id.
+$orphan = function ( $no, array $vs ) use ( $wpdb ) {
+	$wpdb->insert( 'wp_songpress_families', array( 'family_no' => $no, 'created_at' => '2020-01-01' ) );
+	$fam = (int) $wpdb->insert_id;
+	$ids = array();
+	foreach ( $vs as $v => $d ) {
+		$wpdb->insert( 'wp_songpress_songs', $d[0] + array( 'family_id' => $fam, 'version_no' => $v, 'serial' => Songpress_Serial::format( $no, $v ), 'title' => 'Work ' . $no, 'status' => 'released', 'stage' => 'Released', 'share_token' => str_pad( "t{$no}x{$v}", 24, 'z' ), 'owner_id' => 3, 'artist_id' => 5, 'created_at' => '2020-01-01', 'updated_at' => '2020-01-01' ) );
+		$ids[ $v ] = (int) $wpdb->insert_id;
+		foreach ( $d[1] ?? array() as $k => $val ) { put( 'identifiers', array( 'song_id' => $ids[ $v ], 'kind' => $k, 'value' => $val ) ); }
+		foreach ( array( 'writer' => 'Wren Writer', 'publisher' => 'Pub Co', 'performer' => 'Perry Former' ) as $role => $who ) { put( 'credits', array( 'song_id' => $ids[ $v ], 'role' => $role, 'name' => $who, 'share' => 50, 'position' => 0 ) ); }
+	}
+	return $ids;
+};
+$root_of = function ( $id ) use ( $wpdb ) { return $wpdb->get_row( 'SELECT r.* FROM wp_songpress_songs r JOIN wp_songpress_songs s ON s.family_id = r.family_id WHERE r.version_no = 0 AND s.id = ' . (int) $id ); };
+$dump    = function () use ( $wpdb ) { $o = array(); foreach ( array( 'songs', 'credits', 'identifiers', 'links', 'history', 'earnings', 'stats', 'families', 'audit' ) as $t ) { $o[ $t ] = $wpdb->get_results( "SELECT * FROM wp_songpress_$t ORDER BY id" ); } return md5( serialize( $o ) ); };
+$full    = array( 'release_title' => 'Plain (Live)', 'artist' => 'The Band', 'album' => 'The Album', 'release_date' => '2021-05-05', 'audio_id' => 71, 'audio_url' => 'https://a.test/x.mp3', 'art_id' => 72, 'art_url' => 'https://a.test/x.jpg', 'notes' => 'own note', 'work_type' => 'Studio', 'lyrics' => 'the words', 'musical_key' => 'G', 'tempo' => '90', 'genre' => 'Folk', 'own_writers' => 1 );
+$plain   = $orphan( 501, array( 1 => array( $full, array( 'iswc' => 'T-1' ) ) ) );                        // one version, no ISRC
+$coded   = $orphan( 502, array( 1 => array( $full, array( 'isrc' => 'USAAA2100001', 'upc' => '123', 'distrokid' => '9', 'iswc' => 'T-2' ) ) ) ); // one version with an ISRC
+$mixed   = $orphan( 503, array( 1 => array( array(), array( 'isrc' => 'USAAA2100002' ) ), 2 => array( array( 'title' => 'Mixed two' ), array( 'isrc' => ' ' ) ), 3 => array( array() ) ) );
+$allcode = $orphan( 504, array( 2 => array( array( 'title' => 'Two' ), array( 'isrc' => 'USAAA2100004' ) ), 5 => array( array(), array( 'isrc' => 'USAAA2100005' ) ) ) );
+$sold    = $orphan( 505, array( 1 => array( array() ), 2 => array( array() ) ) );                          // no ISRC typed, but the store lines on -01 carry one
+put( 'stats', array( 'row_key' => 'sold1', 'month' => '2021-05', 'store' => 'Spotify', 'title' => 'Work 505', 'isrc' => 'USAAA2100009', 'song_id' => $sold[1], 'units' => 10, 'earnings' => 1 ) );
+$untitled = $orphan( 506, array( 1 => array( array( 'title' => '', 'release_title' => 'Only A Release Name' ) ) ) );
+$fine    = Songpress_Songs::create( array( 'title' => 'Already Fine' ), 1 );
+Songpress_Songs::create_version( $fine, 1 );
+foreach ( array( $plain[1] => 10, $coded[1] => 20 ) as $sid => $amt ) {
+	put( 'earnings', array( 'song_id' => $sid, 'quarter' => '2021-Q2', 'src' => 'distrokid', 'amount' => $amt ) );
+	put( 'earnings', array( 'song_id' => $sid, 'quarter' => '2021-Q2', 'src' => 'mlc', 'amount' => 1 ) );
+	put( 'links', array( 'song_id' => $sid, 'kind' => 'spotify', 'url' => 'https://s.test/' . $sid ) );
+	put( 'favorites', array( 'user_id' => 1, 'song_id' => $sid ) );
+	put( 'agreements', array( 'song_id' => $sid, 'serial' => Songpress_Songs::get( $sid )->serial, 'print_token' => 'p' . $sid, 'source_key' => 'k' . $sid ) );
+}
+$rowless = function ( $o, array $not ) { return array_diff_key( (array) $o, array_flip( $not ) ); };
+$was_plain = Songpress_Songs::get( $plain[1] );
+$was_coded = Songpress_Songs::get( $coded[1] );
+$was_other = Songpress_Songs::get( $mixed[1] );
+
+// A backup that fails: nothing changes, it says so on Health, and it is not tried again on every page.
+$before = $dump();
+$tmp0   = $GLOBALS['sp_tmp'];
+$GLOBALS['sp_tmp'] = '/proc/no-such-place';
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) { define( 'HOUR_IN_SECONDS', 3600 ); }
+unset( $GLOBALS['opts']['songpress_roots_made'], $GLOBALS['opts']['songpress_errors'] );
+$er = error_reporting( 0 ); // the folder cannot be made, which is the point
+$r1 = Songpress_Songs::roots_batch( 2 );
+error_reporting( $er );
+$r2 = Songpress_Songs::roots_batch( 2 );
+check( 'missing roots: with no backup nothing is changed and it is not finished', array( $r1, $r2, $dump() === $before ), array( false, false, true ) );
+check( 'missing roots: a failed backup is on the Health screen, once', array_map( fn( $e ) => $e['kind'], $GLOBALS['opts']['songpress_errors'] ?? array() ), array( 'warning' ) );
+$GLOBALS['sp_tmp'] = $tmp0;
+check( 'missing roots: after a failed backup it waits an hour', array( Songpress_Songs::roots_batch( 2 ), $dump() === $before ), array( false, true ) );
+$GLOBALS['opts']['songpress_roots_made']['tried'] = time() - 3601;
+
+$turns = 1;
+while ( ! Songpress_Songs::roots_batch( 2 ) && $turns < 50 ) { ++$turns; }
+$st = $GLOBALS['opts']['songpress_roots_made'];
+check( 'missing roots: six families, two at a time, then done', array( $turns, ! empty( $st['done'] ), count( $st['made'] ) ), array( 4, true, 6 ) );
+$bk = Songpress_Backup::dir() . '/' . $st['backup'];
+check( 'missing roots: the backup was written before the change', array( is_file( $bk ), false !== strpos( (string) gzdecode( (string) file_get_contents( $bk ) ), '"0501-01"' ), false === strpos( (string) gzdecode( (string) file_get_contents( $bk ) ), '"0501"' ) ), array( true, true, true ) );
+check( 'missing roots: no family is left without one', (int) $wpdb->get_var( 'SELECT COUNT(*) FROM (SELECT family_id FROM wp_songpress_songs GROUP BY family_id HAVING MIN(version_no) > 0) AS x' ), 0 );
+
+// no ISRC: the version itself is the root now, and keeps everything on it
+$p = Songpress_Songs::get( $plain[1] );
+check( 'no ISRC: the version is now the root', array( $p->serial, (int) $p->version_no, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs WHERE family_id = ' . (int) $p->family_id ) ), array( '0501', 0, 1 ) );
+$moves = array( 'serial', 'version_no', 'status', 'own_writers', 'revision' );
+check( 'no ISRC: audio, cover, release details, words and share link stay', $rowless( $p, $moves ), $rowless( $was_plain, $moves ) );
+check( 'no ISRC: a root is never Released or Unique, and an open editor is turned away', array( $p->status, (int) $p->own_writers, (int) $p->revision, (int) $p->rollup ), array( 'finished', 0, (int) $was_plain->revision + 1, 0 ) );
+check( 'no ISRC: its people, codes, links, favorite and money stay on it', array( count( Songpress_Songs::credits( $plain[1] ) ), wp_ids( $plain[1] ), count( Songpress_Songs::links( $plain[1] ) ), (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_favorites WHERE song_id = {$plain[1]}" ), Songpress_Money::work_income( array( $plain[1] ) )[ $plain[1] ] ), array( 3, array( 'iswc' ), 1, 1, 11.0 ) );
+check( 'no ISRC: a signed agreement keeps the number it was signed with', $wpdb->get_var( "SELECT serial FROM wp_songpress_agreements WHERE song_id = {$plain[1]}" ), '0501-01' );
+check( 'no title: the release title becomes the title', Songpress_Songs::get( $untitled[1] )->title, 'Only A Release Name' );
+
+// an ISRC: the version stays exactly as it is, and a copy without release details is the root
+$c = $root_of( $coded[1] );
+check( 'ISRC: the version is untouched', array( (array) Songpress_Songs::get( $coded[1] ), wp_ids( $coded[1] ), count( Songpress_Songs::links( $coded[1] ) ), count( Songpress_Songs::credits( $coded[1] ) ) ), array( (array) $was_coded, array( 'distrokid', 'isrc', 'iswc', 'upc' ), 1, 3 ) );
+check( 'ISRC: the root is a new work with the song on it', array( $c->serial, (int) $c->version_no, $c->title, $c->lyrics, $c->musical_key, $c->tempo, $c->genre, $c->status, (int) $c->artist_id, (int) $c->owner_id ), array( '0502', 0, 'Work 502', 'the words', 'G', '90', 'Folk', 'finished', 5, 3 ) );
+check( 'ISRC: the root has none of the version\'s details', array_filter( array_map( fn( $f ) => (string) $c->$f, array_combine( Songpress_Songs::VERSION_FIELDS, Songpress_Songs::VERSION_FIELDS ) ) ), array() );
+check( 'ISRC: the root has the writers and publishers and the song\'s own codes, not the release\'s', array( people( $c->id, 'writer' ), people( $c->id, 'publisher' ), people( $c->id, 'performer' ), wp_ids( $c->id ), Songpress_Songs::links( $c->id ) ), array( array( 'Wren Writer:50' ), array( 'Pub Co:50' ), array(), array( 'iswc' ), array() ) );
+check( 'ISRC: the root has a share link of its own', array( strlen( $c->share_token ), $c->share_token === $was_coded->share_token ), array( 24, false ) );
+$inc = Songpress_Money::work_income( array( $c->id, $coded[1] ) );
+check( 'ISRC: no money is copied, the root shows its version\'s total', array( (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_earnings WHERE song_id = {$c->id}" ), $inc[ $c->id ], $inc[ $coded[1] ], (float) $wpdb->get_var( 'SELECT SUM(amount) FROM wp_songpress_earnings' ) ), array( 0, 21.0, 21.0, 32.0 ) );
+
+// which version, when there are several
+check( 'several versions: the lowest one without an ISRC becomes the root', array( Songpress_Songs::get( $mixed[1] )->serial, Songpress_Songs::get( $mixed[2] )->serial, Songpress_Songs::get( $mixed[3] )->serial, (int) $root_of( $mixed[1] )->id === $mixed[2] ), array( '0503-01', '0503', '0503-03', true ) );
+check( 'several versions: the others are not touched', (array) Songpress_Songs::get( $mixed[1] ), (array) $was_other );
+check( 'every version has an ISRC: the lowest one is copied', array( $root_of( $allcode[2] )->title, count( $ids_of( $root_of( $allcode[2] )->family_id ) ), wp_ids( $root_of( $allcode[2] )->id ) ), array( 'Two', 3, array() ) );
+check( 'an ISRC on its store lines counts as one', array( Songpress_Songs::get( $sold[1] )->serial, Songpress_Songs::get( $sold[2] )->serial ), array( '0505-01', '0505' ) );
+check( 'every ISRC is still on one work', (int) $wpdb->get_var( "SELECT COUNT(*) FROM (SELECT value FROM wp_songpress_identifiers WHERE kind = 'isrc' AND TRIM(value) <> '' GROUP BY value HAVING COUNT(*) > 1) AS x" ), 0 );
+
+// where it can be seen afterwards
+$line = fn( $id ) => array_map( array( 'Songpress_History', 'describe' ), Songpress_History::for_song( $id, 5 ) );
+check( 'history says what happened', array( $line( $plain[1] ), $line( $c->id ), $line( $coded[1] ) ), array( array( 'Was version 0501-01, now the original work 0501' ), array( 'Made as the original work, copied from 0502-01' ), array( 'Original work 0502 made from this version' ) ) );
+$html = Songpress_Songs::roots_html();
+check( 'Health lists every work that changed', array( substr_count( $html, '<li>' ), false !== strpos( $html, '0501-01' ), false !== strpos( $html, '0502-01' ), false !== strpos( $html, $st['backup'] ), false !== strpos( $html, 'sp_edit=' . $c->id ) || false !== strpos( $html, (string) Songpress_Editor::edit_url( $c->id ) ) ), array( 6, true, true, true, true ) );
+check( 'one line in the activity log for the whole run', (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_audit WHERE action = 'Gave every version an original work'" ), 1 );
+
+// a second run
+$before = $dump();
+$files  = count( glob( Songpress_Backup::dir() . '/*' ) );
+check( 'missing roots: a second run does nothing', array( Songpress_Songs::roots_batch( 2 ), $dump() === $before ), array( true, true ) );
+unset( $GLOBALS['opts']['songpress_roots_made'] );
+check( 'missing roots: even started over it finds nothing, and takes no backup for nothing', array( Songpress_Songs::roots_batch( 2 ), $dump() === $before, count( glob( Songpress_Backup::dir() . '/*' ) ) === $files, Songpress_Songs::roots_html() ), array( true, true, true, '' ) );
+
+// one family that cannot be done does not stop the rest, and is listed
+$wpdb->insert( 'wp_songpress_songs', array( 'family_id' => 7777, 'version_no' => 1, 'serial' => 'odd-1', 'title' => 'No family row', 'share_token' => 'odd', 'status' => 'writing' ) );
+$odd   = (int) $wpdb->insert_id;
+$after = $orphan( 520, array( 1 => array( array() ) ) );
+$wpdb->insert( 'wp_songpress_songs', array( 'family_id' => 1, 'version_no' => 40, 'serial' => '0521', 'title' => 'Took the number', 'share_token' => 'took', 'status' => 'writing' ) );
+$taken = $orphan( 521, array( 1 => array( array() ) ) );
+$last  = $orphan( 522, array( 1 => array( array(), array( 'isrc' => 'USAAA2100022' ) ) ) );
+unset( $GLOBALS['opts']['songpress_roots_made'] );
+$turns = 0;
+while ( ! Songpress_Songs::roots_batch( 1 ) && $turns < 20 ) { ++$turns; }
+check( 'a family that cannot be done is skipped, the rest are done', array( Songpress_Songs::get( $after[1] )->serial, Songpress_Songs::get( $taken[1] )->serial, $root_of( $last[1] )->serial, Songpress_Songs::get( $odd )->serial, array_column( $GLOBALS['opts']['songpress_roots_made']['skipped'], 0 ) ), array( '0520', '0521-01', '0522', 'odd-1', array( '0521-01', 'odd-1' ) ) );
+check( 'skipped ones are listed on Health', array( false !== strpos( Songpress_Songs::roots_html(), '0521-01' ), false !== strpos( Songpress_Songs::roots_html(), 'odd-1' ) ), array( true, true ) );
+
+// somebody is saving: the family is left for the next request, not skipped
+class BusyWpdb extends FakeWpdb { public $busy = true; function __construct( $o ) { $this->pdo = $o->pdo; } function get_var( $sql ) { return $this->busy && false !== strpos( $sql, 'GET_LOCK' ) ? 0 : parent::get_var( $sql ); } }
+$free = $wpdb;
+$wait = $orphan( 530, array( 1 => array( array() ) ) );
+unset( $GLOBALS['opts']['songpress_roots_made'] );
+$wpdb = new BusyWpdb( $free );
+$r1 = Songpress_Songs::roots_batch( 50 );
+$s1 = $wpdb->get_var( "SELECT serial FROM wp_songpress_songs WHERE id = {$wait[1]}" );
+$wpdb->busy = false;
+$r2 = Songpress_Songs::roots_batch( 50 );
+$wpdb = $free;
+check( 'missing roots: a save in progress only puts it off', array( $r1, $s1, $r2, Songpress_Songs::get( $wait[1] )->serial ), array( false, '0530-01', true, '0530' ) );
+
+// a large catalog, with the page load that starts it
+if ( ! function_exists( 'get_transient' ) ) { function get_transient( $k ) { return $GLOBALS['sp_trans'][ $k ] ?? false; } }
+if ( ! function_exists( 'set_transient' ) ) { function set_transient( $k, $v ) { $GLOBALS['sp_trans'][ $k ] = $v; return true; } }
+if ( ! function_exists( 'delete_transient' ) ) { function delete_transient( $k ) { unset( $GLOBALS['sp_trans'][ $k ] ); return true; } }
+$wpdb->delete( 'wp_songpress_songs', array( 'id' => $odd ) );
+$wpdb->delete( 'wp_songpress_songs', array( 'id' => $taken[1] ) );
+$wpdb->query( 'BEGIN' );
+$big = array();
+for ( $i = 1; $i <= 1200; $i++ ) { $big[ $i ] = $orphan( 2000 + $i, array( 1 => array( array(), 0 === $i % 3 ? array( 'isrc' => sprintf( 'USBBB21%05d', $i ) ) : array() ), 2 => array( array(), array( 'isrc' => sprintf( 'USCCC21%05d', $i ) ) ) ) ); }
+$wpdb->query( 'COMMIT' );
+$GLOBALS['opts'] = array_merge( $GLOBALS['opts'], array( 'songpress_db_version' => SONGPRESS_DB_VERSION, 'songpress_caught_up' => SONGPRESS_VERSION, 'songpress_artist_fixed' => time(), 'songpress_ownw_col' => '1', 'songpress_rollup_col' => '1', 'songpress_roots_out' => array( 'done' => 1 ), 'songpress_roots_fix' => array( 'done' => 1 ), 'songpress_roots_dupes' => array( 'done' => 1 ), 'songpress_isrc_once' => 1, 'songpress_misc_once' => 1, 'songpress_leftovers_once' => 1, 'songpress_unique_marked' => array( 'done' => 1 ), 'songpress_pages_done' => 1, 'songpress_pages_v2' => '1', 'songpress_main_moved' => '1' ) );
+unset( $GLOBALS['opts']['songpress_roots_made'] );
+$GLOBALS['sp_trans'] = array( 'songpress_roots_out_lock' => 1 );
+Songpress_Install::maybe_upgrade();
+check( 'page load: while another pass holds the lock it waits', isset( $GLOBALS['opts']['songpress_roots_made'] ), false );
+$GLOBALS['sp_trans'] = array();
+$pages = 0;
+while ( empty( $GLOBALS['opts']['songpress_roots_made']['done'] ) && $pages < 100 ) { Songpress_Install::maybe_upgrade(); ++$pages; }
+$copies = (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_songs WHERE version_no = 0 AND rollup = 1 AND serial >= '2001' AND serial <= '3200'" );
+$turned = (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_songs WHERE version_no = 0 AND rollup = 0 AND serial >= '2001' AND serial <= '3200'" );
+check( 'large catalog: 1,200 families over several page loads, each with one root', array( $pages > 5, $copies, $turned, count( $GLOBALS['opts']['songpress_roots_made']['made'] ), $GLOBALS['sp_trans'] ), array( true, 400, 800, 1200, array() ) );
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 

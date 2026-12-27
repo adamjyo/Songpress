@@ -2,10 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
-## 0.72.345
-* Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. A version with no original work is left as it is.
-* A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's.
+## 0.72.346
+* Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. It waits until every version that can have an original work has one, and leaves any that still have none as they are.
+* A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's. The same goes for versions that just got an original work.
 * Settings, Health, Unique turned off lists every version that changed. Each version's own screen keeps everything it held before, whole.
+
+## 0.72.345
+* Works: every version now has an original work. Once, after this update, SongPress takes a backup and then goes through the works that have versions but no original. A version without an ISRC becomes the original itself and keeps its audio, cover and release details. When every version has an ISRC, the lowest-numbered one is copied to make the original, without the release details, and the version stays as it is. If the backup cannot be written, nothing is changed and Health says so.
+* Health: a list of every work this changed, with the number each version had before and the name of the backup.
 
 ## 0.72.344
 * Art studio: it opens on the work you came from. After making art for one work, the next work's art tool could still show the last work's serial.

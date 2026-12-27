@@ -103,6 +103,35 @@ Songpress_Songs::set_unique( $r1, true );
 $was = $uo_dump();
 check( 'unique off: a second run does nothing, and a version ticked Unique later stays', array( Songpress_UniqueOff::batch( 50 ), $uo_dump() === $was, Songpress_Songs::is_unique( $uo_get( $r1 ) ) ), array( true, true, true ) );
 
+// an original that was only just made: its versions are looked at too, marked Unique or not
+foreach ( array( 'songs', 'credits', 'history', 'identifiers', 'families', 'earnings', 'person_earnings', 'lyric_versions' ) as $x ) { $wpdb->query( "DELETE FROM wp_songpress_{$x}" ); }
+Songpress_Songs::forget_credits();
+$uo_orph = function ( $no, $vs ) use ( $wpdb, $uo_put ) {
+	$wpdb->insert( 'wp_songpress_families', array( 'family_no' => $no, 'created_at' => '2020-01-01' ) );
+	$fam = (int) $wpdb->insert_id;
+	$ids = array();
+	foreach ( $vs as $v => $d ) {
+		$ids[ $v ] = $uo_put( $fam, $v, $d[0] + array( 'own_writers' => 0, 'serial' => Songpress_Serial::format( $no, $v ), 'share_token' => "uo{$no}x{$v}", 'status' => 'finished' ), $d[1] );
+		if ( ! empty( $d[2] ) ) { put( 'identifiers', array( 'song_id' => $ids[ $v ], 'kind' => 'isrc', 'value' => $d[2] ) ); }
+	}
+	return $ids;
+};
+$other = array( array( 'writer', 'Outside One', 100, '222' ) );
+$q  = $uo_orph( 8101, array( 1 => array( array( 'lyrics' => 'first' ), $adam ), 2 => array( array( 'lyrics' => 'second', 'musical_key' => 'F' ), $other ) ) ); // -01 becomes the original, -02 differs from it
+$q2 = $uo_orph( 8102, array( 1 => array( array( 'lyrics' => 'coded' ), $adam, 'USUOF2100001' ) ) );                                                             // copied: the same as its original
+$q3 = $uo_orph( 8103, array( 1 => array( array( 'lyrics' => 'first' ), $adam ), 2 => array( array( 'lyrics' => 'second' ), $adam ) ) ); // the original lacks nothing, so nothing moves to it
+put( 'earnings', array( 'song_id' => $q[2], 'quarter' => '2026-Q1', 'src' => 'mlc', 'amount' => 10 ) );
+unset( $GLOBALS['opts']['songpress_roots_made'], $GLOBALS['opts']['songpress_unique_off'] );
+Songpress_Songs::roots_batch( 100 );
+$rv = (array) $uo_get( $q2[1] );
+$uo_run();
+$g  = $uo_get( $q[2] );
+$pe = array(); foreach ( $wpdb->get_results( "SELECT person, amount FROM wp_songpress_person_earnings WHERE song_id = {$q[2]} ORDER BY person" ) as $x ) { $pe[] = $x->person . ' ' . (float) $x->amount; }
+check( 'unique off, a new original: a version that differed follows it, with a record, and nothing goes blank', array( (int) $uo_get( $q[1] )->version_no, $g->lyrics, $g->musical_key, $uo_get( $q[1] )->musical_key, people( $q[2], 'writer' ), $pe, $uo_held( $q[2] ) ), array( 0, 'first', 'F', 'F', array( 'Adam Page:50', 'Josh G:50' ), array( 'Adam Page 5', 'Josh G 5' ), array( 'lyrics' => 'second', 'people' => array( 'writer' => array( array( 'name' => 'Outside One', 'ipi' => '222', 'share' => '100' ) ) ) ) ) );
+check( 'unique off, a new original that lacks nothing: the same', array( $uo_get( $q3[2] )->lyrics, $uo_held( $q3[2] ) ), array( 'first', array( 'lyrics' => 'second' ) ) );
+check( 'unique off, a new original: Health lists it', false !== strpos( Songpress_UniqueOff::report_html(), 'Outside One 100%' ), true );
+check( 'unique off, a new original copied from a version: that version is not touched', array( (array) $uo_get( $q2[1] ) === $rv, $uo_held( $q2[1] ) ), array( true, null ) );
+
 // stopped part of the way through a work: the next request finishes it
 foreach ( array( 'songs', 'credits', 'history' ) as $x ) { $wpdb->query( "DELETE FROM wp_songpress_{$x}" ); }
 Songpress_Songs::forget_credits();
@@ -156,6 +185,18 @@ check( 'unique off, 3,600 works: no version lost its words', (int) $wpdb->get_va
 unset( $GLOBALS['opts']['songpress_unique_off'] );
 $bk = count( glob( $GLOBALS['sp_tmp'] . '/songpress-private/*.gz' ) ?: array() );
 check( 'unique off: nothing marked, nothing to do, no backup', array( Songpress_UniqueOff::batch( 50 ), $GLOBALS['opts']['songpress_unique_off'], Songpress_UniqueOff::report_html(), count( glob( $GLOBALS['sp_tmp'] . '/songpress-private/*.gz' ) ?: array() ) === $bk ), array( true, array( 'done' => 1 ), '', true ) );
+
+// through the page load: it waits for the pass that makes missing originals, then finishes and stays finished
+$uo_put( 7, 2, array( 'lyrics' => 'late', 'own_writers' => 1 ), $adam );
+unset( $GLOBALS['opts']['songpress_unique_off'] );
+$GLOBALS['opts']['songpress_unique_marked'] = array( 'done' => 1 );
+$GLOBALS['opts']['songpress_roots_made']    = array( 'tried' => time() ); // its backup failed a moment ago
+unset( $GLOBALS['sp_trans']['songpress_unique_off_wait'] ); // left by the failed backup above
+Songpress_Install::maybe_upgrade();
+$w1 = array( isset( $GLOBALS['opts']['songpress_unique_off'] ), $uo_tick() );
+$GLOBALS['opts']['songpress_roots_made'] = array( 'done' => '2026-12-28' );
+Songpress_Install::maybe_upgrade();
+check( 'unique off, page load: nothing until every family that can have an original has one', array( $w1, Songpress_UniqueOff::done(), $uo_tick() ), array( array( false, 1 ), true, 0 ) );
 
 // the order it runs in: after the catch-up of 0.72.320, which can never mark a version again once this has begun
 $uo_src = (string) file_get_contents( __DIR__ . '/../includes/class-install.php' );
