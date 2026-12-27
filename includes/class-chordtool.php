@@ -13,7 +13,7 @@ class Songpress_ChordTool {
 		add_action( 'template_redirect', array( __CLASS__, 'page' ), 1 );
 	}
 
-	/** A reference of the ChordPro directives ("shortcodes") for the bottom of a ChordPro box. Click one to put it in the box at the cursor. */
+	/** A reference of the ChordPro directives ("shortcodes") for the bottom of a ChordPro box. Click one to put it in the box at the cursor. No page shows it since 0.72.332, when it left the works editor. */
 	public static function reference_html( $target ) {
 		$groups = array(
 			__( 'About the song', 'songpress' ) => array(

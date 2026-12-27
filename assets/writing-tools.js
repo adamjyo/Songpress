@@ -1,6 +1,7 @@
 /* SongPress writing tools, for every place lyrics are written (the work editor, the phone editor, Sessions):
-   - a line under the box with the syllables in the line you are on, and rhymes for the word you are on (or have
-     selected), asked of the Datamuse word service only when you press Rhymes (only that one word is sent);
+   - a line under the box with the syllables in the line you are on, and, in the phone editor and Sessions, rhymes for
+     the word you are on (or have selected), asked of the Datamuse word service only when you press Rhymes (only that
+     one word is sent);
    - in the work editor, "Earlier versions" of the words: compare any kept version with the words now, and bring it back.
    The syllable and diff maths is exported for tests/writing-tools.js. */
 (function (root) {
@@ -64,15 +65,16 @@
   function attach(ta) {
     if (ta.getAttribute('data-sp-wt')) return;
     ta.setAttribute('data-sp-wt', '1');
+    var rhymes = !ta.classList.contains('spe-chart'); /* the works editor's boxes have the syllables only */
     var bar = el('div', 'sp-wt'), info = el('span', 'sp-wt-info'), btn = el('button', 'sp-wt-btn', 'Rhymes'), out = el('div', 'sp-wt-out');
     btn.type = 'button';
-    bar.appendChild(info); bar.appendChild(btn);
+    bar.appendChild(info); if (rhymes) bar.appendChild(btn);
     var after = ta.parentNode.classList && ta.parentNode.classList.contains('spl-ink') ? ta.parentNode : ta;
-    after.parentNode.insertBefore(out, after.nextSibling);
+    if (rhymes) after.parentNode.insertBefore(out, after.nextSibling);
     after.parentNode.insertBefore(bar, after.nextSibling);
     function paint() {
       var v = ta.value, at = ta.selectionStart || 0, ln = v.slice(0, at).split('\n').length, line = v.split('\n')[ln - 1] || '';
-      var w = wordAt(ta);
+      var w = rhymes ? wordAt(ta) : '';
       info.textContent = 'Line ' + ln + ': ' + lineSyllables(line) + ' syllables' + (w ? ' · "' + w + '"' : '');
       btn.disabled = !w;
     }
