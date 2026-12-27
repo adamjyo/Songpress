@@ -31,9 +31,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 == Changelog ==
 
 = 0.72.340 =
-* Album art: while a song plays, nothing the page brings into view stays hidden behind the player bar. The question after Apply to serial opened there, so the press seemed to do nothing and the work kept its empty frame.
-* Album art: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it.
-* Album art: applying art to an original work with no release of its own no longer says that the cover was set. It says that covers go on its versions.
+* Art studio: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it. It used to say only "Saved."
+* Art studio: Apply to serial on an original work with no release of its own no longer says that the cover was set. It says that the cover goes on one of its versions.
+* While a song plays, what a page brings into view stops above the player bar instead of behind it.
+
+= 0.72.339 =
+* Art studio: Apply to serial sets the cover in one press. The second box, with Replace cover and Cancel, is gone. The message names the work that got the cover, a serial no work has is still refused, and pressing again while it works does nothing. The picture it replaces stays in the Media Library.
 
 = 0.72.338 =
 * Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
@@ -127,6 +130,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * The Versions list and the released versions on the original work mark unique versions with a Unique label.
 * The older "This version has its own writers" tick is now part of Unique. Versions that had it ticked are unique.
 * Once, on update: versions whose key, tempo, time signature, words, charts, writers or publishers already differed from their original's are ticked Unique, so nothing on them is lost (a backup is taken first). Every other version takes the original's values where it had none.
-
-= 0.72.319 =
-* Chord sheet: when a chart's chords are in another key than the work, the key now reads "Key - G (Originally Bb)" on the third row (Time - 6/8 | Tempo - 72 | Key - G (Originally Bb)), in place of a separate "Transposed from Bb". When the two are the same key, only the Key shows.

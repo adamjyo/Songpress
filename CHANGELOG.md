@@ -3,9 +3,12 @@
 Every version, newest first. readme.txt keeps only the latest twenty.
 
 ## 0.72.340
-* Album art: while a song plays, nothing the page brings into view stays hidden behind the player bar. The question after Apply to serial opened there, so the press seemed to do nothing and the work kept its empty frame.
-* Album art: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it.
-* Album art: applying art to an original work with no release of its own no longer says that the cover was set. It says that covers go on its versions.
+* Art studio: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it. It used to say only "Saved."
+* Art studio: Apply to serial on an original work with no release of its own no longer says that the cover was set. It says that the cover goes on one of its versions.
+* While a song plays, what a page brings into view stops above the player bar instead of behind it.
+
+## 0.72.339
+* Art studio: Apply to serial sets the cover in one press. The second box, with Replace cover and Cancel, is gone. The message names the work that got the cover, a serial no work has is still refused, and pressing again while it works does nothing. The picture it replaces stays in the Media Library.
 
 ## 0.72.338
 * Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
