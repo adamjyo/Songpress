@@ -5,7 +5,8 @@ defined( 'ABSPATH' ) || exit;
  * Quick edits on the phone: the lyrics (all three levels: lyrics, chords and lyrics, ChordPro) and the notes of one work,
  * on a full-screen form with Save and Cancel. Only Writers and above (anyone who can create works), and only on works
  * they can edit: a Writer on the works they are credited on, a Manager on any. Everything else stays on the desktop.
- * Lyrics saved on an original work reach the versions that still have its words, as the desktop editor does; lyrics saved on a version stay on it.
+ * Lyrics saved on an original work reach the versions that still have its words, as the desktop editor does. A version that is
+ * not ticked Unique shows its original's words, so there they can be read but not changed; its notes are its own.
  */
 class Songpress_PhoneEdit {
 
@@ -70,7 +71,14 @@ class Songpress_PhoneEdit {
 		}
 		$mine  = get_transient( self::stash_key( $id ) ); // what you typed, kept when someone else saved first
 		$clash = is_array( $mine ) && isset( $_GET['sp_err'] ); // phpcs:ignore WordPress.Security.NonceVerification -- only a message.
+		$follows = Songpress_Songs::follows( $s );
+		$typed   = $follows ? get_transient( self::stash_key( $id ) . '_w' ) : false; // words typed on a version that follows its original: shown so they can be copied
+		$typed   = is_array( $typed ) && isset( $_GET['sp_err'] ) ? $typed : array(); // phpcs:ignore WordPress.Security.NonceVerification -- only a message.
 		$o     = '<div class="songpress-pedit"><div class="songpress-pedit-top"><a class="songpress-pedit-cancel" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'songpress' ) . '</a><h2>' . esc_html( Songpress_Songs::display_title( $s ) ) . '</h2></div>';
+		if ( $typed ) {
+			$o .= '<p class="songpress-note bad">' . esc_html__( 'The words were not saved, because this version uses its original work\'s words. What you typed is below, so you can copy it. To keep words of its own on this version, tick Unique on it in the full editor.', 'songpress' ) . '</p>';
+			$clash = false;
+		}
 		if ( $clash ) {
 			$o .= '<p class="songpress-note bad">' . esc_html__( 'Someone else saved this work while you were editing. Your text is below and theirs is now in the work. Save again to keep yours.', 'songpress' ) . '</p>';
 		}
@@ -85,10 +93,17 @@ class Songpress_PhoneEdit {
 		);
 		foreach ( $labels as $f => $l ) {
 			$show = $clash ? (string) ( $mine[ $f ] ?? '' ) : $vals[ $f ];
+			$read = $follows && in_array( $f, Songpress_Songs::INHERITED_FIELDS, true );
+			if ( $read && isset( $typed[ $f ] ) ) {
+				$show = (string) $typed[ $f ];
+			}
+			if ( $read ) {
+				$l[1] = __( 'From the original work, so it cannot be changed here.', 'songpress' );
+			}
 			$open = 'notes' === $f || $f === $kind || ( 'none' === $kind && 'lyrics' === $f ) || '' !== trim( $show );
 			$o   .= '<details class="songpress-pedit-f"' . ( $open ? ' open' : '' ) . '><summary>' . esc_html( $l[0] ) . '</summary>' . ( '' !== $l[1] ? '<p class="songpress-pedit-help">' . esc_html( $l[1] ) . '</p>' : '' )
 				. '<input type="hidden" name="base_' . esc_attr( $f ) . '" value="' . esc_attr( md5( $vals[ $f ] ) ) . '">'
-				. '<textarea name="' . esc_attr( $f ) . '" rows="' . ( 'notes' === $f ? 6 : 14 ) . '" spellcheck="' . ( 'chordpro' === $f || 'chords_lyrics' === $f ? 'false' : 'true' ) . '" autocapitalize="sentences">' . esc_textarea( $show ) . '</textarea></details>';
+				. '<textarea ' . ( $read ? 'readonly' : 'name="' . esc_attr( $f ) . '"' ) . ' rows="' . ( 'notes' === $f ? 6 : 14 ) . '" spellcheck="' . ( 'chordpro' === $f || 'chords_lyrics' === $f ? 'false' : 'true' ) . '" autocapitalize="sentences">' . esc_textarea( $show ) . '</textarea></details>';
 		}
 		$o .= '<div class="songpress-pedit-bar"><a class="songpress-btn2" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'songpress' ) . '</a> <button class="songpress-btn" type="submit">' . esc_html__( 'Save', 'songpress' ) . '</button></div></form></div>' . '<script src="' . esc_url( SONGPRESS_URL . 'assets/writing-tools.js?v=' . SONGPRESS_VERSION ) . '" defer></script>';
 		return $o;
@@ -114,6 +129,12 @@ class Songpress_PhoneEdit {
 			$now[ $f ]    = (string) $s->$f;
 		}
 		$mine = Songpress_Songs::sanitize( $posted );
+		$own  = array();
+		if ( Songpress_Songs::follows( $s ) ) { // its words are the original's: anything typed on them is handed back, not saved and not lost
+			$words = array_flip( Songpress_Songs::INHERITED_FIELDS );
+			list( $own ) = self::plan( $opened, array_intersect_key( $mine, $words ), $now );
+			$mine = array_diff_key( $mine, $words );
+		}
 		list( $set, $clash ) = self::plan( $opened, $mine, $now );
 		$stash = self::stash_key( $id );
 		if ( $clash && false === get_transient( $stash ) ) { // the second Save after a clash keeps yours
@@ -128,6 +149,12 @@ class Songpress_PhoneEdit {
 				Songpress_Songs::sync_shared( $id );
 			}
 		}
+		if ( $own ) {
+			set_transient( $stash . '_w', $own, HOUR_IN_SECONDS );
+			wp_safe_redirect( add_query_arg( array( 'sp_pedit' => 1, 'sp_err' => 'original' ), $ret ) );
+			exit;
+		}
+		delete_transient( $stash . '_w' );
 		wp_safe_redirect( add_query_arg( 'sp_saved', 1, $ret ) );
 		exit;
 	}

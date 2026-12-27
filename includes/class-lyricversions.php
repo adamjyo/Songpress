@@ -55,6 +55,28 @@ class Songpress_LyricVersions {
 		}
 	}
 
+	/**
+	 * Keep the words a version had of its own, just before it takes its original's. They get a copy of their own (never merged into
+	 * someone's last save, and no later save merges into it), unless the same words are already kept.
+	 */
+	public static function keep( $song, array $fields ) {
+		global $wpdb;
+		if ( ! $song || empty( $song->family_id ) ) {
+			return;
+		}
+		$fam = (int) $song->family_id;
+		foreach ( array_intersect( self::FIELDS, $fields ) as $f ) {
+			$body = (string) $song->$f;
+			if ( '' === trim( $body ) ) {
+				continue;
+			}
+			$kept = $wpdb->get_col( $wpdb->prepare( 'SELECT body FROM ' . self::t() . ' WHERE family_id = %d AND field = %s', $fam, $f ) ); // phpcs:ignore WordPress.DB
+			if ( ! in_array( $body, array_map( 'strval', (array) $kept ), true ) ) {
+				$wpdb->insert( self::t(), array( 'family_id' => $fam, 'field' => $f, 'body' => $body, 'user_id' => 0, 'saved_at' => gmdate( 'Y-m-d H:i:s' ) ) );
+			}
+		}
+	}
+
 	/** The kept versions of a work's words, newest first. */
 	public static function of( $song_id, $limit = 80 ) {
 		global $wpdb;
@@ -70,7 +92,7 @@ class Songpress_LyricVersions {
 				'id'    => (int) $r->id,
 				'field' => (string) $r->field,
 				'body'  => (string) $r->body,
-				'who'   => $u ? (string) $u->display_name : __( 'Before versions were kept', 'songpress' ),
+				'who'   => $u ? (string) $u->display_name : __( 'Kept automatically', 'songpress' ),
 				'when'  => function_exists( 'get_date_from_gmt' ) ? get_date_from_gmt( $r->saved_at, 'M j, Y g:i a' ) : (string) $r->saved_at,
 			);
 		}

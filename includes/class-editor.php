@@ -163,7 +163,7 @@ class Songpress_Editor {
 		// The original work holds only what every version shares. Everything else is entered on a version.
 		$root = 0 === $version; // a work of its own always looks like one; release details belong to versions
 		// A version follows its original's key, tempo, time signature, words, charts, writers and publishers until it is ticked Unique.
-		$follows = $song && ! $root && ! Songpress_Songs::is_unique( $song );
+		$follows = $song && ! $root && Songpress_Songs::follows( $song );
 		// Cover art, with a play button under it, sits beside Basics on every work, the original included.
 		$media  = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="media"><h3>' . esc_html__( 'Art and audio', 'songpress' ) . '</h3><p class="spe-drop" id="spe-msg" aria-live="polite"></p><div class="spe-grid">';
 		$media .= self::cover_box( $song );
@@ -320,9 +320,6 @@ class Songpress_Editor {
 		$o .= '</section>';
 
 		$o .= '</form>';
-		if ( $song && 0 !== (int) $song->version_no && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the Unique tick beside Release submits this
-			$o .= '<form method="post" id="spe-uq-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_unique', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_unique"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
-		}
 		if ( $song && 0 === (int) $song->version_no && ! Songpress_Media::is_rollup( $song ) && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the Remove release info button submits this
 			$o .= '<form method="post" id="spe-cr-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_clear_release', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_clear_release"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
 		}
@@ -334,7 +331,7 @@ class Songpress_Editor {
 		if ( $song ) {
 			$o .= self::versions_panel( $song );
 		}
-		$o .= '</div></div>' . self::isrc_script() . self::autosave_script() . self::serial_script() . self::script() . self::people_script() . self::sections_script() . self::player_script( $song ) . '</div>';
+		$o .= '</div></div>' . self::isrc_script() . self::autosave_script() . self::serial_script() . self::unique_script() . self::script() . self::people_script() . self::sections_script() . self::player_script( $song ) . '</div>';
 		return $o;
 	}
 
@@ -488,9 +485,17 @@ class Songpress_Editor {
 		if ( ! Songpress_Caps::can_edit_song( (int) $song->id ) ) {
 			return Songpress_Songs::is_unique( $song ) ? ' <span class="spe-uniqbadge">' . esc_html__( 'Unique', 'songpress' ) . '</span>' : '';
 		}
-		$on  = Songpress_Songs::is_unique( $song );
-		$ask = __( 'Untick Unique? This version will take the original work\'s key, tempo, time signature, words, charts, writers and publishers again. Its own words stay in the lyric history.', 'songpress' );
-		return ' <label class="spe-uniq" title="' . esc_attr__( 'Unique: this version keeps its own key, tempo, time signature, words, charts, writers and publishers, for a rewrite, another artist\'s cut or a leased song. Unticked, it follows the original work.', 'songpress' ) . '"><input type="checkbox" form="spe-uq-form" name="unique" value="1"' . checked( $on, true, false ) . ' onchange="if(this.checked||confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')){this.form.submit()}else{this.checked=true}"> ' . esc_html__( 'Unique', 'songpress' ) . '</label>';
+		$cfg = array( // what assets/editor-unique.js needs: it saves the tick on its own, once what was typed is saved
+			'ajax'   => admin_url( 'admin-ajax.php' ),
+			'nonce'  => wp_create_nonce( 'songpress_unique' ),
+			'song'   => (int) $song->id,
+			'ask'    => __( 'Untick Unique? This version will take the original work\'s key, tempo, time signature, words, charts, writers and publishers again. Where the original has none, this version keeps what it has. Its own words stay under Earlier versions.', 'songpress' ),
+			'saving' => __( 'Saving…', 'songpress' ),
+			'wait'   => __( 'Not changed: your last edits are still saving. Try again in a moment.', 'songpress' ),
+			'failed' => __( 'Not changed. Try again.', 'songpress' ),
+			'stuck'  => __( 'Saved. Something you typed is not saved yet, so this page was left as it is. Open it again once it is.', 'songpress' ),
+		);
+		return ' <label class="spe-uniq" title="' . esc_attr__( 'Unique: this version keeps its own key, tempo, time signature, words, charts, writers and publishers, for a rewrite, another artist\'s cut or a leased song. Unticked, it follows the original work.', 'songpress' ) . '"><input type="checkbox" id="spe-unique" autocomplete="off" data-sp="' . esc_attr( wp_json_encode( $cfg ) ) . '"' . checked( Songpress_Songs::is_unique( $song ), true, false ) . '> ' . esc_html__( 'Unique', 'songpress' ) . '</label><em class="spe-uniqmsg" id="spe-unique-msg" aria-live="polite"></em>';
 	}
 
 	/** The ISRC, DistroKid and UPC numbers belong to one recording or release, so they sit with the Release details. A second value gets its own field labelled "Alt". */
@@ -1119,6 +1124,11 @@ class Songpress_Editor {
 
 	private static function serial_script() {
 		$f = SONGPRESS_DIR . 'assets/editor-serial.js';
+		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
+	}
+
+	private static function unique_script() {
+		$f = SONGPRESS_DIR . 'assets/editor-unique.js';
 		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
 	}
 

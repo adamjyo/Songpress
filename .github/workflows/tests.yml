@@ -50,6 +50,7 @@ jobs:
           node tests/step-guard.js
           node tests/editor-sections.js
           node tests/editor-serial.js
+          node tests/unique-tick.js
           node tests/editor-people.js
           node tests/editor-notation.js
           node tests/editor-cover.js
