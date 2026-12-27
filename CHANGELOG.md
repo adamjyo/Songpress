@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.345
+* Works: every version now has an original work. Once, after this update, SongPress takes a backup and then goes through the works that have versions but no original. A version without an ISRC becomes the original itself and keeps its audio, cover and release details. When every version has an ISRC, the lowest-numbered one is copied to make the original, without the release details, and the version stays as it is. If the backup cannot be written, nothing is changed and Health says so.
+* Health: a list of every work this changed, with the number each version had before and the name of the backup.
+
 ## 0.72.344
 * Art studio: it opens on the work you came from. After making art for one work, the next work's art tool could still show the last work's serial.
 * Art studio: from a work, any project you open is for that work. Another work's project opens as a copy, without the question that used to come first, so that work keeps its own project and cover. To change that work's own art, open the art tool from it.

@@ -145,6 +145,12 @@ class Songpress_Install {
 			Songpress_Songs::merge_leftovers();
 			delete_transient( 'songpress_roots_out_lock' );
 		}
+		// 0.72.345: versions with no original work get one (Adam, 2026-12-27). After the passes above, which move ISRCs and merge versions, and before anything that reads an original.
+		if ( get_option( 'songpress_leftovers_once' ) && empty( get_option( 'songpress_roots_made' )['done'] ) && get_option( 'songpress_ownw_col' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_Songs::roots_batch( 100 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		// 0.72.320: versions whose key, words or writers already differ from their original's are ticked Unique; the rest follow it.
 		$um = get_option( 'songpress_unique_marked' );
 		if ( empty( $um['done'] ) && get_option( 'songpress_ownw_col' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
