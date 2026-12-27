@@ -1,7 +1,7 @@
 /* Delete buttons in the works editor (forms with class spe-del).
    A delete first takes a full backup, which can take half a minute on a big catalog, so the button must show
    that the delete is under way and must not reset or accept more clicks while it runs.
-   Forms with data-confirm="2" need a second click within four seconds (the trash icon in the top bar).
+   Forms with data-confirm="2" need a second click within four seconds (the trash icon in the top bar, and Delete in Versions).
    Texts come from the form: data-again (the "click again" label) and data-busy-text (shown while deleting). */
 (function (root) {
   'use strict';
