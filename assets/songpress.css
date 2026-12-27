@@ -247,6 +247,9 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spe-sharebox input{flex:1;min-width:200px}
 .spe-versions,.spe-history{list-style:none;margin:0 0 12px;padding:0}
 .spe-versions li,.spe-history li{padding:6px 0;border-bottom:1px solid var(--sp-line);color:var(--sp-soft)}
+.spe-verbtns{display:flex;flex-wrap:wrap;align-items:center}
+.sp-app .spe-verbtns .spe-btn{height:auto;min-height:40px}
+.sp-app .spe-verbtns .spe-btn.armed{background:#d63638;border-color:#d63638;color:#fff}
 .spe-history time{color:var(--sp-mute);margin-right:8px}
 .songpress-editlink{float:right}
 .sp-app a.songpress-editlink{display:inline-flex;align-items:center;height:36px;padding:0 14px;border-radius:10px;border:1px solid var(--f-line,#2a2d33);color:var(--sp-text)}
