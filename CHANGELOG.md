@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.339
+* Art studio: Apply to serial sets the cover in one press. The second box, with Replace cover and Cancel, is gone. The message names the work that got the cover, a serial no work has is still refused, and pressing again while it works does nothing. The picture it replaces stays in the Media Library.
+
 ## 0.72.338
 * Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
 * Works: the Filter button, the list following the search box, and the explanations on the Registered badges no longer stop working when you come back to Works while a song plays in the player bar.

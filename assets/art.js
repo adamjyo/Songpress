@@ -278,26 +278,27 @@ function ext(){var m=mime();return m==='image/jpeg'?'.jpg':(m==='image/webp'?'.w
 function blob(size,type,q){return new Promise(function(res,rej){var c=render(size);try{c.toBlob(function(b){b?res(b):rej(new Error('x'))},type||'image/png',q||0.92)}catch(e){rej(e)}})}
 function thumbData(){try{var c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').drawImage(cv,0,0,120,120);return c.toDataURL('image/jpeg',0.7)}catch(e){return ''}}
 function fname(){var s=($('spa-serial').value||'').trim(),n=($('spa-name').value||'cover').trim();return (s&&n.indexOf(s)<0?s+' ':'')+n}
+/* cover is the work the picture goes on ({serial, title}), or nothing to save the project alone */
 function save(cover){
  var fd=new FormData();fd.append('action','songpress_art_save');fd.append('nonce',C.nonce);fd.append('id',id);fd.append('name',$('spa-name').value);fd.append('serial',$('spa-serial').value);fd.append('layers',JSON.stringify(L,function(k,v){return k.charAt(0)==='_'?undefined:v}));fd.append('thumb',thumbData());
  say(cover?'Rendering the cover…':'Saving…');
  var go=function(b){if(b){fd.append('file',b,'cover-'+Date.now()+ext());if(cover)fd.append('set_cover','1')}
-  fetch(C.ajax,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(!j.success){say((j.data&&j.data.message)||'Could not save');return}
-   id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the work\'s cover'+(used<w?' (shrunk to '+used+'px to fit this server\'s upload limit)':'')+'.':'Saved. Add the work\'s serial to set it as the cover.'):'Saved.');if(!C.id){C.id=id;history.replaceState(null,'',j.data.url)}refreshList(j.data.id)}).catch(function(){say('Could not save')})};
+  return fetch(C.ajax,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(!j.success){say((j.data&&j.data.message)||'Could not save');return}
+   id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the cover of '+cover.serial+' '+cover.title+(used<w?' (shrunk to '+used+'px to fit this server\'s upload limit)':'')+'.':'Saved. Add the work\'s serial to set it as the cover.'):'Saved.');if(!C.id){C.id=id;history.replaceState(null,'',j.data.url)}refreshList(j.data.id)}).catch(function(){say('Could not save')})};
  var w=1000,used=w,fit=function(x){return blob(x,cover?mime():'image/png').then(function(b){if(cover&&C.max&&b.size>C.max*0.9&&x>600){return fit(Math.round(x*0.8))}used=x;return b})};
- fit(w).then(go,function(){say('A picture on this project could not be copied into the cover (it is hosted elsewhere). Save the project without the cover, or upload that picture here.')});
+ return fit(w).then(go,function(){say('A picture on this project could not be copied into the cover (it is hosted elsewhere). Save the project without the cover, or upload that picture here.')});
 }
 function flush(){var jobs=L.filter(function(l){return l._bm&&l._dirty});if(!jobs.length)return Promise.resolve();say('Saving your drawing…');
  return jobs.reduce(function(p,l){return p.then(function(){return new Promise(function(res,rej){try{l._bm.toBlob(function(b){if(!b){rej(new Error('x'));return}var fd=new FormData();fd.append('action','songpress_upload');fd.append('nonce',C.upload);fd.append('file',b,'drawing-'+Date.now()+'.png');
   fetch(C.ajax,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(!j.success){rej(new Error((j.data&&j.data.message)||'Upload failed'));return}l.src=j.data.url;l._dirty=false;res()},rej)},'image/png')}catch(e){rej(e)}})})},Promise.resolve())}
-function go(c){flush().then(function(){save(c)},function(e){say('Could not save the drawing: '+(e&&e.message||''))})}
+function go(c){return flush().then(function(){return save(c)},function(e){say('Could not save the drawing: '+(e&&e.message||''))})}
 $('spa-save').onclick=function(){go(false)};
-$('spa-cover').onclick=function(){var s=$('spa-serial').value.trim();if(!s){say('Type the work\'s serial first (for example 2008-02).');return}
+/* Apply to serial: one press finds the work and sets its cover. A second press while the first is on its way does nothing. */
+var applying=false;
+$('spa-cover').onclick=function(){if(applying)return;var s=$('spa-serial').value.trim();if(!s){say('Type the work\'s serial first (for example 2008-02).');return}
+ applying=true;
  post('songpress_art_lookup',{serial:s}).then(function(j){if(!j.success){say((j.data&&j.data.message)||'No work has that serial.');return}
-  $('spa-serial').value=j.data.serial;var cf=$('spa-confirm');$('spa-confirm-old').hidden=!j.data.old;if(j.data.old)$('spa-confirm-old').src=j.data.old;
-  $('spa-confirm-text').textContent=(j.data.old?'Replace the cover of ':'Set the cover of ')+j.data.serial+' '+j.data.title+(j.data.old?'? The picture on the left is the one it has now.':'?');cf.hidden=false;cf.scrollIntoView({block:'nearest'})})};
-$('spa-confirm-no').onclick=function(){$('spa-confirm').hidden=true};
-$('spa-confirm-yes').onclick=function(){$('spa-confirm').hidden=true;go(true)};
+  $('spa-serial').value=j.data.serial;return go(j.data)},function(){say('Could not reach the site. The cover was not changed.')}).then(function(){applying=false},function(){applying=false;say('Could not save')})};
 $('spa-down').onclick=function(){blob(1000,mime()).then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fname().replace(/[\\/:*?"<>|]+/g,'-')+ext();document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)},function(){say('A picture on this project is hosted elsewhere and cannot be exported.')})};
 window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue=''}});
 /* helpers: grid, safe area, small sizes, shortcuts, flip, title and band */
