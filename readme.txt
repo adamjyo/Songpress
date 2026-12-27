@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.332
+Stable tag: 0.72.334
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,9 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.334 =
+* Works editor: Lyrics, Chords and lyrics and ChordPro are three columns side by side, lined up and equally tall, each with its syllable line under it. The chord sheet stays full width below them. In a narrow window or on a phone they stay under each other. In its column Chords and lyrics scrolls sideways instead of wrapping, so chords stay over their words, and the letters in the three boxes are one size smaller (13 instead of 14) so more of a line fits.
 
 = 0.72.332 =
 * Works editor: Notation is shorter. The Rhymes button, the Sections chips, Credits, All ChordPro directives and ChordPro reference are gone from under the boxes. The line that counts syllables stays. The ChordPro tool keeps its sections, credits and directives, and the phone editor and Sessions keep Rhymes.
@@ -125,6 +128,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.313 =
 * Phone app: tapping the caret above the bottom tabs now opens the full player for any song playing from the Works list. Songs that are not released yet are not in Radio, so the tap only loaded the Radio page and the full player never opened. Radio now takes the Works list you were playing from as its queue, opens on the song that is playing, and plays the rest of that list after it. The same happens if the page reloads while the song plays.
-
-= 0.72.312 =
-* Editor: you can type a new serial number straight into the Serial number box at the top of Basics. Press Enter or click outside the box and it is saved; Esc puts the old number back. A number that is taken, or is not a serial, shows why beside the box and the old number comes back. The Change button and the second box with its Change serial number button in Versions are gone. The number is still saved on its own, not by the autosave, so a number you are halfway through typing is never saved. After a change the page loads again with the new number (in place while music plays in the player bar). Managers and Administrators only, as before.
