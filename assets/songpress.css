@@ -2793,6 +2793,10 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 /* Basics explains a field only while you are in it */
 .sp-editor [data-panel=basics] .spe-help{display:none}
 .sp-editor [data-panel=basics] .spe-field:focus-within .spe-help{display:block}
+.sp-editor [data-panel=basics] .spe-inherit-note{display:block;margin:0}
+/* Greyed: changed on the original work. An outline and no fill, so it does not look like the shared boxes, which can be changed here */
+.sp-app.sp-editor .spe-inherit :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea){background-color:transparent!important;border:1px dashed #56608A!important;color:#A3ACCB;cursor:not-allowed}
+.sp-editor .spe-inherit :is(.spe-dbtn,.spe-dclr){display:none!important}
 .sp-editor .spe-help{color:#B4BCD8;font-size:14px}
 
 /* Publishing: each number wears its badge, the in-progress tick sits at the right */
