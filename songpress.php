@@ -72,6 +72,8 @@ require_once SONGPRESS_DIR . 'includes/class-soundexchange.php';
 require_once SONGPRESS_DIR . 'includes/class-soundex-catalog.php';
 require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-release-check.php';
+require_once SONGPRESS_DIR . 'includes/class-guide-apply.php';
+require_once SONGPRESS_DIR . 'includes/class-guide.php';
 require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
 require_once SONGPRESS_DIR . 'includes/class-put-back.php';
 require_once SONGPRESS_DIR . 'includes/class-take-original.php';
@@ -130,6 +132,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Licenses::init();
 		Songpress_SoundExchange::init();
 		Songpress_SoundexCatalog::init();
+		Songpress_Guide::init();
 		Songpress_Uploads::init();
 		Songpress_DbExport::init();
 		Songpress_Reconcile::init();

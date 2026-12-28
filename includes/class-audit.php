@@ -37,6 +37,11 @@ class Songpress_Audit {
 		'songpress_soundex_bulk'      => array( 'registrations', 'Marked recordings at SoundExchange' ),
 		'songpress_soundex_file'      => array( 'registrations', 'Checked a SoundExchange catalog file' ),
 		'songpress_soundex_apply'     => array( 'registrations', 'Loaded a SoundExchange catalog file' ),
+		'songpress_guide_answer'      => array( 'registrations', 'Answered a publishing question' ),
+		'songpress_guide_writers'     => array( 'registrations', 'Set writers\' societies' ),
+		'songpress_guide_joined'      => array( 'registrations', 'Marked how far joining a society is' ),
+		'songpress_guide_sent'        => array( 'registrations', 'Marked a registration in the publishing guide' ),
+		'songpress_guide_theirs'      => array( 'registrations', 'Said who wrote a song' ),
 		'songpress_statement'         => array( 'uploads', 'Uploaded a statement' ),
 	);
 

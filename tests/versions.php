@@ -149,6 +149,8 @@ require __DIR__ . '/../includes/class-soundexchange.php';
 require __DIR__ . '/../includes/class-soundex-catalog.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-release-check.php';
+require __DIR__ . '/../includes/class-guide-apply.php';
+require __DIR__ . '/../includes/class-guide.php';
 require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-put-back.php';
 require __DIR__ . '/../includes/class-take-original.php';
@@ -2434,6 +2436,7 @@ require __DIR__ . '/not-paid.php'; // released songs with nothing yet from MLC o
 require __DIR__ . '/recording-filings.php'; // where each recording stands at SoundExchange
 require __DIR__ . '/soundex-catalog.php'; // SoundExchange's catalog file loaded into that list
 require __DIR__ . '/split-check.php'; // signed agreements whose song has other writers or shares now
+require __DIR__ . '/guide.php'; // the publishing guide: each song's next step, the societies and the walk-throughs
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

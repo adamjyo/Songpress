@@ -135,7 +135,7 @@ class Songpress_Admin {
 			}
 			$sid = (int) ( $args['song'] ?? 0 );
 			$row = $sid ? Songpress_Songs::get( $sid ) : null;
-			wp_send_json_success( array( 'id' => $sid, 'revision' => $row ? (int) $row->revision : 0, 'serial' => $row ? (string) $row->serial : '', 'meter' => ( $row && Songpress_Caps::can( 'registrations' ) ) ? Songpress_Registrations::meter( $row ) : '', 'check' => Songpress_ReleaseCheck::line( $row ), 'warn' => isset( $args['noacct'] ) ? rawurldecode( (string) $args['noacct'] ) : '', 'taken' => isset( $args['isrc'] ) ? Songpress_Isrc::taken_rows() : array() ) );
+			wp_send_json_success( array( 'id' => $sid, 'revision' => $row ? (int) $row->revision : 0, 'serial' => $row ? (string) $row->serial : '', 'meter' => ( $row && Songpress_Caps::can( 'registrations' ) ) ? Songpress_Registrations::meter( $row ) : '', 'check' => Songpress_ReleaseCheck::line( $row ), 'next' => Songpress_Guide::line( $row ), 'warn' => isset( $args['noacct'] ) ? rawurldecode( (string) $args['noacct'] ) : '', 'taken' => isset( $args['isrc'] ) ? Songpress_Isrc::taken_rows() : array() ) );
 		}
 		// A form posted from the front-end app carries sp_return: go back there, not to the WordPress admin.
 		$ret = isset( $_POST['sp_return'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sp_return'] ) ), '' ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- every caller has already checked its nonce.

@@ -2,8 +2,8 @@
 /**
  * First-run setup and the Mac app connection.
  *
- * Setup: the first time a site owner opens SongPress on a site with no works, four short questions (name, band or
- * company, PRO and IPI, an old catalog to bring in) instead of an empty list. Sites that already have works never see it.
+ * Setup: the first time a site owner opens SongPress on a site with no works, three short questions (name, band or
+ * company, society and IPI) instead of an empty list. Sites that already have works never see it.
  *
  * Mac app: a "Connect the Mac app" button opens songpress://connect?site=..., which the app turns into a saved site.
  *
@@ -25,9 +25,9 @@ class Songpress_Setup {
 		return is_user_logged_in() && current_user_can( 'manage_options' ) && 'done' !== get_option( self::DONE ) && ! Songpress_Install::has_songs();
 	}
 
-	/** The PROs offered in setup. Anything else can be typed later on the Profile page. */
+	/** The societies offered in setup. Other opens a box to type another one. */
 	public static function pros() {
-		return array( '', 'ASCAP', 'BMI', 'SESAC', 'GMR', 'SOCAN', 'PRS', 'APRA AMCOS', 'GEMA', 'SACEM', 'Other' );
+		return array( '', 'ASCAP', 'BMI', 'SESAC', 'GMR', 'SOCAN', 'PRS', 'APRA AMCOS', 'IMRO', 'GEMA', 'SACEM', 'Other' );
 	}
 
 	public static function render() {
@@ -44,7 +44,7 @@ class Songpress_Setup {
 		};
 		$o  = '<div class="songpress sp-app sp-setup"><div class="sps-card">';
 		$o .= '<h2>' . esc_html__( 'Welcome to SongPress', 'songpress' ) . '</h2>';
-		$o .= '<p class="spe-help">' . esc_html__( 'Four quick steps and your catalog is ready. You can change all of this later.', 'songpress' ) . '</p>';
+		$o .= '<p class="spe-help">' . esc_html__( 'Three quick steps and your catalog is ready. You can change all of this later.', 'songpress' ) . '</p>';
 		$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_setup', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_setup">';
 		$o .= '<h3>' . esc_html__( '1. Your manager account', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'This account runs SongPress: every setting, person and song can be managed from here or from the Mac app. Your name is how it appears on song credits.', 'songpress' ) . '</p>';
 		$o .= '<p class="sps-login">' . esc_html__( 'Sign-in name', 'songpress' ) . ' <b>' . esc_html( $u->user_login ) . '</b></p>';
@@ -54,9 +54,9 @@ class Songpress_Setup {
 		$o .= '<h3>' . esc_html__( '2. Your band or company', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'The name your works are released or published under. You can add more bands later.', 'songpress' ) . '</p>';
 		$o .= $f( 'band', __( 'Band or company name', 'songpress' ), $artist ? (string) $artist->name : '', ' required' );
 		$o .= '<h3>' . esc_html__( '3. Your PRO', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'The society that collects your performance royalties, and your IPI number if you have one.', 'songpress' ) . '</p>';
-		$o .= '<div class="sps-row"><label class="spe-field"><span>' . esc_html__( 'PRO', 'songpress' ) . '</span><select name="pro">' . $opts . '</select></label>' . $f( 'ipi', __( 'IPI number', 'songpress' ), $prof && ! empty( $prof->ipi ) ? (string) $prof->ipi : '', ' inputmode="numeric"' ) . '</div>';
+		$o .= '<div class="sps-row"><label class="spe-field"><span>' . esc_html__( 'PRO', 'songpress' ) . '</span><select name="pro">' . $opts . '</select></label>' . $f( 'ipi', __( 'IPI number', 'songpress' ), $prof && ! empty( $prof->ipi ) ? (string) $prof->ipi : '', ' inputmode="numeric"' ) . '</div>' . str_replace( '<label ', '<label id="sps-other" hidden ', $f( 'pro_other', __( 'Name of your society', 'songpress' ), '' ) );
 		$o .= '<p class="sps-go"><button type="submit" class="spe-btn on" name="go" value="1">' . esc_html__( 'Finish setup', 'songpress' ) . '</button> <button type="submit" class="spe-btn" name="skip" value="1" formnovalidate>' . esc_html__( 'Skip for now', 'songpress' ) . '</button></p>';
-		$o .= '</form></div></div>';
+		$o .= '</form></div></div><script>(function(){var s=document.querySelector(".sp-setup select[name=pro]"),b=document.getElementById("sps-other");if(s&&b)s.addEventListener("change",function(){b.hidden=s.value!=="Other";if(!b.hidden)b.querySelector("input").focus()})})();</script>';
 		return $o;
 	}
 
@@ -72,12 +72,16 @@ class Songpress_Setup {
 			$last  = isset( $_POST['last'] ) ? sanitize_text_field( wp_unslash( $_POST['last'] ) ) : '';
 			$band  = isset( $_POST['band'] ) ? sanitize_text_field( wp_unslash( $_POST['band'] ) ) : '';
 			$pro   = isset( $_POST['pro'] ) ? sanitize_text_field( wp_unslash( $_POST['pro'] ) ) : '';
-			$pro   = in_array( $pro, self::pros(), true ) && 'Other' !== $pro ? $pro : '';
+			$other = isset( $_POST['pro_other'] ) ? sanitize_text_field( wp_unslash( $_POST['pro_other'] ) ) : '';
+			$pro   = 'Other' === $pro ? $other : ( in_array( $pro, self::pros(), true ) ? $pro : '' );
 			$ipi   = isset( $_POST['ipi'] ) ? preg_replace( '/\D/', '', sanitize_text_field( wp_unslash( $_POST['ipi'] ) ) ) : '';
 			$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
 			$pass  = isset( $_POST['pass'] ) ? (string) wp_unslash( $_POST['pass'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- a password is used as typed
 			self::account( get_current_user_id(), $email, $pass );
 			self::save( get_current_user_id(), $first, $last, $band, $pro, $ipi );
+			if ( ! Songpress_Caps::is_phone() ) { // then the publishing questions; a phone has no such screen
+				$to = add_query_arg( array( 'sp_page' => 'publishing', 'g' => 'ask' ), $to );
+			}
 		}
 		wp_safe_redirect( $to );
 		exit;

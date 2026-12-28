@@ -96,10 +96,10 @@ class Songpress_Screens {
 		return $o . '</nav>';
 	}
 
-	/** Registrations, Agreements and Cover licenses are sections of Rights. */
+	/** The Publishing guide, Registrations, Agreements and Cover licenses are sections of Rights. */
 	public static function rights_tabs( $active ) {
 		$o = '<nav class="sp-tabs" aria-label="' . esc_attr__( 'Rights', 'songpress' ) . '">';
-		foreach ( array( 'registrations' => array( __( 'Registrations', 'songpress' ), 'registrations' ), 'agreements' => array( __( 'Agreements', 'songpress' ), 'agreements' ), 'licenses' => array( __( 'Cover licenses', 'songpress' ), 'registrations' ) ) as $k => $v ) {
+		foreach ( array( 'publishing' => array( __( 'Publishing guide', 'songpress' ), 'registrations' ), 'registrations' => array( __( 'Registrations', 'songpress' ), 'registrations' ), 'agreements' => array( __( 'Agreements', 'songpress' ), 'agreements' ), 'licenses' => array( __( 'Cover licenses', 'songpress' ), 'registrations' ) ) as $k => $v ) {
 			if ( Songpress_Caps::can( $v[1] ) ) {
 				$o .= '<a href="' . esc_url( self::url( $k ) ) . '"' . ( $k === $active ? ' class="on" aria-current="page"' : '' ) . '>' . esc_html( $v[0] ) . '</a>';
 			}
@@ -144,7 +144,7 @@ class Songpress_Screens {
 		if ( in_array( $slug, array( 'registrations', 'agreements' ), true ) && Songpress_Caps::can( $slug ) ) {
 			return self::under_heading( self::rights_tabs( $slug ), self::render_one( $slug ) );
 		}
-		if ( 'licenses' === $slug && Songpress_Caps::can( 'registrations' ) ) {
+		if ( in_array( $slug, array( 'licenses', 'publishing' ), true ) && Songpress_Caps::can( 'registrations' ) ) {
 			return self::under_heading( self::rights_tabs( $slug ), self::render_one( $slug ) );
 		}
 		if ( in_array( $slug, array( 'health', 'backups', 'activity' ), true ) ) { // Backups and the Activity log are sections of Health; their old addresses open it
@@ -222,6 +222,9 @@ class Songpress_Screens {
 		}
 		if ( 'pitch' === $slug ) {
 			return Songpress_Pitch::render();
+		}
+		if ( 'publishing' === $slug ) {
+			return Songpress_Guide::render();
 		}
 		if ( 'licenses' === $slug ) {
 			return Songpress_Licenses::render();

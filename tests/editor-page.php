@@ -91,6 +91,7 @@ class Songpress_Songs {
 class Songpress_Artists { public static function default_id() { return 1; } public static function __callStatic( $f, $a ) { return 'setting' === $f ? '' : array(); } }
 class Songpress_Money { const SOURCES = array(); public static function __callStatic( $f, $a ) { return 'rules' === $f ? array( 'performer_default' => 25 ) : array(); } }
 class Songpress_Registrations { const SOCIETIES = array(); public static function __callStatic( $f, $a ) { return 'stage_color' === $f ? '' : array(); } }
+class Songpress_Guide { public static function html( $s ) { return $s ? '<p class="spe-relcheck" id="spe-nextstep"><b>Next:</b> Fix the shares</p>' : ''; } } // the real words are checked in tests/guide.php
 class Songpress_History { public static function __callStatic( $f, $a ) { return array(); } }
 class Songpress_Media { public static function is_rollup( $s ) { return false; } public static function __callStatic( $f, $a ) { return ''; } }
 spl_autoload_register( function ( $c ) { // anything else the page asks for answers with nothing

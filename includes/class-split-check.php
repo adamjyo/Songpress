@@ -31,6 +31,11 @@ class Songpress_SplitCheck {
 		} ) );
 	}
 
+	/** Every agreement with its state, newest first: see rows(). */
+	public static function all() {
+		return self::rows();
+	}
+
 	public static function count() {
 		return count( self::out() );
 	}
