@@ -66,6 +66,7 @@ require_once SONGPRESS_DIR . 'includes/class-registrations.php';
 require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-release-check.php';
 require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
+require_once SONGPRESS_DIR . 'includes/class-root-codes.php';
 require_once SONGPRESS_DIR . 'includes/class-other-titles.php';
 Songpress_OtherTitles::init(); // the background job that adds versions' release titles to their original's Other titles
 require_once SONGPRESS_DIR . 'includes/class-isrc.php';

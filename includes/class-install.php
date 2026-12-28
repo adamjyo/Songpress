@@ -181,6 +181,12 @@ class Songpress_Install {
 			Songpress_OtherTitles::batch( 200 );
 			delete_transient( 'songpress_roots_out_lock' );
 		}
+		// Once, after the originals above: UPC and DistroKid numbers that a save took off a version that had become the original are put back (Adam, 2026-12-28).
+		if ( ! empty( get_option( 'songpress_roots_made' )['done'] ) && ! Songpress_RootCodes::done() && ! get_transient( Songpress_RootCodes::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_RootCodes::run();
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
 			update_option( 'songpress_pages_v2', '1' );
