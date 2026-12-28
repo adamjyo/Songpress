@@ -1,6 +1,7 @@
 #!/bin/bash
 # Tries the app itself on a Mac: builds it with Tests/main.swift in place of its own start, opens a pretend site and
 # checks that new tabs, files, unsaved-work questions, Find and quitting work as in a browser. Run: apps/native/test-mac.sh
+# With KIT_PAGES=<the folder tests/kit-pages.sh wrote to> it also makes a release kit on the real page; KIT_SHOTS=<folder> keeps pictures.
 set -uo pipefail
 cd "$(dirname "$0")"
 OUT=$(mktemp -d)
@@ -13,7 +14,7 @@ xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macos12.0" Sources/Shar
 # plain http allowed for the app's own requests, because the pretend site has no certificate
 sed -e 's/__VERSION__/99.0.0/' -e 's/__BUILD__/1/' -e 's/com.adamjyo.songpress/com.adamjyo.songpress.test/' -e 's/NSAllowsArbitraryLoadsInWebContent/NSAllowsArbitraryLoads/' Resources/Info.plist > "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP"
-python3 Tests/server.py "$PORT" "$OUT/received" &
+python3 Tests/server.py "$PORT" "$OUT/received" "${KIT_PAGES:-}" &
 SERVER=$!
 trap 'kill $SERVER 2>/dev/null; rm -rf "$OUT"' EXIT
 sleep 1

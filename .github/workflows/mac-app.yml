@@ -12,17 +12,43 @@ on:
 permissions:
   contents: write
 jobs:
+  kit-pages: # the release kit's screens, printed by the plugin itself (the Macs have no PHP), for the app to be tried on
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          extensions: pdo_sqlite
+      - run: tests/kit-pages.sh "$RUNNER_TEMP/kit"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kit-pages
+          path: ${{ runner.temp }}/kit
   mac-app:
+    needs: kit-pages
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: kit-pages
+          path: ${{ runner.temp }}/kit
       - name: Build
         env:
           BUILD_NUMBER: ${{ github.run_number }}
         run: apps/native/build-mac.sh
       - name: Try the app on a pretend site
         timeout-minutes: 8
+        env:
+          KIT_PAGES: ${{ runner.temp }}/kit
+          KIT_SHOTS: ${{ runner.temp }}/shots
         run: apps/native/test-mac.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-kit-pictures
+          path: ${{ runner.temp }}/shots
       - uses: actions/upload-artifact@v4
         with:
           name: SongPress-mac

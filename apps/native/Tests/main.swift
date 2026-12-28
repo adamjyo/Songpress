@@ -285,6 +285,90 @@ func backupTests() {
     check("backups: only the cookies a browser would send", [cookie("site.example"), cookie(".site.example"), cookie("other.example"), cookie("te.example"), cookie("site.example", "/wp-admin"), cookie("site.example", secure: true)].map { Backups.goes($0, to: home) } == [true, true, false, false, false, false])
 }
 
+/// The release kit's own page (printed by tests/kit-pages.sh), from choosing the archive to files in the Finder, and pictures of its screens.
+func kitTests() {
+    guard let pages = ProcessInfo.processInfo.environment["KIT_PAGES"], !pages.isEmpty else { print("fact  the release kit's pages: not here, skipped"); return }
+    let a = delegate.archive, fm = FileManager.default, wv = delegate.webView!
+    let shots = ProcessInfo.processInfo.environment["KIT_SHOTS"].map { URL(fileURLWithPath: $0) }
+    if let s = shots { try? fm.createDirectory(at: s, withIntermediateDirectories: true) }
+    func shot(_ name: String, at id: String = "") {
+        js(id.isEmpty ? "scrollTo(0,0)" : "document.getElementById('\(id)').scrollIntoView()"); spin(0.6)
+        var done = false
+        wv.takeSnapshot(with: nil) { i, _ in
+            if let s = shots, let t = i?.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? p.write(to: s.appendingPathComponent(name + ".png")) }
+            done = true
+        }
+        spin(10) { done }
+    }
+    func text(_ q: String) -> String { js("(function(){var e=document.querySelector('\(q)');return e?e.innerText:''})()") as? String ?? "" }
+    func shows(_ q: String) -> Bool { js("(function(){var e=document.querySelector('\(q)');return !!e&&e.offsetParent!==null&&!e.disabled})()") as? Bool == true }
+    func press(_ q: String) { js("document.querySelector('\(q)').click()") }
+    /// A made-up recording: 24 bit, 44.1 kHz stereo.
+    func wav(_ seconds: Double, _ seed: UInt8) -> Data {
+        let n = Int(seconds * 44_100) * 6
+        var d = Data()
+        func u32(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { d.append(contentsOf: $0) } }
+        func u16(_ v: Int) { withUnsafeBytes(of: UInt16(v).littleEndian) { d.append(contentsOf: $0) } }
+        d.append(Data("RIFF".utf8)); u32(n + 36); d.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(2); u32(44_100); u32(264_600); u16(6); u16(24); d.append(Data("data".utf8)); u32(n)
+        d.append(Data((0..<251).map { UInt8($0) ^ seed }.cycled(n)))
+        return d
+    }
+    let top = folder.appendingPathComponent("kit/Songwriting Archive")
+    func put(_ path: String, _ d: Data) { let u = top.appendingPathComponent(path); try! fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true); try! d.write(to: u) }
+    var shown: [String] = []
+    a.root = nil
+    a.ask = { _, _, done in done(top) }
+    a.reveal = { shown = $0.map { $0.lastPathComponent } }
+
+    go("kit/ready")
+    let no = String(format: "%04d", js("JSON.parse(document.getElementById('kit-cfg').textContent).number") as? Int ?? 0)
+    let dir = "\(no) Rest Awhile [2026]", mine = "\(dir)/\(no)-01 Rest Awhile Suno 130bpm.wav", sound = wav(61.5, 3)
+    put(mine, sound)
+    put("\(dir)/\(no)-02 Rest Awhile.wav", wav(70, 9))
+    put("\(dir)/\(no) Rest Awhile.docx", Data("words".utf8))
+    check("kit: it asks for the archive once", text("#kit-archive").contains("Where is your Songwriting Archive?") && !shows("#kit-save"), text("#kit-archive"))
+    shot("1 choose the archive")
+    press("#kit-archive button")
+    spin(15) { shows("#kit-save") }
+    check("kit: then finds the song's folder and offers the WAV named for this version", shows("#kit-save") && text("#kit-wav").contains("WAV for this version") && js("document.querySelector('#kit-wav input:checked').parentNode.innerText.indexOf('\(no)-01 Rest Awhile Suno')>=0") as? Bool == true, text("#kit-wav"))
+    check("kit: says how it compares with the MP3, and that nothing is missing", text("#kit-wav").contains("as long as this version's MP3") && shows("#kit-ok") && text(".kit-need").isEmpty, text("#kit-check"))
+    shot("2 ready to save")
+    press("#kit-save")
+    spin(30) { text("#kit-msg").hasPrefix("Saved") || js("document.getElementById('kit-msg').className.indexOf('bad')>0") as? Bool == true }
+    let out = top.appendingPathComponent("\(dir)/\(no)-01 Rest Awhile"), names = ((try? fm.contentsOfDirectory(atPath: out.path)) ?? []).sorted()
+    check("kit: the cover, the WAV and the answers are together in one folder", names == ["\(no)-01 Rest Awhile DistroKid.txt", "\(no)-01 Rest Awhile cover.jpg", "\(no)-01 Rest Awhile.wav"], "\(names) \(text("#kit-msg"))")
+    let art = (try? Data(contentsOf: out.appendingPathComponent("\(no)-01 Rest Awhile cover.jpg"))).flatMap { NSBitmapImageRep(data: $0) }
+    check("kit: the cover is a 3000 x 3000 picture", art?.pixelsWide == 3000 && art?.pixelsHigh == 3000, "\(art?.pixelsWide ?? 0)")
+    let made = (try? Data(contentsOf: out.appendingPathComponent("\(no)-01 Rest Awhile.wav"))) ?? Data()
+    check("kit: the WAV has the same sound, with the version's details after it", made.count > sound.count && made.dropFirst(12).prefix(sound.count - 12) == sound.dropFirst(12) && made.suffix(200).range(of: Data("The Lanterns".utf8)) != nil, "\(made.count) \(sound.count)")
+    check("kit: the answers are in the text file", ((try? String(contentsOf: out.appendingPathComponent("\(no)-01 Rest Awhile DistroKid.txt"), encoding: .utf8)) ?? "").contains("Song title: Rest Awhile\n"))
+    check("kit: what was there is as it was", (try? Data(contentsOf: top.appendingPathComponent(mine))) == sound && ((try? fm.contentsOfDirectory(atPath: top.appendingPathComponent(dir).path)) ?? []).count == 4)
+    shown = []
+    if shows("#kit-show") { press("#kit-show"); spin(4) { !shown.isEmpty } }
+    check("kit: Show in Finder picks the WAV and the cover", shown == ["\(no)-01 Rest Awhile.wav", "\(no)-01 Rest Awhile cover.jpg"], "\(shown)")
+    shot("3 saved")
+    press(".kit-copy"); spin(2) { text(".kit-copy") .lowercased() == "copied" }
+    check("kit: Copy puts the answer on the clipboard", NSPasteboard.general.string(forType: .string) == "The Lanterns", NSPasteboard.general.string(forType: .string) ?? "nothing")
+    shot("4 the answers", at: "kit-answers")
+    go("kit/ready"); spin(15) { shows("#kit-show") }
+    check("kit: opened again, it knows what it saved", shows("#kit-show") && js("document.querySelector('#kit-wav input:checked').parentNode.innerText.indexOf('\(no)-01 Rest Awhile.wav')>=0") as? Bool == true, text("#kit-wav"))
+
+    go("kit/missing")
+    let two = String(format: "%04d", js("JSON.parse(document.getElementById('kit-cfg').textContent).number") as? Int ?? 0)
+    put("\(two) Slow River Home [2025]/\(two) Slow River Home.wav", wav(61.5, 5))
+    put("\(two) Slow River Home [2025]/Take 3.wav", wav(58, 6))
+    go("kit/missing"); spin(15) { text("#kit-wav").contains("Which WAV") }
+    check("kit: when no name says which WAV it is, you pick", text("#kit-wav").contains("Which WAV is this version?") && js("!document.querySelector('#kit-wav input:checked')") as? Bool == true && text(".kit-need").contains("Pick the WAV of this version below."), text("#kit-wav"))
+    check("kit: what is missing is listed, and it says it is not ready", text(".kit-need").contains("There is no cover art.") && !shows("#kit-ok") && !shows("#kit-save"), text("#kit-check"))
+    shot("5 something is missing")
+    press("#kit-wav input")
+    check("kit: picking one settles it", !text(".kit-need").contains("WAV"), text(".kit-need"))
+    for (page, name) in [("choose", "6 which version"), ("works", "7 the Works list"), ("guide", "8 the publishing guide")] { go("kit/" + page); shot(name) }
+}
+extension Array where Element == UInt8 {
+    func cycled(_ n: Int) -> [UInt8] { var o = [UInt8](); o.reserveCapacity(n + count); while o.count < n { o.append(contentsOf: self) }; o.removeLast(o.count - n); return o }
+}
+
 func tests() {
     spin(20) { delegate.webView?.url != nil && !delegate.webView.isLoading }
     spin(1)
@@ -362,6 +446,7 @@ func tests() {
 
     backupTests()
     archiveTests()
+    kitTests()
 
     // ---------- unsaved work ----------
     go("dirty")
