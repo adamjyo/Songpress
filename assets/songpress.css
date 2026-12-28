@@ -2838,6 +2838,10 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .sp-app.sp-editor .spe-cacts .spe-cdone{margin:0;height:36px}
 .sp-app.sp-editor button.spe-cdrop{min-height:36px;padding:0 4px;border:0;background:none;color:#B4BCD8;font:400 14px/1 Archivo,Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .sp-app.sp-editor button.spe-cdrop:is(:hover,:focus-visible){color:#ff8a8f;text-decoration:underline}
+/* Release on a version: the line that says what it still lacks (class-release-check.php) */
+.sp-editor .spe-relcheck{margin:0 0 12px;font-size:15px;line-height:1.45;color:#B4BCD8;overflow-wrap:anywhere}
+.sp-editor .spe-relcheck:empty{display:none}
+.sp-editor .spe-relcheck b{font-weight:600;color:#F4F6FF}
 /* Release on a version: co-published or an outside cover, with its own publishers, the recording owner and the license (editor-deal.js) */
 .sp-editor .spe-vdeal{margin:14px 0 0;clear:both}
 .sp-editor .spe-vdeal [hidden]{display:none!important}
