@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.362
+Stable tag: 0.72.363
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.363 =
+* Registrations: a new button, Nothing received yet, lists your released songs with no money so far from MLC, from ASCAP, or from either, on the statements you have loaded. Each song is listed once, with all its versions counted together, and opens from its line. Its registration shows beside it, with what to do next.
+* A song too new to have been paid is listed apart, with the first statement to look for it on. A song whose writers and publishers all belong to another society isn't counted as missing from ASCAP. Songs taken down are left out.
+* When a statement has money under the song's code, or a title almost the same as the song's, that isn't counted for it, or another song has the same title, the list says so. It also says how many statement titles match no song.
+* The list only shows. It changes nothing and registers nothing.
 
 = 0.72.362 =
 * Release: a cover's mechanical license can have an end date. The button for it shows on a version once a license is noted, the date can stay empty, and the notes you have stay as they are. Like the license, it belongs to that version alone: a new or duplicated version starts without one, and it never goes onto the original work.
@@ -126,6 +132,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Artwork: create is on the left and delete on the right. On a computer the tools on artwork, audio, credits, payments and expenses show on mouse over or with the Tab key; on a tablet or phone they always show.
 * Money: each writer's card holds their payments inside its quarterly table, with a delete icon that takes two clicks. The separate list of payments is gone, and the + beside Paid records a payment.
 * Phone: the Previous and Next buttons of the tour are no longer behind the bottom tabs, and the song card is no longer squeezed.
-
-= 0.72.335 =
-* Works editor: the audio under the cover art is one play button. The playhead and the time are gone from there, because the song plays in the player bar and on the Radio page, which have both. Dropping an audio file on the editor still adds or replaces it, and the trash button still removes it.

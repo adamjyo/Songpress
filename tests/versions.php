@@ -139,6 +139,7 @@ require __DIR__ . '/../includes/class-journal.php';
 require __DIR__ . '/../includes/class-art.php';
 require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
+require __DIR__ . '/../includes/class-not-paid.php';
 require __DIR__ . '/../includes/class-licenses.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-release-check.php';
@@ -2411,6 +2412,7 @@ require __DIR__ . '/other-titles.php'; // versions' release titles in their orig
 require __DIR__ . '/release-check.php'; // what a version still lacks before release
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 require __DIR__ . '/licenses.php'; // when a cover's license ends, the list and the reminders
+require __DIR__ . '/not-paid.php'; // released songs with nothing yet from MLC or ASCAP
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
