@@ -129,6 +129,38 @@ class Songpress_Art {
 		return $wpdb->get_results( "SELECT a.id, a.name, a.song_id, a.preview_url, a.updated_at, s.serial FROM {$t} a LEFT JOIN {$s} s ON s.id = a.song_id ORDER BY a.updated_at DESC, a.id DESC LIMIT 500" ); // phpcs:ignore WordPress.DB
 	}
 
+	/** Every picture the studio needs, as a map address => what uses it: all projects (their layers and finished picture), and the saved elements, band logos and templates. The Media screen keeps these from being deleted. */
+	public static function pictures() {
+		global $wpdb;
+		$out  = array();
+		$add  = function ( $layers, $why ) use ( &$out ) {
+			foreach ( is_array( $layers ) ? $layers : array() as $l ) {
+				if ( is_array( $l ) && ! empty( $l['src'] ) && is_string( $l['src'] ) ) {
+					$out += array( $l['src'] => $why );
+				}
+			}
+		};
+		$why  = __( 'Used in an art project', 'songpress' );
+		$last = 0;
+		do {
+			$rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, layers, preview_url FROM ' . self::t() . ' WHERE id > %d ORDER BY id LIMIT 300', $last ) ); // phpcs:ignore WordPress.DB
+			foreach ( $rows as $r ) {
+				$last = (int) $r->id;
+				$add( json_decode( (string) $r->layers, true ), $why );
+				$add( array( array( 'src' => (string) $r->preview_url ) ), $why );
+			}
+		} while ( 300 === count( $rows ) );
+		$lib = self::lib_get();
+		$add( array_column( $lib['el'], 'layer' ), __( 'Saved as an element in the art tool', 'songpress' ) );
+		$add( array_map( function ( $url ) {
+			return array( 'src' => $url );
+		}, array_column( $lib['logo'], 'url' ) ), __( 'Band logo in the art tool', 'songpress' ) );
+		foreach ( array_column( $lib['tpl'], 'layers' ) as $layers ) {
+			$add( $layers, __( 'Used in an art template', 'songpress' ) );
+		}
+		return $out;
+	}
+
 	/** The studio's address for a project (or 'new'), on the work the art is for: every link on the page carries that work, so opening another project never changes it. */
 	public static function url( $art, $for = 0 ) {
 		return add_query_arg( array( 'sp_page' => 'art', 'art' => $art, 'for' => $for ? (int) $for : false ), remove_query_arg( 'song', Songpress_Editor::list_url() ) );
