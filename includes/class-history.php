@@ -93,6 +93,8 @@ class Songpress_History {
 				return sprintf( /* translators: 1: what was filled in, 2: serial number */ __( 'Had none of its own, so it took these from %2$s: %1$s', 'songpress' ), implode( ', ', array_map( array( 'Songpress_UniqueOff', 'label' ), (array) ( $d['fields'] ?? array() ) ) ), (string) ( $d['from'] ?? '' ) );
 			case 'other_titles_added':
 				return sprintf( /* translators: %s: titles with serial numbers, such as "Harbor Lights (0001-01)" */ __( 'Added to Other titles from its versions: %s', 'songpress' ), Songpress_OtherTitles::line( $d['titles'] ?? array() ) );
+			case 'codes_put_back':
+				return sprintf( /* translators: %s: numbers, such as "UPC 198000000001, DistroKid 12345" */ __( 'Put back after a save had removed them: %s', 'songpress' ), Songpress_RootCodes::line( $d['codes'] ?? array() ) );
 			case 'held_before':
 				return __( 'What it held before Unique was turned off was kept', 'songpress' );
 			case 'archived':
