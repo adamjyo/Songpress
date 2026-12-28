@@ -103,6 +103,8 @@ class Songpress_History {
 				return sprintf( /* translators: %s: titles with serial numbers, such as "Harbor Lights (0001-01)" */ __( 'Added to Other titles from its versions: %s', 'songpress' ), Songpress_OtherTitles::line( $d['titles'] ?? array() ) );
 			case 'codes_put_back':
 				return sprintf( /* translators: %s: numbers, such as "UPC 198000000001, DistroKid 12345" */ __( 'Put back after a save had removed them: %s', 'songpress' ), Songpress_RootCodes::line( $d['codes'] ?? array() ) );
+			case 'suno_off':
+				return sprintf( /* translators: %s: what it was listed as, such as "Performer, Writer" */ __( 'Suno taken off, since it is an AI tool and not a person: %s', 'songpress' ), Songpress_NoSuno::line( $d['who'] ?? array() ) );
 			case 'held_before':
 				return __( 'What it held before Unique was turned off was kept', 'songpress' );
 			case 'archived':

@@ -544,6 +544,7 @@ class Songpress_Editor {
 		foreach ( Songpress_Artists::all() as $a ) {
 			$names[] = (string) $a->name;
 		}
+		$names = array_values( array_filter( $names, function ( $n ) { return ! Songpress_NotPeople::is( $n ); } ) );
 		$names = Songpress_Songs::merge_options( array(), array_merge( $names, array( $cur ) ) );
 		natcasesort( $names );
 		$o = '<option value=""></option>';
@@ -554,7 +555,7 @@ class Songpress_Editor {
 		foreach ( $names as $n ) {
 			$chips[ $n ] = Songpress_Profiles::chip( $n, 28, 'band' );
 		}
-		return self::lk( 'artist', '<label class="spe-field"><span>' . esc_html__( 'Performing artist or band', 'songpress' ) . '</span><span class="spe-artsel"><span class="spe-artchip" aria-hidden="true">' . ( '' !== $cur ? $chips[ $cur ] ?? Songpress_Profiles::chip( $cur, 28, 'band' ) : '' ) . '</span><select name="artist" id="spe-artist">' . $o . '<option value="__new">' . esc_html__( '+ Someone new…', 'songpress' ) . '</option></select><input class="spe-newartist" hidden maxlength="191" autocomplete="off" placeholder="' . esc_attr__( 'Name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Performing artist or band', 'songpress' ) . '"></span></label>' )
+		return self::lk( 'artist', '<label class="spe-field"><span>' . esc_html__( 'Performing artist or band', 'songpress' ) . '</span><span class="spe-artsel"><span class="spe-artchip" aria-hidden="true">' . ( '' !== $cur ? $chips[ $cur ] ?? Songpress_Profiles::chip( $cur, 28, 'band' ) : '' ) . '</span><select name="artist" id="spe-artist">' . $o . '<option value="__new">' . esc_html__( '+ Someone new…', 'songpress' ) . '</option></select><input class="spe-newartist" hidden maxlength="191" autocomplete="off" placeholder="' . esc_attr__( 'Name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Performing artist or band', 'songpress' ) . '"' . Songpress_NotPeople::attrs() . '></span></label>' ) . Songpress_NotPeople::script()
 			. '<script>(function(){var s=document.getElementById("spe-artist"),c=s&&s.parentNode.querySelector(".spe-artchip"),M=' . wp_json_encode( $chips ) . ';if(!s||!c)return;s.addEventListener("change",function(){c.innerHTML=M[s.value]||""})})()</script>';
 	}
 
@@ -741,6 +742,7 @@ class Songpress_Editor {
 					}
 				}
 			}
+			$out = array_filter( $out, function ( $r ) { return ! Songpress_NotPeople::is( $r[0] ); } ); // a tool still on a work where its share is still to be settled is never offered for another
 			uksort( $out, 'strnatcasecmp' );
 			self::$pick_cache[ $kind ] = $out;
 		}
@@ -758,7 +760,7 @@ class Songpress_Editor {
 		foreach ( (array) Songpress_Artists::all() as $a ) {
 			$bands[] = trim( (string) $a->name );
 		}
-		$bands = array_values( array_unique( array_filter( $bands, 'strlen' ) ) );
+		$bands = array_values( array_unique( array_filter( $bands, function ( $n ) { return '' !== $n && ! Songpress_NotPeople::is( $n ); } ) ) );
 		natcasesort( $bands );
 		return array( 'people' => $people, 'bands' => array_values( $bands ) );
 	}
@@ -775,7 +777,7 @@ class Songpress_Editor {
 				$map[ $k ][ $n ] = array( $r[1], Songpress_Profiles::chip( $n, 28, $k ), $r[2] ?? '' );
 			}
 		}
-		return '<script type="application/json" id="spe-people-map">' . wp_json_encode( array_map( function ( $m ) { return (object) $m; }, $map ), JSON_HEX_TAG ) . '</script><script>' . file_get_contents( $f ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- JSON from wp_json_encode and a fixed script from the plugin.
+		return Songpress_NotPeople::script() . '<script type="application/json" id="spe-people-map">' . wp_json_encode( array_map( function ( $m ) { return (object) $m; }, $map ), JSON_HEX_TAG ) . '</script><script>' . file_get_contents( $f ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- JSON from wp_json_encode and a fixed script from the plugin.
 	}
 
 	/** One person: the card (what they have, never an empty box), the fields behind it, and the × that takes them off. */
@@ -810,7 +812,7 @@ class Songpress_Editor {
 			$h .= '<option value="' . esc_attr( $name ) . '" selected>' . esc_html( $name ) . '</option>';
 		}
 		$h .= '<option value="__new">' . esc_html( 'publisher' === $kind ? __( '+ New publisher…', 'songpress' ) : __( '+ Someone new…', 'songpress' ) ) . '</option></select>';
-		$h .= '<input class="spe-newname" hidden placeholder="' . esc_attr__( 'Name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Name', 'songpress' ) . '"></label>'; // what is typed here becomes the name once it is finished, so half a name is never saved
+		$h .= '<input class="spe-newname" hidden placeholder="' . esc_attr__( 'Name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Name', 'songpress' ) . '"' . Songpress_NotPeople::attrs() . '></label>'; // what is typed here becomes the name once it is finished, so half a name is never saved
 		$h .= '<input type="hidden" class="spe-pickname" name="' . esc_attr( $n ) . '[name]" value="' . esc_attr( $name ) . '" data-was="' . esc_attr( $name ) . '">';
 		$h .= '<label><span>IPI</span><input name="' . esc_attr( $n ) . '[ipi]" value="' . esc_attr( $ipi ) . '" autocomplete="off"></label>';
 		$tip = 'performer' === $role ? __( 'Performer share of this recording. Leave blank for the default set in Settings > Earnings.', 'songpress' ) : ( $own ? __( 'Their share of the publishing. Leave it blank when none is agreed.', 'songpress' ) : '' );
@@ -1281,7 +1283,7 @@ var c=e.target.closest("#spe-copy");if(c){var i=document.getElementById("spe-sha
 });
 function msg(t){var m=document.getElementById("spe-msg");if(m)m.textContent=t;}
 function show(d){var b=root.querySelector(".spe-media[data-field="+d.field+"]");if(!b)return;b.querySelector("input[type=hidden]").value=d.id;b.querySelector(".spe-clr").value="0";var u=b.querySelector("input[name$='_url']");if(u)u.value="";var p=b.querySelector(".spe-prev");p.innerHTML="";if(d.field==="art"&&d.thumb){var im=document.createElement("img");im.src=d.thumb;im.alt="";p.appendChild(im);}else if(d.field==="audio"&&d.url){try{p.title=decodeURIComponent(String(d.url).split("?")[0].split("/").pop())}catch(er){p.title=d.name||""}var au=document.createElement("audio");au.preload="none";au.src=d.url;p.appendChild(au);if(window.speAP)window.speAP(p);var ch=b.querySelector(".spe-change");if(ch)ch.hidden=false;}else{p.textContent=d.name||"Uploaded";}b.querySelector(".spe-rm").hidden=false;msg("Added "+(d.name||"file")+".");if(d.field==="audio"){if(d.info)fill(d.info);else if(d.id)info(d.id);}}
-/* What the audio file's name says ("... [2008] Suno | 106bpm | G (Punk)") goes in the work's fields: tempo, key, genre, and the performer. */
+/* What the audio file's name says ("... [2008] The Band | 106bpm | G (Punk)") goes in the work's fields: tempo, key, genre, and the performer. */
 function info(id){var fd=new FormData();fd.append("action","songpress_audio_info");fd.append("nonce",CFG.nonce);fd.append("id",id);fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(j&&j.success)fill(j.data);}).catch(function(){});}
 function put(n,v){var i=root.querySelector("[name='"+n+"']");if(!i||i.disabled||v===""||v==null||String(i.value)===String(v))return false;i.value=v;i.dispatchEvent(new Event("input",{bubbles:true}));i.dispatchEvent(new Event("change",{bubbles:true}));return true;}
 function fill(x){if(!x||!x.tempo)return;var got=[];if(put("tempo",x.tempo))got.push(x.tempo+" BPM");if(put("musical_key",x.key))got.push("key "+x.key);if(put("genre",x.genre))got.push(x.genre);

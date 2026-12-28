@@ -17,7 +17,7 @@ function arr(x) { return [].slice.call(x); }
 function load(html) {
   var p = dom.page(html), $ = function (q) { return p.document.querySelector(q); };
   p.window.fetch = function () { return new Promise(function () {}); };
-  arr(p.document.querySelectorAll('script')).forEach(function (s) { if (/function total\(\)/.test(s.textContent) || /SPLIT = \{/.test(s.textContent)) p.run(s.textContent); });
+  arr(p.document.querySelectorAll('script')).forEach(function (s) { if (/function total\(\)|SPNotPeopleCfg=/.test(s.textContent) || /SPLIT = \{/.test(s.textContent)) p.run(s.textContent); });
   var o = {
     p: p, $: $, group: function (role) { return $('.spe-group[data-role=' + role + ']'); },
     rows: function (role) { return arr(o.group(role).querySelectorAll('.spe-credit')); },
@@ -112,6 +112,18 @@ check('half a name is not saved', a.saved('writer'), []);
 a.type(box, 'Ellis Park'); a.fire(box, 'change'); a.done(r);
 check('the whole name is, with initials and all of the share', [a.see('writer'), a.saved('writer'), r.querySelector('.sp-face').textContent], [['Ellis Park | 100%'], ['Ellis Park||100'], 'EP']);
 
+
+/* ---------- a tool is nobody ---------- */
+var said = function (role) { var x = a.group(role).querySelector('.sp-notperson'); return x ? x.textContent : ''; }, note = "Suno is an AI tool, not a person or a company, so it isn't listed here.";
+a = load(none['new work']);
+r = a.add('performer'); a.pick(r, '__new'); box = r.querySelector('.spe-newname');
+a.type(box, 'Suno'); check('typing Suno says it is a tool', said('performer'), note);
+a.type(box, 'Suno B'); check('more letters may make it a name', said('performer'), '');
+a.type(box, 'Suno AI'); a.fire(box, 'change'); a.done(r);
+check('it is not listed, and the note stays to be read', [a.see('performer'), a.saved('performer'), said('performer')], [[], [], note]);
+r = a.add('performer'); check('until the next one is opened', said('performer'), '');
+a = load(full.original); r = a.rows('writer')[0]; r.querySelector('.spe-card').click(); a.pick(r, '__new'); a.type(r.querySelector('.spe-newname'), 'suno.com'); a.done(r);
+check('typed over somebody, it leaves them', [a.saved('writer')[0], said('writer')], ['June Calloway|00111222333|50|31', note]);
 
 /* ---------- changing who it is ---------- */
 a = load(full.original); r = a.rows('writer')[0]; r.querySelector('.spe-card').click();

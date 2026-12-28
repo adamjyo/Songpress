@@ -1010,9 +1010,10 @@ class Songpress_Admin {
 		$s = function ( $k, $d = '' ) use ( $a ) {
 			return $a ? (string) Songpress_Artists::setting( $a, $k, $d ) : $d;
 		};
+		echo Songpress_NotPeople::script(); // phpcs:ignore WordPress.Security.EscapeOutput -- a fixed script from the plugin.
 		echo '<details open><summary>' . esc_html__( 'Usual writer and publisher', 'songpress' ) . '</summary><p class="sp-help">' . esc_html__( 'A new song for this artist starts with these filled in, so you do not retype them. Change them on any song.', 'songpress' ) . '</p><table class="form-table" role="presentation">';
-		self::row( 'writer_name', __( 'Writer', 'songpress' ), '<input name="writer_name" value="' . esc_attr( $s( 'writer_name' ) ) . '"> IPI <input name="writer_ipi" size="12" value="' . esc_attr( $s( 'writer_ipi' ) ) . '"> ' . esc_html__( 'Share %', 'songpress' ) . ' <input name="writer_share" size="5" value="' . esc_attr( $s( 'writer_share' ) ) . '">' );
-		self::row( 'publisher_name', __( 'Publisher', 'songpress' ), '<input name="publisher_name" value="' . esc_attr( $s( 'publisher_name' ) ) . '"> IPI <input name="publisher_ipi" size="12" value="' . esc_attr( $s( 'publisher_ipi' ) ) . '"> ' . esc_html__( 'Share %', 'songpress' ) . ' <input name="publisher_share" size="5" value="' . esc_attr( $s( 'publisher_share' ) ) . '">' );
+		self::row( 'writer_name', __( 'Writer', 'songpress' ), '<input name="writer_name' . Songpress_NotPeople::attrs() . ' value="' . esc_attr( $s( 'writer_name' ) ) . '"> IPI <input name="writer_ipi" size="12" value="' . esc_attr( $s( 'writer_ipi' ) ) . '"> ' . esc_html__( 'Share %', 'songpress' ) . ' <input name="writer_share" size="5" value="' . esc_attr( $s( 'writer_share' ) ) . '">' );
+		self::row( 'publisher_name', __( 'Publisher', 'songpress' ), '<input name="publisher_name' . Songpress_NotPeople::attrs() . ' value="' . esc_attr( $s( 'publisher_name' ) ) . '"> IPI <input name="publisher_ipi" size="12" value="' . esc_attr( $s( 'publisher_ipi' ) ) . '"> ' . esc_html__( 'Share %', 'songpress' ) . ' <input name="publisher_share" size="5" value="' . esc_attr( $s( 'publisher_share' ) ) . '">' );
 		echo '</table></details>';
 		echo '<details open><summary>' . esc_html__( 'Brand', 'songpress' ) . '</summary><p class="sp-help">' . esc_html__( 'Shown on this artist\'s share links and phone pages. Images come from the Media Library, and you can drag them onto this form.', 'songpress' ) . '</p><table class="form-table" role="presentation">';
 		self::row( 'logo_id', __( 'Logo', 'songpress' ), Songpress_Media::picker( 'logo', __( 'Choose a logo', 'songpress' ), 'image', (int) $s( 'logo_id', 0 ), '' ) );
@@ -1059,7 +1060,7 @@ class Songpress_Admin {
 		wp_nonce_field( 'songpress_artist_save' );
 		echo '<input type="hidden" name="action" value="songpress_artist_save"><input type="hidden" name="artist_id" value="' . (int) ( $a->id ?? 0 ) . '">';
 		echo '<details open><summary>' . esc_html__( 'Name', 'songpress' ) . '</summary><table class="form-table" role="presentation">';
-		self::row( 'name', __( 'Band, artist or label', 'songpress' ), '<input class="regular-text" name="name" value="' . esc_attr( $a->name ?? '' ) . '" required' . Songpress_Names::attrs( 'artist', (int) ( $a->id ?? 0 ) ) . '>' . Songpress_Names::script() );
+		self::row( 'name', __( 'Band, artist or label', 'songpress' ), '<input class="regular-text" name="name" value="' . esc_attr( $a->name ?? '' ) . '" required' . Songpress_Names::attrs( 'artist', (int) ( $a->id ?? 0 ) ) . Songpress_NotPeople::attrs() . '>' . Songpress_Names::script() );
 		echo '</table></details>';
 		self::artist_rows( $a );
 		Songpress_Media::picker_script();
@@ -1087,6 +1088,9 @@ class Songpress_Admin {
 		}
 		$in = wp_unslash( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- cleaned by Songpress_Artists::clean_settings().
 		$s  = self::artist_settings_from( $in, $id ? Songpress_Artists::get( $id ) : null );
+		if ( Songpress_NotPeople::is( $in['name'] ?? '' ) ) {
+			self::back( 'songpress-artists', array( 'err' => rawurlencode( Songpress_NotPeople::note() ) ) );
+		}
 		$saved = Songpress_Artists::save( $id, sanitize_text_field( $in['name'] ?? '' ), $s );
 		if ( ! $saved ) {
 			self::back( 'songpress-artists', array( 'err' => rawurlencode( __( 'An artist needs a name.', 'songpress' ) ) ) );
@@ -1105,6 +1109,9 @@ class Songpress_Admin {
 		$t = Songpress_Install::table( 'profiles' );
 		if ( isset( $_GET['saved'] ) ) {
 			echo '<div class="notice notice-success"><p>' . esc_html__( 'Saved.', 'songpress' ) . '</p></div>';
+		}
+		if ( isset( $_GET['err'] ) ) {
+			echo '<div class="notice notice-error"><p>' . esc_html( sanitize_text_field( wp_unslash( $_GET['err'] ) ) ) . '</p></div>';
 		}
 		if ( isset( $_GET['loaded'] ) ) {
 			/* translators: 1: people 2: bands 3: publishers */
@@ -1160,7 +1167,7 @@ class Songpress_Admin {
 		} else {
 			echo '<input type="hidden" name="kind" value="' . esc_attr( $kind ) . '">';
 		}
-		self::row( 'name', __( 'Name', 'songpress' ), '<input class="regular-text" name="name" value="' . esc_attr( $p->name ?? '' ) . '" required' . ( 'person' !== $kind ? Songpress_Names::attrs( $kind, (int) ( $p->id ?? 0 ) ) : '' ) . '>' . ( 'person' !== $kind ? Songpress_Names::script() : '' ) );
+		self::row( 'name', __( 'Name', 'songpress' ), '<input class="regular-text" name="name" value="' . esc_attr( $p->name ?? '' ) . '" required' . ( 'person' !== $kind ? Songpress_Names::attrs( $kind, (int) ( $p->id ?? 0 ) ) : '' ) . Songpress_NotPeople::attrs() . '>' . Songpress_NotPeople::script() . ( 'person' !== $kind ? Songpress_Names::script() : '' ) );
 		self::row( 'aliases', __( 'Also known as', 'songpress' ), '<input class="regular-text" name="aliases" value="' . esc_attr( $p->aliases ?? '' ) . '" placeholder="' . esc_attr__( 'Other spellings, separated by commas', 'songpress' ) . '">' );
 		self::row( 'photo', __( 'Photo', 'songpress' ), ( 'person' === $kind && $p ? Songpress_Profiles::avatar_tool( (object) array( 'display_name' => $p->name ), $p->name, true ) . '<p class="sp-help">' . esc_html__( 'Or upload a picture as it is:', 'songpress' ) . '</p>' : '' ) . Songpress_Media::picker( 'photo', __( 'Choose a photo', 'songpress' ), 'image', (int) ( $p->photo_id ?? 0 ), (string) ( $p->photo_url ?? '' ) ) );
 		self::row( 'bio', __( 'Bio', 'songpress' ), '<textarea name="bio" rows="4" class="large-text">' . esc_textarea( $p->bio ?? '' ) . '</textarea>' );
@@ -1172,7 +1179,7 @@ class Songpress_Admin {
 			foreach ( (array) $GLOBALS['wpdb']->get_col( 'SELECT name FROM ' . Songpress_Install::table( 'profiles' ) . " WHERE kind = 'person' ORDER BY name LIMIT 1000" ) as $pn ) { // phpcs:ignore WordPress.DB
 				$dl .= '<option value="' . esc_attr( $pn ) . '">';
 			}
-			self::row( 'payee', __( 'Paid to (payee)', 'songpress' ), '<input class="regular-text" name="payee" list="sp-payees" value="' . esc_attr( $p->payee ?? '' ) . '" placeholder="' . esc_attr__( 'The person this band\'s earnings are paid to', 'songpress' ) . '"><datalist id="sp-payees">' . $dl . '</datalist><p class="description">' . esc_html__( 'The band\'s DistroKid earnings (every song released under this band) show up in Money as a "Band" income stream for this person.', 'songpress' ) . '</p>' );
+			self::row( 'payee', __( 'Paid to (payee)', 'songpress' ), '<input class="regular-text" name="payee" list="sp-payees"' . Songpress_NotPeople::attrs() . ' value="' . esc_attr( $p->payee ?? '' ) . '" placeholder="' . esc_attr__( 'The person this band\'s earnings are paid to', 'songpress' ) . '"><datalist id="sp-payees">' . $dl . '</datalist><p class="description">' . esc_html__( 'The band\'s DistroKid earnings (every song released under this band) show up in Money as a "Band" income stream for this person.', 'songpress' ) . '</p>' );
 		}
 		echo '</table>';
 		if ( 'band' === $kind ) { // a band is also an artist (a brand songs are released under): one record, one list
@@ -1205,6 +1212,10 @@ class Songpress_Admin {
 		if ( '' === Songpress_Profiles::key( $name ) ) {
 			self::back( 'songpress-people', array( 'kind' => $kind ) );
 		}
+		if ( Songpress_NotPeople::is( $name ) || Songpress_NotPeople::is( $in['payee'] ?? '' ) ) {
+			self::back( 'songpress-people', array( 'kind' => $kind, 'err' => rawurlencode( Songpress_NotPeople::note() ) ) );
+		}
+		$name = Songpress_NotPeople::clean( $name );
 		$t = Songpress_Install::table( 'profiles' );
 		// a form save replaces every field, so write directly; the photo keeps its old value unless changed or removed
 		$old   = $id ? $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id = %d", $id ) ) : null;
@@ -1216,7 +1227,7 @@ class Songpress_Admin {
 			'kind'       => $kind,
 			'name'       => $name,
 			'name_key'   => Songpress_Profiles::key( $name ),
-			'aliases'    => sanitize_textarea_field( $in['aliases'] ?? '' ),
+			'aliases'    => Songpress_NotPeople::aliases( sanitize_textarea_field( $in['aliases'] ?? '' ) ),
 			'photo_id'   => $photo ? $photo : ( ( '1' === ( $in['photo_clear'] ?? '0' ) || ! $old ) ? 0 : (int) $old->photo_id ),
 			'bio'        => sanitize_textarea_field( $in['bio'] ?? '' ),
 			'email'      => sanitize_email( $in['email'] ?? '' ),
@@ -1224,7 +1235,7 @@ class Songpress_Admin {
 			'website'    => esc_url_raw( $in['website'] ?? '' ),
 			'ipi'        => sanitize_text_field( $in['ipi'] ?? '' ),
 			'pro'        => sanitize_text_field( $in['pro'] ?? '' ),
-			'payee'      => 'band' === $kind ? sanitize_text_field( $in['payee'] ?? '' ) : '',
+			'payee'      => 'band' === $kind ? Songpress_NotPeople::clean( sanitize_text_field( $in['payee'] ?? '' ) ) : '',
 			'updated_at' => current_time( 'mysql' ),
 		);
 		$row['photo_url'] = ( $old && ! $row['photo_id'] && '1' !== ( $in['photo_clear'] ?? '0' ) ) ? (string) $old->photo_url : '';

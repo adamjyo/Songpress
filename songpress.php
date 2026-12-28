@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/adamjyo/Songpress
  * GitHub Plugin URI: adamjyo/Songpress
  * Description:       A song catalog manager. Keep every song and every version under one serial number, share your catalog, and see your own works.
- * Version:           0.72.368
+ * Version:           0.72.369
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Adam Page
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SONGPRESS_VERSION', '0.72.368' );
+define( 'SONGPRESS_VERSION', '0.72.369' );
 define( 'SONGPRESS_DB_VERSION', '39' );
 define( 'SONGPRESS_FILE', __FILE__ );
 define( 'SONGPRESS_DIR', plugin_dir_path( __FILE__ ) );
@@ -31,6 +31,7 @@ require_once SONGPRESS_DIR . 'includes/class-history.php';
 require_once SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require_once SONGPRESS_DIR . 'includes/class-audit.php';
 require_once SONGPRESS_DIR . 'includes/class-names.php';
+require_once SONGPRESS_DIR . 'includes/class-not-people.php';
 require_once SONGPRESS_DIR . 'includes/class-backup.php';
 require_once SONGPRESS_DIR . 'includes/class-backup-copies.php';
 require_once SONGPRESS_DIR . 'includes/class-dbexport.php';
@@ -76,6 +77,7 @@ require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
 require_once SONGPRESS_DIR . 'includes/class-put-back.php';
 require_once SONGPRESS_DIR . 'includes/class-take-original.php';
 require_once SONGPRESS_DIR . 'includes/class-root-codes.php';
+require_once SONGPRESS_DIR . 'includes/class-no-suno.php';
 require_once SONGPRESS_DIR . 'includes/class-other-titles.php';
 Songpress_OtherTitles::init(); // the background job that adds versions' release titles to their original's Other titles
 require_once SONGPRESS_DIR . 'includes/class-isrc.php';
@@ -155,6 +157,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_BackupCopies::init();
 		Songpress_Library::init();
 		Songpress_Health::init();
+		Songpress_NoSuno::init();
 		Songpress_People::init();
 	Songpress_Updater::init();
 	if ( is_admin() || isset( $_REQUEST['songpress_post'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- only decides whether the admin handlers are registered; each handler checks its own nonce.
