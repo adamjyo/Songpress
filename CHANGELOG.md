@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.369
+* Suno is an AI tool, not a performer. Once, after the update, it is taken off as performer, writer, publisher and artist on works and versions, and off your lists of artists, people and publishers. Nobody is put in its place, so a version it stood on alone has no performer. SongPress makes a backup first, and changes nothing if the backup can't be made.
+* It isn't added again: not from an audio file's name, a session, a form or an import. An audio file named with Suno still fills in the tempo, key and genre, and keeps its name. If you type Suno where a person or a company goes, a short note says why it isn't listed.
+* Works where Suno has a share of the money are left for you, because taking it off changes who gets paid. Settings, Health lists what was taken off and what is left, with a button that takes Suno off the rest and works the money out again. It makes a backup first, and payments you already recorded stay.
+
 ## 0.72.368
 * Backups: copies now go to your Mac by themselves. From version 0.9.0 the SongPress app for Mac fetches every backup it does not have while it is open, about once an hour and right after a new one is made. They go in the SongPress Backups folder in your home folder, readable only by you. Choose SongPress > Check for Updates… to get that version.
 * A new backup is made when the newest is about a day old and the app asks, so there is a fresh one every day you use SongPress.
