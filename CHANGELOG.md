@@ -2,13 +2,28 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
-## 0.72.356
+## 0.72.365
 * Backups: copies now go to your Mac by themselves. From version 0.9.0 the SongPress app for Mac fetches every backup it does not have while it is open, about once an hour and right after a new one is made. They go in the SongPress Backups folder in your home folder, readable only by you. Choose SongPress > Check for Updates… to get that version.
 * A new backup is made when the newest is about a day old and the app asks, so there is a fresh one every day you use SongPress.
 * Health, Backups shows when the last copy was made and on which Mac, and Health's checks have a line for it. It says so when there is no copy yet, or none for 3 days. Each backup that is also on a Mac is marked.
 * Two buttons in the app: Copy to this Mac now, and Show in Finder. Both are also in the SongPress menu.
 * Use a copy from your Mac: puts a backup back in the list on the server, where you can restore it or bring back one work from it. The whole file is checked first, and it is kept at least a week.
 * What a backup holds, and what it does not, is written there: audio and pictures in the Media Library, statement files and their lines, the activity log, song history and settings are not in it. Only Managers can fetch or add one, as with Download.
+
+## 0.72.360
+* Media: a picture used in an album art project now counts as in use. It says "Used in an art project", is left out of "Not used anywhere", and can't be deleted there. This covers every picture on the project, hidden layers too, and its finished picture.
+* The same goes for pictures kept in the art tool as saved elements, band logos and templates. To let one go, take it out of the art tool first.
+
+## 0.72.353
+* Work editor: each version now says, in one small line at the top of its Release section, what is still needed for release: ISRC, cover art, audio, performing artist, genre, release date, and writers' splits that add up to 100%. When nothing is missing it says that. The line changes as you fill things in.
+* An outside cover is asked for its mechanical license instead of the writers' splits. A co-published version is also asked for its publishers, and for their shares to add up to 100% once each has one.
+* A version that is already out says so, and lists only what is not in SongPress. A version that was taken down, and an original work, show no such line.
+* It is only a note. It never stops a save, and it changes nothing in a work.
+
+## 0.72.352
+* Works: an original work keeps the UPC and DistroKid numbers it holds when you save it. A version that became the original (0.72.345) had kept them, but the next save of its page took them off. They have no box of their own there: the page lists them under Release information on this work, and only Remove release info takes them off.
+* New release numbers still go on a version, not on the original. An original that was copied from a version with an ISRC has none, as before.
+* Once, after the update: numbers that a save had already taken off are put back. SongPress reads them from the backup it made before the originals, or from the work's history, and makes a new backup first. It changes nothing if that backup can't be made. A number you have since typed on a version of the same song stays there. Settings, Health, UPC and DistroKid numbers put back lists every work that got one, and names any it could not check.
 
 ## 0.72.351
 * Works: when a version is released under another title, that title is added to its original work's Other titles, on a line of its own. Capitals and extra spaces make no difference: a title that is already the work's title or in Other titles is not added again. Nothing is ever taken out of Other titles, and what you typed there stays as it is.
