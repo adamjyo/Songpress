@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.355
+* Registrations: a new button, Nothing received yet, lists your released songs with no money so far from MLC, from ASCAP, or from either, on the statements you have loaded. Each song is listed once, with all its versions counted together, and opens from its line. Its registration shows beside it, with what to do next.
+* A song too new to have been paid is listed apart, with the first statement to look for it on. A song whose writers and publishers all belong to another society isn't counted as missing from ASCAP. Songs taken down are left out.
+* When a statement has money under the song's code, or a title almost the same as the song's, that isn't counted for it, or another song has the same title, the list says so. It also says how many statement titles match no song.
+* The list only shows. It changes nothing and registers nothing.
+
 ## 0.72.351
 * Works: when a version is released under another title, that title is added to its original work's Other titles, on a line of its own. Capitals and extra spaces make no difference: a title that is already the work's title or in Other titles is not added again. Nothing is ever taken out of Other titles, and what you typed there stays as it is.
 * A title goes in about a minute after you stop typing it, or right away when you open the original. While the original's page is open it waits up to half an hour, so that page can still save. A title you take out of Other titles stays out, unless a version's release title changes.
