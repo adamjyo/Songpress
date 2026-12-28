@@ -603,6 +603,9 @@ class Songpress_Persons {
 		if ( ! $rep['quarters'] ) {
 			return $o . '<p class="spe-help">' . esc_html__( 'No earnings yet. They appear when statements are loaded on the Upload / Download page and this person is credited on the songs (as a writer for ASCAP, MLC and CCLI, as a performer for DistroKid).', 'songpress' ) . '</p></div>';
 		}
+		if ( Songpress_Summary::allowed() ) {
+			$o .= '<p><a class="spe-btn" target="_blank" rel="noopener" href="' . esc_url( Songpress_Summary::url( $name ) ) . '">' . esc_html__( 'Summary to print', 'songpress' ) . '</a></p>';
+		}
 		$o .= '<ul class="songpress-stats"><li>' . esc_html__( 'All time', 'songpress' ) . '<strong>' . esc_html( Songpress_Money::money( $rep['total'] ) ) . '</strong></li>';
 		foreach ( $rep['sources'] as $s => $v ) {
 			$lab = Songpress_Money::STREAMS[ $s ] ?? strtoupper( $s );
