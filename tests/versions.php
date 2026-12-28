@@ -119,6 +119,7 @@ if ( ! function_exists( 'remove_accents' ) ) { function remove_accents( $s ) { r
 if ( ! class_exists( 'Songpress_Editor', false ) ) { class Songpress_Editor { public static function date_js() { return ''; } public static function list_url() { return 'https://site.test/app/'; } public static function edit_url( $id ) { return 'https://site.test/edit/' . (int) $id; } } }
 require __DIR__ . '/../includes/class-names.php';
 require __DIR__ . '/../includes/class-backup.php';
+require __DIR__ . '/../includes/class-backup-copies.php';
 require __DIR__ . '/../includes/class-health.php';
 if ( ! defined( 'SONGPRESS_TESTING' ) ) { define( 'SONGPRESS_TESTING', 1 ); }
 require __DIR__ . '/../includes/class-artists.php';
@@ -1545,6 +1546,8 @@ check( 'unique: adding a performer to a following version keeps it following', S
 $uv3 = Songpress_Songs::create_version( $uv2, 1 );
 $uv4 = Songpress_Songs::duplicate_version( $uv2, 1 );
 check( 'unique: a version made from or duplicated from a unique version is not unique, and has the original\'s key, words and writers', array( Songpress_Songs::is_unique( Songpress_Songs::get( $uv3 ) ), Songpress_Songs::get( $uv3 )->musical_key, Songpress_Songs::get( $uv3 )->lyrics, Songpress_Songs::is_unique( Songpress_Songs::get( $uv4 ) ), $names( $uv4 ) ), array( false, 'Bb', 'root words 2', false, 'Adam Page,Josh G' ) );
+// the editor's save: a following version's greyed fields and writers are never saved from it
+if ( ! function_exists( 'check_admin_referer' ) ) { function check_admin_referer( $a ) { if ( ! empty( $GLOBALS['sp_bad_nonce'] ) ) { throw new Exception( 'nonce' ); } return true; } }
 // the editor's save (tests/shared-save.php has the rest)
 if ( ! function_exists( 'check_admin_referer' ) ) { function check_admin_referer( $a ) { return true; } }
 $ue = Songpress_Songs::create_version( $uo, 1 );
@@ -2425,6 +2428,7 @@ require __DIR__ . '/other-titles.php'; // versions' release titles in their orig
 require __DIR__ . '/release-check.php'; // what a version still lacks before release
 array_map( 'unlink', array_filter( glob( Songpress_Backup::dir() . '/*' ), 'is_file' ) ); // so many were taken above in one second that the next one could be the one cleared away
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
+require __DIR__ . '/backup-copies.php'; // copies of the backups kept on a Mac
 require __DIR__ . '/licenses.php'; // when a cover's license ends, the list and the reminders
 require __DIR__ . '/not-paid.php'; // released songs with nothing yet from MLC or ASCAP
 require __DIR__ . '/recording-filings.php'; // where each recording stands at SoundExchange

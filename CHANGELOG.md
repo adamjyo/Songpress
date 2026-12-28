@@ -2,6 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.368
+* Backups: copies now go to your Mac by themselves. From version 0.9.0 the SongPress app for Mac fetches every backup it does not have while it is open, about once an hour and right after a new one is made. They go in the SongPress Backups folder in your home folder, readable only by you. Choose SongPress > Check for Updates… to get that version.
+* A new backup is made when the newest is about a day old and the app asks, so there is a fresh one every day you use SongPress.
+* Health, Backups shows when the last copy was made and on which Mac, and Health's checks have a line for it. It says so when there is no copy yet, or none for 3 days. Each backup that is also on a Mac is marked.
+* Two buttons in the app: Copy to this Mac now, and Show in Finder. Both are also in the SongPress menu.
+* Use a copy from your Mac: puts a backup back in the list on the server, where you can restore it or bring back one work from it. The whole file is checked first, and it is kept at least a week.
+* What a backup holds, and what it does not, is written there: audio and pictures in the Media Library, statement files and their lines, the activity log, song history and settings are not in it. Only Managers can fetch or add one, as with Download.
+
 ## 0.72.367
 * Registrations, SoundExchange: a box takes the catalog file that SoundExchange gives a rights owner (a CSV). SongPress matches it to your works by ISRC and first shows how many it would mark, and which ISRCs in the file are on no work here. One press then marks the matches Registered, with SoundExchange's own number (the SXID) as the reference.
 * What you wrote stays: a recording marked In progress is only changed if you tick that box, and a reference number, a note or a day already there is never replaced. A recording that isn't in the file is left as it is.

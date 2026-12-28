@@ -84,6 +84,23 @@ itself. Because the app is signed ad hoc, macOS may ask for the microphone again
 
 The pages themselves never need an app update: they come from your site, so plugin updates show up at once.
 
+## Backups on this Mac
+
+From 0.9.0, with the plugin from the same release or later, the app keeps copies of the site's backups on your Mac by
+itself. When a Manager opens any page, and about once an hour while the app stays open, it fetches every backup it
+does not have. The site makes a new one when the newest is about a day old. They go in **SongPress Backups** in your
+home folder, one folder per site, readable only by you.
+
+- A copy is kept only when it arrives whole: its size and SHA-256 match what the site says, and gzip reads it to the end.
+- Nothing is removed here because the site removed its own. Kept: the newest 30, the last of each day for 60 days, and
+  the last of each month for good.
+- Health > Backups on the site shows when the last copy was made. Its **Copy to this Mac now** and **Show in Finder**
+  buttons are also in the SongPress menu. If something goes wrong the app stays quiet, and that line says when no copy
+  has arrived for 3 days.
+- To use one the site no longer has: Health > Backups > **Use a copy from your Mac**.
+- A backup holds people's details and earnings, so keep the folder to yourself. It does not hold audio or pictures from
+  the Media Library.
+
 ## Offline
 
 Every SongPress page that finishes loading in the app is kept on the Mac (the newest 120, in
@@ -110,11 +127,12 @@ free personal team, and those installs stop opening after 7 days until you insta
 - `Sources/macOS/AppDelegate.swift`: the window (WKWebView), tabs, menus, downloads (Bounce, Stems), file pickers, page
   dialogs. Links to other sites open in your browser.
 - `Sources/macOS/PageWindow.swift`: one page on screen (the window or a tab) and its Find bar.
+- `Sources/macOS/Backups.swift`: copies of the site's backups. The site's half is `includes/class-backup-copies.php`.
 - `Sources/macOS/Leaving.swift`: the Leave or Stay question on closing and quitting.
 - `Tests` and `test-mac.sh`: run the app itself against a pretend site; GitHub does this on every pull request that
   touches `apps/native`.
 - `Sources/Shared/Bridge.swift`: gives the site's pages `window.SongPressNative`. Only pages from the site you set up
-  get answers. Commands: `devices`, `open`, `record`, `stop`, `read`, `discard`, `close`.
+  get answers. Commands: `devices`, `open`, `record`, `stop`, `read`, `discard`, `close`, `print`, `backups`.
 - `Sources/Shared/Recorder.swift`: AVAudioEngine on the chosen interface (CoreAudio), levels for the meters, and one
   raw 32-bit float file per recorded input in a temporary folder, removed after upload and when the app quits.
 - `assets/session-daw.js` (plugin): uses the bridge when it is there; the browser path is unchanged.

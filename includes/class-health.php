@@ -242,6 +242,8 @@ class Songpress_Health {
 			$age = time() - strtotime( $bk[0]['created'] . ' UTC' );
 			$add( 'Storage', 'Latest backup', $age < 14 * DAY_IN_SECONDS ? 'ok' : 'warn', human_time_diff( time() - $age ) . ' ago' );
 		}
+		list( $off, $off_text ) = Songpress_BackupCopies::line();
+		$add( 'Storage', 'Backups copied off this server', $off, $off_text );
 		foreach ( array( 'catalog' => 'Songs page', 'profile' => 'Profile page' ) as $k => $label ) {
 			$id = Songpress_Frontend::main_id( $k );
 			$add( 'Pages', $label, ( $id && Songpress_Install::page_ok( $id ) ) ? 'ok' : 'warn', ( $id && Songpress_Install::page_ok( $id ) ) ? 'found' : 'missing or changed' );

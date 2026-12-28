@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/adamjyo/Songpress
  * GitHub Plugin URI: adamjyo/Songpress
  * Description:       A song catalog manager. Keep every song and every version under one serial number, share your catalog, and see your own works.
- * Version:           0.72.367
+ * Version:           0.72.368
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Adam Page
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SONGPRESS_VERSION', '0.72.367' );
+define( 'SONGPRESS_VERSION', '0.72.368' );
 define( 'SONGPRESS_DB_VERSION', '39' );
 define( 'SONGPRESS_FILE', __FILE__ );
 define( 'SONGPRESS_DIR', plugin_dir_path( __FILE__ ) );
@@ -32,6 +32,7 @@ require_once SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require_once SONGPRESS_DIR . 'includes/class-audit.php';
 require_once SONGPRESS_DIR . 'includes/class-names.php';
 require_once SONGPRESS_DIR . 'includes/class-backup.php';
+require_once SONGPRESS_DIR . 'includes/class-backup-copies.php';
 require_once SONGPRESS_DIR . 'includes/class-dbexport.php';
 require_once SONGPRESS_DIR . 'includes/class-library.php';
 require_once SONGPRESS_DIR . 'includes/class-health.php';
@@ -151,6 +152,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Audit::init();
 		Songpress_Names::init();
 		Songpress_Backup::init();
+		Songpress_BackupCopies::init();
 		Songpress_Library::init();
 		Songpress_Health::init();
 		Songpress_People::init();

@@ -6,6 +6,7 @@ defined( 'ABSPATH' ) || exit;
  * serve. One is taken automatically before the risky things (loading the old catalog, statements, tidying logins, deleting),
  * at most every ten minutes, and you can take one by hand. Restoring one first takes a snapshot of how things are now.
  * The activity log and song history are never rewound: they are the record of what happened, including the restore.
+ * Copies kept off this server are class-backup-copies.php.
  */
 class Songpress_Backup {
 
@@ -232,8 +233,15 @@ class Songpress_Backup {
 	}
 
 	private static function prune() {
-		$dir = self::dir();
-		foreach ( self::prune_plan( array_map( function ( $b ) { return $b['file']; }, self::all() ) ) as $f ) {
+		$dir  = self::dir();
+		$all  = self::all();
+		$keep = array(); // put back from a Mac in the last week: they are old by name, and somebody just asked for them
+		foreach ( $all as $b ) {
+			if ( $b['added'] > time() - 7 * 86400 ) {
+				$keep[] = $b['file'];
+			}
+		}
+		foreach ( array_diff( self::prune_plan( array_map( function ( $b ) { return $b['file']; }, $all ) ), $keep ) as $f ) {
 			@unlink( $dir . '/' . $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 			@unlink( $dir . '/' . $f . '.meta' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 		}
@@ -243,7 +251,80 @@ class Songpress_Backup {
 		return (bool) preg_match( '/^backup-\d{8}-\d{6}[a-z0-9-]*\.json\.gz$/', (string) $n );
 	}
 
-	/** Every backup, newest first: array( file, created, reason, plugin, db, counts, size ). */
+	/** The name of the newest backup, or ''. Reads only the folder, so any page can ask. */
+	public static function newest() {
+		$dir   = self::dir();
+		$names = '' === $dir ? array() : array_filter( array_map( 'basename', (array) glob( $dir . '/backup-*.json.gz' ) ), array( __CLASS__, 'valid_name' ) );
+		return $names ? max( $names ) : '';
+	}
+
+	/** Pure: when a backup was taken, read from its name. */
+	public static function taken( $name ) {
+		return preg_match( '/^backup-(\d{8})-(\d{6})/', (string) $name, $m ) ? (int) strtotime( $m[1] . 'T' . $m[2] . 'Z' ) : 0;
+	}
+
+	/** A backup's SHA-256, worked out once and kept beside it. */
+	public static function checksum( $name ) {
+		$p = self::dir() . '/' . $name;
+		if ( ! self::valid_name( $name ) || ! is_file( $p ) ) {
+			return '';
+		}
+		$m = is_file( $p . '.meta' ) ? json_decode( (string) file_get_contents( $p . '.meta' ), true ) : array(); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		$m = is_array( $m ) ? $m : array();
+		if ( empty( $m['sha256'] ) ) {
+			$m['sha256'] = (string) hash_file( 'sha256', $p );
+			file_put_contents( $p . '.meta', wp_json_encode( $m ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		return (string) $m['sha256'];
+	}
+
+	/**
+	 * Read a backup file from start to end without changing anything. Returns what its .meta would say
+	 * (created, reason, plugin, db, counts), or null when it is damaged, cut short or not a SongPress backup.
+	 */
+	public static function read_through( $path ) {
+		$in = function_exists( 'inflate_init' ) ? @fopen( $path, 'rb' ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+		if ( ! $in ) {
+			return null;
+		}
+		$z = inflate_init( ZLIB_ENCODING_GZIP );
+		while ( ! feof( $in ) ) {
+			if ( false === @inflate_add( $z, (string) fread( $in, 65536 ) ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+				break;
+			}
+		}
+		fclose( $in ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		if ( ZLIB_STREAM_END !== inflate_get_status( $z ) ) { // cut short, or its own checksum does not match
+			return null;
+		}
+		$gz   = gzopen( $path, 'rb' );
+		$line = $gz ? self::read_line( $gz ) : false;
+		$head = false === $line ? null : json_decode( $line, true );
+		$ok   = is_array( $head ) && 2 === ( $head['fmt'] ?? 0 ) && isset( $head['db'], $head['created'] ) && preg_match( '/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/', (string) $head['created'] );
+		$cur  = '';
+		$wide = 0;
+		$n    = array();
+		while ( $ok && false !== ( $line = self::read_line( $gz ) ) ) {
+			$o = json_decode( $line, true );
+			if ( ! is_array( $o ) || ! is_string( $o['t'] ?? null ) ) {
+				$ok = false;
+			} elseif ( isset( $o['cols'] ) ) { // column names go into SQL as they are, so nothing but names will do
+				$cur  = $o['t'];
+				$wide = is_array( $o['cols'] ) ? count( $o['cols'] ) : 0;
+				$ok   = $wide && ! isset( $n[ $cur ] ) && ! array_filter( $o['cols'], function ( $c ) { return ! is_string( $c ) || ! preg_match( '/^[A-Za-z0-9_]+$/D', $c ); } );
+				$n[ $cur ] = 0;
+			} else {
+				$ok = $o['t'] === $cur && is_array( $o['rows'] ?? null ) && ! array_filter( $o['rows'], function ( $r ) use ( $wide ) { return ! is_array( $r ) || count( $r ) !== $wide || array_filter( $r, 'is_array' ); } );
+				$n[ $cur ] = $ok ? $n[ $cur ] + count( $o['rows'] ) : 0;
+			}
+		}
+		if ( $gz ) {
+			gzclose( $gz );
+		}
+		return $ok && isset( $n['songs'] ) ? array( 'created' => (string) $head['created'], 'reason' => substr( sanitize_text_field( (string) ( $head['reason'] ?? '' ) ), 0, 200 ), 'plugin' => sanitize_text_field( (string) ( $head['plugin'] ?? '' ) ), 'db' => sanitize_text_field( (string) $head['db'] ), 'counts' => $n ) : null;
+	}
+
+	/** Every backup, newest first: array( file, created, reason, plugin, db, counts, size, added ). */
 	public static function all() {
 		$dir = self::dir();
 		$out = array();
@@ -264,6 +345,7 @@ class Songpress_Backup {
 				'db'      => (string) ( $m['db'] ?? '' ),
 				'counts'  => (array) ( $m['counts'] ?? array() ),
 				'size'    => (int) filesize( $p ),
+				'added'   => (int) ( $m['added'] ?? 0 ),
 			);
 		}
 		usort( $out, function ( $a, $b ) { return strcmp( $b['file'], $a['file'] ); } );
@@ -500,7 +582,7 @@ class Songpress_Backup {
 		}
 	}
 
-	private static function back( $args ) {
+	public static function back( $args ) {
 		wp_safe_redirect( add_query_arg( array_merge( array( 'sp_page' => 'health' ), $args ), Songpress_Editor::list_url() ) . '#backups' );
 		exit;
 	}
@@ -554,9 +636,11 @@ class Songpress_Backup {
 		if ( ! empty( $_GET['b_err'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$o .= '<p class="spe-note bad" role="alert">' . esc_html( sanitize_text_field( wp_unslash( $_GET['b_err'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
+		$o .= Songpress_BackupCopies::render_top() . '<h3>' . esc_html__( 'Backups on this server', 'songpress' ) . '</h3>';
 		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: 1: newest kept, 2: newest kept that are not before a delete, 3: days */ __( 'A backup is taken for you before the risky things (loading the old catalog, statements, tidying logins, deleting), at most every ten minutes. Kept: the newest %1$d, the newest %2$d that were not taken before a delete, and the last one of each of the past %3$d days, so a run of deletes cannot push out older backups. Restoring a backup first saves how things are now, so a restore can be undone. The activity log and song history are never rewound.', 'songpress' ), self::KEEP, self::KEEP_OTHER, self::KEEP_DAYS ) ) . '</p>';
 		$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_backup_make', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_backup_make"><button class="spe-save" type="submit">' . esc_html__( 'Back up now', 'songpress' ) . '</button></form>';
-		$all = self::all();
+		$all  = self::all();
+		$held = Songpress_BackupCopies::held();
 		if ( $all ) {
 			$o .= '<form method="post" class="spe-inline" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><h3>' . esc_html__( 'Bring back one work', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Puts a deleted work and its missing versions back from a backup, and changes nothing else. Song history does not come back.', 'songpress' ) . '</p>' . wp_nonce_field( 'songpress_backup_work', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_backup_work"><label class="spe-field"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input type="text" name="serial" placeholder="0012" required></label><label class="spe-field"><span>' . esc_html__( 'From this backup', 'songpress' ) . '</span><select name="file">';
 			foreach ( $all as $b ) {
@@ -564,13 +648,14 @@ class Songpress_Backup {
 			}
 			$o .= '</select></label><button class="spe-save" type="submit">' . esc_html__( 'Bring it back', 'songpress' ) . '</button></form>';
 		}
+		$o .= Songpress_BackupCopies::render_add();
 		if ( ! $all ) {
 			return $o . '<p class="spe-help">' . esc_html__( 'No backups yet.', 'songpress' ) . '</p></div>';
 		}
 		$o .= '<ul class="spa-list">';
 		foreach ( $all as $b ) {
 			$songs = (int) ( $b['counts']['songs'] ?? 0 );
-			$o    .= '<li><time>' . esc_html( $b['created'] ? get_date_from_gmt( $b['created'], 'Y-m-d H:i' ) : $b['file'] ) . '</time> <b>' . esc_html( '' !== $b['reason'] ? $b['reason'] : __( 'backup', 'songpress' ) ) . '</b> <span class="spa-area">' . esc_html( size_format( $b['size'] ) ) . '</span><small>' . esc_html( sprintf( /* translators: 1: songs, 2: version */ __( '%1$d songs · plugin %2$s', 'songpress' ), $songs, $b['plugin'] ) ) . '</small>';
+			$o    .= '<li><time>' . esc_html( $b['created'] ? get_date_from_gmt( $b['created'], 'Y-m-d H:i' ) : $b['file'] ) . '</time> <b>' . esc_html( '' !== $b['reason'] ? $b['reason'] : __( 'backup', 'songpress' ) ) . '</b> <span class="spa-area">' . esc_html( size_format( $b['size'] ) ) . '</span>' . ( isset( $held[ $b['file'] ] ) ? ' <span class="spa-area sp-bk-held">' . esc_html__( 'On your Mac', 'songpress' ) . '</span>' : '' ) . '<small>' . esc_html( sprintf( /* translators: 1: songs, 2: version */ __( '%1$d songs · plugin %2$s', 'songpress' ), $songs, $b['plugin'] ) ) . '</small>';
 			$o    .= ' <a class="spe-btn" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=songpress_backup_download&file=' . rawurlencode( $b['file'] ) ), 'songpress_backup_download' ) ) . '">' . esc_html__( 'Download', 'songpress' ) . '</a>';
 			$o    .= '<form method="post" class="spj-flag" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_backup_restore', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_backup_restore"><input type="hidden" name="file" value="' . esc_attr( $b['file'] ) . '"><label><input type="checkbox" name="sure" value="1"> ' . esc_html__( 'I am sure', 'songpress' ) . '</label> <button class="spe-btn" type="submit">' . esc_html__( 'Restore this', 'songpress' ) . '</button></form></li>';
 		}

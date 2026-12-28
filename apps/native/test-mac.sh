@@ -9,8 +9,9 @@ PORT=${PORT:-8765}
 mkdir -p "$APP/Contents/MacOS"
 xcrun swiftc -swift-version 5 -target "$(uname -m)-apple-macos12.0" Sources/Shared/*.swift \
   $(ls Sources/macOS/*.swift | grep -v '/main.swift$') Tests/main.swift -o "$APP/Contents/MacOS/SongPress" || exit 1
-# its own bundle id, so a real SongPress on this Mac is left alone; version 99 so it is never offered an update
-sed -e 's/__VERSION__/99.0.0/' -e 's/__BUILD__/1/' -e 's/com.adamjyo.songpress/com.adamjyo.songpress.test/' Resources/Info.plist > "$APP/Contents/Info.plist"
+# its own bundle id, so a real SongPress on this Mac is left alone; version 99 so it is never offered an update;
+# plain http allowed for the app's own requests, because the pretend site has no certificate
+sed -e 's/__VERSION__/99.0.0/' -e 's/__BUILD__/1/' -e 's/com.adamjyo.songpress/com.adamjyo.songpress.test/' -e 's/NSAllowsArbitraryLoadsInWebContent/NSAllowsArbitraryLoads/' Resources/Info.plist > "$APP/Contents/Info.plist"
 codesign --force --sign - "$APP"
 python3 Tests/server.py "$PORT" "$OUT/received" &
 SERVER=$!
