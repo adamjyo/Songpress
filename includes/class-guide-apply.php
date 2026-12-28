@@ -262,7 +262,7 @@ class Songpress_GuideApply {
 		return null;
 	}
 
-	/** Copyright in plain words, on its own page. $w: a song to show beside it, or null. */
+	/** Copyright in plain words, on its own page. $today picks the prices; $uses_ai adds the part on AI. */
 	public static function copyright_html( $today, $uses_ai ) {
 		$f  = self::fees( $today );
 		$p  = function ( $t ) {

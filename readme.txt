@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.369
+Stable tag: 0.72.370
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,15 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.370 =
+* New: the Publishing guide, in the menu beside Registrations. It asks eight short questions, then shows for every finished or released song the one thing to do next, so songs get registered and paid. The free steps come first.
+* Joining: a walk-through for ASCAP, BMI, The MLC, SoundExchange, your own publishing name and societies in other countries. Each says who it is for, what it costs, what to have ready and what to do. Joining, signing, ID checks, tax and bank details and paying are always yours to do, on their own site.
+* Writers: choose a society for each writer, or say that they have none or that you don't know. A song goes to your own society when you wrote on it, otherwise to the first writer's.
+* Copyright in plain words: a song is protected for free once it is written down or recorded, registering it is optional, and what it costs if you want it. It is never listed as something still to do.
+* On a song, Publishing now shows its next step, with a link to all its steps and its details ready to copy into a form. I've sent it marks the same In progress that Registrations has.
+* First set-up: Other opens a box for a society that is not in the list, and IMRO is added. The questions of the guide follow.
+* Nothing in your catalog changes by itself. The songs, writers and registrations you have are read as they are.
 
 = 0.72.369 =
 * Suno is an AI tool, not a performer. Once, after the update, it is taken off as performer, writer, publisher and artist on works and versions, and off your lists of artists, people and publishers. Nobody is put in its place, so a version it stood on alone has no performer. SongPress makes a backup first, and changes nothing if the backup can't be made.
@@ -140,7 +149,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.344 =
 * Art studio: it opens on the work you came from. After making art for one work, the next work's art tool could still show the last work's serial.
 * Art studio: from a work, any project you open is for that work. Another work's project opens as a copy, without the question that used to come first, so that work keeps its own project and cover. To change that work's own art, open the art tool from it.
-
-= 0.72.343 =
-* Art studio: Google pictures now come from Nano Banana 3, about 3.7 cents a picture. Google plans to stop the model used before it on March 15, 2027. Your key and the three square pictures per press stay the same.
-* Art studio: when Google is slow, a press stops after two minutes and keeps the pictures it has already made.

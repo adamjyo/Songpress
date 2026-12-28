@@ -187,6 +187,94 @@ Songpress_Guide::save( array( 'country' => 'de', 'joined' => array() ) );
 check( 'guide, joining: in Germany GEMA; somewhere else the directory', array( array_key_first( $pl() ), ( function () use ( $pl ) { Songpress_Guide::save( array( 'country' => 'xx' ) ); return array_key_first( $pl() ); } )() ), array( 'gema', 'abroad' ) );
 Songpress_Guide::save( array( 'country' => 'us' ) );
 
+/* the cases a review found */
+$rv = array( 'opts' => $GLOBALS['opts'][ Songpress_Guide::OPT ] ?? null );
+Songpress_Guide::save( array( 'me' => 'Ann Lee', 'country' => 'us', 'collects' => 'no', 'recordings' => 'both', 'covers' => 'no', 'joined' => array() ) );
+Songpress_Guide::set_society( 'Ann Lee', 'ASCAP' );
+$r1 = $g_song( 'All Filed', array( array( 'Ann Lee', 100 ) ), array( array( 'QZ-GDE-26-00071', $out ) ) );
+$g_code( $r1, 'ascap', '771' );
+$g_code( $r1, 'mlc', 'MM771' );
+Songpress_SoundExchange::set( 'QZGDE2600071', 'filed' );
+$all = Songpress_Guide::songs();
+$one = array();
+$grp = array();
+foreach ( Songpress_Guide::groups( $all, Songpress_Guide::around() ) as $k => $l ) { foreach ( $l as $w ) { $grp[ (int) $w->id ] = 0 === strpos( $k, 'pro_' ) ? 'pro' : $k; } }
+foreach ( $all as $w ) { if ( $w->ready ) { $one[ (int) $w->id ] = Songpress_Guide::next( Songpress_Guide::steps( $w, Songpress_Guide::around( $w ) ) ); } }
+ksort( $one ); ksort( $grp );
+check( 'guide: the list and the song itself say the same, a SoundExchange filing included', array( $grp === $one, $grp[ $r1->id ] ), array( true, 'done' ) );
+
+$r2 = $g_song( 'Early', array( array( 'Ann Lee', 100 ) ), array(), array( 'stage' => 'Finished' ) );
+$g_code( $r2, 'ascap', '772' );
+check( 'guide: a finished song that is registered waits for its release, and is not called done', array( $g_next( $r2 ), strip_tags( Songpress_Guide::line( Songpress_Songs::get( $r2->id ) ) ) ), array( 'later', 'Nothing to do now. The rest waits for the release All steps' ) );
+$r3 = $g_song( 'No Society', array( array( 'Zed One', 100 ) ), array( array( 'QZ-GDE-26-00073', $out ) ) );
+$g_code( $r3, 'mlc', 'MM773' );
+Songpress_SoundExchange::set( 'QZGDE2600073', 'filed' );
+Songpress_Guide::set_society( 'Zed One', Songpress_Guide::NONE );
+check( 'guide: a song whose writer is with nobody says so', array( $g_next( $r3 ), strip_tags( Songpress_Guide::line( Songpress_Songs::get( $r3->id ) ) ) ), array( 'later', 'Nothing to do now. No writer is with a society yet All steps' ) );
+$see = function ( $get ) { $_GET = $get; $o = Songpress_Guide::render(); $_GET = array(); return $o; };
+check( 'guide, screen: those songs have a group of their own', array( false !== strpos( $x = $see( array( 'step' => 'later' ) ), 'Nothing to do now' ), false !== strpos( $x, 'The rest waits for the release' ) ), array( true, true ) );
+Songpress_Guide::set_society( 'Ann Lee', Songpress_Guide::UNKNOWN );
+check( 'guide: "I don\'t know" about yourself is still a question', $g_next( $g_song( 'Unsure', array( array( 'Ann Lee', 100 ) ), array( array( '', $out ) ) ) ), 'society' );
+
+Songpress_Guide::set_society( 'Ann Lee', 'ASCAP' );
+$g_do( 'answer', array( 'q' => 'society', 'v' => '+', 'other' => '  ' ) );
+check( 'guide: an empty box for another society takes nothing away', Songpress_Guide::society_of( 'Ann Lee' ), 'ascap' );
+
+/* The MLC goes by your own society, or by all of theirs */
+Songpress_Guide::set_society( 'Gus Holt', 'GEMA' );
+Songpress_Guide::set_society( 'Pat Bell', 'BMI' );
+$m1 = $g_song( 'With Gus', array( array( 'Gus Holt', 50 ), array( 'Ann Lee', 50 ) ), array( array( '', $out ) ) );
+$m2 = $g_song( 'Gus and Pat', array( array( 'Gus Holt', 50 ), array( 'Pat Bell', 50 ) ), array( array( '', $out ) ) );
+$m3 = $g_song( 'Only Gus', array( array( 'Gus Holt', 100 ) ), array( array( '', $out ) ) );
+check( 'guide: The MLC is left out only when nobody on the song needs it', array( $g_st( $m1, 'mlc' ), $g_st( $m2, 'mlc' ), $g_st( $m3, 'mlc' ), $g_steps( $m3 )['mlc'][1] ), array( 'todo', 'todo', 'skip', 'The MLC: the writers\' societies cover this' ) );
+
+/* a pen name is the same person */
+Songpress_Profiles::upsert( 'person', 'Mara Quill', array( 'aliases' => 'M. Q.' ) );
+Songpress_Profiles::reset_cache();
+$pen = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_songpress_profiles' );
+Songpress_Guide::set_society( 'M. Q.', Songpress_Guide::NONE );
+$none = Songpress_Guide::society_of( 'Mara Quill' );
+Songpress_Guide::save( array( 'me' => 'M. Q.' ) );
+$g_do( 'joined', array( 'a' => 'bmi', 'state' => 'done', 'ipi' => '00123456789' ) );
+Songpress_Profiles::reset_cache();
+check( 'guide: a pen name shares the person\'s society and IPI, and makes no second person', array( $none, Songpress_Profiles::find( 'Mara Quill' )->pro, Songpress_Profiles::find( 'Mara Quill' )->ipi, (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_songpress_profiles' ) ), array( Songpress_Guide::NONE, 'BMI', '00123456789', $pen ) );
+
+/* joining another society, and Undo */
+$g_do( 'joined', array( 'a' => 'ascap', 'state' => 'done' ) );
+check( 'guide, joining: a society you already have is never replaced from another one\'s page', array( Songpress_Guide::society_of( 'M. Q.' ), Songpress_Guide::answers()['joined'] ), array( 'bmi', array( 'bmi' => 'done' ) ) );
+check( 'guide, joining: that page says which one you have', array( false !== strpos( $x = $see( array( 'g' => 'join', 'a' => 'ascap' ) ), 'You are with BMI' ), strpos( $x, 'a member now' ) ), array( true, false ) );
+$g_do( 'joined', array( 'a' => 'bmi', 'state' => '' ) );
+check( 'guide, joining: Undo takes off what the press wrote', array( Songpress_Guide::society_of( 'M. Q.' ), Songpress_Guide::answers()['joined'] ), array( Songpress_Guide::NONE, array() ) );
+$g_do( 'joined', array( 'a' => 'publisher', 'state' => 'done' ) );
+$g_do( 'joined', array( 'a' => 'publisher', 'state' => '' ) );
+check( 'guide, joining: and so for a publishing name', Songpress_Guide::answers()['pubname'], 'no' );
+Songpress_Guide::save( array( 'me' => 'Ann Lee', 'joined' => array( 'ascap' => 'done' ) ) );
+$g_do( 'joined', array( 'a' => 'ascap', 'state' => '' ) );
+check( 'guide, joining: Undo leaves a society that was there before', Songpress_Guide::society_of( 'Ann Lee' ), 'ascap' );
+
+/* a society with no column of its own */
+Songpress_Guide::set_society( 'Kai Ross', 'KODA' );
+$r4 = $g_song( 'North', array( array( 'Kai Ross', 100 ) ), array( array( '', $out ) ) );
+$x  = $see( array( 'step' => 'pro_other' ) );
+check( 'guide, screen: a society that is not in the list is explained as one abroad, not as a publisher\'s job', array( strpos( $x, 'Send your publisher' ), false !== strpos( $x, 'a=abroad' ), false !== strpos( $see( array( 'work' => $r4->id ) ), 'a=abroad' ) ), array( false, true, true ) );
+$g_do( 'sent', array( 'family_id' => $r4->fam, 'soc' => 'other', 'do' => 'done', 'work' => $r4->id ) );
+$x = $see( array( 'work' => $r4->id ) );
+$y = $g_st( $r4, 'pro' );
+$g_do( 'sent', array( 'family_id' => $r4->fam, 'soc' => 'other', 'do' => 'back', 'work' => $r4->id ) );
+check( 'guide: "It is registered" can be taken back', array( $y, false !== strpos( $x, 'Not registered after all' ), $g_st( $r4, 'pro' ) ), array( 'done', true, 'todo' ) );
+$g_do( 'sent', array( 'family_id' => 987654, 'soc' => 'other', 'do' => 'sent' ) );
+check( 'guide: a song that is not there gets no mark', (int) $wpdb->get_var( 'SELECT COUNT(*) FROM wp_songpress_registrations WHERE family_id = 987654' ), 0 );
+
+/* taken down, covers and tools */
+$gone = $g_song( 'Gone', array( array( 'Ann Lee', 100 ) ), array( array( '', array( 'release_date' => '2025-05-05', 'stage' => 'Retired' ) ) ), array( 'stage' => 'Finished' ) );
+check( 'guide: a song whose every recording is taken down is left out', Songpress_Guide::songs( array( $gone->fam ) )[0]->ready, false );
+$mix = $g_song( 'Mixed', array( array( 'Lou Pike & Suno', 100 ) ), array( array( '', $out ) ) );
+$w   = Songpress_Guide::songs( array( $mix->fam ) )[0];
+check( 'guide: a tool beside a writer is left off, and the writer stays', array( array_map( function ( $c ) { return $c->name; }, $w->writers ), $wpdb->get_var( "SELECT name FROM wp_songpress_credits WHERE song_id = {$mix->id}" ) ), array( array( 'Lou Pike' ), 'Lou Pike & Suno' ) );
+$wpdb->query( "DELETE FROM wp_songpress_identifiers WHERE kind = 'mlc'" );
+$wpdb->query( 'DELETE FROM wp_songpress_recording_filings' );
+Songpress_Guide::save( $rv['opts'] );
+
 /* copyright */
 $cr = Songpress_GuideApply::copyright_html( '2026-12-28', true );
 check( 'guide, copyright: free from the start, optional, and not needed to be paid', array_filter( array( 'copyrighted, free, the moment you write it down or record it', 'is optional', 'You don&#039;t need it to be paid', 'at least one writer in common', 'only what a person made', '<b>$65</b> Up to 20 songs', '<b>$85</b> Up to 10 songs' ), function ( $x ) use ( $cr ) { return false === strpos( $cr, $x ); } ), array() );

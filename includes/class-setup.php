@@ -56,7 +56,7 @@ class Songpress_Setup {
 		$o .= '<h3>' . esc_html__( '3. Your PRO', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'The society that collects your performance royalties, and your IPI number if you have one.', 'songpress' ) . '</p>';
 		$o .= '<div class="sps-row"><label class="spe-field"><span>' . esc_html__( 'PRO', 'songpress' ) . '</span><select name="pro">' . $opts . '</select></label>' . $f( 'ipi', __( 'IPI number', 'songpress' ), $prof && ! empty( $prof->ipi ) ? (string) $prof->ipi : '', ' inputmode="numeric"' ) . '</div>' . str_replace( '<label ', '<label id="sps-other" hidden ', $f( 'pro_other', __( 'Name of your society', 'songpress' ), '' ) );
 		$o .= '<p class="sps-go"><button type="submit" class="spe-btn on" name="go" value="1">' . esc_html__( 'Finish setup', 'songpress' ) . '</button> <button type="submit" class="spe-btn" name="skip" value="1" formnovalidate>' . esc_html__( 'Skip for now', 'songpress' ) . '</button></p>';
-		$o .= '</form></div></div><script>(function(){var s=document.querySelector(".sp-setup select[name=pro]"),b=document.getElementById("sps-other");if(s&&b)s.addEventListener("change",function(){b.hidden=s.value!=="Other";if(!b.hidden)b.querySelector("input").focus()})})();</script>';
+		$o .= '</form></div></div><script>(function(){var s=document.querySelector(".sp-setup select[name=pro]"),b=document.getElementById("sps-other");if(!s||!b)return;function f(){b.hidden=s.value!=="Other"}s.addEventListener("change",function(){f();if(!b.hidden)b.querySelector("input").focus()});addEventListener("pageshow",f)})();</script>';
 		return $o;
 	}
 

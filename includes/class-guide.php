@@ -35,7 +35,7 @@ class Songpress_Guide {
 	/** me (a writer's name, or "-" for someone who manages other writers' songs), country, collects, pubname, recordings, covers, ai; joined: place => started|done|covered; soc: writer key => NONE|UNKNOWN; theirs: family ids of songs somebody else wrote. */
 	public static function answers() {
 		if ( null === self::$answers ) {
-			self::$answers = array_merge( array( 'me' => '', 'country' => '', 'society' => '', 'collects' => '', 'pubname' => '', 'recordings' => '', 'covers' => '', 'ai' => '', 'joined' => array(), 'soc' => array(), 'theirs' => array() ), (array) get_option( self::OPT, array() ) );
+			self::$answers = array_merge( array( 'me' => '', 'country' => '', 'society' => '', 'collects' => '', 'pubname' => '', 'recordings' => '', 'covers' => '', 'ai' => '', 'joined' => array(), 'wrote' => '', 'soc' => array(), 'theirs' => array() ), (array) get_option( self::OPT, array() ) );
 		}
 		return self::$answers;
 	}
@@ -50,11 +50,17 @@ class Songpress_Guide {
 		self::$answers = null;
 	}
 
+	/** One key for a person, whichever of their names is used. */
+	private static function person_key( $name ) {
+		$p = Songpress_Profiles::find( $name );
+		return $p ? (string) $p->name_key : Songpress_Profiles::key( $name );
+	}
+
 	/** Where a writer stands: a society's key, 'other', NONE, UNKNOWN, or '' when nobody has said. */
 	public static function society_of( $name ) {
 		$p = Songpress_Profiles::find( $name );
 		$k = $p ? Songpress_GuideApply::key_of( $p->pro ) : '';
-		return '' !== $k ? $k : (string) ( self::answers()['soc'][ Songpress_Profiles::key( $name ) ] ?? '' );
+		return '' !== $k ? $k : (string) ( self::answers()['soc'][ self::person_key( $name ) ] ?? '' );
 	}
 
 	/** The society's name as people read it. */
@@ -69,7 +75,7 @@ class Songpress_Guide {
 	/** Write a writer's society down, or take it off. The rest of the person is untouched. */
 	public static function set_society( $name, $value ) {
 		global $wpdb;
-		$key  = Songpress_Profiles::key( $name );
+		$key  = self::person_key( $name );
 		$soc  = self::answers()['soc'];
 		$pro  = in_array( $value, array( '', self::NONE, self::UNKNOWN ), true ) ? '' : mb_substr( sanitize_text_field( $value ), 0, 64 );
 		$had  = Songpress_Profiles::find( $name );
@@ -91,11 +97,12 @@ class Songpress_Guide {
 	private static function set_ipi( $name, $ipi ) {
 		$ipi = preg_replace( '/\D/', '', (string) $ipi );
 		if ( strlen( $ipi ) >= 9 && strlen( $ipi ) <= 11 ) {
-			Songpress_Profiles::upsert( 'person', $name, array( 'ipi' => $ipi ) );
+			$p = Songpress_Profiles::find( $name );
+			Songpress_Profiles::upsert( 'person', $p ? $p->name : $name, array( 'ipi' => $ipi ) ); // a pen name is not a new person
 		}
 	}
 
-	/** The writer who is using this. Before the question is answered: the person signed in, when a song credits them. */
+	/** The writer who is using this, or '' while nobody has said, or for somebody who manages other writers. */
 	public static function me() {
 		$a = self::answers()['me'];
 		return '-' === $a ? '' : (string) $a;
@@ -157,7 +164,13 @@ class Songpress_Guide {
 			$w->writers = array();
 			foreach ( array_keys( $w->vers ) as $id ) { // the original's, or the first version's that has any
 				foreach ( Songpress_Songs::credits( $id ) as $c ) {
-					if ( 'writer' === $c->role && '' !== trim( (string) $c->name ) && '' !== Songpress_NotPeople::clean( $c->name ) && ! isset( $firms[ Songpress_Profiles::key( $c->name ) ] ) ) {
+					if ( 'writer' !== $c->role ) {
+						continue;
+					}
+					$who = trim( Songpress_NotPeople::clean( $c->name ) ); // "Jo & Suno" is Jo
+					if ( '' !== $who && ! isset( $firms[ Songpress_Profiles::key( $who ) ] ) ) {
+						$c            = clone $c;
+						$c->name      = $who;
 						$w->writers[] = $c;
 					}
 				}
@@ -171,7 +184,13 @@ class Songpress_Guide {
 					$w->out[ $id ] = $v;
 				}
 			}
-			$w->ready = $w->out || self::finished( $w );
+			$real     = array_filter( $w->vers, function ( $v ) {
+				return (int) $v->version_no && 'scrapped' !== strtolower( trim( (string) Songpress_Songs::effective_status( $v ) ) );
+			} );
+			$gone     = array_filter( $real, function ( $v ) {
+				return Songpress_Songs::is_taken_down( $v ) || 'retired' === strtolower( trim( (string) Songpress_Songs::effective_status( $v ) ) );
+			} );
+			$w->ready = $w->out || ( self::finished( $w ) && ( ! $real || count( $gone ) < count( $real ) ) ); // every recording of it taken down: left out
 		}
 		Songpress_Songs::forget_credits(); // read for drawing only
 		return $list;
@@ -207,11 +226,11 @@ class Songpress_Guide {
 		global $wpdb;
 		$sx = array();
 		if ( ! $w ) {
-			foreach ( Songpress_SoundExchange::recordings() as $code => $r ) {
-				$sx[ $code ] = $r['state'];
+			foreach ( Songpress_SoundExchange::recordings() as $r ) {
+				$sx[ $r['isrc'] ] = $r['state'];
 			}
 		} else {
-			foreach ( self::codes( $w ) as $code ) {
+			foreach ( self::codes( $w->vers ) as $code ) {
 				$sx[ $code ] = Songpress_SoundExchange::status( $code )['state'];
 			}
 		}
@@ -247,12 +266,7 @@ class Songpress_Guide {
 
 	/** The same person under any name kept for them. */
 	private static function is_me( $name, $me ) {
-		if ( Songpress_Profiles::key( $name ) === $me ) {
-			return true;
-		}
-		$p = Songpress_Profiles::find( $name );
-		$m = Songpress_Profiles::find( $me );
-		return $p && $m && (int) $p->id === (int) $m->id;
+		return self::person_key( $name ) === self::person_key( $me );
 	}
 
 	/** The key a registration at this society is kept under. ASCAP and BMI have their own column in Registrations; the others a mark only the guide uses. */
@@ -273,9 +287,9 @@ class Songpress_Guide {
 		return $m && (int) $m->in_progress ? array( 'wait', Songpress_Registrations::days_since( (string) $m->started_on, $now ) ) : array( 'todo', null );
 	}
 
-	/** Does The MLC pay this person directly? Not when a company collects for them, or their own society covers US streams. */
-	public static function needs_mlc( $a, $soc ) {
-		return 'yes' !== $a['collects'] && 'covered' !== ( $a['joined']['mlc'] ?? '' ) && 'in' !== ( Songpress_GuideApply::SOCIETIES[ $soc ]['mech'] ?? '' );
+	/** Does The MLC pay directly? Not when a company collects, or when the society covers US streams ($covers). */
+	private static function needs_mlc( $a, $covers ) {
+		return 'yes' !== $a['collects'] && 'covered' !== ( $a['joined']['mlc'] ?? '' ) && ! $covers;
 	}
 
 	/**
@@ -287,9 +301,7 @@ class Songpress_Guide {
 		$o   = array();
 		$n   = count( $w->writers );
 		$rel = array_filter( $w->out, array( __CLASS__, 'is_released' ) );
-		$own = array_filter( $w->out, function ( $v ) { // an outside artist's cover of your song has its own ISRC and SoundExchange account
-			return ! in_array( 'cover', Songpress_VersionInfo::kinds( $v ), true );
-		} );
+		$own = self::own( $w );
 		$theirs = in_array( (int) $w->family_id, array_map( 'intval', $a['theirs'] ), true );
 		if ( $theirs ) {
 			$lic          = array_filter( $w->vers, function ( $v ) {
@@ -309,12 +321,17 @@ class Songpress_Guide {
 
 			list( $soc, $whose ) = self::target( $w, $ctx );
 			$mine                = false;
+			$covers              = $n > 0; // does a society in this song collect from US streams itself? Yours when you wrote on it, otherwise all of them
+			$mech                = null;
 			$ask                 = array();
 			foreach ( $w->writers as $c ) {
 				$me   = '' !== $ctx['me'] && self::is_me( $c->name, $ctx['me'] );
 				$mine = $mine || $me;
 				$k    = self::society_of( $c->name );
-				if ( '' === $k || ( $me && self::NONE === $k ) ) {
+				$in   = 'in' === ( Songpress_GuideApply::SOCIETIES[ $k ]['mech'] ?? '' );
+				$mech   = $me ? $in : $mech;
+				$covers = $covers && $in;
+				if ( '' === $k || ( $me && '-' === $k[0] ) ) {
 					$ask[ $c->name ] = $me;
 				}
 			}
@@ -355,8 +372,8 @@ class Songpress_Guide {
 				$o['mlc'] = array( 'done', __( 'Registered with The MLC', 'songpress' ) );
 			} elseif ( 'wait' === $st ) {
 				$o['mlc'] = array( 'wait', self::waiting( 'The MLC', $days ) );
-			} elseif ( ! self::needs_mlc( $a, $soc ) ) {
-				$o['mlc'] = array( 'skip', 'yes' === $a['collects'] ? __( 'The MLC: your publisher does this', 'songpress' ) : __( 'The MLC: your society covers this', 'songpress' ) );
+			} elseif ( ! self::needs_mlc( $a, null === $mech ? $covers : $mech ) ) {
+				$o['mlc'] = array( 'skip', 'yes' === $a['collects'] ? __( 'The MLC: your publisher does this', 'songpress' ) : ( true === $mech || 'covered' === ( $a['joined']['mlc'] ?? '' ) ? __( 'The MLC: your society covers this', 'songpress' ) : __( 'The MLC: the writers\' societies cover this', 'songpress' ) ) );
 			} else {
 				$o['mlc'] = array( $rel ? 'todo' : 'later', __( 'Register it with The MLC', 'songpress' ) );
 			}
@@ -377,20 +394,32 @@ class Songpress_Guide {
 		return $o;
 	}
 
+	/** The recordings that are yours: an outside artist's cover of your song has its own ISRC and SoundExchange account. */
+	private static function own( $w ) {
+		return array_filter( $w->out, function ( $v ) {
+			return ! in_array( 'cover', Songpress_VersionInfo::kinds( $v ), true );
+		} );
+	}
+
 	private static function waiting( $name, $days ) {
 		return $days ? sprintf( /* translators: 1: a society, 2: number of days */ _n( 'Sent to %1$s, %2$s day ago', 'Sent to %1$s, %2$s days ago', $days, 'songpress' ), $name, number_format_i18n( $days ) ) : sprintf( /* translators: %s: a society */ __( 'Sent to %s', 'songpress' ), $name );
 	}
 
-	/** What is next: a step's key, 'wait' when everything left is with a society, or 'done'. Pure. */
+	/** What is next: a step's key, 'wait' when what is left is with a society, 'later' when its time has not come, or 'done'. Pure. */
 	public static function next( array $steps ) {
-		$wait = false;
+		$has = array();
 		foreach ( $steps as $k => $s ) {
 			if ( 'todo' === $s[0] ) {
 				return $k;
 			}
-			$wait = $wait || 'wait' === $s[0];
+			$has[ $s[0] ] = true;
 		}
-		return $wait ? 'wait' : 'done';
+		return isset( $has['wait'] ) ? 'wait' : ( isset( $has['later'] ) ? 'later' : 'done' );
+	}
+
+	/** Why nothing can be done on a song today, though it isn't finished with. */
+	private static function until( $steps ) {
+		return 'later' === ( $steps['society'][0] ?? '' ) ? $steps['society'][1] : __( 'The rest waits for the release', 'songpress' );
 	}
 
 	/** The one line in a song's Publishing section, or '' while it is still being written. Sent again after every autosave. */
@@ -404,17 +433,18 @@ class Songpress_Guide {
 		}
 		$steps = self::steps( $w, self::around( $w ) );
 		$k     = self::next( $steps );
-		$words = 'done' === $k ? __( 'Nothing left to do for publishing', 'songpress' ) : ( 'wait' === $k ? implode( '. ', self::said( $steps, 'wait' ) ) : $steps[ $k ][1] );
-		return ( 'done' === $k ? '<span class="ok">&#10003; ' . esc_html( $words ) . '</span>' : '<b>' . esc_html( 'wait' === $k ? __( 'Waiting:', 'songpress' ) : __( 'Next:', 'songpress' ) ) . '</b> ' . esc_html( $words ) ) . ' <a href="' . esc_url( self::url( array( 'work' => (int) $w->id ) ) ) . '">' . esc_html__( 'All steps', 'songpress' ) . '</a>';
+		$words = 'done' === $k ? __( 'Nothing left to do for publishing', 'songpress' ) : ( 'wait' === $k ? implode( '. ', self::said( $steps, 'wait' ) ) : ( 'later' === $k ? self::until( $steps ) : $steps[ $k ][1] ) );
+		$lead  = 'wait' === $k ? __( 'Waiting:', 'songpress' ) : ( 'later' === $k ? __( 'Nothing to do now.', 'songpress' ) : __( 'Next:', 'songpress' ) );
+		return ( 'done' === $k ? '<span class="ok">&#10003; ' . esc_html( $words ) . '</span>' : '<b>' . esc_html( $lead ) . '</b> ' . esc_html( $words ) ) . ' <a href="' . esc_url( self::url( array( 'work' => (int) $w->id ) ) ) . '">' . esc_html__( 'All steps', 'songpress' ) . '</a>';
 	}
 
 	public static function html( $song ) {
 		return $song && Songpress_Caps::can( 'registrations' ) ? '<p class="spe-relcheck" id="spe-nextstep">' . self::line( $song ) . '</p>' : '';
 	}
 
-	private static function codes( $w ) {
+	private static function codes( $vers ) {
 		$o = array();
-		foreach ( $w->vers as $v ) {
+		foreach ( $vers as $v ) {
 			$o = array_merge( $o, $v->isrc );
 		}
 		return $o;
@@ -436,7 +466,7 @@ class Songpress_Guide {
 		foreach ( $songs as $w ) {
 			foreach ( $w->writers as $c ) {
 				$p = Songpress_Profiles::find( $c->name );
-				$k = $p ? $p->name_key : Songpress_Profiles::key( $c->name );
+				$k = self::person_key( $c->name );
 				$o[ $k ] = array( $p ? $p->name : trim( $c->name ), ( $o[ $k ][1] ?? 0 ) + 1 );
 			}
 		}
@@ -478,7 +508,8 @@ class Songpress_Guide {
 			$pub            = 'yes' === $a['pubname'] || ( 'no' !== $a['pubname'] && self::has_publisher() );
 			$o['publisher'] = array( $mark( 'publisher', $pub, 'yes' === $a['collects'] ? 'skip' : 'opt' ), $pub ? __( 'You have one', 'songpress' ) : __( 'Collects the publisher\'s half', 'songpress' ) );
 		}
-		$o['mlc']     = array( $mark( 'mlc', $mlc, self::needs_mlc( $a, $soc ) ? 'todo' : 'skip' ), $mlc ? __( 'Songs of yours have MLC numbers', 'songpress' ) : ( 'yes' === $a['collects'] ? __( 'Your publisher does this', 'songpress' ) : ( self::needs_mlc( $a, $soc ) ? __( 'Collects from US streams for the song', 'songpress' ) : __( 'Your society covers this', 'songpress' ) ) ) );
+		$need         = self::needs_mlc( $a, 'in' === ( Songpress_GuideApply::SOCIETIES[ $soc ]['mech'] ?? '' ) );
+		$o['mlc']     = array( $mark( 'mlc', $mlc, $need ? 'todo' : 'skip' ), $mlc ? __( 'Songs of yours have MLC numbers', 'songpress' ) : ( 'yes' === $a['collects'] ? __( 'Your publisher does this', 'songpress' ) : ( $need ? __( 'Collects from US streams for the song', 'songpress' ) : __( 'Your society covers this', 'songpress' ) ) ) );
 		$c            = Songpress_SoundExchange::counts();
 		$sx           = ! empty( $c['filed'] ) || ! empty( $c['progress'] );
 		$o['soundex'] = array( $mark( 'soundex', $sx, 'none' === $a['recordings'] ? 'skip' : 'todo' ), $sx ? __( 'Recordings of yours are there', 'songpress' ) : ( 'none' === $a['recordings'] ? __( 'The recordings aren\'t yours', 'songpress' ) : __( 'Collects for the recording', 'songpress' ) ) );
@@ -526,8 +557,9 @@ class Songpress_Guide {
 			}
 		} elseif ( 'society' === $q ) {
 			$me = self::me();
+			$v  = '+' === $v ? self::word( $in, 'other' ) : $v; // an empty box never takes a saved society off
 			if ( '' !== $me && '' !== $v ) {
-				self::set_society( $me, '+' === $v ? self::word( $in, 'other' ) : $v );
+				self::set_society( $me, $v );
 				self::set_ipi( $me, self::word( $in, 'ipi' ) );
 			}
 		} elseif ( isset( self::choices( $q )[ $v ] ) ) {
@@ -565,24 +597,41 @@ class Songpress_Guide {
 		self::go( $in, array( 'g' => 'writers', 'pg' => max( 1, absint( $in['pg'] ?? 1 ) ) ), $n ? sprintf( /* translators: %s: number of writers */ _n( 'Saved %s writer.', 'Saved %s writers.', $n, 'songpress' ), number_format_i18n( $n ) ) : __( 'Nothing was changed.', 'songpress' ) );
 	}
 
+	/** The society you are with, when it is another one than $k. */
+	private static function other_society( $k ) {
+		$has = '' === self::me() ? '' : self::society_of( self::me() );
+		return '' === $has || '-' === $has[0] || $k === $has || ! isset( Songpress_GuideApply::SOCIETIES[ $k ] ) ? '' : self::society_name( $has, self::me() );
+	}
+
 	/** How far you are with one place. Joining a society also writes it on you as a writer. */
 	public static function handle_joined() {
 		$in = self::posted( 'joined' );
 		$k  = self::word( $in, 'a' );
 		$st = self::word( $in, 'state' );
 		if ( Songpress_GuideApply::get( $k ) && in_array( $st, array( '', 'started', 'done', 'covered' ), true ) ) {
-			$j = self::answers()['joined'];
+			$j   = self::answers()['joined'];
+			$was = $j[ $k ] ?? '';
 			unset( $j[ $k ] );
 			if ( '' !== $st ) {
 				$j[ $k ] = $st;
 			}
-			self::save( array( 'joined' => $j ) );
-			if ( 'done' === $st && isset( Songpress_GuideApply::SOCIETIES[ $k ] ) && '' !== self::me() ) {
-				self::set_society( self::me(), Songpress_GuideApply::SOCIETIES[ $k ]['name'] );
-				self::set_ipi( self::me(), self::word( $in, 'ipi' ) );
+			$me = self::me();
+			$is = isset( Songpress_GuideApply::SOCIETIES[ $k ] );
+			if ( 'done' === $st && $is && '' !== self::other_society( $k ) ) { // a society that is already on you is changed under Your answers, never from here
+				self::go( $in, array( 'g' => 'join', 'a' => $k ) );
 			}
-			if ( 'done' === $st && 'publisher' === $k ) {
-				self::save( array( 'pubname' => 'yes' ) );
+			self::save( array( 'joined' => $j ) );
+			if ( 'done' === $st && $is && '' !== $me && self::society_of( $me ) !== $k ) {
+				self::set_society( $me, Songpress_GuideApply::SOCIETIES[ $k ]['name'] );
+				self::save( array( 'wrote' => $k . '|' . self::person_key( $me ) ) );
+			} elseif ( '' === $st && 'done' === $was && '' !== $me && self::society_of( $me ) === $k && self::answers()['wrote'] === $k . '|' . self::person_key( $me ) ) { // Undo takes off only what that press wrote
+				self::set_society( $me, self::NONE );
+			}
+			if ( 'done' === $st && $is && '' !== $me ) {
+				self::set_ipi( $me, self::word( $in, 'ipi' ) );
+			}
+			if ( 'publisher' === $k && ( 'done' === $st || 'done' === $was ) ) {
+				self::save( array( 'pubname' => 'done' === $st ? 'yes' : 'no' ) );
 			}
 		}
 		self::go( $in, array( 'g' => 'join' ), __( 'Saved.', 'songpress' ) );
@@ -595,7 +644,7 @@ class Songpress_Guide {
 		$soc = self::word( $in, 'soc' );
 		$do  = self::word( $in, 'do' );
 		$msg = '';
-		if ( $fam && in_array( $do, array( 'sent', 'back', 'done' ), true ) ) {
+		if ( $fam && in_array( $do, array( 'sent', 'back', 'done' ), true ) && self::songs( array( $fam ) ) ) {
 			if ( isset( Songpress_Registrations::SOCIETIES[ $soc ] ) ) {
 				if ( 'done' !== $do ) {
 					Songpress_Registrations::set_progress( $fam, $soc, 'sent' === $do );
@@ -956,6 +1005,10 @@ class Songpress_Guide {
 			return self::form( 'joined', array( 'a' => $k, 'state' => $st ), 'spg-inline' ) . $extra . '<button type="submit" class="spe-btn">' . esc_html( $l ) . '</button></form>';
 		};
 		$had = '' !== ( self::answers()['joined'][ $k ] ?? '' );
+		$has = self::other_society( $k );
+		if ( '' !== $has ) {
+			return $o . '<p>' . esc_html( sprintf( /* translators: %s: a society */ __( 'You are with %s. A writer is with one society at a time, so you change it under Your answers.', 'songpress' ), $has ) ) . '</p><p class="spg-links"><a class="spe-btn" href="' . esc_url( self::url( array( 'g' => 'ask', 'q' => 'society', 'one' => 1 ) ) ) . '">' . esc_html__( 'Change my society', 'songpress' ) . '</a></p></div>';
+		}
 		$o  .= '<div class="spg-links">';
 		if ( ! in_array( $state, array( 'done', 'started' ), true ) && $t['steps'] ) {
 			$o .= $btn( 'started', __( 'I\'ve started', 'songpress' ) );
@@ -1006,7 +1059,7 @@ class Songpress_Guide {
 			$w->soc   = 'pro' === $k ? self::target( $w, $ctx )[0] : '';
 			$o[ 'pro' === $k ? 'pro_' . $w->soc : $k ][] = $w;
 		}
-		$rank = array( 'writers', 'shares', 'society', 'split', 'pro', 'isrc', 'mlc', 'soundex', 'license', 'wait', 'done' );
+		$rank = array( 'writers', 'shares', 'society', 'split', 'pro', 'isrc', 'mlc', 'soundex', 'license', 'wait', 'later', 'done' );
 		uksort( $o, function ( $a, $b ) use ( $rank ) {
 			$i = function ( $k ) use ( $rank ) {
 				return array_search( strtok( $k, '_' ), $rank, true );
@@ -1022,7 +1075,7 @@ class Songpress_Guide {
 		return $o;
 	}
 
-	private static function group_name( $k, $list ) {
+	private static function group_name( $k ) {
 		if ( 0 === strpos( $k, 'pro_' ) ) {
 			return 'yes' === self::answers()['collects'] ? __( 'Ask your publisher to register', 'songpress' ) : sprintf( /* translators: %s: a society */ __( 'Register with %s', 'songpress' ), 'pro_other' === $k ? __( 'the writer\'s society', 'songpress' ) : self::society_name( substr( $k, 4 ) ) );
 		}
@@ -1036,6 +1089,7 @@ class Songpress_Guide {
 			'soundex' => __( 'Add at SoundExchange', 'songpress' ),
 			'license' => __( 'Get a license', 'songpress' ),
 			'wait'    => __( 'Waiting for an answer', 'songpress' ),
+			'later'   => __( 'Nothing to do now', 'songpress' ),
 			'done'    => __( 'Nothing left to do', 'songpress' ),
 		)[ $k ];
 	}
@@ -1054,11 +1108,11 @@ class Songpress_Guide {
 		$step = sanitize_key( self::get( 'step' ) );
 		$step = isset( $groups[ $step ] ) ? $step : (string) array_key_first( $groups );
 		foreach ( $groups as $k => $list ) {
-			$o .= '<li><a href="' . esc_url( self::url( array( 'step' => $k ) ) ) . '"' . ( $k === $step ? ' class="on" aria-current="true"' : '' ) . '><b>' . esc_html( number_format_i18n( count( $list ) ) ) . '</b> ' . esc_html( self::group_name( $k, $list ) ) . '</a></li>';
+			$o .= '<li><a href="' . esc_url( self::url( array( 'step' => $k ) ) ) . '"' . ( $k === $step ? ' class="on" aria-current="true"' : '' ) . '><b>' . esc_html( number_format_i18n( count( $list ) ) ) . '</b> ' . esc_html( self::group_name( $k ) ) . '</a></li>';
 		}
 		$list = $groups[ $step ];
 		$pg   = self::page( count( $list ) );
-		$o   .= '</ul><h4>' . esc_html( self::group_name( $step, $list ) ) . '</h4>' . self::step_help( $step ) . '<ul class="spg-list">';
+		$o   .= '</ul><h4>' . esc_html( self::group_name( $step ) ) . '</h4>' . self::step_help( $step ) . '<ul class="spg-list">';
 		$soc  = 'mlc' === $step ? 'mlc' : ( 0 === strpos( $step, 'pro_' ) ? substr( $step, 4 ) : '' );
 		foreach ( array_slice( $list, ( $pg - 1 ) * self::PER, self::PER ) as $w ) {
 			$then = array();
@@ -1067,7 +1121,7 @@ class Songpress_Guide {
 					$then[] = $s[1];
 				}
 			}
-			$sub = 'wait' === $step ? implode( '. ', self::said( $w->steps, 'wait' ) ) : ( $then ? sprintf( /* translators: %s: a step, such as "Register it with The MLC" */ __( 'After that: %s', 'songpress' ), $then[0] ) : '' );
+			$sub = 'wait' === $step ? implode( '. ', self::said( $w->steps, 'wait' ) ) : ( 'later' === $step ? self::until( $w->steps ) : ( $then ? sprintf( /* translators: %s: a step, such as "Register it with The MLC" */ __( 'After that: %s', 'songpress' ), $then[0] ) : '' ) );
 			$o  .= '<li><a class="spg-go" href="' . esc_url( self::url( array( 'work' => (int) $w->id ) ) ) . '"><span class="spg-main"><b>' . esc_html( $w->serial . ' ' . $w->title ) . '</b>' . ( '' !== $sub ? '<small>' . esc_html( $sub ) . '</small>' : '' ) . '</span></a>' . ( '' !== $soc ? self::sent_button( $w, $soc, 'sent', array( 'step' => $step, 'pg' => $pg ) ) : '' ) . '</li>';
 		}
 		return $o . '</ul>' . self::pager( count( $list ), $pg, array( 'step' => $step ) );
@@ -1076,6 +1130,7 @@ class Songpress_Guide {
 	/** One sentence over a group on how to do that step, with a link where it leads somewhere. */
 	private static function step_help( $k ) {
 		$soc  = 0 === strpos( $k, 'pro_' ) ? substr( $k, 4 ) : '';
+		$soc  = '' === $soc || Songpress_GuideApply::get( $soc ) ? $soc : 'abroad';
 		$t    = 'mlc' === $k || 'soundex' === $k ? Songpress_GuideApply::get( $k ) : ( '' !== $soc && 'yes' !== self::answers()['collects'] ? Songpress_GuideApply::get( $soc ) : null );
 		$say  = $t ? $t['then'] : ( array(
 			'writers' => __( 'Open the song and add everyone who wrote words or music.', 'songpress' ),
@@ -1085,6 +1140,7 @@ class Songpress_Guide {
 			'isrc'    => __( 'Your distributor gives each recording an ISRC. Copy it to the version.', 'songpress' ),
 			'license' => __( 'Somebody else wrote these. Ask your distributor which license each one needs.', 'songpress' ),
 			'wait'    => __( 'When the number comes, add it to the song under Publishing.', 'songpress' ),
+			'later'   => __( 'What is left waits for the release, or for a writer to join a society.', 'songpress' ),
 			'done'    => '',
 		)[ $k ] ?? __( 'Send your publisher the song\'s details. Open a song to copy them.', 'songpress' ) );
 		$o = '' !== $say ? '<p class="spe-help">' . esc_html( $say ) . '</p>' : '';
@@ -1098,8 +1154,8 @@ class Songpress_Guide {
 	}
 
 	private static function sent_button( $w, $soc, $do, $back ) {
-		$say = array( 'sent' => __( 'I\'ve sent it', 'songpress' ), 'back' => __( 'Not sent after all', 'songpress' ), 'done' => __( 'It is registered', 'songpress' ) )[ $do ];
-		return self::form( 'sent', array( 'family_id' => (int) $w->family_id, 'soc' => $soc, 'do' => $do ) + $back, 'spg-inline' ) . '<button type="submit" class="spe-btn">' . esc_html( $say ) . '</button></form>';
+		$say = array( 'sent' => __( 'I\'ve sent it', 'songpress' ), 'back' => __( 'Not sent after all', 'songpress' ), 'done' => __( 'It is registered', 'songpress' ), 'undo' => __( 'Not registered after all', 'songpress' ) )[ $do ];
+		return self::form( 'sent', array( 'family_id' => (int) $w->family_id, 'soc' => $soc, 'do' => 'undo' === $do ? 'back' : $do ) + $back, 'spg-inline' ) . '<button type="submit" class="spe-btn">' . esc_html( $say ) . '</button></form>';
 	}
 
 	/** One song: every step with where it stands, the button for the next one, and its details to copy into a form. */
@@ -1119,7 +1175,7 @@ class Songpress_Guide {
 			$o .= '<p class="spe-help">' . esc_html__( 'This song isn\'t finished yet. These steps wait until it is.', 'songpress' ) . '</p>';
 		}
 		$first = null; // the version that still needs an ISRC, or the first one that is out
-		foreach ( $w->out as $v ) {
+		foreach ( self::own( $w ) ? self::own( $w ) : $w->out as $v ) {
 			$first = ! $first || ( $first->isrc && ! $v->isrc ) ? $v : $first;
 		}
 		$link = function ( $u, $l, $on = false ) {
@@ -1140,7 +1196,7 @@ class Songpress_Guide {
 					$btn = $link( $first ? Songpress_Editor::edit_url( (int) $first->id ) : $edit, __( 'Open the version', 'songpress' ), $is );
 				} elseif ( 'soundex' === $k ) {
 					$code = '';
-					foreach ( self::codes( $w ) as $c ) {
+					foreach ( self::codes( array_filter( self::own( $w ), array( __CLASS__, 'is_released' ) ) ) as $c ) {
 						$code = '' === $code && 'filed' !== ( $ctx['sx'][ $c ] ?? 'none' ) ? $c : $code;
 					}
 					$btn = $link( Songpress_SoundExchange::url( '' !== $code ? array( 'isrc' => $code ) : array() ), __( 'Open its line', 'songpress' ), $is );
@@ -1148,11 +1204,15 @@ class Songpress_Guide {
 					$key  = 'mlc' === $k ? 'mlc' : $soc;
 					$back = array( 'work' => (int) $w->id );
 					if ( 'todo' === $s[0] ) {
-						$btn = ( Songpress_GuideApply::get( $key ) && ! ( 'pro' === $k && 'yes' === $ctx['a']['collects'] ) ? $link( self::url( array( 'g' => 'join', 'a' => $key ) ), __( 'How', 'songpress' ), $is ) : '' ) . self::sent_button( $w, $key, 'sent', $back );
+						$how = Songpress_GuideApply::get( $key ) ? $key : 'abroad';
+						$btn = ( ! ( 'pro' === $k && 'yes' === $ctx['a']['collects'] ) ? $link( self::url( array( 'g' => 'join', 'a' => $how ) ), __( 'How', 'songpress' ), $is ) : '' ) . self::sent_button( $w, $key, 'sent', $back );
 					} else {
 						$btn = ( isset( Songpress_Registrations::SOCIETIES[ $key ] ) ? $link( $edit, __( 'Add its number', 'songpress' ), 'wait' === $next ) : self::sent_button( $w, $key, 'done', $back ) ) . self::sent_button( $w, $key, 'back', $back );
 					}
 				}
+			}
+			if ( 'pro' === $k && 'done' === $s[0] && isset( $w->marks[ self::mark_key( $soc ) ] ) && ! isset( Songpress_Registrations::SOCIETIES[ $soc ] ) && ! isset( $w->codes['iswc'] ) ) {
+				$btn = self::sent_button( $w, $soc, 'undo', array( 'work' => (int) $w->id ) ); // only the guide shows this mark, so it is taken back here
 			}
 			$o .= '<li class="spg-' . esc_attr( $is ? 'next' : $s[0] ) . '"><span class="spg-main"><b>' . esc_html( $s[1] ) . '</b></span>' . ( '' !== $btn ? '<span class="spg-btns">' . $btn . '</span>' : '' ) . self::chip( $is ? 'next' : $s[0] ) . '</li>';
 		}
@@ -1161,7 +1221,10 @@ class Songpress_Guide {
 		$o .= '<p class="spe-help">' . esc_html( '' !== $cr ? sprintf( /* translators: %s: a registration number */ __( 'Copyright: registered, number %s.', 'songpress' ), $cr ) : __( 'Copyright: this song is protected already, for free. Registering it is optional.', 'songpress' ) ) . ' <a href="' . esc_url( self::url( array( 'g' => 'copyright' ) ) ) . '">' . esc_html__( 'How that works', 'songpress' ) . '</a></p>';
 		$o .= '<h4>' . esc_html__( 'Its details, to copy into a form', 'songpress' ) . '</h4><ul class="spg-list spg-copylist">' . self::song_details( $w ) . '</ul>';
 		$on = in_array( (int) $w->family_id, array_map( 'intval', $ctx['a']['theirs'] ), true );
-		if ( $on || 'yes' === $ctx['a']['covers'] ) {
+		$lic = array_filter( $w->vers, function ( $v ) {
+			return '' !== trim( (string) $v->license_info );
+		} );
+		if ( $on || $lic || 'no' !== $ctx['a']['covers'] ) {
 			$o .= self::form( 'theirs', array( 'family_id' => (int) $w->family_id, 'work' => (int) $w->id ) + ( $on ? array() : array( 'on' => 1 ) ), 'spg-inline' ) . '<button type="submit" class="spe-btn">' . esc_html( $on ? __( 'We wrote this song', 'songpress' ) : __( 'Somebody else wrote this song', 'songpress' ) ) . '</button></form>';
 		}
 		return $o;
@@ -1198,8 +1261,9 @@ class Songpress_Guide {
 	/** Copy buttons, and the box for a society that is not in the list. */
 	private static function js() {
 		return '<script>(function(){var R=document.querySelector(".sp-guide");if(!R)return;'
-			. 'function other(s){var b=(s.closest(".spg-pick")||s.closest("form")).querySelector(".spg-other");if(!b)return;var on=s.value==="+",i=b.querySelector("input");b.hidden=!on;i.required=on;if(!on)return;i.focus()}'
-			. 'R.addEventListener("change",function(e){if(e.target.matches("select[data-other]"))other(e.target)});'
+			. 'function other(s,go){var b=(s.closest(".spg-pick")||s.closest("form")).querySelector(".spg-other");if(!b)return;var on=s.value==="+",i=b.querySelector("input");b.hidden=!on;i.required=on;if(on&&go)i.focus()}'
+			. 'R.addEventListener("change",function(e){if(e.target.matches("select[data-other]"))other(e.target,1)});'
+			. 'addEventListener("pageshow",function(){R.querySelectorAll("select[data-other]").forEach(function(s){other(s)})});' // a choice the browser brings back after Back
 			. 'R.addEventListener("click",function(e){var b=e.target.closest(".spg-copy");if(!b)return;var t=b.getAttribute("data-copy"),w=b.dataset.was||(b.dataset.was=b.textContent);function ok(){b.textContent=' . wp_json_encode( __( 'Copied', 'songpress' ) ) . ';setTimeout(function(){b.textContent=w},1500)}'
 			. 'function old(){var x=document.createElement("textarea");x.value=t;document.body.appendChild(x);x.select();try{document.execCommand("copy");ok()}catch(_){}x.remove()}'
 			. 'if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(t).then(ok,old)}else{old()}})})();</script>';
