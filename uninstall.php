@@ -22,6 +22,7 @@ $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LI
 foreach ( array( 'songpress_check_updates', 'songpress_people_topup' ) as $songpress_hook ) {
 	wp_clear_scheduled_hook( $songpress_hook );
 }
+wp_unschedule_hook( 'songpress_add_other_titles' ); // one job per work, so all of them at once
 
 // What SongPress wrote on people and on Media Library files. The files themselves stay: they belong to the site.
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->usermeta} WHERE meta_key LIKE %s", $wpdb->esc_like( 'songpress_' ) . '%' ) ); // phpcs:ignore WordPress.DB
