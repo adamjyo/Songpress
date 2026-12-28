@@ -552,7 +552,7 @@ class Songpress_Guide {
 				continue;
 			}
 			$did = false;
-			if ( $v !== self::word( $r, 'was' ) && ! ( '' === $v && '+' === self::word( $r, 's' ) ) ) {
+			if ( isset( $r['s'] ) && $v !== self::word( $r, 'was' ) && ! ( '' === $v && '+' === self::word( $r, 's' ) ) ) {
 				self::set_society( $name, $v );
 				$did = true;
 			}

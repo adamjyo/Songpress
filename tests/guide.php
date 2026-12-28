@@ -151,6 +151,8 @@ check( 'guide, writers: a society filled in later on the person wins over "none"
 $h = ( function () { $_GET = array( 'g' => 'writers' ); $o = Songpress_Guide::render(); $_GET = array(); return $o; } )();
 check( 'guide, writers: a society that is not in the list is kept as its own choice', false !== strpos( $h, '<option value="KODA" selected' ), true );
 
+$g_do( 'writers', array( 'w' => array( array( 'n' => 'Ann Lee', 'was' => 'ASCAP' ) ) ) );
+check( 'guide, writers: a form that arrives without the choice wipes nothing', Songpress_Profiles::find( 'Ann Lee' )->pro, 'ASCAP' );
 /* the questions */
 unset( $GLOBALS['opts'][ Songpress_Guide::OPT ] );
 Songpress_Guide::forget();
