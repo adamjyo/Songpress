@@ -34,6 +34,7 @@ function get_option( $k, $d = false ) { return $GLOBALS['opts'][ $k ] ?? $d; }
 function update_option( $k, $v ) { $GLOBALS['opts'][ $k ] = $v; return true; }
 function sanitize_title( $s ) { return trim( preg_replace( '/[^a-z0-9]+/', '-', strtolower( $s ) ), '-' ); }
 function home_url( $p = '' ) { return 'https://site.test' . $p; }
+function wp_create_nonce( $a ) { return 'nonce'; }
 function get_bloginfo( $k = '' ) { return 'Test Site'; }
 
 if ( ! defined( 'ARRAY_N' ) ) { define( 'ARRAY_N', 'ARRAY_N' ); }
@@ -132,6 +133,7 @@ require __DIR__ . '/../includes/class-access.php';
 require __DIR__ . '/../includes/class-push.php';
 require __DIR__ . '/../includes/class-legacy.php';
 require __DIR__ . '/../includes/class-export.php';
+require __DIR__ . '/../includes/class-summary.php';
 require __DIR__ . '/../includes/class-pitch.php';
 require __DIR__ . '/../includes/class-journal.php';
 require __DIR__ . '/../includes/class-art.php';
