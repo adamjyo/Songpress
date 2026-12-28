@@ -620,6 +620,9 @@ class Songpress_Songs {
 			self::become_root( (int) $song_id );
 		}
 		Songpress_History::log( (int) $song_id, 'serial_changed', array( 'from' => $song->serial, 'serial' => $new ) );
+		if ( ( $p['version'] > 0 || (int) $song->version_no > 0 ) && class_exists( 'Songpress_OtherTitles' ) ) {
+			Songpress_OtherTitles::queue( (int) $song_id ); // it may have another original now
+		}
 		return $new;
 	}
 
@@ -784,6 +787,9 @@ class Songpress_Songs {
 			$changes = Songpress_History::diff( $was, $data, self::FIELDS );
 			if ( $changes ) {
 				Songpress_History::log( $id, 'edited', $changes );
+			}
+			if ( $ok && class_exists( 'Songpress_OtherTitles' ) ) {
+				Songpress_OtherTitles::saved( $was, $data ); // a version's own release title goes into the original's Other titles
 			}
 			// Release milestones get their own lines in the history.
 			$new_date = isset( $data['release_date'] ) ? (string) $data['release_date'] : (string) $was->release_date;
@@ -1616,6 +1622,9 @@ class Songpress_Songs {
 		}
 		if ( $set ) {
 			$wpdb->update( $t, $set, array( 'id' => $target ) );
+			if ( isset( $set['release_title'] ) && class_exists( 'Songpress_OtherTitles' ) ) {
+				Songpress_OtherTitles::queue( $target );
+			}
 		}
 		Songpress_History::log( $target, 'release_merged', array( 'from' => $v->serial, 'filled' => array_keys( $set ) ) );
 		Songpress_History::log( $root ? $root : $target, 'release_version_removed', array( 'serial' => $v->serial, 'merged_into' => $to->serial, 'album' => $v->album, 'release_date' => $v->release_date ) );
@@ -1855,6 +1864,9 @@ class Songpress_Songs {
 				$set[ $f ] = (string) $song->$f;
 			}
 			$wpdb->update( Songpress_Install::table( 'songs' ), $set, array( 'id' => $new ) );
+			if ( class_exists( 'Songpress_OtherTitles' ) ) {
+				Songpress_OtherTitles::queue( $new );
+			}
 			$wpdb->query( $wpdb->prepare( "UPDATE {$it0} SET song_id = %d WHERE song_id = %d AND kind IN ('upc','distrokid')", $new, (int) $song->id ) ); // phpcs:ignore WordPress.DB
 			foreach ( $unheld as $code ) {
 				$wpdb->query( $wpdb->prepare( "UPDATE {$it0} SET song_id = %d WHERE song_id = %d AND kind = 'isrc' AND TRIM(value) = %s", $new, (int) $song->id, $code ) ); // phpcs:ignore WordPress.DB
@@ -1880,6 +1892,9 @@ class Songpress_Songs {
 			}
 			if ( $set ) {
 				$wpdb->update( $t, $set, array( 'id' => (int) $v->id ) );
+				if ( isset( $set['release_title'] ) && class_exists( 'Songpress_OtherTitles' ) ) {
+					Songpress_OtherTitles::queue( (int) $v->id );
+				}
 				$moved[] = $v->serial . ': ' . implode( ', ', array_keys( $set ) );
 			}
 			foreach ( self::RELEASE_IDENTIFIERS as $k ) {
@@ -2075,6 +2090,9 @@ class Songpress_Songs {
 			}
 			if ( $set ) {
 				$wpdb->update( $t, $set, array( 'id' => $to ) );
+				if ( isset( $set['release_title'] ) && class_exists( 'Songpress_OtherTitles' ) ) {
+					Songpress_OtherTitles::queue( $to );
+				}
 			}
 			if ( $roles ) {
 				$in = "'" . implode( "','", $roles ) . "'";

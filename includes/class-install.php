@@ -187,6 +187,12 @@ class Songpress_Install {
 			Songpress_TakeOriginal::batch( 50 );
 			delete_transient( 'songpress_roots_out_lock' );
 		}
+		// Once, after everything above that makes originals or moves release titles: versions' release titles go into their original's Other titles (Adam, 2026-12-28). Later ones go in as they are saved.
+		if ( Songpress_UniqueOff::done() && ! empty( get_option( 'songpress_roots_made' )['done'] ) && ! Songpress_OtherTitles::done() && ! get_transient( Songpress_OtherTitles::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_OtherTitles::batch( 200 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
 			update_option( 'songpress_pages_v2', '1' );

@@ -273,6 +273,7 @@ class Songpress_Admin {
 		}
 		wp_enqueue_media();
 		$id   = isset( $_GET['song'] ) ? absint( $_GET['song'] ) : 0;
+		Songpress_OtherTitles::opened( $id ); // release titles typed on its versions a moment ago are in Other titles before it is read
 		$song = $id ? Songpress_Songs::get( $id ) : null;
 		$g    = function ( $f ) use ( $song ) {
 			return $song ? (string) $song->$f : '';
