@@ -1,7 +1,7 @@
 /* The release kit's page (includes/class-release-kit.php): the cover at 3000 x 3000, the version's WAV with its details in it, and the
    answers as a text file, saved into the version's folder in the Songwriting Archive by the Mac app (apps/native, SongArchive.swift).
-   What is in the archive is only read. A song's folder is known by its number. A WAV named with the song's and this version's number
-   ("0348-07 ...") is offered; many have only the song's number or none, and then the person picks.
+   What is in the archive is only read. A song's folder is known by its number, and so is the version's folder in it. A WAV in that
+   folder, or named with this version's number ("0348-07 ..."), is offered; otherwise the person picks. Stems are left out.
    Nothing here goes near DistroKid's site. */
 (function (root, make) {
   var K = make(root, root.SPWav || (typeof require === 'function' ? require('./wav-tag.js') : null));
@@ -9,6 +9,7 @@
 })(typeof self === 'undefined' ? this : self, function (root, W) {
   'use strict';
   var PIECE = 4194304, MOST = 1e9; // DistroKid takes files up to 1 GB
+  var STEMS = /(^|\s)stems?$/i; // a folder of stems: "1578-00 One Third stems"
 
   /* ---- which folder, which WAV ---- */
 
@@ -24,22 +25,29 @@
     return (same.length ? same : all).sort(function (a, b) { return a.split('/').length - b.split('/').length; })[0] || c.folder;
   }
 
+  /* The version's folder in the song's: known by its number too, since a name can have a word more ("0348-07 Copper Sky Demo") or an older title. */
+  function versionFolder(files, song, c) {
+    var all = files.filter(function (p) { return p.indexOf(song + '/') === 0; }).map(function (p) { return p.slice(song.length + 1).split('/'); }).filter(function (p) { return p.length > 1; }).map(function (p) { return p[0]; })
+      .filter(function (n) { return said(n, c.number) === c.version && !STEMS.test(n); }).sort();
+    return song + '/' + (all.length && all.indexOf(c.base) < 0 ? all[0] : c.base);
+  }
+  function stem(p) { return up(p).split('/').slice(1).some(function (n) { return STEMS.test(n); }); }
+  /* The version a WAV is of, by its own name or else its folder's. Nothing when neither says, or when they differ. */
+  function versionOf(p, number) { var n = said(base(p), number), d = said(base(up(p)), number); return n === null ? d : d === null || d === n ? n : null; }
+
   /* The WAV to offer: {path, why}, or null when only the person can say. wavs: {path, seconds}; c: number, version, length (of the MP3),
-     target (where the kit saves it) and last (the one picked before). */
+     target (its settled name in the version's folder) and last (the one picked before). */
   function best(wavs, c) {
     function has(p) { return p && wavs.some(function (w) { return w.path === p; }); }
     if (has(c.last)) return { path: c.last, why: 'last' };
-    if (has(c.target)) return { path: c.target, why: 'saved' };
-    var named = wavs.filter(function (w) {
-      var d = said(base(up(w.path)), c.number);
-      return said(base(w.path), c.number) === c.version && (d === null || d === c.version);
-    });
+    var named = wavs.filter(function (w) { return versionOf(w.path, c.number) === c.version; }), exact = named.filter(function (w) { return w.path === c.target; });
+    if (exact.length) named = exact;
     return named.length === 1 && !(c.length && Math.abs(named[0].seconds - c.length) > 3) ? { path: named[0].path, why: 'name' } : null;
   }
 
   /* The likeliest first: named for this version, as long as its MP3, then by name. Ones named for another version go last. */
   function inOrder(wavs, c) {
-    function rank(w) { var n = said(base(w.path), c.number); return (n === c.version ? 0 : n === null ? 2 : 4) + (c.length && Math.abs(w.seconds - c.length) <= 1 ? 0 : 1); }
+    function rank(w) { var n = versionOf(w.path, c.number); return (n === c.version ? 0 : n === null ? 2 : 4) + (c.length && Math.abs(w.seconds - c.length) <= 1 ? 0 : 1); }
     return wavs.slice().sort(function (a, b) { return rank(a) - rank(b) || (a.path < b.path ? -1 : 1); });
   }
 
@@ -121,7 +129,7 @@
       var ready = !!(S.cover && S.cover.blob && (S.pick || S.mine));
       $('kit-save').hidden = !A || !S.place || !S.place.there;
       $('kit-save').disabled = !ready || S.busy;
-      $('kit-show').hidden = !A || !S.names.wav;
+      $('kit-show').hidden = !A || !S.names.wav || !S.names.cover;
     }
     function row(key, name) { var r = d.querySelector('.kit-row[data-key="' + key + '"] .kit-v b'); if (r && name) r.textContent = name; }
 
@@ -184,10 +192,11 @@
       return A.ask('find', { number: C.number }).then(function (r) {
         if (mine !== turn) return;
         S.found = r.folders;
-        S.dir = songFolder(r.folders, C) + '/' + C.base;
         var files = [], list = [];
         r.folders.forEach(function (f) { files = files.concat(f.files); list = list.concat(f.wavs); });
-        ['wav', 'cover', 'answers'].forEach(function (k) { if (files.indexOf(S.dir + '/' + C.names[k]) > -1) S.names[k] = C.names[k]; }); // saved before
+        list = list.filter(function (w) { return !stem(w.path); });
+        S.dir = versionFolder(files, songFolder(r.folders, C), C);
+        ['cover', 'answers'].forEach(function (k) { if (files.indexOf(S.dir + '/' + C.names[k]) > -1) S.names[k] = C.names[k]; }); // saved before
         where();
         return list.reduce(function (q, w) { // one at a time: each is only a few short reads
           return q.then(function () { return W.look(A.source(w)); }).then(function (i) { w.seconds = i.seconds; w.rate = i.rate; w.bits = i.bits; }, function () { w.broken = true; });
@@ -198,7 +207,7 @@
           try { last = root.localStorage.getItem(KEY); } catch (e) {}
           var b = best(S.wavs, { number: C.number, version: C.version, length: S.length, target: S.dir + '/' + C.names.wav, last: last });
           S.pick = b ? S.wavs.filter(function (w) { return w.path === b.path; })[0] : null;
-          wavs(); check();
+          named(); wavs(); check();
         });
       }).catch(function (e) { if (mine === turn) { wavs(e.message); check(); } });
     }
@@ -248,8 +257,11 @@
       var now = S.mine || S.pick, r = d.querySelector('.kit-row[data-key="preview"]'), s = now ? now.seconds : S.length;
       if (r) r.hidden = !!s && s <= 76; // DistroKid only asks when it is longer than 1:16
     }
+    /* A WAV that is in the version's folder already is used as it is, by its own name. Any other is saved there under the settled one. */
+    function there(w) { return !!w && up(w.path) === S.dir; }
+    function named() { S.names.wav = there(S.pick) ? base(S.pick.path) : ''; row('wav', S.names.wav || C.names.wav); }
     function take(w) {
-      S.pick = w; S.mine = null;
+      S.pick = w; S.mine = null; named();
       try { root.localStorage.setItem(KEY, w.path); } catch (e) {}
       wavs(); check(); msg('');
     }
@@ -257,7 +269,7 @@
       if (S.busy) return;
       W.look(W.file(f)).then(function (i) {
         if (f.size > MOST) throw new Error('That WAV is over 1 GB. DistroKid does not take it.');
-        S.mine = { file: f, name: f.name, size: f.size, seconds: i.seconds, rate: i.rate, bits: i.bits }; S.pick = null;
+        S.mine = { file: f, name: f.name, size: f.size, seconds: i.seconds, rate: i.rate, bits: i.bits }; S.pick = null; named();
         wavs(); check(); msg('');
       }).catch(function (e) { msg(e.message, 1); });
     }
@@ -272,21 +284,21 @@
       });
     }
     function save() {
-      var w = S.pick, m = S.mine, to = S.dir + '/' + C.names.wav, there = w && w.path === to;
+      var w = S.pick, m = S.mine, as = there(w) ? base(w.path) : '', text = as ? C.text.split(C.names.wav).join(as) : C.text;
       if (S.busy || !S.cover || !S.cover.blob || !(w || m)) return;
       if ((w || m).size > MOST) { msg('That WAV is over 1 GB. DistroKid does not take it.', 1); return; }
-      S.busy = true; check(); msg('Adding this version\'s details…');
-      (there ? Promise.resolve(null) : details().then(function (j) { return W.tag(m ? W.file(m.file) : A.source(w), j); })).then(function (p) {
-        var files = [{ name: C.names.cover, blob: S.cover.blob }, { name: C.names.answers, blob: new Blob([C.text], { type: 'text/plain' }) }];
+      S.busy = true; check(); msg(as ? 'Saving…' : 'Adding this version\'s details…');
+      (as ? Promise.resolve(null) : details().then(function (j) { return W.tag(m ? W.file(m.file) : A.source(w), j); })).then(function (p) {
+        var files = [{ name: C.names.cover, blob: S.cover.blob }, { name: C.names.answers, blob: new Blob([text], { type: 'text/plain' }) }];
         if (p) files.unshift(m ? { name: C.names.wav, blob: W.blob(m.file, p) } : { name: C.names.wav, path: w.path, pieces: p });
         return A.save(S.dir, files, msg);
       }).then(function (names) {
-        var got = { wav: there ? C.names.wav : names[C.names.wav], cover: names[C.names.cover], answers: names[C.names.answers] };
+        var got = { wav: as || names[C.names.wav], cover: names[C.names.cover], answers: names[C.names.answers] };
         try { root.localStorage.setItem(KEY, S.dir + '/' + got.wav); } catch (e) {}
         S.busy = false; S.mine = null;
         return open(S.place).then(function () {
           S.names = got; row('wav', got.wav); row('cover', got.cover); check();
-          msg('Saved in ' + C.base + '. Drag the WAV and the cover from there into DistroKid.');
+          msg('Saved in ' + base(S.dir) + '. Drag the WAV and the cover from there into DistroKid.');
         });
       }).catch(function (e) { S.busy = false; check(); msg((e && e.message) || 'The kit could not be saved.', 1); });
     }
@@ -317,5 +329,5 @@
     return Promise.all([a, A ? A.ask('where').then(open).catch(function (e) { msg(e.message, 1); }) : null]);
   }
 
-  return { said: said, songFolder: songFolder, best: best, inOrder: inOrder, coverFit: coverFit, newEnough: newEnough, archive: archive, page: page, boot: boot };
+  return { said: said, songFolder: songFolder, versionFolder: versionFolder, stem: stem, best: best, inOrder: inOrder, coverFit: coverFit, newEnough: newEnough, archive: archive, page: page, boot: boot };
 });

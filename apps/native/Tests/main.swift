@@ -322,36 +322,50 @@ func kitTests() {
 
     go("kit/ready")
     let no = String(format: "%04d", js("JSON.parse(document.getElementById('kit-cfg').textContent).number") as? Int ?? 0)
-    let dir = "\(no) Rest Awhile [2026]", mine = "\(dir)/\(no)-01 Rest Awhile Suno 130bpm.wav", sound = wav(61.5, 3)
-    put(mine, sound)
-    put("\(dir)/\(no)-02 Rest Awhile.wav", wav(70, 9))
-    put("\(dir)/\(no) Rest Awhile.docx", Data("words".utf8))
+    // as the archive is laid out: a folder per song, and one per version in it
+    let dir = "\(no) Rest Awhile [2026]", mine = "\(no)-01 Rest Awhile", place = "\(dir)/\(mine)", sound = wav(61.5, 3)
+    let out = top.appendingPathComponent(place), song = top.appendingPathComponent(dir)
+    func inside(_ u: URL) -> [String] { ((try? fm.contentsOfDirectory(atPath: u.path)) ?? []).sorted() }
+    func picked() -> String { js("(function(){var e=document.querySelector('#kit-wav input:checked');return e?e.parentNode.querySelector('b').innerText:''})()") as? String ?? "" }
+    func save() { press("#kit-save"); spin(30) { text("#kit-msg").hasPrefix("Saved") || js("document.getElementById('kit-msg').className.indexOf('bad')>0") as? Bool == true } }
+    put("\(place)/\(mine).wav", sound)
+    put("\(place)/\(mine) cover.jpg", Data("their cover".utf8))
+    put("\(place)/\(mine) stems/\(mine) drums.wav", wav(61.5, 7))
+    put("\(dir)/\(no)-02 Rest Awhile/\(no)-02 Rest Awhile.wav", wav(70, 9))
+    put("\(dir)/\(no) Rest Awhile.mp3", Data("mp3".utf8))
     check("kit: it asks for the archive once", text("#kit-archive").contains("Where is your Songwriting Archive?") && !shows("#kit-save"), text("#kit-archive"))
     shot("1 choose the archive")
     press("#kit-archive button")
     spin(15) { shows("#kit-save") }
-    check("kit: then finds the song's folder and offers the WAV named for this version", shows("#kit-save") && text("#kit-wav").contains("WAV for this version") && js("document.querySelector('#kit-wav input:checked').parentNode.innerText.indexOf('\(no)-01 Rest Awhile Suno')>=0") as? Bool == true, text("#kit-wav"))
+    check("kit: then finds the version's folder and offers the WAV in it, never a stem", shows("#kit-save") && picked() == "\(mine).wav" && !text("#kit-wav").contains("drums"), text("#kit-wav"))
     check("kit: says how it compares with the MP3, and that nothing is missing", text("#kit-wav").contains("as long as this version's MP3") && shows("#kit-ok") && text(".kit-need").isEmpty, text("#kit-check"))
     shot("2 ready to save")
-    press("#kit-save")
-    spin(30) { text("#kit-msg").hasPrefix("Saved") || js("document.getElementById('kit-msg').className.indexOf('bad')>0") as? Bool == true }
-    let out = top.appendingPathComponent("\(dir)/\(no)-01 Rest Awhile"), names = ((try? fm.contentsOfDirectory(atPath: out.path)) ?? []).sorted()
-    check("kit: the cover, the WAV and the answers are together in one folder", names == ["\(no)-01 Rest Awhile DistroKid.txt", "\(no)-01 Rest Awhile cover.jpg", "\(no)-01 Rest Awhile.wav"], "\(names) \(text("#kit-msg"))")
-    let art = (try? Data(contentsOf: out.appendingPathComponent("\(no)-01 Rest Awhile cover.jpg"))).flatMap { NSBitmapImageRep(data: $0) }
+    save()
+    check("kit: the cover and the answers join the WAV in the version's folder", inside(out) == ["\(mine) DistroKid cover.jpg", "\(mine) DistroKid.txt", "\(mine) cover.jpg", "\(mine) stems", "\(mine).wav"], "\(inside(out)) \(text("#kit-msg"))")
+    let art = (try? Data(contentsOf: out.appendingPathComponent("\(mine) DistroKid cover.jpg"))).flatMap { NSBitmapImageRep(data: $0) }
     check("kit: the cover is a 3000 x 3000 picture", art?.pixelsWide == 3000 && art?.pixelsHigh == 3000, "\(art?.pixelsWide ?? 0)")
-    let made = (try? Data(contentsOf: out.appendingPathComponent("\(no)-01 Rest Awhile.wav"))) ?? Data()
-    check("kit: the WAV has the same sound, with the version's details after it", made.count > sound.count && made.dropFirst(12).prefix(sound.count - 12) == sound.dropFirst(12) && made.suffix(200).range(of: Data("The Lanterns".utf8)) != nil, "\(made.count) \(sound.count)")
-    check("kit: the answers are in the text file", ((try? String(contentsOf: out.appendingPathComponent("\(no)-01 Rest Awhile DistroKid.txt"), encoding: .utf8)) ?? "").contains("Song title: Rest Awhile\n"))
-    check("kit: what was there is as it was", (try? Data(contentsOf: top.appendingPathComponent(mine))) == sound && ((try? fm.contentsOfDirectory(atPath: top.appendingPathComponent(dir).path)) ?? []).count == 4)
+    check("kit: the answers are in the text file", ((try? String(contentsOf: out.appendingPathComponent("\(mine) DistroKid.txt"), encoding: .utf8)) ?? "").contains("Song title: Rest Awhile\n"))
+    check("kit: what was there is as it was", (try? Data(contentsOf: out.appendingPathComponent("\(mine).wav"))) == sound && (try? Data(contentsOf: out.appendingPathComponent("\(mine) cover.jpg"))) == Data("their cover".utf8) && inside(song).count == 3, "\(inside(song))")
     shown = []
     if shows("#kit-show") { press("#kit-show"); spin(4) { !shown.isEmpty } }
-    check("kit: Show in Finder picks the WAV and the cover", shown == ["\(no)-01 Rest Awhile.wav", "\(no)-01 Rest Awhile cover.jpg"], "\(shown)")
+    check("kit: Show in Finder picks the WAV and the cover", shown == ["\(mine).wav", "\(mine) DistroKid cover.jpg"], "\(shown)")
     shot("3 saved")
-    press(".kit-copy"); spin(2) { text(".kit-copy") .lowercased() == "copied" }
+    press(".kit-copy"); spin(2) { text(".kit-copy").lowercased() == "copied" }
     check("kit: Copy puts the answer on the clipboard", NSPasteboard.general.string(forType: .string) == "The Lanterns", NSPasteboard.general.string(forType: .string) ?? "nothing")
     shot("4 the answers", at: "kit-answers")
     go("kit/ready"); spin(15) { shows("#kit-show") }
-    check("kit: opened again, it knows what it saved", shows("#kit-show") && js("document.querySelector('#kit-wav input:checked').parentNode.innerText.indexOf('\(no)-01 Rest Awhile.wav')>=0") as? Bool == true, text("#kit-wav"))
+    check("kit: opened again, it knows what it saved", shows("#kit-show") && picked() == "\(mine).wav", text("#kit-wav"))
+
+    // the version's folder has no WAV: one lies loose in the song's folder, with no version in its name
+    try? fm.removeItem(at: out.appendingPathComponent("\(mine).wav"))
+    put("\(dir)/Rest Awhile mix.wav", sound)
+    go("kit/ready"); spin(15) { text("#kit-wav").contains("Which WAV") }
+    check("kit: with no WAV in the version's folder, you pick one from the song's", picked().isEmpty && text("#kit-wav").contains("Rest Awhile mix.wav") && !shows("#kit-save"), text("#kit-wav"))
+    press("#kit-wav input"); spin(5) { shows("#kit-save") }
+    save()
+    let made = (try? Data(contentsOf: out.appendingPathComponent("\(mine).wav"))) ?? Data()
+    check("kit: a copy goes in the version's folder, the same sound with the version's details after it", made.count > sound.count && made.dropFirst(12).prefix(sound.count - 12) == sound.dropFirst(12) && made.suffix(400).range(of: Data("The Lanterns".utf8)) != nil, "\(made.count) \(sound.count) \(text("#kit-msg"))")
+    check("kit: and the one you picked is as it was", (try? Data(contentsOf: song.appendingPathComponent("Rest Awhile mix.wav"))) == sound)
 
     go("kit/missing")
     let two = String(format: "%04d", js("JSON.parse(document.getElementById('kit-cfg').textContent).number") as? Int ?? 0)

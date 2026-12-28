@@ -5,18 +5,18 @@ defined( 'ABSPATH' ) || exit;
  * How folders and files are named in the Songwriting Archive on a Mac: the one place these rules are kept.
  *
  *   2546 Rest Awhile [2026]/                  a folder per song: its number, its title and the year it was written
- *     2546 Rest Awhile.mp3, 2546-01 ... .wav  its files, as they were named when the archive was put in order
- *     2546-01 Rest Awhile/                    a version's release, as the release kit saves it
+ *     2546 Rest Awhile.mp3                    its own files, and ones nobody knows the version of
+ *     2546-01 Rest Awhile/                    a folder per version, with that version's files
  *       2546-01 Rest Awhile.wav
- *       2546-01 Rest Awhile cover.jpg
- *       2546-01 Rest Awhile stems.zip
- *       2546-01 Rest Awhile DistroKid.txt     the answers from the release kit
+ *       2546-01 Rest Awhile cover.jpg         or .png
+ *       2546-01 Rest Awhile stems.zip         or a folder of stems
+ *       2546-01 Rest Awhile DistroKid cover.jpg, 2546-01 Rest Awhile DistroKid.txt    from the release kit
  *
  * The app finds a song's folder by the number its name starts with (SongArchive.swift), so folders named another way are found too.
  */
 class Songpress_ArchiveNames {
 	/** What each kind of file is called after the version's number and title. */
-	const FILES = array( 'wav' => '.wav', 'mp3' => '.mp3', 'cover' => ' cover.jpg', 'stems' => ' stems.zip', 'answers' => ' DistroKid.txt' );
+	const FILES = array( 'wav' => '.wav', 'mp3' => '.mp3', 'cover' => ' cover.jpg', 'stems' => ' stems.zip', 'kit_cover' => ' DistroKid cover.jpg', 'answers' => ' DistroKid.txt' );
 	/** The longest title used in a name, so that a folder and file together stay well inside what a Mac allows. */
 	const LONGEST = 80;
 

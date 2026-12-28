@@ -28,7 +28,7 @@ foreach ( array(
 $rk_full = $rk_song( array( 'release_title' => 'Rest Awhile (Acoustic)', 'album' => 'First Light' ), null, array( array( 'isrc', 'QZ-KIT-26-00001' ), array( 'upc', '012345678905' ) ) );
 check( 'release kit: every answer, in the order of the form', $rk_by( $rk_full ), array(
 	'Stores and services' => '?', 'Number of songs' => '1 song (a single)', 'Previously released?' => 'No', 'Artist or band name' => 'The Lanterns',
-	'Already on Spotify, Apple Music, YouTube Music, Instagram or Facebook?' => '?', 'Record label' => 'Tin Roof Records', 'Album cover' => Songpress_ArchiveNames::file( $rk_full, 'cover' ), 'Language' => '?', 'Primary genre' => 'Folk',
+	'Already on Spotify, Apple Music, YouTube Music, Instagram or Facebook?' => '?', 'Record label' => 'Tin Roof Records', 'Album cover' => Songpress_ArchiveNames::file( $rk_full, 'kit_cover' ), 'Language' => '?', 'Primary genre' => 'Folk',
 	'Song title' => 'Rest Awhile', 'Version' => 'Acoustic', 'Audio file' => Songpress_ArchiveNames::file( $rk_full, 'wav' ), 'Songwriter' => 'Original song', 'Songwriters\' real names' => 'June Calloway + Theo Marsh',
 	'Explicit lyrics?' => '?', 'Instrumental?' => '?', 'Preview clip start time' => '?', 'ISRC' => 'QZ-KIT-26-00001', 'UPC' => '012345678905', 'Apple Music: performers' => 'June Calloway', 'Apple Music: producers' => 'Theo Marsh',
 	'Was AI used?' => '?', 'Extras' => '?', 'The checkboxes at the end' => '?',

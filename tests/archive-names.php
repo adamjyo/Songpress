@@ -8,7 +8,7 @@ require_once __DIR__ . '/../includes/class-archive-names.php';
 	check( 'archive names: with no year known, just the number and title', Songpress_ArchiveNames::song_folder( $song( 0, 'Sailing', '', 12 ) ), '0012 Sailing' );
 	check( 'archive names: a version\'s folder', Songpress_ArchiveNames::base( $song( 1, 'Rest Awhile' ) ), '2546-01 Rest Awhile' );
 	check( 'archive names: and its files', array_map( function ( $k ) use ( $song ) { return Songpress_ArchiveNames::file( $song( 1, 'Rest Awhile' ), $k ); }, array_keys( Songpress_ArchiveNames::FILES ) ),
-		array( '2546-01 Rest Awhile.wav', '2546-01 Rest Awhile.mp3', '2546-01 Rest Awhile cover.jpg', '2546-01 Rest Awhile stems.zip', '2546-01 Rest Awhile DistroKid.txt' ) );
+		array( '2546-01 Rest Awhile.wav', '2546-01 Rest Awhile.mp3', '2546-01 Rest Awhile cover.jpg', '2546-01 Rest Awhile stems.zip', '2546-01 Rest Awhile DistroKid cover.jpg', '2546-01 Rest Awhile DistroKid.txt' ) );
 	check( 'archive names: the song\'s own MP3', Songpress_ArchiveNames::file( $root, 'mp3' ), '2546 Rest Awhile.mp3' );
 	check( 'archive names: characters a file name can\'t hold', array_map( array( 'Songpress_ArchiveNames', 'clean' ), array( 'Who/What: "Why?"', '..hidden.', 'Rock &amp; Roll', "Tab\there", 'Niño’s Song', str_repeat( 'a', 200 ) ) ), array( 'Who What Why', 'hidden', 'Rock & Roll', 'Tab here', 'Niño’s Song', str_repeat( 'a', 80 ) ) );
 } )();

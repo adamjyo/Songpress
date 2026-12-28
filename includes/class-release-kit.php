@@ -113,7 +113,7 @@ class Songpress_ReleaseKit {
 			'version' => (int) $song->version_no,
 			'folder'  => Songpress_ArchiveNames::song_folder( $song ),
 			'base'    => Songpress_ArchiveNames::base( $song ),
-			'names'   => array( 'wav' => Songpress_ArchiveNames::file( $song, 'wav' ), 'cover' => Songpress_ArchiveNames::file( $song, 'cover' ), 'answers' => Songpress_ArchiveNames::file( $song, 'answers' ) ),
+			'names'   => array( 'wav' => Songpress_ArchiveNames::file( $song, 'wav' ), 'cover' => Songpress_ArchiveNames::file( $song, 'kit_cover' ), 'answers' => Songpress_ArchiveNames::file( $song, 'answers' ) ),
 			'cover'   => self::cover_url( $song ),
 			'art'     => Songpress_Editor::art_url( $song->id ),
 			'full'    => self::FULL,
@@ -226,7 +226,7 @@ class Songpress_ReleaseKit {
 			$a( __( 'Release date', 'songpress' ), $date, $pick + array( 'note' => __( 'A date you pick yourself needs Musician Plus or Ultimate.', 'songpress' ) ) );
 		}
 		$a( __( 'Record label', 'songpress' ), array_slice( $roles['label'] ?? array(), 0, 1 ), array( 'note' => $plus ) );
-		$a( __( 'Album cover', 'songpress' ), '' !== Songpress_Media::art_url( $song ) ? Songpress_ArchiveNames::file( $song, 'cover' ) : '', $pick + array( 'key' => 'cover', 'note' => __( 'Drag it in from the folder.', 'songpress' ) ) );
+		$a( __( 'Album cover', 'songpress' ), '' !== Songpress_Media::art_url( $song ) ? Songpress_ArchiveNames::file( $song, 'kit_cover' ) : '', $pick + array( 'key' => 'cover', 'note' => __( 'Drag it in from the folder.', 'songpress' ) ) );
 		$y( __( 'Language', 'songpress' ), __( 'The language of the title and the lyrics.', 'songpress' ) );
 		$a( __( 'Primary genre', 'songpress' ), trim( (string) ( $song->genre ?? '' ) ), $pick + array( 'note' => __( 'Pick the closest one in their list.', 'songpress' ) ) );
 
