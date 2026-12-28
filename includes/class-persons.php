@@ -437,6 +437,9 @@ class Songpress_Persons {
 		if ( '' === $first || '' === $last ) {
 			self::go( $back + array( 'sp_err' => rawurlencode( __( 'Enter a first and last name.', 'songpress' ) ) ) );
 		}
+		if ( Songpress_NotPeople::is( $new ) ) {
+			self::go( $back + array( 'sp_err' => rawurlencode( Songpress_NotPeople::note() ) ) );
+		}
 		$nk = Songpress_Profiles::key( $new );
 		$ok = Songpress_Profiles::key( $old );
 		$pt = Songpress_Install::table( 'profiles' );

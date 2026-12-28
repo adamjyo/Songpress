@@ -35,6 +35,8 @@ Object.defineProperties(El.prototype, {
   firstChild: { get: function () { return this.kids[0] || null; } },
   firstElementChild: { get: function () { return this.children[0] || null; } },
   lastElementChild: { get: function () { return this.children[this.children.length - 1] || null; } },
+  nextSibling: { get: function () { var k = this.parentNode ? this.parentNode.kids : []; return k[k.indexOf(this) + 1] || null; } },
+  nextElementSibling: { get: function () { for (var n = this.nextSibling; n && !n.attrs; n = null) n = n.parentNode.kids[n.parentNode.kids.indexOf(n) + 1] || null; return n && n.attrs ? n : null; } },
   isConnected: { get: function () { return this.ownerDocument.contains(this); } },
   textContent: { get: function () { return this.kids.map(function (k) { return k.attrs ? k.textContent : k.data; }).join(''); }, set: function (v) { this.kids.forEach(function (k) { k.parentNode = null; }); this.kids = v === '' ? [] : [new Text(String(v))]; } },
   innerHTML: { get: function () { return this.raw; }, set: function (h) { this.kids = []; parse(h, this, this.ownerDocument); } },

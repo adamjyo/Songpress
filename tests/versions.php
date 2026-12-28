@@ -118,6 +118,7 @@ require_once __DIR__ . '/../includes/class-import.php';
 if ( ! function_exists( 'remove_accents' ) ) { function remove_accents( $s ) { return strtr( (string) $s, array( 'é' => 'e', 'è' => 'e', 'á' => 'a', 'ñ' => 'n', 'ç' => 'c', 'ü' => 'u', 'ö' => 'o' ) ); } }
 if ( ! class_exists( 'Songpress_Editor', false ) ) { class Songpress_Editor { public static function date_js() { return ''; } public static function list_url() { return 'https://site.test/app/'; } public static function edit_url( $id ) { return 'https://site.test/edit/' . (int) $id; } } }
 require __DIR__ . '/../includes/class-names.php';
+require __DIR__ . '/../includes/class-not-people.php';
 require __DIR__ . '/../includes/class-backup.php';
 require __DIR__ . '/../includes/class-backup-copies.php';
 require __DIR__ . '/../includes/class-health.php';
@@ -154,6 +155,7 @@ require __DIR__ . '/../includes/class-put-back.php';
 require __DIR__ . '/../includes/class-take-original.php';
 require __DIR__ . '/../includes/class-other-titles.php';
 require __DIR__ . '/../includes/class-root-codes.php';
+require __DIR__ . '/../includes/class-no-suno.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
@@ -760,14 +762,14 @@ check( 'markers save for everyone, tidied and in time order', $mk, array( array(
 check( 'a marker keeps its end when it is after its start, and drops it otherwise', json_decode( Songpress_Sessions::clean_markers( '[{"t":1000,"e":9000,"n":"Verse"},{"t":20000,"e":15000,"n":"Chorus"},{"t":30000,"e":"x","n":"Bridge"}]' ), true ), array( array( 't' => 1000, 'n' => 'Verse', 'e' => 9000 ), array( 't' => 20000, 'n' => 'Chorus' ), array( 't' => 30000, 'n' => 'Bridge' ) ) );
 check( 'markers that are not JSON are dropped', array( Songpress_Sessions::clean_markers( 'nope' ), Songpress_Sessions::clean_markers( '[]' ) ), array( '', '' ) );
 $ai = function ( $t ) { return array_values( Songpress_Media::audio_info( $t ) ); };
-check( 'audio name: tagged title', $ai( '0005 The Mystery is Me [2008] Suno | 106bpm | G (Punk)' ), array( 'Suno', 106, 'G', 'Punk' ) );
-check( 'audio name: saved file name', $ai( '0005-02-The-Mystery-Is-Me-2008-Suno-106bpm-G-Punk.mp3' ), array( 'Suno', 106, 'G', 'Punk' ) );
-check( 'audio name: underscores, genre without brackets', $ai( '0005-02_The_Mystery_Is_Me_2008_Suno__106bpm__G_Punk.mp3' ), array( 'Suno', 106, 'G', 'Punk' ) );
+check( 'audio name: tagged title', $ai( '0005 The Mystery is Me [2008] Suno | 106bpm | G (Punk)' ), array( '', 106, 'G', 'Punk' ) );
+check( 'audio name: saved file name', $ai( '0005-02-The-Mystery-Is-Me-2008-Suno-106bpm-G-Punk.mp3' ), array( '', 106, 'G', 'Punk' ) );
+check( 'audio name: underscores, genre without brackets', $ai( '0005-02_The_Mystery_Is_Me_2008_Suno__106bpm__G_Punk.mp3' ), array( '', 106, 'G', 'Punk' ) );
 check( 'audio name: two-word performer, minor key, two-word genre', $ai( '0007 Song [2010] The Band | 120 BPM | F# minor (Alt Rock)' ), array( 'The Band', 120, 'F#m', 'Alt Rock' ) );
 check( 'audio name: no year, no performer', $ai( 'Night drive 92bpm.mp3' ), array( '', 92, '', '' ) );
 check( 'audio name: no tempo, nothing', $ai( 'Golden Hour.mp3' ), array( '', 0, '', '' ) );
-$tf = Songpress_Tags::frames( (object) array( 'title' => 'Golden Hour', 'version_no' => 1, 'release_title' => '', 'album' => 'Night Songs', 'genre' => 'Punk', 'tempo' => '106', 'musical_key' => 'G', 'release_date' => '2026-03-01', 'serial' => '0001-01', 'lyrics' => 'La la' ), array( (object) array( 'role' => 'writer', 'name' => 'Cy Ray' ), (object) array( 'role' => 'writer', 'name' => 'Jo Lane' ), (object) array( 'role' => 'performer', 'name' => 'Suno' ) ), array( (object) array( 'kind' => 'isrc', 'value' => 'USX9P2600001' ) ), 'The Amber Seals' );
-check( 'mp3 tags: the work\'s details', array( $tf['TIT2'], $tf['TPE1'], $tf['TPE2'], $tf['TCOM'], $tf['TBPM'], $tf['TKEY'], $tf['TYER'], $tf['TSRC'], $tf['TXXX:SONGPRESS'] ), array( 'Golden Hour', 'Suno', 'The Amber Seals', 'Cy Ray / Jo Lane', '106', 'G', '2026', 'USX9P2600001', '0001-01' ) );
+$tf = Songpress_Tags::frames( (object) array( 'title' => 'Golden Hour', 'version_no' => 1, 'release_title' => '', 'album' => 'Night Songs', 'genre' => 'Punk', 'tempo' => '106', 'musical_key' => 'G', 'release_date' => '2026-03-01', 'serial' => '0001-01', 'lyrics' => 'La la' ), array( (object) array( 'role' => 'writer', 'name' => 'Cy Ray' ), (object) array( 'role' => 'writer', 'name' => 'Jo Lane' ), (object) array( 'role' => 'performer', 'name' => 'Al Reed' ) ), array( (object) array( 'kind' => 'isrc', 'value' => 'USX9P2600001' ) ), 'The Amber Seals' );
+check( 'mp3 tags: the work\'s details', array( $tf['TIT2'], $tf['TPE1'], $tf['TPE2'], $tf['TCOM'], $tf['TBPM'], $tf['TKEY'], $tf['TYER'], $tf['TSRC'], $tf['TXXX:SONGPRESS'] ), array( 'Golden Hour', 'Al Reed', 'The Amber Seals', 'Cy Ray / Jo Lane', '106', 'G', '2026', 'USX9P2600001', '0001-01' ) );
 $sound = str_repeat( "\xFF\xFB\x90\x00", 400 );
 $old   = Songpress_Tags::build( array( 'TIT2' => 'Old', 'USLT' => 'Old words', 'TXXX:SONGPRESS' => 'x' ) ) . $sound . 'TAG' . str_repeat( ' ', 125 );
 check( 'mp3 tags: old tags come off, the sound stays', Songpress_Tags::strip( Songpress_Tags::build( $tf ) . $old ), $sound );
@@ -2428,6 +2430,7 @@ require __DIR__ . '/other-titles.php'; // versions' release titles in their orig
 require __DIR__ . '/release-check.php'; // what a version still lacks before release
 array_map( 'unlink', array_filter( glob( Songpress_Backup::dir() . '/*' ), 'is_file' ) ); // so many were taken above in one second that the next one could be the one cleared away
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
+require __DIR__ . '/no-suno.php'; // a tool is no performer, writer or publisher
 require __DIR__ . '/backup-copies.php'; // copies of the backups kept on a Mac
 require __DIR__ . '/licenses.php'; // when a cover's license ends, the list and the reminders
 require __DIR__ . '/not-paid.php'; // released songs with nothing yet from MLC or ASCAP

@@ -16,7 +16,7 @@ var deal = php('deal'), plain = php('people');
 function load(html) {
   var p = dom.page(html), $ = function (q) { return p.document.querySelector(q); };
   p.window.fetch = function () { return new Promise(function () {}); };
-  arr(p.document.querySelectorAll('script')).forEach(function (s) { if (/function total\(\)|SPLIT = \{|spe-vdeal'\)|spe-artchip/.test(s.textContent)) p.run(s.textContent); });
+  arr(p.document.querySelectorAll('script')).forEach(function (s) { if (/SPNotPeopleCfg=|function total\(\)|SPLIT = \{|spe-vdeal'\)|spe-artchip/.test(s.textContent)) p.run(s.textContent); });
   function gone(el) { return !el || !!el.closest('[hidden]') || el.hidden; }
   var o = {
     $: $, gone: gone, changes: 0,
@@ -108,6 +108,12 @@ a.type(box, 'The Outsiders');
 check('the name typed is the artist', [box.hidden, sel.hidden, a.sent().artist], [true, false, 'The Outsiders']);
 sel.value = '__new'; a.fire(sel, 'change'); box.value = 'Nobody'; a.fire(box, 'keydown', { key: 'Escape' });
 check('Escape keeps the artist it had', [box.hidden, a.sent().artist], [true, 'The Outsiders']);
+var said = function () { var x = box.nextElementSibling; return !!x && x.className === 'sp-notperson'; };
+sel.value = '__new'; a.fire(sel, 'change'); a.type(box, 'Suno');
+check('Suno is no artist: the one it had stays, and a note says why', [box.hidden, a.sent().artist, said()], [true, 'The Outsiders', true]);
+sel.value = '__new'; a.fire(sel, 'change');
+check('the note goes when the list is used again', said(), false);
+a.fire(box, 'keydown', { key: 'Escape' });
 
 console.log(bad ? bad + ' of ' + n + ' failed' : 'All ' + n + ' editor-deal checks passed');
 process.exit(bad ? 1 : 0);

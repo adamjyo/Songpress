@@ -31,6 +31,7 @@ require_once SONGPRESS_DIR . 'includes/class-history.php';
 require_once SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require_once SONGPRESS_DIR . 'includes/class-audit.php';
 require_once SONGPRESS_DIR . 'includes/class-names.php';
+require_once SONGPRESS_DIR . 'includes/class-not-people.php';
 require_once SONGPRESS_DIR . 'includes/class-backup.php';
 require_once SONGPRESS_DIR . 'includes/class-backup-copies.php';
 require_once SONGPRESS_DIR . 'includes/class-dbexport.php';
@@ -76,6 +77,7 @@ require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
 require_once SONGPRESS_DIR . 'includes/class-put-back.php';
 require_once SONGPRESS_DIR . 'includes/class-take-original.php';
 require_once SONGPRESS_DIR . 'includes/class-root-codes.php';
+require_once SONGPRESS_DIR . 'includes/class-no-suno.php';
 require_once SONGPRESS_DIR . 'includes/class-other-titles.php';
 Songpress_OtherTitles::init(); // the background job that adds versions' release titles to their original's Other titles
 require_once SONGPRESS_DIR . 'includes/class-isrc.php';
@@ -155,6 +157,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_BackupCopies::init();
 		Songpress_Library::init();
 		Songpress_Health::init();
+		Songpress_NoSuno::init();
 		Songpress_People::init();
 	Songpress_Updater::init();
 	if ( is_admin() || isset( $_REQUEST['songpress_post'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- only decides whether the admin handlers are registered; each handler checks its own nonce.

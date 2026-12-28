@@ -115,7 +115,7 @@ class Songpress_People {
 		$name  = trim( (string) $name );
 		$key   = self::key_for( $name );
 		$login = self::username_for( $name );
-		if ( '' === $key || '' === $login ) {
+		if ( '' === $key || '' === $login || Songpress_NotPeople::is( $name ) ) { // a tool gets no account
 			return 0;
 		}
 		$found = get_users( array( 'meta_key' => self::KEY_META, 'meta_value' => $key, 'number' => 1, 'fields' => 'ID' ) ); // phpcs:ignore WordPress.DB.SlowDBQuery
