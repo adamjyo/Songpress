@@ -249,6 +249,11 @@ class Songpress_Frontend {
 			$due    = (int) Songpress_Pitch::due_count();
 			$more[] = $mk( 'pitch', __( 'Pitch', 'songpress' ), $svg( '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' ), 'pitch', $due );
 		}
+		$lic = $phone ? null : Songpress_Licenses::menu(); // null until a version has a license
+		$lct = __( 'Cover licenses that ended or end soon', 'songpress' );
+		if ( null !== $lic ) {
+			$more[] = self::nav_item( add_query_arg( 'sp_page', 'licenses', $cat_url ), __( 'Cover licenses', 'songpress' ), $svg( '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h4"/>' ), 'licenses' === $page, $lic, $lct );
+		}
 		if ( Songpress_Transcriber::can_use() ) {
 			$wave = $svg( '<path d="M5 3h14M6 3v18M10 3v18M14 3v18M18 3v18M6 9h12M6 15h12M6 21h12"/><circle cx="10" cy="6" r="1.8" fill="currentColor"/><circle cx="14" cy="12" r="1.8" fill="currentColor"/><circle cx="18" cy="12" r="1.8" fill="currentColor"/>' ); // a guitar chord box
 			// on the desktop it opens inside the app, under the rail; a phone has no screens, so it goes to the page itself
@@ -259,7 +264,7 @@ class Songpress_Frontend {
 		}
 		$more = array_values( array_filter( $more ) );
 		if ( count( $more ) > 1 ) {
-			$nav .= self::nav_group( 'sp-more', $svg( '<path d="M4 7h16M4 12h16M4 17h10"/>' ) . '<span>' . esc_html__( 'More', 'songpress' ) . '</span>', implode( '', $more ), $due, __( 'Follow-ups due', 'songpress' ) );
+			$nav .= self::nav_group( 'sp-more', $svg( '<path d="M4 7h16M4 12h16M4 17h10"/>' ) . '<span>' . esc_html__( 'More', 'songpress' ) . '</span>', implode( '', $more ), $due + (int) $lic, ! $lic ? __( 'Follow-ups due', 'songpress' ) : ( $due ? __( 'Follow-ups due and cover licenses', 'songpress' ) : $lct ) );
 		} else {
 			$nav .= implode( '', $more ); // a single page needs no group around it
 		}

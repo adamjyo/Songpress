@@ -427,7 +427,7 @@ class Songpress_Editor {
 
 	/**
 	 * A version's own publishing (Songpress_VersionInfo): the marks Co-published and Outside cover, the publishers of this version, who
-	 * owns the recording and the mechanical license. What is there shows, with a button for what can be added, never a blank field
+	 * owns the recording, the mechanical license and when it ends. What is there shows, with a button for what can be added, never a blank field
 	 * (assets/editor-deal.js). None of it changes the writers and publishers under People and Publishing, or the income split.
 	 */
 	private static function deal_box( $song ) {
@@ -456,6 +456,11 @@ class Songpress_Editor {
 			$o    .= '<label class="spe-field spe-vfield" data-field="' . $f . '"' . $hide( '' === $v ) . '><span>' . esc_html( $names[ $f ] ) . '</span><input name="' . $f . '" value="' . esc_attr( $v ) . '" maxlength="191" autocomplete="off" placeholder="' . esc_attr( $hint ) . '"></label>';
 			$open .= '<button type="button" class="spe-btn spe-vopen" data-field="' . $f . '"' . $hide( '' !== $v || ! in_array( 'cover', $kinds, true ) ) . '>+ ' . esc_html( $names[ $f ] ) . '</button>';
 		}
+		// when the license ends: offered beside a license, and it can stay empty
+		$end   = self::f( $song, 'license_end' );
+		$note  = Songpress_Licenses::note( $end );
+		$o    .= '<label class="spe-field spe-vfield" data-field="license_end"' . $hide( '' === $end ) . '><span>' . esc_html( $names['license_end'] ) . '</span><input type="date" name="license_end" value="' . esc_attr( $end ) . '">' . ( '' !== $note ? '<small class="spe-lnote">' . esc_html( $note ) . '</small>' : '' ) . '</label>';
+		$open .= '<button type="button" class="spe-btn spe-vopen" data-field="license_end"' . $hide( '' !== $end || '' === self::f( $song, 'license_info' ) ) . '>+ ' . esc_html( $names['license_end'] ) . '</button>';
 		return $o . '</div><div class="spe-vkinds">' . $open . '</div></div>';
 	}
 

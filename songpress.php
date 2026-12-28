@@ -63,6 +63,7 @@ require_once SONGPRESS_DIR . 'includes/class-calendar.php';
 require_once SONGPRESS_DIR . 'includes/class-art.php';
 require_once SONGPRESS_DIR . 'includes/class-agreements.php';
 require_once SONGPRESS_DIR . 'includes/class-registrations.php';
+require_once SONGPRESS_DIR . 'includes/class-licenses.php';
 require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
 require_once SONGPRESS_DIR . 'includes/class-other-titles.php';
@@ -115,6 +116,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Art::init();
 		Songpress_Agreements::init();
 		Songpress_Registrations::init();
+		Songpress_Licenses::init();
 		Songpress_Uploads::init();
 		Songpress_DbExport::init();
 		Songpress_Reconcile::init();

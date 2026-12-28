@@ -96,10 +96,10 @@ class Songpress_Screens {
 		return $o . '</nav>';
 	}
 
-	/** Registrations and Agreements share one rail entry, "Rights". */
+	/** Registrations, Agreements and Cover licenses are sections of Rights. */
 	public static function rights_tabs( $active ) {
 		$o = '<nav class="sp-tabs" aria-label="' . esc_attr__( 'Rights', 'songpress' ) . '">';
-		foreach ( array( 'registrations' => array( __( 'Registrations', 'songpress' ), 'registrations' ), 'agreements' => array( __( 'Agreements', 'songpress' ), 'agreements' ) ) as $k => $v ) {
+		foreach ( array( 'registrations' => array( __( 'Registrations', 'songpress' ), 'registrations' ), 'agreements' => array( __( 'Agreements', 'songpress' ), 'agreements' ), 'licenses' => array( __( 'Cover licenses', 'songpress' ), 'registrations' ) ) as $k => $v ) {
 			if ( Songpress_Caps::can( $v[1] ) ) {
 				$o .= '<a href="' . esc_url( self::url( $k ) ) . '"' . ( $k === $active ? ' class="on" aria-current="page"' : '' ) . '>' . esc_html( $v[0] ) . '</a>';
 			}
@@ -142,6 +142,9 @@ class Songpress_Screens {
 			return self::under_heading( self::settings_tabs( 'people' ) . self::people_tabs( $act ), self::render_one( $slug ) );
 		}
 		if ( in_array( $slug, array( 'registrations', 'agreements' ), true ) && Songpress_Caps::can( $slug ) ) {
+			return self::under_heading( self::rights_tabs( $slug ), self::render_one( $slug ) );
+		}
+		if ( 'licenses' === $slug && Songpress_Caps::can( 'registrations' ) ) {
 			return self::under_heading( self::rights_tabs( $slug ), self::render_one( $slug ) );
 		}
 		if ( in_array( $slug, array( 'health', 'backups', 'activity' ), true ) ) { // Backups and the Activity log are sections of Health; their old addresses open it
@@ -219,6 +222,9 @@ class Songpress_Screens {
 		}
 		if ( 'pitch' === $slug ) {
 			return Songpress_Pitch::render();
+		}
+		if ( 'licenses' === $slug ) {
+			return Songpress_Licenses::render();
 		}
 		if ( 'app' === $slug ) {
 			return Songpress_Caps::can( 'members' ) ? Songpress_Appstats::render() : '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'You do not have access to this screen.', 'songpress' ) . '</p></div>';
