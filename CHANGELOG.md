@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.365
+* Registrations has a SoundExchange list. SoundExchange pays for recordings, not songs, so every ISRC has its own line there: not filed, in progress or registered, with the days, a reference number and a note. The other registries still have one status for the whole song.
+* Tick several recordings, or the whole page, to mark them all at once. If the ISRC moves to another version, its status goes with it.
+* A version's Release section shows where its recording stands beside the ISRC, and a press opens its line. Released versions with no ISRC are listed too, since they can't be filed until they have one.
+* Everything starts as not filed. Songs, ISRCs, the other registrations and all money stay exactly as they were. The list is in SongPress backups, and it can be saved as a CSV with the other downloads.
+
 ## 0.72.364
 * Agreements: a signed agreement is marked Out of date when the song's writers or shares have changed since, and its screen says what changed: who was added, who is gone, whose share moved. On a publishing agreement the publishers count too. What people signed is kept word for word, and nobody is emailed.
 * Agreements lists the ones out of date first, each with a Make a new one button. The mark goes when the song matches again, or when everybody has signed the new one.

@@ -78,6 +78,7 @@ class FakeWpdb {
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_note_versions (id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id INT, title TEXT DEFAULT \'\', notes TEXT, user_id INT DEFAULT 0, saved_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_audit (id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INT DEFAULT 0, area TEXT, action TEXT, subject TEXT DEFAULT \'\', detail TEXT, created_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_registrations (id INTEGER PRIMARY KEY AUTOINCREMENT, family_id INT, society TEXT, in_progress INT DEFAULT 0, started_on TEXT, reference TEXT, note TEXT, updated_at TEXT, updated_by INT, UNIQUE(family_id,society))' );
+		$this->pdo->exec( 'CREATE TABLE wp_songpress_recording_filings (id INTEGER PRIMARY KEY AUTOINCREMENT, isrc TEXT, society TEXT, state TEXT DEFAULT \'\', started_on TEXT, filed_on TEXT, reference TEXT DEFAULT \'\', note TEXT, updated_at TEXT, updated_by INT DEFAULT 0, UNIQUE(isrc,society))' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_pitches (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, channel TEXT, sent_to TEXT, sent_at TEXT, follow_up TEXT DEFAULT \'\', outcome TEXT DEFAULT \'open\', notes TEXT, user_id INT DEFAULT 0, created_at TEXT, updated_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_pitch_kits (song_id INTEGER PRIMARY KEY, wav_url TEXT, clean_url TEXT, instr_url TEXT, stems_url TEXT, photo_url TEXT, bio TEXT, bio_url TEXT, mood TEXT DEFAULT \'\', contact TEXT DEFAULT \'\', explicit INT DEFAULT 0, updated_at TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_links (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, kind TEXT, url TEXT)' );
@@ -142,6 +143,7 @@ require __DIR__ . '/../includes/class-split-check.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-not-paid.php';
 require __DIR__ . '/../includes/class-licenses.php';
+require __DIR__ . '/../includes/class-soundexchange.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-release-check.php';
 require __DIR__ . '/../includes/class-unique-off.php';
@@ -2414,6 +2416,7 @@ require __DIR__ . '/release-check.php'; // what a version still lacks before rel
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 require __DIR__ . '/licenses.php'; // when a cover's license ends, the list and the reminders
 require __DIR__ . '/not-paid.php'; // released songs with nothing yet from MLC or ASCAP
+require __DIR__ . '/recording-filings.php'; // where each recording stands at SoundExchange
 require __DIR__ . '/split-check.php'; // signed agreements whose song has other writers or shares now
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );

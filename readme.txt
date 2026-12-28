@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.364
+Stable tag: 0.72.365
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.365 =
+* Registrations has a SoundExchange list. SoundExchange pays for recordings, not songs, so every ISRC has its own line there: not filed, in progress or registered, with the days, a reference number and a note. The other registries still have one status for the whole song.
+* Tick several recordings, or the whole page, to mark them all at once. If the ISRC moves to another version, its status goes with it.
+* A version's Release section shows where its recording stands beside the ISRC, and a press opens its line. Released versions with no ISRC are listed too, since they can't be filed until they have one.
+* Everything starts as not filed. Songs, ISRCs, the other registrations and all money stay exactly as they were. The list is in SongPress backups, and it can be saved as a CSV with the other downloads.
 
 = 0.72.364 =
 * Agreements: a signed agreement is marked Out of date when the song's writers or shares have changed since, and its screen says what changed: who was added, who is gone, whose share moved. On a publishing agreement the publishers count too. What people signed is kept word for word, and nobody is emailed.
@@ -126,6 +132,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.338 =
 * Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
 * Works: the Filter button, the list following the search box, and the explanations on the Registered badges no longer stop working when you come back to Works while a song plays in the player bar.
-
-= 0.72.337 =
-* Works: page numbers beside the arrows at the top right. Click a number to go straight to that page; the page you are on is gold. The dots between the numbers open a menu of the pages they stand for. Your search, filters, sort and Show count stay on.

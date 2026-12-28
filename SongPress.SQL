@@ -442,6 +442,23 @@ CREATE TABLE {prefix}songpress_registrations (
   UNIQUE KEY family_society (family_id,society)
 ) {charset};
 
+-- Filings that belong to one recording, not the whole work: where each ISRC stands at SoundExchange (society 'soundexch'). Kept under
+-- the ISRC, letters and digits only, so the status follows the number to whichever version holds it. No row means not filed.
+CREATE TABLE {prefix}songpress_recording_filings (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  isrc varchar(24) NOT NULL,
+  society varchar(12) NOT NULL,
+  state varchar(12) NOT NULL DEFAULT '',
+  started_on date NULL,
+  filed_on date NULL,
+  reference varchar(191) NOT NULL DEFAULT '',
+  note text NULL,
+  updated_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  UNIQUE KEY isrc_society (isrc,society)
+) {charset};
+
 -- Writing sessions: a dated get-together on a song (or an idea), with the people in it, notes, lyrics, an audio link and a chat.
 CREATE TABLE {prefix}songpress_sessions (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,

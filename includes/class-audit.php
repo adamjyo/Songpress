@@ -33,6 +33,8 @@ class Songpress_Audit {
 		'songpress_session_delete'    => array( 'sessions', 'Deleted a session' ),
 		'songpress_session_new'       => array( 'sessions', 'Started a session' ),
 		'songpress_session_save'      => array( 'sessions', 'Saved a session' ),
+		'songpress_soundex_save'      => array( 'registrations', 'Saved a SoundExchange status' ),
+		'songpress_soundex_bulk'      => array( 'registrations', 'Marked recordings at SoundExchange' ),
 		'songpress_statement'         => array( 'uploads', 'Uploaded a statement' ),
 	);
 
