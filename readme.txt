@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.364
+Stable tag: 0.72.365
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,11 +30,18 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
-= 0.72.364 =
+= 0.72.365 =
 * Registrations has a SoundExchange list. SoundExchange pays for recordings, not songs, so every ISRC has its own line there: not filed, in progress or registered, with the days, a reference number and a note. The other registries still have one status for the whole song.
 * Tick several recordings, or the whole page, to mark them all at once. If the ISRC moves to another version, its status goes with it.
 * A version's Release section shows where its recording stands beside the ISRC, and a press opens its line. Released versions with no ISRC are listed too, since they can't be filed until they have one.
 * Everything starts as not filed. Songs, ISRCs, the other registrations and all money stay exactly as they were. The list is in SongPress backups, and it can be saved as a CSV with the other downloads.
+
+= 0.72.364 =
+* Agreements: a signed agreement is marked Out of date when the song's writers or shares have changed since, and its screen says what changed: who was added, who is gone, whose share moved. On a publishing agreement the publishers count too. What people signed is kept word for word, and nobody is emailed.
+* Agreements lists the ones out of date first, each with a Make a new one button. The mark goes when the song matches again, or when everybody has signed the new one.
+* One signature is enough to be marked, and then SongPress says not to send the links that are left. One that nobody has signed says Song has changed, and is not counted.
+* No false alarms from 50 and 50.00, capitals, spaces or a different order, or from a person renamed in People. An agreement whose song is gone, or whose writers can't be read, says Can't be checked.
+* Agreements is back in the menu, under More, with the number out of date. There was no link to it in the app any more.
 
 = 0.72.363 =
 * Registrations: a new button, Nothing received yet, lists your released songs with no money so far from MLC, from ASCAP, or from either, on the statements you have loaded. Each song is listed once, with all its versions counted together, and opens from its line. Its registration shows beside it, with what to do next.
@@ -125,6 +132,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.338 =
 * Works: the Filter and columns buttons are now one, Filter & columns. Its panel has the filters, and under them the columns to show. Your saved columns stay as they were, and the number on the button still counts the filters that are on.
 * Works: the Filter button, the list following the search box, and the explanations on the Registered badges no longer stop working when you come back to Works while a song plays in the player bar.
-
-= 0.72.337 =
-* Works: page numbers beside the arrows at the top right. Click a number to go straight to that page; the page you are on is gold. The dots between the numbers open a menu of the pages they stand for. Your search, filters, sort and Show count stay on.

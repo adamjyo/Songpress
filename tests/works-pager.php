@@ -104,6 +104,7 @@ class Songpress_Money { public static function money( $n ) { return '$0.00'; } p
 class Songpress_Reactions { public static function bulk( $ids ) { return array_fill_keys( $ids, array( 'fav' => 0 ) ); } public static function __callStatic( $f, $a ) { return ''; } }
 class Songpress_Pitch { public static function due_count() { return $GLOBALS['sp_due'] ?? 0; } }
 class Songpress_Licenses { public static function menu() { return $GLOBALS['sp_lic'] ?? null; } public static function __callStatic( $f, $a ) { return ''; } }
+class Songpress_SplitCheck { public static function count() { return $GLOBALS['sp_old'] ?? 0; } }
 class Songpress_Push { public static function unread( $u ) { return 0; } public static function __callStatic( $f, $a ) { return ''; } }
 class Songpress_Access { public static function asks() { return array(); } }
 spl_autoload_register( function ( $c ) { // anything else the list asks for answers with nothing
@@ -253,6 +254,10 @@ ok( 'rail: Cover licenses, with no number while none ends soon', array( 'Cover l
 ok( 'rail: its number shows on it and on More', array( 'Cover licenses', array( 3, $soon ), array( 3, $soon ) ) === sp_rail( 3 ), sp_rail( 3 ) );
 ok( 'rail: with pitches to follow up as well, More counts both', array( 'Cover licenses', array( 3, $soon ), array( 5, 'Follow-ups due and cover licenses' ) ) === sp_rail( 3, 2 ), sp_rail( 3, 2 ) );
 ok( 'rail: pitches alone are as before', array( 'Cover licenses', 0, array( 2, 'Follow-ups due' ) ) === sp_rail( 0, 2 ), sp_rail( 0, 2 ) );
+$GLOBALS['sp_old'] = 4; // signed agreements out of date
+ok( 'rail: agreements out of date alone', array( 'Cover licenses', 0, array( 4, 'Agreements out of date' ) ) === sp_rail( 0 ), sp_rail( 0 ) );
+ok( 'rail: More counts pitches, cover licenses and agreements together', array( 'Cover licenses', array( 3, $soon ), array( 9, 'Follow-ups due and cover licenses, agreements out of date' ) ) === sp_rail( 3, 2 ), sp_rail( 3, 2 ) );
+$GLOBALS['sp_old'] = 0;
 
 echo $fails ? "\n$fails failed\n" : "\nall passed\n";
 exit( $fails ? 1 : 0 );
