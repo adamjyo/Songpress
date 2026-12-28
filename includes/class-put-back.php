@@ -62,7 +62,7 @@ class Songpress_PutBack {
 		$set = array();
 		foreach ( Songpress_UniqueOff::records( (int) $song->id ) as $r ) { // oldest first, so the newest record of a field wins
 			foreach ( $r['data'] as $f => $text ) {
-				if ( 'people' !== $f && Songpress_Fields::can( $f, 'version' ) ) {
+				if ( 'people' !== $f && ! in_array( $f, Songpress_Fields::same( 'version' ), true ) ) {
 					$set[ $f ] = array( $text, $r['id'] );
 				}
 			}

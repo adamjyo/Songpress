@@ -40,6 +40,9 @@ class Songpress_LyricVersions {
 				continue;
 			}
 			$last = $wpdb->get_row( $wpdb->prepare( 'SELECT id, user_id, saved_at, body FROM ' . self::t() . ' WHERE family_id = %d AND field = %s ORDER BY id DESC LIMIT 1', $fam, $f ) ); // phpcs:ignore WordPress.DB
+			if ( $last && (string) $last->body === (string) $data[ $f ] ) {
+				continue; // the same save, reaching another version of the work
+			}
 			if ( ! $last && '' !== trim( (string) $was->$f ) ) { // the words before the first kept version
 				$wpdb->insert( self::t(), array( 'family_id' => $fam, 'field' => $f, 'body' => (string) $was->$f, 'user_id' => 0, 'saved_at' => $was->updated_at ? (string) $was->updated_at : gmdate( 'Y-m-d H:i:s', $now - 1 ) ) );
 			}

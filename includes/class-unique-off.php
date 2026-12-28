@@ -21,6 +21,7 @@ class Songpress_UniqueOff {
 	const HELD   = 'held_before';
 	const NEW_ROOT = "'version_to_original','original_made'"; // what make_root() writes to an original's history
 	const ROLES  = array( 'writer', 'publisher' ); // the people the record holds
+	const FIELDS = array( 'musical_key', 'tempo', 'time_signature', 'lyrics', 'chords_lyrics', 'chordpro' ); // the fields it holds, of those that are the original's on a version
 	const PART   = 60000; // history keeps 65,535 bytes a row
 
 	private static function state() {
@@ -114,13 +115,13 @@ class Songpress_UniqueOff {
 		$roles = array();
 		$from  = array();
 		foreach ( $vers as $v ) {
-			foreach ( Songpress_Fields::locked( 'version' ) as $f ) {
+			foreach ( array_intersect( self::FIELDS, Songpress_Fields::same( 'version' ) ) as $f ) {
 				if ( '' === trim( (string) $root->$f ) && ! isset( $fill[ $f ] ) && '' !== trim( (string) $v->$f ) ) {
 					$fill[ $f ]           = (string) $v->$f;
 					$from[ $v->serial ][] = $f;
 				}
 			}
-			foreach ( array_intersect( self::ROLES, Songpress_Fields::locked_roles( 'version' ) ) as $role ) {
+			foreach ( array_intersect( self::ROLES, Songpress_Fields::same_roles( 'version' ) ) as $role ) {
 				if ( ! $root->people[ $role ] && ! isset( $roles[ $role ] ) && $v->people[ $role ] ) {
 					$roles[ $role ]       = $v;
 					$from[ $v->serial ][] = $role;
@@ -244,12 +245,12 @@ class Songpress_UniqueOff {
 	/** What the version holds that its original will not: field => text, and people => role => rows. */
 	private static function differs( $v, $root ) {
 		$out = array();
-		foreach ( Songpress_Fields::locked( 'version' ) as $f ) {
+		foreach ( array_intersect( self::FIELDS, Songpress_Fields::same( 'version' ) ) as $f ) {
 			if ( '' !== self::plain( $v->$f ) && self::plain( $v->$f ) !== self::plain( $root->$f ) ) {
 				$out[ $f ] = (string) $v->$f;
 			}
 		}
-		foreach ( array_intersect( self::ROLES, Songpress_Fields::locked_roles( 'version' ) ) as $role ) {
+		foreach ( array_intersect( self::ROLES, Songpress_Fields::same_roles( 'version' ) ) as $role ) {
 			if ( $v->people[ $role ] && $v->people[ $role ] !== $root->people[ $role ] ) {
 				$out['people'][ $role ] = $v->people[ $role ];
 			}
@@ -372,8 +373,16 @@ class Songpress_UniqueOff {
 			'chordpro'       => __( 'ChordPro chart', 'songpress' ),
 			'writer'         => __( 'Writers', 'songpress' ),
 			'publisher'      => __( 'Publishers', 'songpress' ),
+			'title'          => __( 'Title', 'songpress' ),
+			'alt_titles'     => __( 'Other titles', 'songpress' ),
+			'writing_date'   => __( 'Written on', 'songpress' ),
+			'copyright_date' => __( 'Copyright date', 'songpress' ),
+			'ascap_date'     => __( 'ASCAP date', 'songpress' ),
+			'mlc_date'       => __( 'MLC date', 'songpress' ),
+			'ccli_date'      => __( 'CCLI date', 'songpress' ),
+			'copyright'      => __( 'Copyright number', 'songpress' ),
 		);
-		return $l[ $k ] ?? (string) $k;
+		return $l[ $k ] ?? ( in_array( $k, Songpress_Songs::CODE_KINDS, true ) ? strtoupper( $k ) : (string) $k );
 	}
 
 	/** "Key: E; Lyrics; Writers: Ann 50%, Bo 50%" from the short line's detail. */

@@ -91,6 +91,12 @@ class Songpress_History {
 				return sprintf( /* translators: %s: what it held, such as "Key: E; Lyrics" */ __( 'Unique turned off on every version. It follows the original work now; before that it held: %s', 'songpress' ), Songpress_UniqueOff::was_line( $d['was'] ?? array() ) );
 			case 'unique_filled':
 				return sprintf( /* translators: 1: what was filled in, 2: serial number */ __( 'Had none of its own, so it took these from %2$s: %1$s', 'songpress' ), implode( ', ', array_map( array( 'Songpress_UniqueOff', 'label' ), (array) ( $d['fields'] ?? array() ) ) ), (string) ( $d['from'] ?? '' ) );
+			case 'took_original':
+				$was = array();
+				foreach ( $d as $k => $x ) {
+					$was[] = Songpress_UniqueOff::label( $k ) . ': ' . $x;
+				}
+				return sprintf( /* translators: %s: such as "Writers: Ann 50%, Bo 50%; ISWC: T-123" */ __( 'Takes the original work\'s from here on. Before that it had: %s', 'songpress' ), implode( '; ', $was ) );
 			case 'put_back':
 				return sprintf( /* translators: %s: such as "Key: E; Tempo: 120" */ __( 'Its own again, as before Unique was turned off: %s', 'songpress' ), Songpress_UniqueOff::was_line( array_map( function ( $x ) { return $x[1] ?? ''; }, array_diff_key( (array) $d, array_flip( self::LONG_FIELDS ) ) ) + array_fill_keys( array_intersect( self::LONG_FIELDS, array_keys( (array) $d ) ), '' ) ) );
 			case 'held_before':

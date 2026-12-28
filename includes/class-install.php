@@ -181,6 +181,12 @@ class Songpress_Install {
 			Songpress_PutBack::batch( 50 );
 			delete_transient( 'songpress_roots_out_lock' );
 		}
+		// Once, after that: versions made earlier take what is one set with their original now (words, writers, publishers, publishing numbers).
+		if ( Songpress_PutBack::done() && ! Songpress_TakeOriginal::done() && ! get_transient( Songpress_TakeOriginal::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_TakeOriginal::batch( 50 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
 			update_option( 'songpress_pages_v2', '1' );

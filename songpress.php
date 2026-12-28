@@ -67,6 +67,7 @@ require_once SONGPRESS_DIR . 'includes/class-registrations.php';
 require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
 require_once SONGPRESS_DIR . 'includes/class-put-back.php';
+require_once SONGPRESS_DIR . 'includes/class-take-original.php';
 require_once SONGPRESS_DIR . 'includes/class-isrc.php';
 require_once SONGPRESS_DIR . 'includes/class-reconcile.php';
 require_once SONGPRESS_DIR . 'includes/class-statements.php';

@@ -141,6 +141,7 @@ require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-put-back.php';
+require __DIR__ . '/../includes/class-take-original.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
@@ -2405,6 +2406,7 @@ $_POST = array();
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 require __DIR__ . '/put-back.php'; // and what that replaced in a version's own fields, put back once
 require __DIR__ . '/field-levels.php'; // where each field can be edited, and what goes down to versions
+require __DIR__ . '/field-ticks.php'; // the same with the ticks as they are, and what an original and its versions share
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
