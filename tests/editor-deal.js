@@ -39,7 +39,7 @@ function load(html) {
     f: function (row, name) { return row.querySelector('input[name$="[' + name + ']"]'); },
     pick: function (row, v) { var s = row.querySelector('.spe-pick'); s.value = v; o.fire(s, 'change'); },
     type: function (el, v) { el.value = v; o.fire(el, 'input'); o.fire(el, 'change'); },
-    sent: function () { var f = dom.sent($('#spe-form')), out = {}; Object.keys(f).forEach(function (k) { if (/^(vi_|rec_owner|license_info|artist$)/.test(k)) out[k] = f[k].length > 1 ? f[k] : f[k][0]; }); return out; }
+    sent: function () { var f = dom.sent($('#spe-form')), out = {}; Object.keys(f).forEach(function (k) { if (/^(vi_|rec_owner|license_info|license_end|artist$)/.test(k)) out[k] = f[k].length > 1 ? f[k] : f[k][0]; }); return out; }
   };
   $('#spe-form').addEventListener('change', function () { o.changes++; });
   return o;
@@ -53,7 +53,7 @@ check('a version with none of it: only the two buttons', a.see(), ['+ Co-publish
 check('it is in the Release section of a version, and not on an original or a new work', [!!a.$('[data-panel=release] .spe-vdeal'), /spe-vdeal/.test(plain.original.replace(/<script[\s\S]*?<\/script>/g, '')), /spe-vdeal/.test(plain['new work'].replace(/<script[\s\S]*?<\/script>/g, ''))], [true, false, false]);
 check('co-published: its publishers with what each has, and only the buttons for what is missing', b.see(), ['[Co-published]', 'Larkspur Lane Music | IPI 00777888999, BMI | For June Calloway | 50%', 'Tin "Roof" & Sons | Administered by Big & Co, IPI 00321 | 50%', '+ Outside cover', '+ Add publisher']);
 check('outside cover: publisher, who owns the recording, and a button for the license', c.see(), ['[Outside cover]', 'Faraway Tunes | SESAC', 'rec_owner=Outpost "Records"', '+ Co-published', '+ Add publisher', '+ Mechanical license']);
-check('everything is in the form', [same(b.sent(), Object.assign({ vi_seen: '1', 'vi_deal[]': 'copub', artist: '', rec_owner: '', license_info: '' }, pub(0, { name: 'Larkspur Lane Music', ipi: '00777888999', pro: 'BMI', share: '50', writers: 'June Calloway' }), pub(1, { name: 'Tin "Roof" & Sons', share: '50', admin: 'Big & Co', admin_ipi: '00321' }))), a.sent()], [true, { artist: '', vi_seen: '1', rec_owner: '', license_info: '' }]);
+check('everything is in the form', [same(b.sent(), Object.assign({ vi_seen: '1', 'vi_deal[]': 'copub', artist: '', rec_owner: '', license_info: '', license_end: '' }, pub(0, { name: 'Larkspur Lane Music', ipi: '00777888999', pro: 'BMI', share: '50', writers: 'June Calloway' }), pub(1, { name: 'Tin "Roof" & Sons', share: '50', admin: 'Big & Co', admin_ipi: '00321' }))), a.sent()], [true, { artist: '', vi_seen: '1', rec_owner: '', license_info: '', license_end: '' }]);
 
 /* ---------- marking a version co-published ---------- */
 a.press('+ Co-published');
@@ -83,9 +83,21 @@ a.press('+ Recording owner');
 check('a button opens its field', [a.see().indexOf('rec_owner=') > 0, a.see().indexOf('+ Recording owner')], [true, -1]);
 a.type(a.$('input[name=rec_owner]'), 'Outpost Records');
 a.press('+ Mechanical license'); a.type(a.$('input[name=license_info]'), 'HFA 12345');
-check('saved with the rest', a.sent(), { artist: '', 'vi_deal[]': 'cover', vi_seen: '1', rec_owner: 'Outpost Records', license_info: 'HFA 12345' });
+check('with a license there is a button for its end date, and it can stay empty', [a.see().slice(-1), a.sent().license_end], [['+ License end date'], '']);
+a.press('+ License end date');
+check('the end date is a date field', [a.$('input[name=license_end]').getAttribute('type'), a.see().indexOf('+ License end date')], ['date', -1]);
+a.type(a.$('input[name=license_end]'), '2027-03-01');
+check('saved with the rest', a.sent(), { artist: '', 'vi_deal[]': 'cover', vi_seen: '1', rec_owner: 'Outpost Records', license_info: 'HFA 12345', license_end: '2027-03-01' });
 var ev = a.fire(a.$('input[name=rec_owner]'), 'keydown', { key: 'Enter' });
 check('Enter in a field does not send the form', ev.defaultPrevented, true);
+
+/* ---------- a license that has a note or an end date already ---------- */
+c = load(deal['licensed cover']);
+check('a license with no end date: the button for it shows, though the version is not marked a cover', c.see().filter(function (x) { return /icense/.test(x); }), ['license_info=HFA 777', '+ License end date']);
+c = load(deal['ending license']);
+check('an end date that is there shows, with how long is left', [c.see().filter(function (x) { return /icense/.test(x); }), c.$('.spe-lnote').textContent], [['license_info=HFA 888', 'license_end=2027-03-01'], 'Ended 3 days ago']);
+c.type(c.$('input[name=license_end]'), '2028-03-01');
+check('a new date takes the old words away', c.gone(c.$('.spe-lnote')), true);
 
 /* ---------- an artist who is not in the list ---------- */
 var sel = a.$('#spe-artist'), box = a.$('.spe-newartist');

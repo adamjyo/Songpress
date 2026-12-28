@@ -50,7 +50,7 @@ class Songpress_Songs {
 	const ROOT_KEEPS = array( 'distrokid', 'upc' );
 
 	/** What differs from one version to the next. A new version starts with these empty; everything else is shared and starts as a copy. */
-	const VERSION_FIELDS = array( 'work_type', 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'format', 'production_date', 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'audio_url', 'audio_id', 'art_id', 'art_url', 'stage', 'style', 'ai_prompt', 'art_prompt', 'notes' );
+	const VERSION_FIELDS = array( 'work_type', 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'format', 'production_date', 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'license_end', 'audio_url', 'audio_id', 'art_id', 'art_url', 'stage', 'style', 'ai_prompt', 'art_prompt', 'notes' );
 
 	/** The writing stages offered in the editor. Any other stage a work already carries is kept in the list. */
 	const STAGES = array( 'Idea', 'Starter', 'Demo', 'Production', 'Post-production', 'Finished', 'Released', 'Taken down' );
@@ -198,7 +198,7 @@ class Songpress_Songs {
 	/** Columns a form may set. Anything else is ignored. */
 	const FIELDS = array(
 		'title', 'alt_titles', 'status', 'stage', 'work_type', 'writing_date', 'musical_key', 'tempo', 'time_signature', 'genre',
-		'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'copyright_date', 'production_date', 'format', 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'style', 'themes', 'ai_prompt', 'art_prompt', 'lyrics', 'chords_lyrics', 'chordpro', 'story', 'notes',
+		'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'copyright_date', 'production_date', 'format', 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'license_end', 'style', 'themes', 'ai_prompt', 'art_prompt', 'lyrics', 'chords_lyrics', 'chordpro', 'story', 'notes',
 		'audio_url', 'audio_id', 'art_id', 'art_url', 'artist_id',
 	);
 
@@ -648,6 +648,7 @@ class Songpress_Songs {
 		}
 		$data['status'] = 'writing';
 		$data['license_info'] = ''; // a mechanical license is for one recording
+		$data['license_end']  = '';
 		$new = self::insert( false, (int) $from->family_id, $data, $owner_id );
 		if ( is_wp_error( $new ) ) {
 			return $new;
@@ -1338,7 +1339,24 @@ class Songpress_Songs {
 	}
 
 	/** What an original work can still hold from a release (old catalogs put it there): the fields, the cover, the release numbers and links. */
-	const HELD_RELEASE_FIELDS = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'production_date', 'format', 'version_deal', 'version_pubs', 'rec_owner', 'license_info' );
+	const HELD_RELEASE_FIELDS = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'production_date', 'format', 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'license_end' );
+
+	/** The release fields $to lacks and $from has. A license's end date only goes with that license, never onto another one. */
+	private static function release_gaps( $from, $to ) {
+		$set = array();
+		foreach ( self::HELD_RELEASE_FIELDS as $f ) {
+			if ( '' === trim( (string) $to->$f ) && '' !== trim( (string) $from->$f ) ) {
+				$set[ $f ] = (string) $from->$f;
+			}
+		}
+		if ( '' !== trim( (string) $to->license_info ) && trim( (string) $to->license_info ) !== trim( (string) $from->license_info ) ) {
+			unset( $set['license_end'] );
+		}
+		if ( '' !== (string) $to->license_end && '' !== (string) $from->license_end && (string) $to->license_end !== (string) $from->license_end ) {
+			unset( $set['license_info'] );
+		}
+		return $set;
+	}
 
 	/**
 	 * The release information an original work (NNNN) still holds, as label => value lines, for the editor to list.
@@ -1489,12 +1507,7 @@ class Songpress_Songs {
 				$wpdb->update( $lt, array( 'song_id' => $target ), array( 'id' => (int) $x->id ) );
 			}
 		}
-		$set = array();
-		foreach ( self::HELD_RELEASE_FIELDS as $f ) {
-			if ( '' === trim( (string) $to->$f ) && '' !== trim( (string) $v->$f ) ) {
-				$set[ $f ] = (string) $v->$f;
-			}
-		}
+		$set = self::release_gaps( $v, $to );
 		if ( empty( $to->art_id ) && '' === trim( (string) $to->art_url ) && ( ! empty( $v->art_id ) || '' !== trim( (string) $v->art_url ) ) ) {
 			$set['art_id']  = (int) $v->art_id;
 			$set['art_url'] = (string) $v->art_url;
@@ -1763,12 +1776,7 @@ class Songpress_Songs {
 		$has_art = ! empty( $song->art_id ) || '' !== trim( (string) $song->art_url );
 		if ( ! $new && 1 === count( $vers ) ) { // one version: it is the release, so what it lacks moves onto it
 			$v   = $vers[0];
-			$set = array();
-			foreach ( self::HELD_RELEASE_FIELDS as $f ) {
-				if ( '' !== trim( (string) $song->$f ) && '' === trim( (string) $v->$f ) ) {
-					$set[ $f ] = (string) $song->$f;
-				}
-			}
+			$set = self::release_gaps( $song, $v );
 			if ( $set ) {
 				$wpdb->update( $t, $set, array( 'id' => (int) $v->id ) );
 				if ( isset( $set['release_title'] ) && class_exists( 'Songpress_OtherTitles' ) ) {
@@ -1969,7 +1977,7 @@ class Songpress_Songs {
 	}
 
 	public static function export_header() {
-		return array( 'serial', 'title', 'catalog_owner', 'status', 'archived', 'key', 'tempo', 'genre', 'artist', 'album', 'release_title', 'release_date', 'copyright_date', 'production_date', 'format', 'style', 'themes', 'ai_prompt', 'art_prompt', 'writers', 'publishers', 'labels', 'performers', 'producers', 'codes', 'links', 'audio_url', 'notes', 'version_type', 'version_publishers', 'recording_owner', 'mechanical_license' );
+		return array( 'serial', 'title', 'catalog_owner', 'status', 'archived', 'key', 'tempo', 'genre', 'artist', 'album', 'release_title', 'release_date', 'copyright_date', 'production_date', 'format', 'style', 'themes', 'ai_prompt', 'art_prompt', 'writers', 'publishers', 'labels', 'performers', 'producers', 'codes', 'links', 'audio_url', 'notes', 'version_type', 'version_publishers', 'recording_owner', 'mechanical_license', 'license_end_date' );
 	}
 
 	/** One CSV row. People are "Name 50%" joined by "; ". Cells that start with = + - @ get a leading apostrophe so a spreadsheet never runs them as formulas. */

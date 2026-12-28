@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.362
+Stable tag: 0.72.363
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,11 +30,19 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
-= 0.72.362 =
+= 0.72.363 =
 * Registrations: a new button, Nothing received yet, lists your released songs with no money so far from MLC, from ASCAP, or from either, on the statements you have loaded. Each song is listed once, with all its versions counted together, and opens from its line. Its registration shows beside it, with what to do next.
 * A song too new to have been paid is listed apart, with the first statement to look for it on. A song whose writers and publishers all belong to another society isn't counted as missing from ASCAP. Songs taken down are left out.
 * When a statement has money under the song's code, or a title almost the same as the song's, that isn't counted for it, or another song has the same title, the list says so. It also says how many statement titles match no song.
 * The list only shows. It changes nothing and registers nothing.
+
+= 0.72.362 =
+* Release: a cover's mechanical license can have an end date. The button for it shows on a version once a license is noted, the date can stay empty, and the notes you have stay as they are. Like the license, it belongs to that version alone: a new or duplicated version starts without one, and it never goes onto the original work.
+* Cover licenses, a new page under More once a version has a license: what has ended, what ends in the next 60 days, what ends later, and licenses with no end date. The number on it is how many have ended or end soon.
+* Notifications gets a notice 60 days before a license ends, 14 days before, and once it has ended, each only once. Several on one day make one notice, and a new date starts over. A license with no end date gets none.
+* Merging versions never puts one license's end date on another license. The Works CSV has the date in a last column, license_end_date.
+
+= 0.72.361 =
 * Money and People: a Summary button for each person opens one page to print or save as a PDF. It shows what they earned, what you paid them and what is still owed. Choose a quarter, a year or all time at the top, or another person.
 * The page lists the money by where it came from, by quarter for a year and by year for all time, and each payment with its date. A payment counts in the quarter it was paid for, even when it was sent later, and the page says so.
 * The figures are the Money screen's own. Only people who may open Money can open a summary: Managers and Administrators. Nothing is sent to anyone.
@@ -124,9 +132,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Artwork: create is on the left and delete on the right. On a computer the tools on artwork, audio, credits, payments and expenses show on mouse over or with the Tab key; on a tablet or phone they always show.
 * Money: each writer's card holds their payments inside its quarterly table, with a delete icon that takes two clicks. The separate list of payments is gone, and the + beside Paid records a payment.
 * Phone: the Previous and Next buttons of the tour are no longer behind the bottom tabs, and the song card is no longer squeezed.
-
-= 0.72.335 =
-* Works editor: the audio under the cover art is one play button. The playhead and the time are gone from there, because the song plays in the player bar and on the Radio page, which have both. Dropping an audio file on the editor still adds or replaces it, and the trash button still removes it.
-
-= 0.72.334 =
-* Works editor: Lyrics, Chords and lyrics and ChordPro are three columns side by side, lined up and equally tall, each with its syllable line under it. The chord sheet stays full width below them. In a narrow window or on a phone they stay under each other. In its column Chords and lyrics scrolls sideways instead of wrapping, so chords stay over their words, and the letters in the three boxes are one size smaller (13 instead of 14) so more of a line fits.

@@ -427,7 +427,7 @@ JS;
 		$o .= '<ul class="sp-notelist">';
 		foreach ( $list as $n ) {
 			$done = ! empty( $n['done'] );
-			$o   .= '<li class="' . ( $done ? 'done' : 'new' ) . '"><div><b>' . esc_html( (string) ( $n['title'] ?? '' ) ) . '</b> <small>' . esc_html( human_time_diff( (int) ( $n['t'] ?? time() ) ) . ' ' . __( 'ago', 'songpress' ) ) . '</small><br>' . esc_html( (string) ( $n['body'] ?? '' ) ) . '</div>';
+			$o   .= '<li class="' . ( $done ? 'done' : 'new' ) . '"><div><b>' . esc_html( (string) ( $n['title'] ?? '' ) ) . '</b> <small>' . esc_html( human_time_diff( (int) ( $n['t'] ?? time() ) ) . ' ' . __( 'ago', 'songpress' ) ) . '</small><br>' . esc_html( (string) ( $n['body'] ?? '' ) ) . ( Songpress_Licenses::url() === ( $n['url'] ?? '' ) ? '<br><a href="' . esc_url( $n['url'] ) . '">' . esc_html__( 'Cover licenses', 'songpress' ) . '</a>' : '' ) . '</div>';
 			if ( ! $done ) {
 				$o .= '<form method="post" action="' . $post . '"><input type="hidden" name="action" value="songpress_push_done"><input type="hidden" name="id" value="' . esc_attr( (string) ( $n['id'] ?? '' ) ) . '">' . wp_nonce_field( 'songpress_push_done', '_wpnonce', true, false ) . '<button class="button">' . esc_html__( 'Done', 'songpress' ) . '</button></form>';
 			}
