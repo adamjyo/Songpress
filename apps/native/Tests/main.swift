@@ -116,6 +116,94 @@ func copyNow() -> (text: String, line: String) {
     return (r?.first ?? "no answer", r?.last ?? "")
 }
 
+/// What a page gets from the "archive" request: the answer, or the words of what went wrong.
+func archive(_ args: String) -> Any? {
+    jsAsync("try{return await SongPressNative.call('archive',\(args))}catch(e){return 'error: '+(e&&e.message||e)}")
+}
+
+/// The Songwriting Archive (SongArchive.swift): choosing it, finding a song in it, reading a WAV, and adding files without touching others.
+func archiveTests() {
+    let a = delegate.archive, fm = FileManager.default
+    let top = folder.appendingPathComponent("Songwriting Archive")
+    func put(_ path: String, _ d: Data) {
+        let u = top.appendingPathComponent(path)
+        try! fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! d.write(to: u)
+    }
+    func held(_ path: String) -> Data? { try? Data(contentsOf: top.appendingPathComponent(path)) }
+    func all() -> [String: Data] {
+        var out: [String: Data] = [:]
+        for case let u as URL in fm.enumerator(at: top, includingPropertiesForKeys: nil)! where !u.hasDirectoryPath { out[SongArchive.relative(u, to: top)] = try? Data(contentsOf: u) }
+        return out
+    }
+    func text(_ v: Any?) -> String { v as? String ?? "\(v ?? "nil")" }
+    let wav = Data((0..<70_000).map { UInt8($0 % 251) })
+    put("2546 Rest Awhile [2026]/2546-01 Rest Awhile [2026] Suno | 130bpm | G (Intimate).wav", wav)
+    put("2546 Rest Awhile [2026]/2546-01 Rest Awhile [2026] Suno | 130bpm | G (Intimate).mp3", Data("mp3".utf8))
+    put("Band Catalog/2546-02 Rest Awhile/mix/final.WAV", wav)
+    put("25460 Another/one.wav", wav)
+    put("2473/2473.wav", wav)
+    put("secret.txt", Data("secret".utf8))
+    try! Data("outside".utf8).write(to: folder.appendingPathComponent("outside.wav"))
+    try! fm.createSymbolicLink(at: top.appendingPathComponent("link"), withDestinationURL: folder)
+    let before = all()
+    var asked = 0, answer: URL?, shown: [String] = [], trashed: [Data] = []
+    a.ask = { _, _, done in asked += 1; done(answer) }
+    a.reveal = { shown = $0.map { $0.lastPathComponent } }
+    a.trash = { trashed.append(try Data(contentsOf: $0)); try fm.removeItem(at: $0) }
+
+    go("other")
+    var r = archive("{op:'where'}") as? [String: Any]
+    check("archive: at first none is chosen", r?["name"] as? String == "" && r?["there"] as? Bool == false, "\(r ?? [:])")
+    check("archive: and looking for a song says to choose it", text(archive("{op:'find',number:2546}")).contains("Choose your Songwriting Archive"))
+    r = archive("{op:'choose'}") as? [String: Any]
+    check("archive: closing the window without choosing changes nothing", asked == 1 && r?["there"] as? Bool == false)
+    answer = top
+    r = archive("{op:'choose'}") as? [String: Any]
+    check("archive: the folder you choose is remembered", r?["name"] as? String == "Songwriting Archive" && r?["there"] as? Bool == true && SongArchive().root?.path == top.path, "\(r ?? [:])")
+
+    let f = (archive("{op:'find',number:2546}") as? [String: Any])?["folders"] as? [[String: Any]] ?? []
+    check("archive: a song's folders are found by number, also one level down", f.compactMap { $0["path"] as? String }.sorted() == ["2546 Rest Awhile [2026]", "Band Catalog/2546-02 Rest Awhile"], "\(f)")
+    let w = f.flatMap { $0["wavs"] as? [[String: Any]] ?? [] }
+    check("archive: with their WAVs, and how large each is", w.compactMap { $0["path"] as? String }.sorted() == ["2546 Rest Awhile [2026]/2546-01 Rest Awhile [2026] Suno | 130bpm | G (Intimate).wav", "Band Catalog/2546-02 Rest Awhile/mix/final.WAV"] && w.allSatisfy { ($0["size"] as? NSNumber)?.intValue == 70_000 }, "\(w)")
+    check("archive: a song with no folder has none", ((archive("{op:'find',number:9999}") as? [String: Any])?["folders"] as? [Any])?.isEmpty == true)
+    check("archive: numbers are told apart", SongArchive.isFor(12, "0012 A") && SongArchive.isFor(12, "12-01") && !SongArchive.isFor(12, "0123 A") && !SongArchive.isFor(12, "A 12") && !SongArchive.isFor(0, "0000"))
+
+    let some = archive("{op:'read',path:'2473/2473.wav',from:100,count:50}")
+    check("archive: a piece of a WAV can be read", Data(base64Encoded: text(some)) == wav[100..<150], text(some))
+    for (bad, what) in [("../outside.wav", "up"), ("link/outside.wav", "through a link"), ("/etc/hosts", "from the top"), (".hidden/a.wav", "in hidden folders")] {
+        check("archive: nothing is read \(what)", text(archive("{op:'read',path:'\(bad)',from:0,count:9}")).contains("not in your Songwriting Archive"), text(archive("{op:'read',path:'\(bad)',from:0,count:9}")))
+    }
+    check("archive: only WAVs can be read", text(archive("{op:'read',path:'secret.txt',from:0,count:9}")).contains("Only WAV"))
+
+    func save(_ into: String, _ name: String, _ what: String) -> Any? {
+        jsAsync("""
+        const c=(a)=>SongPressNative.call('archive',a);
+        try{ const id=await c({op:'begin',into:'\(into)'});
+          await c({op:'put',id:id,name:'\(name)',data:btoa('\(what)')}); await c({op:'copy',id:id,name:'\(name)',path:'2473/2473.wav',from:10,count:20}); await c({op:'put',id:id,name:'\(name)',data:btoa('!')});
+          return (await c({op:'end',id:id})).names['\(name)'] }catch(e){ return 'error: '+(e&&e.message||e) }
+        """)
+    }
+    let into = "2546 Rest Awhile [2026]/2546-01 Rest Awhile", name = "2546-01 Rest Awhile.wav"
+    func made(_ s: String) -> Data { Data(s.utf8) + wav[10..<30] + Data("!".utf8) }
+    check("archive: a file is put together from what the page sends and a WAV's own sound", text(save(into, name, "one")) == name && held(into + "/" + name) == made("one"))
+    check("archive: the same file again stays as it is", text(save(into, name, "one")) == name && trashed.isEmpty)
+    check("archive: a newer one replaces the app's own, which goes to the Trash", text(save(into, name, "two")) == name && held(into + "/" + name) == made("two") && trashed == [made("one")])
+    put(into + "/" + name, Data("mine".utf8))
+    check("archive: one you changed since is left alone", text(save(into, name, "three")) == "2546-01 Rest Awhile 2.wav" && held(into + "/" + name) == Data("mine".utf8) && held(into + "/2546-01 Rest Awhile 2.wav") == made("three") && trashed.count == 1)
+    check("archive: so is one that was there before", text(save("2473", "2473.wav", "x")) == "2473 2.wav" && held("2473/2473.wav") == wav)
+    check("archive: only a release's kinds of file are saved", text(save(into, "run.command", "x")).contains("can't be used") && text(save(into, "../a.wav", "x")).contains("can't be used"))
+    check("archive: and only inside the archive", text(save("link/new", "a.wav", "x")).contains("not in your Songwriting Archive") && !fm.fileExists(atPath: folder.appendingPathComponent("new").path))
+    archive("{op:'begin',into:'2473'}")
+    archive("{op:'begin',into:'2473/deep'}")
+    let after = all()
+    check("archive: everything that was there is as it was", before.allSatisfy { after[$0.key] == $0.value }, "\(before.filter { after[$0.key] != $0.value }.keys)")
+    check("archive: Show in Finder picks the files", text(archive("{op:'show',path:'\(into)',names:['\(name)','gone.jpg']}")) == "1" && { spin(1) { !shown.isEmpty }; return shown == [name] }(), "\(shown)")
+    try! fm.moveItem(at: top, to: folder.appendingPathComponent("Moved"))
+    r = archive("{op:'where'}") as? [String: Any]
+    check("archive: a folder that is gone is said to be gone", r?["there"] as? Bool == false && r?["name"] as? String == "Songwriting Archive" && text(archive("{op:'find',number:2546}")).contains("not where it was"), "\(r ?? [:])")
+}
+
 func backupTests() {
     let b = delegate.backups!, fm = FileManager.default
     b.root = folder.appendingPathComponent("SongPress Backups")
@@ -273,6 +361,7 @@ func tests() {
     check("a page changed in place is the one opened next time", UserDefaults.standard.string(forKey: "lastURL")?.hasSuffix("/swapped") == true, UserDefaults.standard.string(forKey: "lastURL") ?? "")
 
     backupTests()
+    archiveTests()
 
     // ---------- unsaved work ----------
     go("dirty")
@@ -309,6 +398,6 @@ let start = Timer(timeInterval: 0.5, repeats: true) { t in
     guard !dialogs.isEmpty, NSApp.modalWindow == nil else { return }
     t.invalidate(); tests()
 }
-DispatchQueue.global().asyncAfter(deadline: .now() + 240) { print("FAIL  took too long"); exit(1) }
+DispatchQueue.global().asyncAfter(deadline: .now() + 300) { print("FAIL  took too long"); exit(1) }
 RunLoop.main.add(start, forMode: .default)
 app.run()

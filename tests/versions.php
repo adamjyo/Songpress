@@ -2426,6 +2426,7 @@ require __DIR__ . '/shared-save.php'; // and saving from the pages: the editor, 
 require __DIR__ . '/shared-safe.php'; // and what that must never lose or overwrite
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
 require __DIR__ . '/release-check.php'; // what a version still lacks before release
+require __DIR__ . '/archive-names.php'; // how folders and files are named in the Songwriting Archive
 array_map( 'unlink', array_filter( glob( Songpress_Backup::dir() . '/*' ), 'is_file' ) ); // so many were taken above in one second that the next one could be the one cleared away
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 require __DIR__ . '/backup-copies.php'; // copies of the backups kept on a Mac
