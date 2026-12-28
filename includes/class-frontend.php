@@ -222,9 +222,9 @@ class Songpress_Frontend {
 		$who     = '' !== trim( (string) $cu->display_name ) ? $cu->display_name : __( 'Profile', 'songpress' );
 		$face    = $avatar ? '<img class="sp-me" src="' . esc_url( $avatar ) . '" width="30" height="30" alt="">' : ( '' !== trim( (string) $cu->display_name ) ? Songpress_Profiles::chip( $who, 30, 'person' ) : $me );
 		$phone = Songpress_Caps::is_phone();
-		$mk    = function ( $slug, $label, $icon, $cap, $badge = 0 ) use ( $cat_url, $page ) {
+		$mk    = function ( $slug, $label, $icon, $cap, $badge = 0, $badge_title = '' ) use ( $cat_url, $page ) {
 			$on = $page === $slug || ( 'settings' === $slug && in_array( $page, array( 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'reconcile', 'corrections' ), true ) ) || ( 'registrations' === $slug && 'agreements' === $page ) || ( 'agreements' === $slug && 'registrations' === $page );
-			return Songpress_Caps::can( $cap ) ? self::nav_item( add_query_arg( 'sp_page', $slug, $cat_url ), $label, $icon, $on, $badge ) : '';
+			return Songpress_Caps::can( $cap ) ? self::nav_item( add_query_arg( 'sp_page', $slug, $cat_url ), $label, $icon, $on, $badge, $badge_title ) : '';
 		};
 		// The rail: what is used every day, one line each. Everything else is one click away under More, and your own things are under your name at the bottom.
 		$nav = Songpress_Caps::can_view() ? self::nav_item( $cat_url, __( 'Works', 'songpress' ), $songs, 'catalog' === $which && $in_app ) : '';
@@ -249,6 +249,11 @@ class Songpress_Frontend {
 			$due    = (int) Songpress_Pitch::due_count();
 			$more[] = $mk( 'pitch', __( 'Pitch', 'songpress' ), $svg( '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' ), 'pitch', $due );
 		}
+		$old = 0;
+		if ( Songpress_Caps::can( 'agreements' ) && ! $phone ) { // the badge: signed agreements whose song has other writers or shares now
+			$old    = Songpress_SplitCheck::count();
+			$more[] = $mk( 'agreements', __( 'Agreements', 'songpress' ), $svg( '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6"/><path d="M9 17c1-2 2-2 2.5 0s1.5 1 3.5-.5"/>' ), 'agreements', $old, __( 'Out of date', 'songpress' ) );
+		}
 		if ( Songpress_Transcriber::can_use() ) {
 			$wave = $svg( '<path d="M5 3h14M6 3v18M10 3v18M14 3v18M18 3v18M6 9h12M6 15h12M6 21h12"/><circle cx="10" cy="6" r="1.8" fill="currentColor"/><circle cx="14" cy="12" r="1.8" fill="currentColor"/><circle cx="18" cy="12" r="1.8" fill="currentColor"/>' ); // a guitar chord box
 			// on the desktop it opens inside the app, under the rail; a phone has no screens, so it goes to the page itself
@@ -259,7 +264,7 @@ class Songpress_Frontend {
 		}
 		$more = array_values( array_filter( $more ) );
 		if ( count( $more ) > 1 ) {
-			$nav .= self::nav_group( 'sp-more', $svg( '<path d="M4 7h16M4 12h16M4 17h10"/>' ) . '<span>' . esc_html__( 'More', 'songpress' ) . '</span>', implode( '', $more ), $due, __( 'Follow-ups due', 'songpress' ) );
+			$nav .= self::nav_group( 'sp-more', $svg( '<path d="M4 7h16M4 12h16M4 17h10"/>' ) . '<span>' . esc_html__( 'More', 'songpress' ) . '</span>', implode( '', $more ), $due + $old, $due && $old ? __( 'Follow-ups due and agreements out of date', 'songpress' ) : ( $old ? __( 'Agreements out of date', 'songpress' ) : __( 'Follow-ups due', 'songpress' ) ) );
 		} else {
 			$nav .= implode( '', $more ); // a single page needs no group around it
 		}

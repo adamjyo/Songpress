@@ -303,12 +303,13 @@ class Songpress_Agreements {
 		if ( isset( $_GET['ag'] ) && ( $ag = self::get( absint( $_GET['ag'] ) ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification, WordPress.CodeAnalysis.AssignmentInCondition
 			return $o . self::render_one( $ag ) . '</div>';
 		}
-		$o .= '<form method="post" class="spag-new" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_agreement_create', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_agreement_create"><input type="hidden" name="sp_return" value="' . esc_attr( $base ) . '"><div class="spe-grid">';
+		$only = isset( $_GET['song'] ) ? Songpress_Songs::get( absint( $_GET['song'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification
+		$o   .= self::out_of_date( $base, $only );
+		$o   .= '<form method="post" class="spag-new" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_agreement_create', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_agreement_create"><input type="hidden" name="sp_return" value="' . esc_attr( $base ) . '"><div class="spe-grid">';
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Song serial', 'songpress' ) . '</span><input name="serial" placeholder="0378" required' . ( isset( $_GET['song'] ) ? ' value="' . esc_attr( (string) ( Songpress_Songs::get( absint( $_GET['song'] ) )->serial ?? '' ) ) . '"' : '' ) . '></label>'; // phpcs:ignore WordPress.Security.NonceVerification
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Kind', 'songpress' ) . '</span><select name="kind"><option value="split">' . esc_html__( 'Cowriter split confirmation', 'songpress' ) . '</option><option value="publishing">' . esc_html__( 'Publishing agreement', 'songpress' ) . '</option></select></label></div>';
 		$o .= '<p class="spe-help">' . esc_html__( 'The text is built from the song: its writers, IPIs and splits, its publisher, ISWC and copyright number. Each signer gets a link to copy and send; nobody is emailed.', 'songpress' ) . '</p><button class="spe-save" type="submit">' . esc_html__( 'Create agreement', 'songpress' ) . '</button></form>';
 		$rows = self::all();
-		$only = isset( $_GET['song'] ) ? Songpress_Songs::get( absint( $_GET['song'] ) ) : null; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( $only ) {
 			$base4 = substr( (string) $only->serial, 0, 4 );
 			$rows  = array_values( array_filter( (array) $rows, function ( $r ) use ( $base4 ) {
@@ -322,14 +323,72 @@ class Songpress_Agreements {
 		$o .= '<ul class="spag-list">';
 		foreach ( $rows as $r ) {
 			$done = (int) $r->total > 0 && (int) $r->signed === (int) $r->total;
-			$o   .= '<li><a href="' . esc_url( add_query_arg( array( 'sp_page' => 'agreements', 'ag' => (int) $r->id ), $base ) ) . '"><b>' . esc_html( $r->serial . ' ' . $r->title ) . '</b></a><span class="spe-help"> ' . esc_html( ( self::KINDS[ $r->kind ] ?? '' ) . ' · ' . substr( (string) $r->created_at, 0, 10 ) ) . '</span><span class="spag-st' . ( $done ? ' done' : '' ) . '">' . esc_html( (int) $r->signed . ' / ' . (int) $r->total . ' ' . __( 'signed', 'songpress' ) ) . '</span></li>';
+			$o   .= '<li><a href="' . esc_url( add_query_arg( array( 'sp_page' => 'agreements', 'ag' => (int) $r->id ), $base ) ) . '"><b>' . esc_html( $r->serial . ' ' . $r->title ) . '</b></a><span class="spe-help"> ' . esc_html( ( self::KINDS[ $r->kind ] ?? '' ) . ' · ' . substr( (string) $r->created_at, 0, 10 ) ) . '</span><span class="spag-st' . ( $done ? ' done' : '' ) . '">' . esc_html( (int) $r->signed . ' / ' . (int) $r->total . ' ' . __( 'signed', 'songpress' ) ) . '</span>' . self::mark( Songpress_SplitCheck::of( (int) $r->id ) ) . '</li>';
 		}
 		return $o . '</ul></div>';
+	}
+
+	/** The signed agreements whose song has other writers, shares or publishers now, with what changed. Empty when there are none. */
+	private static function out_of_date( $base, $only ) {
+		$rows = array_filter( Songpress_SplitCheck::out(), function ( $r ) use ( $only ) {
+			return ! $only || substr( (string) $only->serial, 0, 4 ) === substr( (string) $r->serial, 0, 4 );
+		} );
+		if ( ! $rows ) {
+			return '';
+		}
+		$o = '<section class="spag-out"><h3>' . esc_html( sprintf( /* translators: %d: how many */ __( 'Out of date (%d)', 'songpress' ), count( $rows ) ) ) . '</h3><p class="spe-help">' . esc_html__( 'These songs have changed since people signed. What they signed is kept as it was: make a new agreement and get that one signed.', 'songpress' ) . '</p><ul class="spag-list">';
+		foreach ( $rows as $r ) {
+			$o .= '<li class="spag-out-row"><a href="' . esc_url( add_query_arg( array( 'sp_page' => 'agreements', 'ag' => (int) $r->id ), $base ) ) . '"><b>' . esc_html( $r->serial . ' ' . $r->title ) . '</b></a><span class="spe-help"> ' . esc_html( ( self::KINDS[ $r->kind ] ?? '' ) . ' · ' . substr( (string) $r->created_at, 0, 10 ) . ' · ' . (int) $r->signed . ' / ' . (int) $r->total . ' ' . __( 'signed', 'songpress' ) ) . '</span>' . self::why( $r ) . self::next_step( $r, $base ) . '</li>';
+		}
+		return $o . '</ul></section>';
+	}
+
+	private static function why( $r ) {
+		return '<ul class="spag-why"><li>' . implode( '</li><li>', array_map( 'esc_html', $r->reasons ) ) . '</li></ul>';
+	}
+
+	/** A new agreement from the song as it is now, or the one already made that is waiting for signatures. */
+	private static function next_step( $r, $base ) {
+		$newer = $r->newer ? Songpress_SplitCheck::of( $r->newer ) : null;
+		if ( $newer && 'same' === $newer->state ) {
+			return '<p><a class="spe-btn" href="' . esc_url( add_query_arg( array( 'sp_page' => 'agreements', 'ag' => (int) $newer->id ), $base ) ) . '">' . esc_html( sprintf( /* translators: 1: signed 2: signers */ __( 'Open the new one (%1$d / %2$d signed)', 'songpress' ), $newer->signed, $newer->total ) ) . '</a></p>';
+		}
+		$song = Songpress_Songs::get( (int) $r->song_id ); // the serial can have changed since
+		return $song ? '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_agreement_create', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_agreement_create"><input type="hidden" name="serial" value="' . esc_attr( (string) $song->serial ) . '"><input type="hidden" name="kind" value="' . esc_attr( $r->kind ) . '"><input type="hidden" name="sp_return" value="' . esc_attr( $base ) . '"><button class="spe-btn" type="submit">' . esc_html__( 'Make a new one', 'songpress' ) . '</button></form>' : '';
+	}
+
+	/** The small mark on a row of the full list. */
+	private static function mark( $r ) {
+		$say = array( 'out' => __( 'Out of date', 'songpress' ), 'unsigned' => __( 'Song has changed', 'songpress' ), 'replaced' => __( 'Replaced', 'songpress' ), 'unknown' => __( 'Can\'t be checked', 'songpress' ) );
+		return $r && isset( $say[ $r->state ] ) ? '<span class="spag-mark ' . esc_attr( $r->state ) . '">' . esc_html( $say[ $r->state ] ) . '</span>' : '';
+	}
+
+	/** On an agreement's own screen: whether the song still matches it. Nothing when it does. */
+	private static function notice( $r, $base ) {
+		if ( ! $r || 'same' === $r->state ) {
+			return '';
+		}
+		if ( 'unknown' === $r->state ) {
+			return '<p class="spag-note spe-help">' . esc_html__( 'SongPress can\'t check this one against a song: the song is gone, or the writers can\'t be read from it.', 'songpress' ) . '</p>';
+		}
+		if ( 'replaced' === $r->state ) {
+			return '<p class="spag-note spe-help">' . esc_html__( 'Replaced: a newer one is signed by everyone.', 'songpress' ) . ' <a href="' . esc_url( add_query_arg( array( 'sp_page' => 'agreements', 'ag' => (int) $r->newer ), $base ) ) . '">' . esc_html__( 'Open the newer one', 'songpress' ) . '</a></p>';
+		}
+		$out  = 'out' === $r->state;
+		$left = $r->total - $r->signed;
+		$o    = '<div class="spag-note spe-note ' . ( $out ? 'bad' : 'warn' ) . '"><b>' . esc_html( $out ? __( 'Out of date. The song has changed since this was signed:', 'songpress' ) : __( 'The song has changed since this was made, and nobody has signed it:', 'songpress' ) ) . '</b>' . self::why( $r );
+		if ( $out && $left > 0 ) {
+			$o .= '<p>' . esc_html( sprintf( /* translators: %d: how many people */ _n( '%d person has not signed yet. Their link still shows the old agreement, so don\'t send it.', '%d people have not signed yet. Their links still show the old agreement, so don\'t send them.', $left, 'songpress' ), $left ) ) . '</p>';
+		} elseif ( ! $out ) {
+			$o .= '<p>' . esc_html__( 'Its links still show the old agreement, so don\'t send them.', 'songpress' ) . '</p>';
+		}
+		return $o . self::next_step( $r, $base ) . '</div>';
 	}
 
 	private static function render_one( $ag ) {
 		$base = Songpress_Editor::list_url();
 		$o    = '<div class="spe-top">' . Songpress_Screens::back( add_query_arg( 'sp_page', 'agreements', $base ), __( 'Agreements', 'songpress' ) ) . '<h2>' . esc_html( $ag->serial . ' ' . $ag->title ) . '</h2></div><p class="spe-help">' . esc_html( self::KINDS[ $ag->kind ] ?? '' ) . '</p>';
+		$o   .= self::notice( Songpress_SplitCheck::of( (int) $ag->id ), $base );
 		$o   .= '<h4>' . esc_html__( 'Signing links', 'songpress' ) . '</h4><ul class="spag-list">';
 		foreach ( self::signers( (int) $ag->id ) as $s ) {
 			$url = self::sign_url( $s->token );

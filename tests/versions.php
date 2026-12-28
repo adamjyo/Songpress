@@ -136,6 +136,7 @@ require __DIR__ . '/../includes/class-pitch.php';
 require __DIR__ . '/../includes/class-journal.php';
 require __DIR__ . '/../includes/class-art.php';
 require __DIR__ . '/../includes/class-agreements.php';
+require __DIR__ . '/../includes/class-split-check.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-unique-off.php';
@@ -1969,7 +1970,7 @@ check( 'an ISRC for an original goes on a new version', array( $cr3['codes'], (i
 
 // Writing calendar: works from the database, archived ones left out, and the page for a year
 require_once __DIR__ . '/../includes/class-calendar.php';
-if ( ! class_exists( 'Songpress_Screens', false ) ) { class Songpress_Screens { public static function url( $slug, $args = array() ) { return add_query_arg( array_merge( array( 'sp_page' => $slug ), $args ), 'https://site.test/app/' ); } } }
+if ( ! class_exists( 'Songpress_Screens', false ) ) { class Songpress_Screens { public static function url( $slug, $args = array() ) { return add_query_arg( array_merge( array( 'sp_page' => $slug ), $args ), 'https://site.test/app/' ); } public static function back( $url, $label ) { return '<a href="' . $url . '">' . $label . '</a>'; } } }
 $calA = Songpress_Songs::create( array( 'title' => 'Cal <One>', 'writing_date' => '2031-02-03' ), 1 );
 $calB = Songpress_Songs::create( array( 'title' => 'Cal Two', 'writing_date' => 'Feb 3, 2031' ), 1 );
 $calC = Songpress_Songs::create( array( 'title' => 'Cal Gone', 'writing_date' => '2031-02-03' ), 1 );
@@ -2403,6 +2404,7 @@ $_POST = array();
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
+require __DIR__ . '/split-check.php'; // signed agreements whose song has other writers or shares now
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
