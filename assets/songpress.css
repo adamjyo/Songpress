@@ -377,6 +377,8 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spag-list{list-style:none;margin:0 0 12px;padding:0}.spag-list li{padding:10px 0;border-bottom:1px solid var(--sp-line)}
 .spag-st{float:right;color:var(--sp-mute);font-size:13px}.spag-st.done{color:#7ee2a0}
 .spag-link{width:min(100%,420px);font-size:13px}
+.spag-mark{float:right;margin-right:12px;padding:1px 8px;font-size:12px;font-weight:700;color:var(--sp-mute);border:1px solid var(--sp-line)}.spag-mark.out{background:#3d1517;border-color:#3d1517;color:#ff8a8f}.spag-mark.unsigned{background:#33344A;border-color:#33344A;color:#f5c460}
+.spag-out{margin:0 0 20px}.spag-why{margin:6px 0 8px;padding-left:20px}.spag-why li,.spag-list .spag-why li{padding:1px 0;border:0;list-style:disc}.spag-out-row form,.spag-out-row p,.spag-note form,.spag-note p{margin:6px 0 0}
 .spag-body{white-space:pre-wrap;background:var(--sp-field,#222A49);border:1px solid var(--sp-line);border-radius:0;padding:14px;color:var(--sp-soft);font:13px/1.55 "IBM Plex Mono",ui-monospace,monospace}
 
 /* Registrations */
@@ -2793,6 +2795,10 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 /* Basics explains a field only while you are in it */
 .sp-editor [data-panel=basics] .spe-help{display:none}
 .sp-editor [data-panel=basics] .spe-field:focus-within .spe-help{display:block}
+.sp-editor [data-panel=basics] .spe-inherit-note{display:block;margin:0}
+/* Greyed: changed on the original work. An outline and no fill, so it does not look like the shared boxes, which can be changed here */
+.sp-app.sp-editor .spe-inherit :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea){background-color:transparent!important;border:1px dashed #56608A!important;color:#A3ACCB;cursor:not-allowed}
+.sp-editor .spe-inherit :is(.spe-dbtn,.spe-dclr){display:none!important}
 .sp-editor .spe-help{color:#B4BCD8;font-size:14px}
 
 /* Publishing: each number wears its badge, the in-progress tick sits at the right */
@@ -2808,6 +2814,7 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
    Three columns where there is room, lined up with the three boxes of Notation. A clicked card opens into its fields (editor-people.js). */
 .sp-editor .spe-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:4px 10px;align-items:start}
 .sp-editor .spe-people>:is(.spe-own,.spe-rootperf){display:contents}
+.sp-editor .spe-people>.spe-shared-note,.sp-editor .spe-people>.spe-inherit-note{grid-column:1/-1;margin:0}
 .sp-editor [data-panel=publishing] .spe-cards{max-width:max(270px,calc((100% - 20px)/3))}
 .sp-editor .spe-cards{min-width:0}
 .sp-editor .spe-cards h4{margin:10px 0 8px}
@@ -2942,8 +2949,8 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
  .sp-editor [data-panel=release]>.spe-grid>:has([name=release_date]){grid-column:span 3}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=artist]){grid-column:span 5}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=genre]){grid-column:span 5}
- .sp-editor [data-panel=release]>.spe-grid>:is(:has([name=musical_key],[name=tempo]),.spe-f-musical_key,.spe-f-tempo){grid-column:span 2}
- .sp-editor [data-panel=release]>.spe-grid>:is(:has([name=time_signature]),.spe-f-time_signature){grid-column:span 3}
+ .sp-editor [data-panel=release]>.spe-grid>:has([name=musical_key],[name=tempo]){grid-column:span 2}
+ .sp-editor [data-panel=release]>.spe-grid>:has([name=time_signature]){grid-column:span 3}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=format],[name=production_date]){grid-column:span 6}
 }
 
@@ -3221,3 +3228,27 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spi-two,.spi-two ul{list-style:none;margin:0;padding:0}.spi-two>li{padding:14px 0 6px;border-bottom:1px solid var(--sp-line)}
 .spi-two ul li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 0}.spi-two ul li a{flex:1 1 220px;min-width:0}.spi-two ul li span{flex:0 1 190px;color:var(--sp-mute);font-variant-numeric:tabular-nums}.spi-two form{margin:0}
 .sp-backups h3{margin-top:26px}.sp-backups .spe-top+h3{margin-top:12px}.sp-backups .spa-area{white-space:nowrap}.sp-bk-what{margin:12px 0}.sp-bk-what summary{cursor:pointer}
+
+/* Cover licenses (class-licenses.php): each version by when its mechanical license ends; and the words beside that date in the editor */
+.sp-lic .slc-group{margin:0 0 22px}
+.sp-lic .slc-group h3{margin:0 0 6px}
+.sp-lic .slc-group h3 small{color:#A3ACCB;font-size:inherit;margin-left:4px}
+.sp-app .slc-row{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin:0 0 4px;padding:10px 14px;background:var(--sp-card,#1A2140);color:#F4F6FF;text-decoration:none}
+.sp-app .slc-row:is(:hover,:focus-visible){background:var(--sp-field,#222A49)}
+.sp-lic .slc-who{display:block;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.sp-lic .slc-who b{display:block;font-weight:600}
+.sp-lic .slc-who small{display:block;color:#B4BCD8;font-size:14px}
+.sp-lic .slc-when{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.sp-lic .slc-when .spr-chip{font-size:14px}
+.sp-editor .spe-lnote{display:block;margin:4px 0 0;color:#FFE07A;font-size:14px}
+/* Registrations, Nothing received yet: a song a line, with MLC and ASCAP side by side. */
+.spnp-t{table-layout:fixed}.spnp-t th:first-child{width:27%}.spnp-t th:last-child{width:128px}.spnp-t td{vertical-align:top;padding:10px 8px}.spnp-t small{display:block;margin-top:4px;color:var(--sp-mute);font-size:13px}.spnp-t small a,.spnp-note a{text-decoration:underline!important}.spnp-go{text-align:right!important}.spnp-go .spe-btn{white-space:nowrap}.spr-tabs+h3{margin-top:14px}
+@media (max-width:760px){.spnp-t,.spnp-t tbody,.spnp-t tr,.spnp-t td{display:block;width:auto}.spnp-t thead{display:none}.spnp-t td{border:0;padding:4px 0}.spnp-t tr{border-bottom:1px solid var(--sp-line);padding:10px 0}.spnp-t td:nth-child(2)::before{content:"MLC "}.spnp-t td:nth-child(3)::before{content:"ASCAP "}.spnp-go{text-align:left!important}}
+/* SoundExchange: one line per recording */
+.spx-row{display:flex;align-items:flex-start;gap:10px}.spx-row>input[type=checkbox]{margin:15px 0 0;flex:none}.spx-row>.spr-row{flex:1 1 auto;min-width:0}
+.spx-row code{background:none;color:inherit;font-size:14px;letter-spacing:.03em}.spx-row .spr-chips{align-items:center;gap:8px}
+.sp-app .spx-edit select{width:auto;min-width:150px}.sp-app .spx-edit input[name=ref],.sp-app .spx-edit input[name=note]{width:170px}.sp-app .spx-edit input[name=note]{flex:1 1 200px}
+.sp-app .spx-edit label{display:inline-flex;align-items:center;gap:8px;margin:0}
+.spx-edit .spe-dwrap{display:inline-block;width:150px}
+.sp-app.sp-app .spx-tabs .on{background:none;color:var(--sp-accent)}
+.spx-field p{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;margin:0}

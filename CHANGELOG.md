@@ -2,13 +2,54 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
-## 0.72.365
+## 0.72.368
 * Backups: copies now go to your Mac by themselves. From version 0.9.0 the SongPress app for Mac fetches every backup it does not have while it is open, about once an hour and right after a new one is made. They go in the SongPress Backups folder in your home folder, readable only by you. Choose SongPress > Check for Updates… to get that version.
 * A new backup is made when the newest is about a day old and the app asks, so there is a fresh one every day you use SongPress.
 * Health, Backups shows when the last copy was made and on which Mac, and Health's checks have a line for it. It says so when there is no copy yet, or none for 3 days. Each backup that is also on a Mac is marked.
 * Two buttons in the app: Copy to this Mac now, and Show in Finder. Both are also in the SongPress menu.
 * Use a copy from your Mac: puts a backup back in the list on the server, where you can restore it or bring back one work from it. The whole file is checked first, and it is kept at least a week.
 * What a backup holds, and what it does not, is written there: audio and pictures in the Media Library, statement files and their lines, the activity log, song history and settings are not in it. Only Managers can fetch or add one, as with Download.
+
+## 0.72.366
+* Works: each field can be edited where your list has it ticked: on the original work, on a version, or on a Unique version. What you enter carries down to the versions and never back up, apart from what they share.
+* Shared both ways between the original work and its versions that are not Unique: writers, publishers and their shares, lyrics, chords and charts, the ASCAP, ISWC, BMI, MLC, CCLI and copyright numbers, and their dates. Change them on either and the others have it. When shares change this way, songwriter money already loaded is split again by them, as it is when you change them on the original.
+* A Unique version follows each of those until you change it there. From then on that one item is the version's own, and nothing it changes goes back to the original. Registrations stay one status per song.
+* Release: genre, key, tempo and time signature are each version's own. A version has the original's until you change it there, with no need to tick Unique. The key of a version's chord sheet is the version's.
+* Title, other titles and the date written are changed on the original work only, and a version's serial number is given to it. Boxes that can't be changed where you are have a dashed outline. The story of a Unique version is the original's. The Style box is off the screens, and what was in it is kept.
+* Once, after the update: a key, tempo or time signature that 0.72.350 replaced on a version goes back, unless you have changed it since. SongPress makes a backup first, and changes nothing if the backup can't be made.
+* Once, after that: versions made before this take the original's writers, words, publishers and numbers. What only a version had goes to the original first, and a blank on the original never clears a version. Another backup is made first. Settings, Health, Versions sharing one set with their original lists each version and what it had before.
+* A new version starts with the original's performers. Performers on versions you already have are not changed.
+* Work editor: when another save of the same work is still finishing, the page tries again by itself.
+
+## 0.72.365
+* Registrations has a SoundExchange list. SoundExchange pays for recordings, not songs, so every ISRC has its own line there: not filed, in progress or registered, with the days, a reference number and a note. The other registries still have one status for the whole song.
+* Tick several recordings, or the whole page, to mark them all at once. If the ISRC moves to another version, its status goes with it.
+* A version's Release section shows where its recording stands beside the ISRC, and a press opens its line. Released versions with no ISRC are listed too, since they can't be filed until they have one.
+* Everything starts as not filed. Songs, ISRCs, the other registrations and all money stay exactly as they were. The list is in SongPress backups, and it can be saved as a CSV with the other downloads.
+
+## 0.72.364
+* Agreements: a signed agreement is marked Out of date when the song's writers or shares have changed since, and its screen says what changed: who was added, who is gone, whose share moved. On a publishing agreement the publishers count too. What people signed is kept word for word, and nobody is emailed.
+* Agreements lists the ones out of date first, each with a Make a new one button. The mark goes when the song matches again, or when everybody has signed the new one.
+* One signature is enough to be marked, and then SongPress says not to send the links that are left. One that nobody has signed says Song has changed, and is not counted.
+* No false alarms from 50 and 50.00, capitals, spaces or a different order, or from a person renamed in People. An agreement whose song is gone, or whose writers can't be read, says Can't be checked.
+* Agreements is back in the menu, under More, with the number out of date. There was no link to it in the app any more.
+
+## 0.72.363
+* Registrations: a new button, Nothing received yet, lists your released songs with no money so far from MLC, from ASCAP, or from either, on the statements you have loaded. Each song is listed once, with all its versions counted together, and opens from its line. Its registration shows beside it, with what to do next.
+* A song too new to have been paid is listed apart, with the first statement to look for it on. A song whose writers and publishers all belong to another society isn't counted as missing from ASCAP. Songs taken down are left out.
+* When a statement has money under the song's code, or a title almost the same as the song's, that isn't counted for it, or another song has the same title, the list says so. It also says how many statement titles match no song.
+* The list only shows. It changes nothing and registers nothing.
+
+## 0.72.362
+* Release: a cover's mechanical license can have an end date. The button for it shows on a version once a license is noted, the date can stay empty, and the notes you have stay as they are. Like the license, it belongs to that version alone: a new or duplicated version starts without one, and it never goes onto the original work.
+* Cover licenses, a new page under More once a version has a license: what has ended, what ends in the next 60 days, what ends later, and licenses with no end date. The number on it is how many have ended or end soon.
+* Notifications gets a notice 60 days before a license ends, 14 days before, and once it has ended, each only once. Several on one day make one notice, and a new date starts over. A license with no end date gets none.
+* Merging versions never puts one license's end date on another license. The Works CSV has the date in a last column, license_end_date.
+
+## 0.72.361
+* Money and People: a Summary button for each person opens one page to print or save as a PDF. It shows what they earned, what you paid them and what is still owed. Choose a quarter, a year or all time at the top, or another person.
+* The page lists the money by where it came from, by quarter for a year and by year for all time, and each payment with its date. A payment counts in the quarter it was paid for, even when it was sent later, and the page says so.
+* The figures are the Money screen's own. Only people who may open Money can open a summary: Managers and Administrators. Nothing is sent to anyone.
 
 ## 0.72.360
 * Media: a picture used in an album art project now counts as in use. It says "Used in an art project", is left out of "Not used anywhere", and can't be deleted there. This covers every picture on the project, hidden layers too, and its finished picture.

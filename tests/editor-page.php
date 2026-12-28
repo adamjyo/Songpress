@@ -49,6 +49,7 @@ class SP_People_DB extends SP_Page_DB { // the People list
 		return $out;
 	}
 }
+$GLOBALS['sp_no_original'] = 'no-original' === ( $argv[3] ?? '' );
 $GLOBALS['wpdb'] = $GLOBALS['sp_people'] ? new SP_People_DB() : new SP_Page_DB();
 function current_user_can( $c ) { return false; }
 class SP_Page_Song extends stdClass { public function __construct( $v ) { foreach ( $v as $k => $x ) { $this->$k = $x; } } public function __get( $k ) { return ''; } } // a field with nothing in it
@@ -60,7 +61,9 @@ class Songpress_Songs {
 	public static function get( $id ) {
 		$deal = array(
 			5 => array( 'version_deal' => 'copub', 'version_pubs' => '[{"name":"Larkspur Lane Music","ipi":"00777888999","pro":"BMI","share":"50","writers":"June Calloway"},{"name":"Tin \"Roof\" & Sons","share":"50","admin":"Big & Co","admin_ipi":"00321"}]' ),
-			6 => array( 'version_deal' => 'cover', 'artist' => 'The Outsiders', 'version_pubs' => '[{"name":"Faraway Tunes","pro":"SESAC"}]', 'rec_owner' => 'Outpost "Records"', 'license_info' => '' ),
+			6 => array( 'version_deal' => 'cover', 'artist' => 'The Outsiders', 'version_pubs' => '[{"name":"Faraway Tunes","pro":"SESAC"}]', 'rec_owner' => 'Outpost "Records"', 'license_info' => '', 'license_end' => '' ),
+			7 => array( 'license_info' => 'HFA 777' ),
+			8 => array( 'version_deal' => 'cover', 'license_info' => 'HFA 888', 'license_end' => '2027-03-01' ),
 		);
 		return new SP_Page_Song( ( $GLOBALS['sp_deal'] ? $deal[ $id ] ?? array() : array() ) + array( 'id' => $id, 'family_id' => 4, 'artist_id' => 1, 'version_no' => 4 === $id ? 0 : $id - 4, 'own_writers' => 6 === $id ? 1 : 0, 'serial' => '0004', 'title' => 'With Love', 'revision' => 3, 'archived_at' => null,
 			'lyrics' => "Walked along the river", 'chords_lyrics' => "G\nWalked along", 'chordpro' => "{title: With Love}\n[G]Walked along the [C]river" ) );
@@ -73,6 +76,12 @@ class Songpress_Songs {
 	}
 	public static function display_title( $s ) { return $s->title; }
 	public static function is_unique( $s ) { return ! empty( $s->own_writers ); }
+	public static function not_mine( $s ) { // as in class-songs.php; "no-original" is somebody who can't edit the original work
+		if ( ! $s || 0 === (int) $s->version_no ) { return array(); }
+		$level = self::is_unique( $s ) ? 'unique' : 'version';
+		$out   = array_merge( array_diff( Songpress_Fields::closed( $level ), Songpress_Fields::closed( 'standard' ) ), Songpress_Fields::locked_roles( $level ) );
+		return $GLOBALS['sp_no_original'] && 'version' === $level ? array_merge( $out, Songpress_Fields::shared(), Songpress_Fields::shared_roles(), array( 'codes' ) ) : $out;
+	}
 	public static function follows( $s ) { return 0 !== (int) $s->version_no && empty( $s->own_writers ); }
 	public static function merge_options( $a, $b ) { return array_filter( array_merge( $a, $b ) ); }
 	public static function query( $a ) { return array( 'rows' => array(), 'total' => 0 ); }
@@ -89,13 +98,17 @@ spl_autoload_register( function ( $c ) { // anything else the page asks for answ
 } );
 if ( $GLOBALS['sp_people'] ) { require SONGPRESS_DIR . 'includes/class-profiles.php'; }
 function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
+require SONGPRESS_DIR . 'includes/class-fields.php';
+if ( 'fields' === ( $argv[1] ?? '' ) ) { Songpress_Fields::$ticks = (array) json_decode( $argv[2] ?? '{}', true ); } // "fields" (tests/editor-fields.js): other ticks in the table of fields
+function current_time( $f ) { return '2027-03-04'; }
 require SONGPRESS_DIR . 'includes/class-versioninfo.php';
+require SONGPRESS_DIR . 'includes/class-licenses.php';
 require SONGPRESS_DIR . 'includes/class-release-check.php';
 require SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require SONGPRESS_DIR . 'includes/class-chordtool.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
 $out = array();
-foreach ( array( 'original' => 4, 'version' => 5, 'version of its own' => 6, 'new work' => 0 ) as $k => $id ) {
+foreach ( array( 'original' => 4, 'version' => 5, 'version of its own' => 6, 'new work' => 0 ) + ( $GLOBALS['sp_deal'] ? array( 'licensed cover' => 7, 'ending license' => 8 ) : array() ) as $k => $id ) {
 	$out[ $k ] = Songpress_Editor::render( $id );
 }
 echo json_encode( $out );

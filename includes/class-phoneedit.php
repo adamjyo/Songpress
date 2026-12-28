@@ -71,12 +71,12 @@ class Songpress_PhoneEdit {
 		}
 		$mine  = get_transient( self::stash_key( $id ) ); // what you typed, kept when someone else saved first
 		$clash = is_array( $mine ) && isset( $_GET['sp_err'] ); // phpcs:ignore WordPress.Security.NonceVerification -- only a message.
-		$follows = Songpress_Songs::follows( $s );
-		$typed   = $follows ? get_transient( self::stash_key( $id ) . '_w' ) : false; // words typed on a version that follows its original: shown so they can be copied
+		$locked  = Songpress_Songs::not_mine( $s );
+		$typed   = $locked ? get_transient( self::stash_key( $id ) . '_w' ) : false; // words typed where this person can't change them: shown so they can be copied
 		$typed   = is_array( $typed ) && isset( $_GET['sp_err'] ) ? $typed : array(); // phpcs:ignore WordPress.Security.NonceVerification -- only a message.
 		$o     = '<div class="songpress-pedit"><div class="songpress-pedit-top"><a class="songpress-pedit-cancel" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'songpress' ) . '</a><h2>' . esc_html( Songpress_Songs::display_title( $s ) ) . '</h2></div>';
 		if ( $typed ) {
-			$o .= '<p class="songpress-note bad">' . esc_html__( 'The words were not saved, because this version uses its original work\'s words. What you typed is below, so you can copy it. To keep words of its own on this version, tick Unique on it in the full editor.', 'songpress' ) . '</p>';
+			$o .= '<p class="songpress-note bad">' . esc_html__( 'The words were not saved, because this version shares them with its original work, which you cannot change. What you typed is below, so you can copy it.', 'songpress' ) . '</p>';
 			$clash = false;
 		}
 		if ( $clash ) {
@@ -93,12 +93,12 @@ class Songpress_PhoneEdit {
 		);
 		foreach ( $labels as $f => $l ) {
 			$show = $clash ? (string) ( $mine[ $f ] ?? '' ) : $vals[ $f ];
-			$read = $follows && in_array( $f, Songpress_Songs::INHERITED_FIELDS, true );
+			$read = in_array( $f, $locked, true );
 			if ( $read && isset( $typed[ $f ] ) ) {
 				$show = (string) $typed[ $f ];
 			}
 			if ( $read ) {
-				$l[1] = __( 'From the original work, so it cannot be changed here.', 'songpress' );
+				$l[1] = __( 'Shared with the original work, which you cannot change.', 'songpress' );
 			}
 			$open = 'notes' === $f || $f === $kind || ( 'none' === $kind && 'lyrics' === $f ) || '' !== trim( $show );
 			$o   .= '<details class="songpress-pedit-f"' . ( $open ? ' open' : '' ) . '><summary>' . esc_html( $l[0] ) . '</summary>' . ( '' !== $l[1] ? '<p class="songpress-pedit-help">' . esc_html( $l[1] ) . '</p>' : '' )
@@ -115,6 +115,7 @@ class Songpress_PhoneEdit {
 		if ( ! $id || ! self::allowed( $id ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
+		$free = Songpress_Songs::lock_family( $id ); // a version's words are its original's too, so one save at a time in the family
 		$s    = Songpress_Songs::get( $id );
 		$ret  = isset( $_POST['sp_return'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sp_return'] ) ), '' ) : '';
 		$ret  = '' !== $ret ? $ret : Songpress_Editor::list_url();
@@ -130,14 +131,15 @@ class Songpress_PhoneEdit {
 		}
 		$mine = Songpress_Songs::sanitize( $posted );
 		$own  = array();
-		if ( Songpress_Songs::follows( $s ) ) { // its words are the original's: anything typed on them is handed back, not saved and not lost
-			$words = array_flip( Songpress_Songs::INHERITED_FIELDS );
+		$words = array_flip( Songpress_Songs::not_mine( $s ) );
+		if ( $words ) { // its words are the original's too, and not this person's to change: anything typed on them is handed back, not saved and not lost
 			list( $own ) = self::plan( $opened, array_intersect_key( $mine, $words ), $now );
 			$mine = array_diff_key( $mine, $words );
 		}
 		list( $set, $clash ) = self::plan( $opened, $mine, $now );
 		$stash = self::stash_key( $id );
-		if ( $clash && false === get_transient( $stash ) ) { // the second Save after a clash keeps yours
+		if ( ! $free || ( $clash && false === get_transient( $stash ) ) ) { // the second Save after a clash keeps yours
+			Songpress_Songs::unlock_family();
 			set_transient( $stash, array_merge( $now, $mine ), HOUR_IN_SECONDS );
 			wp_safe_redirect( add_query_arg( array( 'sp_pedit' => 1, 'sp_err' => 'clash' ), $ret ) );
 			exit;
@@ -145,16 +147,18 @@ class Songpress_PhoneEdit {
 		delete_transient( $stash );
 		if ( $set ) {
 			Songpress_Songs::update( $id, $set );
-			if ( array_intersect( array_keys( $set ), Songpress_Songs::SHARED_FIELDS ) ) {
+			if ( array_filter( array_keys( $set ), array( 'Songpress_Fields', 'goes_down' ) ) ) {
 				Songpress_Songs::sync_shared( $id );
 			}
 		}
 		if ( $own ) {
+			Songpress_Songs::unlock_family();
 			set_transient( $stash . '_w', $own, HOUR_IN_SECONDS );
 			wp_safe_redirect( add_query_arg( array( 'sp_pedit' => 1, 'sp_err' => 'original' ), $ret ) );
 			exit;
 		}
 		delete_transient( $stash . '_w' );
+		Songpress_Songs::unlock_family();
 		wp_safe_redirect( add_query_arg( 'sp_saved', 1, $ret ) );
 		exit;
 	}

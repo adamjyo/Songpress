@@ -150,8 +150,8 @@ class Songpress_Transcriber {
 		if ( ! $song || '' === $text ) {
 			wp_send_json_error( array( 'msg' => __( 'There is no chart to save yet. Press Listen and write the chart first.', 'songpress' ) ) );
 		}
-		if ( Songpress_Songs::follows( $song ) ) { // it shows the original's chart, so one put here would not stay
-			wp_send_json_error( array( 'msg' => __( 'That version uses its original work\'s chart. Choose the original work, or tick Unique on the version first.', 'songpress' ) ) );
+		if ( in_array( 'chordpro', Songpress_Songs::not_mine( $song ), true ) ) { // its chart is its original's too, and this person can't change that one
+			wp_send_json_error( array( 'msg' => __( 'That version shares its chart with its original work, and you cannot change that one.', 'songpress' ) ) );
 		}
 		if ( '' !== trim( (string) $song->chordpro ) && empty( $_POST['replace'] ) ) {
 			wp_send_json_error( array( 'msg' => __( 'That work already has a ChordPro chart.', 'songpress' ), 'exists' => true ) );

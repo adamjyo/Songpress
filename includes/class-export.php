@@ -29,7 +29,12 @@ class Songpress_Export {
 		}
 		nocache_headers();
 		header( 'Content-Type: text/html; charset=utf-8' );
-		if ( 'work' === sanitize_key( wp_unslash( $_GET['sp_export'] ) ) ) {
+		if ( 'summary' === sanitize_key( wp_unslash( $_GET['sp_export'] ) ) ) {
+			if ( ! Songpress_Summary::allowed() ) { // someone else's money: only for those who may open the Money screen
+				wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+			}
+			echo Songpress_Summary::page(); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
+		} elseif ( 'work' === sanitize_key( wp_unslash( $_GET['sp_export'] ) ) ) {
 			$ids = array( absint( $_GET['song'] ?? 0 ) );
 			echo self::shell( self::works_html( $ids ), 'portrait', __( 'Work', 'songpress' ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
 		} else {
@@ -319,7 +324,8 @@ class Songpress_Export {
 		return $o;
 	}
 
-	private static function shell( $body, $orient, $title ) {
+	/** The clean page around an export. $pick: a selector for the bar on top, which is not printed. */
+	public static function shell( $body, $orient, $title, $pick = '' ) {
 		$css = '*{box-sizing:border-box}body{margin:0;font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#1d1d1f;background:#f2f2f0}'
 			. '.bar{position:sticky;top:0;background:#1d1d1f;color:#fff;padding:10px 20px;display:flex;gap:14px;align-items:center}.bar button{font:inherit;font-weight:600;padding:7px 16px;border:0;border-radius:6px;background:#f5a524;color:#1d1d1f;cursor:pointer}.bar span{opacity:.7}'
 			. '.sheet{background:#fff;margin:18px auto;padding:36px 44px;max-width:' . ( 'landscape' === $orient ? '1100px' : '820px' ) . ';box-shadow:0 1px 6px rgba(0,0,0,.15)}'
@@ -330,8 +336,10 @@ class Songpress_Export {
 			. 'table{border-collapse:collapse;width:100%}.kv td{padding:2px 0;vertical-align:top}.r{text-align:right}.mut{color:#777}.ly{font-size:12px;line-height:1.65}'
 			. '.rel{margin-top:26px;border-top:1px solid #e6e6e6;padding-top:6px}.grid{font-size:10.5px}.grid th{text-align:left;font-size:8.5px;text-transform:uppercase;letter-spacing:.06em;color:#888;font-weight:500;border-bottom:1px solid #ddd;padding:5px 6px}.grid td{padding:5px 6px;vertical-align:top}.grid tbody tr:nth-child(even){background:#f6f6f4}.grid tr.me td{font-weight:600}'
 			. '.list{margin-top:12px}.list td{font-size:10px}.codes{font-variant-numeric:tabular-nums;white-space:nowrap}.num{color:#666;font-variant-numeric:tabular-nums;white-space:nowrap}.b{font-weight:600}.note{margin-top:12px}.tot td{font-weight:700;border-top:1px solid #ddd;padding-top:8px}'
+			. '.bar .pick{display:flex;flex-wrap:wrap;gap:10px 14px}.bar label{display:flex;align-items:center;gap:6px}.bar select{font:inherit;padding:6px 8px;border:0;border-radius:6px;background:#fff;color:#1d1d1f;max-width:230px}'
+			. '.sumry .lab{margin-top:22px;color:#777}.sumry header .lab{margin-top:0}.sumry .grid{font-size:12px}.sumry .grid th{font-size:9px;color:#777}.sumry .grid th.r{text-align:right}.sumry .grid .r{font-variant-numeric:tabular-nums}.figs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 1px 0 0}.figs div{border:1px solid #ddd;border-radius:6px;padding:10px 14px}.figs span{display:block;color:#777;font-size:11px}.figs b{font-size:21px;font-variant-numeric:tabular-nums}.bal{margin:16px 0 0;font-weight:600}'
 			. '@media(max-width:700px){.sheet{padding:16px;overflow-x:auto}.cols{grid-template-columns:1fr}}@page{size:' . ( 'landscape' === $orient ? 'letter landscape' : 'letter' ) . ';margin:14mm}@media print{body{background:#fff}.bar{display:none}.sheet{margin:0;padding:0;box-shadow:none;max-width:none}.grid thead{display:table-header-group}tr{break-inside:avoid}}';
 		return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html( $title . ' · ' . get_bloginfo( 'name' ) ) . '</title><style>' . $css . '</style></head><body>'
-			. '<div class="bar"><button type="button" onclick="window.print()">' . esc_html__( 'Print / Save PDF', 'songpress' ) . '</button><span>' . esc_html__( 'Choose Save as PDF in the print window.', 'songpress' ) . '</span></div><div class="sheet">' . $body . '</div></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above and in the builders.
+			. '<div class="bar">' . $pick . '<button type="button" onclick="window.print()">' . esc_html__( 'Print / Save PDF', 'songpress' ) . '</button><span>' . esc_html__( 'Choose Save as PDF in the print window.', 'songpress' ) . '</span></div><div class="sheet">' . $body . '</div></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above and in the builders.
 	}
 }

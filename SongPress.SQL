@@ -24,6 +24,7 @@ CREATE TABLE {prefix}songpress_songs (
   version_no smallint(5) unsigned NOT NULL DEFAULT 0,
   rollup tinyint(1) unsigned NOT NULL DEFAULT 0,
   own_writers tinyint(1) unsigned NOT NULL DEFAULT 0,
+  own_keys varchar(500) NOT NULL DEFAULT '',
   serial varchar(16) NOT NULL,
   title varchar(255) NOT NULL DEFAULT '',
   alt_titles text NULL,
@@ -47,6 +48,7 @@ CREATE TABLE {prefix}songpress_songs (
   version_pubs longtext NULL,
   rec_owner varchar(191) NOT NULL DEFAULT '',
   license_info varchar(191) NOT NULL DEFAULT '',
+  license_end varchar(10) NOT NULL DEFAULT '',
   style varchar(128) NOT NULL DEFAULT '',
   themes varchar(255) NOT NULL DEFAULT '',
   ai_prompt text NULL,
@@ -439,6 +441,23 @@ CREATE TABLE {prefix}songpress_registrations (
   updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
   PRIMARY KEY  (id),
   UNIQUE KEY family_society (family_id,society)
+) {charset};
+
+-- Filings that belong to one recording, not the whole work: where each ISRC stands at SoundExchange (society 'soundexch'). Kept under
+-- the ISRC, letters and digits only, so the status follows the number to whichever version holds it. No row means not filed.
+CREATE TABLE {prefix}songpress_recording_filings (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  isrc varchar(24) NOT NULL,
+  society varchar(12) NOT NULL,
+  state varchar(12) NOT NULL DEFAULT '',
+  started_on date NULL,
+  filed_on date NULL,
+  reference varchar(191) NOT NULL DEFAULT '',
+  note text NULL,
+  updated_at datetime NOT NULL,
+  updated_by bigint(20) unsigned NOT NULL DEFAULT 0,
+  PRIMARY KEY  (id),
+  UNIQUE KEY isrc_society (isrc,society)
 ) {charset};
 
 -- Writing sessions: a dated get-together on a song (or an idea), with the people in it, notes, lyrics, an audio link and a chat.

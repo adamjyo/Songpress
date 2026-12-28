@@ -118,10 +118,14 @@ class Songpress_Admin {
 	}
 
 	private static function back( $page, $args = array() ) {
+		Songpress_Songs::unlock_family();
 		if ( self::$ajax ) {
 			if ( isset( $args['err'] ) ) {
 				$d   = array( 'msg' => rawurldecode( (string) $args['err'] ) );
 				$sid = (int) ( $args['song'] ?? 0 );
+				if ( ! empty( $args['wait'] ) ) {
+					$d['wait'] = true; // the page tries again by itself
+				}
 				$row = ( ! empty( $args['keep'] ) && $sid ) ? Songpress_Songs::get( $sid ) : null; // the rest of the form was saved: hand back the new revision and the real serial
 				if ( $row ) {
 					$d['revision'] = (int) $row->revision;
@@ -344,7 +348,7 @@ class Songpress_Admin {
 		echo '</details>';
 
 		echo '<details open><summary>' . esc_html__( 'People', 'songpress' ) . '</summary>';
-		echo '<p class="sp-help">' . esc_html__( 'Writer shares are the splits for this version and should add up to 100. Everyone listed here belongs to this version only. Type a username or email in Account to let that person see this song on their own profile. Add as many people as the song has.', 'songpress' ) . '</p>';
+		echo '<p class="sp-help">' . esc_html__( 'Writer shares should add up to 100. Type a username or email in Account to let that person see this song on their own profile. Add as many people as the song has.', 'songpress' ) . '</p>';
 		$by_role = array( 'writer' => array(), 'publisher' => array(), 'label' => array(), 'performer' => array(), 'producer' => array() );
 		foreach ( $song ? Songpress_Songs::credits( $id ) : array() as $c ) {
 			if ( isset( $by_role[ $c->role ] ) ) {
@@ -404,7 +408,7 @@ class Songpress_Admin {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:6px">';
 			wp_nonce_field( 'songpress_new_version' );
 			echo '<input type="hidden" name="action" value="songpress_new_version"><input type="hidden" name="song_id" value="' . (int) $id . '">';
-			echo '<p class="sp-help">' . esc_html__( 'A version is a new recording, arrangement or release of this song. It gets the next number, like 0012-01. Writers and splits start as a copy of this one, and you can add writers or change splits freely. Performers and producers start empty. Nothing you change on a version affects the original or the other versions.', 'songpress' ) . '</p>';
+			echo '<p class="sp-help">' . esc_html__( 'A version is a new recording, arrangement or release of this song. It gets the next number, like 0012-01. It shares the words, charts, writers, publishers and publishing numbers with the original: a change on one shows on both. Tick Unique on the version to give it its own.', 'songpress' ) . '</p>';
 			submit_button( __( 'Add a version', 'songpress' ), 'secondary' );
 			echo '</form>';
 			}
@@ -572,7 +576,7 @@ class Songpress_Admin {
 		if ( 'status' === $field ) {
 			return isset( Songpress_Songs::statuses()[ $status ] ) ? $status : '';
 		}
-		return in_array( $field, array( 'genre', 'style', 'artist', 'themes' ), true ) ? sanitize_text_field( $text ) : '';
+		return in_array( $field, array( 'genre', 'artist', 'themes' ), true ) ? sanitize_text_field( $text ) : '';
 	}
 
 	public static function handle_bulk() {
@@ -595,7 +599,7 @@ class Songpress_Admin {
 		}
 		$field = sanitize_key( wp_unslash( $_POST['field'] ?? '' ) );
 		$value = self::bulk_value( $field, sanitize_key( wp_unslash( $_POST['value_status'] ?? '' ) ), wp_unslash( $_POST['value_text'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-		if ( '' === $field || ( '' === $value && 'status' === $field ) ) {
+		if ( ! in_array( $field, array( 'status', 'genre', 'artist', 'themes' ), true ) || ( '' === $value && 'status' === $field ) ) {
 			self::back( 'songpress', array( 'err' => rawurlencode( __( 'Choose what to change and its new value.', 'songpress' ) ) ) );
 		}
 		$done = 0;
@@ -606,9 +610,7 @@ class Songpress_Admin {
 				++$skip;
 				continue;
 			}
-			// An original work with no release of its own holds no band or style: those belong to a release.
-			$root_bare = 0 === (int) $song->version_no && '' === trim( $song->artist . $song->album . $song->release_title . $song->release_date );
-			if ( $root_bare && in_array( $field, array( 'artist', 'style' ), true ) ) {
+			if ( 'status' !== $field && ! Songpress_Fields::can( $field, Songpress_Songs::level( $song ) ) ) { // such as the band, which belongs to a release
 				++$skip;
 				continue;
 			}
@@ -617,7 +619,7 @@ class Songpress_Admin {
 				continue;
 			}
 			Songpress_Songs::update( $id, array( $field => $value ) );
-			if ( in_array( $field, Songpress_Songs::SHARED_FIELDS, true ) || in_array( $field, Songpress_Songs::INHERITED_FIELDS, true ) ) {
+			if ( Songpress_Fields::goes_down( $field ) ) {
 				Songpress_Songs::sync_shared( $id );
 			}
 			++$done;
@@ -658,7 +660,11 @@ class Songpress_Admin {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
 		if ( $id ) {
+			$locked  = Songpress_Songs::lock_family( $id ); // until back(): a version's save changes its original and the other versions too
 			$current = Songpress_Songs::get( $id );
+			if ( ! $locked ) {
+				self::back( 'songpress-song', array( 'song' => $id, 'wait' => 1, 'err' => rawurlencode( __( 'Not saved yet: another save of this song or one of its versions is still finishing. Try again in a moment.', 'songpress' ) ) ) );
+			}
 			if ( ! $current ) { // deleted while the editor was open (its last autosave can arrive after the delete): write nothing for it
 				self::back( 'songpress', array( 'err' => rawurlencode( __( 'This work was deleted, so these changes were not saved.', 'songpress' ) ) ) );
 			}
@@ -667,12 +673,10 @@ class Songpress_Admin {
 			}
 		}
 		$data = Songpress_Songs::sanitize( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized per field inside.
-		// A version that follows its original shows the original's key, tempo, time, words, charts, writers and publishers greyed: they
-		// are never saved from here, so a stray edit or an old autosave cannot change them. Ticking Unique makes them its own.
-		$follows = $id && ! empty( $current ) && Songpress_Songs::follows( $current );
-		if ( $follows ) {
-			$data = array_diff_key( $data, array_flip( Songpress_Songs::INHERITED_FIELDS ) );
-		}
+		// What is shown greyed on a version (Songpress_Songs::not_mine) is never saved from here, so a stray edit or an old autosave
+		// cannot change it. The rest of what it shares with its original is saved on both.
+		$not_mine = $id ? Songpress_Songs::not_mine( $current ) : array();
+		$data     = array_diff_key( $data, array_flip( array_merge( $not_mine, $id ? Songpress_Songs::locked( $current ) : array() ) ) );
 		$data = Songpress_VersionInfo::allowed( $data );
 		// Removing a library item also forgets the old outside link, so Remove really removes it.
 		if ( ! empty( $_POST['art_clear'] ) && '1' === $_POST['art_clear'] && empty( $data['art_id'] ) ) {
@@ -681,10 +685,12 @@ class Songpress_Admin {
 		if ( ! empty( $_POST['audio_clear'] ) && '1' === $_POST['audio_clear'] && empty( $data['audio_id'] ) ) {
 			$data['audio_url'] = '';
 		}
-		if ( ( ! isset( $data['title'] ) || '' === $data['title'] ) && 'starter' !== strtolower( trim( (string) ( $data['stage'] ?? '' ) ) ) ) {
+		if ( ! in_array( 'title', $not_mine, true ) && ( ! isset( $data['title'] ) || '' === $data['title'] ) && 'starter' !== strtolower( trim( (string) ( $data['stage'] ?? '' ) ) ) ) {
 			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( __( 'A title is required.', 'songpress' ) ) ) );
 		}
+		$joined = false;
 		if ( $id ) {
+			Songpress_Songs::hold( $id ); // what this page changed of the set it shares with its original goes there in one go, below
 			Songpress_Songs::update( $id, $data );
 			// The serial number is not saved from here: the Basics box saves it on its own (handle_set_serial_ajax), so an autosave can never move a work.
 		} else {
@@ -698,18 +704,20 @@ class Songpress_Admin {
 				if ( is_wp_error( $set ) ) { // the work is saved with the next free number; say why the typed one was not used
 					self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $set->get_error_message() ) ) );
 				}
+				$joined = Songpress_Songs::hold( $id ); // typed as a version of a work that is there
 			}
 		}
 		$rows    = array();
 		$unknown = array();
 		$posted = isset( $_POST['credits'] ) && is_array( $_POST['credits'] ) ? wp_unslash( $_POST['credits'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each field sanitized in replace_credits().
-		// A version that follows its original keeps the writers and publishers it has (the original's). So does a version whose form
-		// sent no writers or publishers at all (greyed boxes are not sent), so a save from a page shown before Unique was ticked
+		// A version keeps the people it has from its original (the greyed boxes). So does a version whose form sent no writers or
+		// publishers at all (greyed boxes are not sent), so a save from a page shown before Unique was ticked
 		// cannot empty them. A form that did show them says so (credit_roles), and then nobody listed means everybody was taken off.
 		$shown   = isset( $_POST['credit_roles'] ) && is_array( $_POST['credit_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['credit_roles'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- keys only.
 		$keep_wp = array();
-		foreach ( Songpress_Songs::OWN_WRITER_ROLES as $role ) {
-			if ( $follows || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) && ! in_array( $role, $shown, true ) ) ) {
+		$greyed  = array_values( array_intersect( Songpress_Fields::ROLES, $not_mine ) );
+		foreach ( array_unique( array_merge( array( 'writer', 'publisher' ), $greyed ) ) as $role ) {
+			if ( in_array( $role, $greyed, true ) || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) && ! in_array( $role, $shown, true ) ) ) {
 				$keep_wp[] = $role;
 				unset( $posted[ $role ] );
 			}
@@ -750,7 +758,7 @@ class Songpress_Admin {
 		$keep_own = $cur && 0 === (int) $cur->version_no;
 		if ( $keep_own ) {
 			foreach ( Songpress_Songs::credits( $id ) as $c ) {
-				if ( ! in_array( $c->role, Songpress_Songs::SHARED_ROLES, true ) && ! isset( $posted[ $c->role ] ) && ! in_array( $c->role, $shown, true ) ) {
+				if ( in_array( $c->role, array( 'performer', 'producer' ), true ) && ! isset( $posted[ $c->role ] ) && ! in_array( $c->role, $shown, true ) ) {
 					$rows[] = array( 'role' => $c->role, 'name' => $c->name, 'ipi' => $c->ipi, 'share' => $c->share, 'user_id' => (int) $c->user_id );
 				}
 			}
@@ -763,16 +771,22 @@ class Songpress_Admin {
 						$mine = true;
 					}
 				}
-				if ( ! $mine && ! Songpress_Songs::user_is_credited( $id, get_current_user_id() ) ) {
+				if ( ! $mine && ! in_array( 'writer', $greyed, true ) && ! Songpress_Songs::user_is_credited( $id, get_current_user_id() ) ) {
 					$rows[] = array( 'role' => 'writer', 'name' => wp_get_current_user()->display_name, 'ipi' => '', 'share' => '', 'user_id' => get_current_user_id() );
 				}
 			}
-			Songpress_Songs::replace_credits( $id, $rows );
+			Songpress_Songs::replace_credits( $id, $rows, array_diff( $shown, $greyed ) );
 		}
 		$ver     = (int) ( Songpress_Songs::get( $id )->version_no ?? 0 );
 		$codes   = isset( $_POST['codes'] ) && is_array( $_POST['codes'] ) ? array_values( array_filter( wp_unslash( $_POST['codes'] ), 'is_array' ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized in replace_identifiers().
+		$pub     = ! in_array( 'codes', $not_mine, true ); // may the publishing numbers and the registration ticks be changed from here?
+		if ( ! $pub ) {
+			$codes = array_values( array_filter( $codes, function ( $c ) {
+				return in_array( Songpress_Songs::code_kind( $c['kind'] ?? '' ), Songpress_Songs::RELEASE_IDENTIFIERS, true );
+			} ) );
+		}
 		$dropped = Songpress_Songs::replace_identifiers( $id, $codes, $ver );
-		if ( ! empty( $_POST['reg_seen'] ) && is_array( $_POST['reg_seen'] ) && Songpress_Caps::can( 'registrations' ) ) { // the "in progress" ticks beside the publishing numbers
+		if ( $pub && ! empty( $_POST['reg_seen'] ) && is_array( $_POST['reg_seen'] ) && Songpress_Caps::can( 'registrations' ) ) { // the "in progress" ticks beside the publishing numbers
 			$fam = (int) ( Songpress_Songs::get( $id )->family_id ?? 0 );
 			foreach ( array_keys( wp_unslash( $_POST['reg_seen'] ) ) as $rk ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 				$rk = sanitize_key( $rk );
@@ -786,6 +800,11 @@ class Songpress_Admin {
 		unset( $l );
 		if ( ! $keep_own || isset( $_POST['links'] ) ) {
 			Songpress_Songs::replace_links( $id, $links );
+		}
+		if ( $joined ) {
+			Songpress_Songs::join_family( $id ); // the family's words, writers and numbers, not the ones a new page starts with
+		} else {
+			Songpress_Songs::pass_up( $id );
 		}
 		Songpress_Songs::sync_shared( $id );
 		$sum = 0.0;
@@ -818,7 +837,7 @@ class Songpress_Admin {
 		if ( ! Songpress_Caps::can_edit_song( $id ) || ! Songpress_Caps::can( 'edit_any' ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
-		$r = Songpress_Songs::set_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
+		$r = Songpress_Songs::change_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
 		if ( is_wp_error( $r ) ) {
 			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $r->get_error_message() ) ) );
 		}
@@ -832,7 +851,7 @@ class Songpress_Admin {
 		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) || ! Songpress_Caps::can( 'edit_any' ) ) {
 			wp_send_json_error( array( 'msg' => __( 'Not allowed.', 'songpress' ) ), 403 );
 		}
-		$r   = Songpress_Songs::set_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
+		$r   = Songpress_Songs::change_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
 		$now = Songpress_Songs::get( $id );
 		if ( is_wp_error( $r ) ) {
 			wp_send_json_error( array( 'msg' => $r->get_error_message(), 'serial' => $now ? (string) $now->serial : '' ) );

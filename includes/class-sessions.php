@@ -1111,14 +1111,25 @@ class Songpress_Sessions {
 			Songpress_Songs::replace_credits( $sid, $writers );
 		} else {
 			$work = Songpress_Songs::get( $sid );
-			if ( Songpress_Songs::follows( $work ) && self::changes_shared( $work, $data, $writers ) ) { // it has the original's, so these would not stay; the session keeps them
+			if ( ( $data && array_intersect( array( 'lyrics', 'chordpro' ), Songpress_Songs::not_mine( $work ) ) ) || ( $writers && in_array( 'writer', Songpress_Songs::not_mine( $work ), true ) ) ) {
 				/* translators: %s: serial number */
-				return sprintf( __( 'Work %s uses its original work\'s words and writers, so nothing was changed. Tick Unique on it first, then press this again.', 'songpress' ), (string) $work->serial );
+				return sprintf( __( 'Work %s shares its words and writers with its original work, and you cannot change that one, so nothing was changed.', 'songpress' ), (string) $work->serial );
 			}
+			Songpress_Songs::hold( $sid );
 			if ( $data ) {
 				Songpress_Songs::update( $sid, $data );
 			}
-			$keep = array();
+			$keep  = array();
+			$typed = array_filter( array_column( $writers, 'share' ), 'strlen' );
+			foreach ( Songpress_Songs::credits( $sid ) as $c ) { // what the session leaves blank stays as it is on the work; shares only when none is filled in
+				foreach ( $writers as $i => $w ) {
+					if ( 'writer' === $c->role && mb_strtolower( trim( $w['name'] ) ) === mb_strtolower( trim( (string) $c->name ) ) ) {
+						$writers[ $i ]['ipi']     = '' !== trim( $w['ipi'] ) ? $w['ipi'] : (string) $c->ipi;
+						$writers[ $i ]['user_id'] = $w['user_id'] ? $w['user_id'] : (int) $c->user_id;
+						$writers[ $i ]['share']   = $typed || null === $c->share ? $w['share'] : (string) $c->share;
+					}
+				}
+			}
 			foreach ( Songpress_Songs::credits( $sid ) as $c ) {
 				if ( 'writer' !== $c->role ) {
 					$keep[] = array( 'role' => $c->role, 'name' => $c->name, 'ipi' => $c->ipi, 'share' => null === $c->share ? '' : (string) $c->share, 'user_id' => (int) $c->user_id );
@@ -1127,7 +1138,8 @@ class Songpress_Sessions {
 			if ( $writers ) {
 				Songpress_Songs::replace_credits( $sid, array_merge( $writers, $keep ) );
 			}
-			Songpress_Songs::sync_shared( $sid ); // on an original, its versions that still followed it get the lyrics and writers too
+			Songpress_Songs::pass_up( $sid );
+			Songpress_Songs::sync_shared( $sid ); // on an original, its versions get the lyrics and writers too (a version passes them on in the save itself)
 		}
 		$song = Songpress_Songs::get( $sid );
 		$now  = current_time( 'mysql' );
@@ -1135,33 +1147,6 @@ class Songpress_Sessions {
 		$wpdb->insert( self::t( 'session_chat' ), array( 'session_id' => (int) $s->id, 'author' => self::me_name(), 'user_id' => get_current_user_id(), 'kind' => 'work', 'body' => wp_json_encode( array( 'serial' => (string) $song->serial, 'title' => (string) $song->title, 'new' => $new ) ), 'audio_url' => '', 'created_at' => $now ) );
 		Songpress_Audit::log( 'sessions', $new ? 'Made a work from a session' : 'Updated a work from a session', (string) $song->serial . ' ' . $song->title );
 		return array( (int) $sid, (string) $song->serial, $new );
-	}
-
-	/** Would a session's words, chart or writers change what a work has? A share left blank in the session does not count. */
-	private static function changes_shared( $work, array $data, array $writers ) {
-		foreach ( array( 'lyrics', 'chordpro' ) as $f ) {
-			if ( isset( $data[ $f ] ) && trim( str_replace( "\r\n", "\n", (string) $data[ $f ] ) ) !== trim( str_replace( "\r\n", "\n", (string) $work->$f ) ) ) {
-				return true;
-			}
-		}
-		$has = array();
-		foreach ( Songpress_Songs::credits( (int) $work->id ) as $c ) {
-			if ( 'writer' === $c->role ) {
-				$has[ strtolower( trim( (string) $c->name ) ) ] = (float) $c->share;
-			}
-		}
-		$want = array();
-		foreach ( $writers as $w ) {
-			$k = strtolower( trim( (string) $w['name'] ) );
-			if ( '' === $k ) {
-				continue;
-			}
-			$want[ $k ] = 1;
-			if ( ! isset( $has[ $k ] ) || ( '' !== trim( (string) $w['share'] ) && abs( (float) $w['share'] - $has[ $k ] ) > 0.001 ) ) {
-				return true;
-			}
-		}
-		return $want && count( $want ) !== count( $has );
 	}
 
 	/* ---------- handlers ---------- */

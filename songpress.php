@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/adamjyo/Songpress
  * GitHub Plugin URI: adamjyo/Songpress
  * Description:       A song catalog manager. Keep every song and every version under one serial number, share your catalog, and see your own works.
- * Version:           0.72.365
+ * Version:           0.72.368
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Adam Page
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SONGPRESS_VERSION', '0.72.365' );
+define( 'SONGPRESS_VERSION', '0.72.368' );
 define( 'SONGPRESS_DB_VERSION', '39' );
 define( 'SONGPRESS_FILE', __FILE__ );
 define( 'SONGPRESS_DIR', plugin_dir_path( __FILE__ ) );
@@ -45,6 +45,7 @@ require_once SONGPRESS_DIR . 'includes/class-caps.php';
 require_once SONGPRESS_DIR . 'includes/class-artists.php';
 require_once SONGPRESS_DIR . 'includes/class-profiles.php';
 require_once SONGPRESS_DIR . 'includes/class-versioninfo.php';
+require_once SONGPRESS_DIR . 'includes/class-fields.php';
 require_once SONGPRESS_DIR . 'includes/class-songs.php';
 require_once SONGPRESS_DIR . 'includes/class-people.php';
 require_once SONGPRESS_DIR . 'includes/class-import.php';
@@ -63,10 +64,16 @@ require_once SONGPRESS_DIR . 'includes/class-journal.php';
 require_once SONGPRESS_DIR . 'includes/class-calendar.php';
 require_once SONGPRESS_DIR . 'includes/class-art.php';
 require_once SONGPRESS_DIR . 'includes/class-agreements.php';
+require_once SONGPRESS_DIR . 'includes/class-split-check.php';
 require_once SONGPRESS_DIR . 'includes/class-registrations.php';
+require_once SONGPRESS_DIR . 'includes/class-not-paid.php';
+require_once SONGPRESS_DIR . 'includes/class-licenses.php';
+require_once SONGPRESS_DIR . 'includes/class-soundexchange.php';
 require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-release-check.php';
 require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
+require_once SONGPRESS_DIR . 'includes/class-put-back.php';
+require_once SONGPRESS_DIR . 'includes/class-take-original.php';
 require_once SONGPRESS_DIR . 'includes/class-root-codes.php';
 require_once SONGPRESS_DIR . 'includes/class-other-titles.php';
 Songpress_OtherTitles::init(); // the background job that adds versions' release titles to their original's Other titles
@@ -82,6 +89,7 @@ require_once SONGPRESS_DIR . 'includes/class-search.php';
 require_once SONGPRESS_DIR . 'includes/class-shareplays.php';
 require_once SONGPRESS_DIR . 'includes/class-chordtool.php';
 require_once SONGPRESS_DIR . 'includes/class-export.php';
+require_once SONGPRESS_DIR . 'includes/class-summary.php';
 require_once SONGPRESS_DIR . 'includes/class-transcriber.php';
 require_once SONGPRESS_DIR . 'includes/class-photochart.php';
 require_once SONGPRESS_DIR . 'includes/class-radio.php';
@@ -118,6 +126,8 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Art::init();
 		Songpress_Agreements::init();
 		Songpress_Registrations::init();
+		Songpress_Licenses::init();
+		Songpress_SoundExchange::init();
 		Songpress_Uploads::init();
 		Songpress_DbExport::init();
 		Songpress_Reconcile::init();

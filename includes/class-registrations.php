@@ -421,7 +421,11 @@ class Songpress_Registrations {
 		$base  = Songpress_Editor::list_url();
 		$works = self::works();
 		$rf    = isset( $_GET['rf'] ) ? sanitize_key( wp_unslash( $_GET['rf'] ) ) : 'progress'; // phpcs:ignore WordPress.Security.NonceVerification
-		$rf    = in_array( $rf, array( 'progress', 'waiting', 'unfiled', 'all' ), true ) ? $rf : 'progress';
+		$tabs  = array( 'progress' => __( 'In progress', 'songpress' ), 'waiting' => __( 'Waiting 30+ days', 'songpress' ), 'unfiled' => __( 'Released, not filed', 'songpress' ), 'unpaid' => __( 'Nothing received yet', 'songpress' ), 'all' => __( 'All works', 'songpress' ), 'soundex' => 'SoundExchange' );
+		if ( ! Songpress_Caps::can( 'money' ) ) {
+			unset( $tabs['unpaid'] );
+		}
+		$rf    = isset( $tabs[ $rf ] ) ? $rf : 'progress';
 		$one   = isset( $_GET['work'] ) ? absint( $_GET['work'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( $one ) {
 			$rf    = 'all';
@@ -466,25 +470,33 @@ class Songpress_Registrations {
 		if ( ! empty( $_GET['r_ok'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$o .= '<p class="spe-note ok">' . esc_html( sanitize_text_field( wp_unslash( $_GET['r_ok'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
-		$undated = self::undated_count();
+		$undated = 'soundex' === $rf ? 0 : self::undated_count(); // songs only: SoundExchange has its own list
 		if ( $undated ) {
 			$o .= '<form method="post" class="spr-undated" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_registration_undated', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_registration_undated"><p class="spe-help">' . esc_html( sprintf( /* translators: %d: number of registrations */ _n( '%d in-progress registration has no start date, so it never shows as waiting.', '%d in-progress registrations have no start date, so they never show as waiting.', $undated, 'songpress' ), $undated ) ) . '</p><label>' . esc_html__( 'Started on', 'songpress' ) . ' <input type="date" name="started_on" value="' . esc_attr( gmdate( 'Y-m-d' ) ) . '"></label> <button class="spe-btn" type="submit">' . esc_html__( 'Set for all undated', 'songpress' ) . '</button> <small class="spe-help">' . esc_html__( 'Dates you already entered are not changed. You can still set each one by hand below.', 'songpress' ) . '</small></form>';
 		}
 		if ( $one ) {
 			$o .= '<p class="spe-help">' . esc_html__( 'Showing one work.', 'songpress' ) . ' <a class="spe-btn" href="' . esc_url( add_query_arg( 'sp_page', 'registrations', $base ) ) . '">' . esc_html__( 'Show all', 'songpress' ) . '</a></p>';
 		}
-		$o .= '<ul class="songpress-stats spr-tot">';
+		$top = $o; // the SoundExchange list counts recordings, so it leaves out these totals of works
+		$o  .= '<ul class="songpress-stats spr-tot">';
 		foreach ( self::SOCIETIES as $k => $d ) {
 			$o .= '<li>' . esc_html( $d[0] ) . '<strong><span class="spr-g">' . (int) $tot[ $k ]['green'] . '</span> · <span class="spr-y">' . (int) $tot[ $k ]['gold'] . '</span> · <span class="spr-r">' . (int) $tot[ $k ]['red'] . '</span></strong></li>';
 		}
 		foreach ( array( 'released' => __( 'Released', 'songpress' ), 'chordpro' => 'ChPro' ) as $fk => $fl ) {
 			$o .= '<li>' . esc_html( $fl ) . '<strong><span class="spr-g">' . (int) $ftot[ $fk ][0] . '</span> · <span class="spr-r">' . (int) $ftot[ $fk ][1] . '</span></strong></li>';
 		}
-		$o .= '</ul><p class="spe-help">' . esc_html__( 'Green: the work has the registry\'s code. Gold: you marked it in progress. Red: not filed. Released and ChordPro are green when any version of the work has a release date or a chord sheet, red when none does. The code on the song is never changed from here.', 'songpress' ) . '</p><p class="spr-tabs">';
-		foreach ( array( 'progress' => __( 'In progress', 'songpress' ), 'waiting' => __( 'Waiting 30+ days', 'songpress' ), 'unfiled' => __( 'Released, not filed', 'songpress' ), 'all' => __( 'All works', 'songpress' ) ) as $k => $l ) {
-			$o .= '<a class="spe-btn' . ( $k === $rf ? ' on' : '' ) . '" href="' . esc_url( add_query_arg( array( 'sp_page' => 'registrations', 'rf' => $k ), $base ) ) . '">' . esc_html( $l ) . '</a> ';
+		$o .= '</ul><p class="spe-help">' . esc_html__( 'Green: the work has the registry\'s code. Gold: you marked it in progress. Red: not filed. Released and ChordPro are green when any version of the work has a release date or a chord sheet, red when none does. The code on the song is never changed from here.', 'songpress' ) . '</p>';
+		$o  = ( 'soundex' === $rf ? $top : $o ) . '<p class="spr-tabs">';
+		foreach ( $tabs as $k => $l ) {
+			$o .= '<a class="spe-btn' . ( $k === $rf ? ' on' : '' ) . '" href="' . esc_url( add_query_arg( array( 'sp_page' => 'registrations', 'rf' => $k ), Songpress_SoundExchange::bare( $base ) ) ) . '">' . esc_html( $l ) . '</a> ';
 		}
 		$o .= '</p>';
+		if ( 'unpaid' === $rf ) { // released songs with no MLC or ASCAP money yet
+			return $o . Songpress_NotPaid::render( $works, $now ) . '</div>';
+		}
+		if ( 'soundex' === $rf ) {
+			return $o . Songpress_SoundExchange::render() . '</div>';
+		}
 		if ( ! $rows ) {
 			$o .= '<p class="spe-help">' . esc_html__( 'Nothing here.', 'songpress' ) . '</p>';
 		}

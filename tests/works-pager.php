@@ -102,7 +102,9 @@ class Songpress_Registrations {
 }
 class Songpress_Money { public static function money( $n ) { return '$0.00'; } public static function __callStatic( $f, $a ) { return array(); } }
 class Songpress_Reactions { public static function bulk( $ids ) { return array_fill_keys( $ids, array( 'fav' => 0 ) ); } public static function __callStatic( $f, $a ) { return ''; } }
-class Songpress_Pitch { public static function due_count() { return 0; } }
+class Songpress_Pitch { public static function due_count() { return $GLOBALS['sp_due'] ?? 0; } }
+class Songpress_Licenses { public static function menu() { return $GLOBALS['sp_lic'] ?? null; } public static function __callStatic( $f, $a ) { return ''; } }
+class Songpress_SplitCheck { public static function count() { return $GLOBALS['sp_old'] ?? 0; } }
 class Songpress_Push { public static function unread( $u ) { return 0; } public static function __callStatic( $f, $a ) { return ''; } }
 class Songpress_Access { public static function asks() { return array(); } }
 spl_autoload_register( function ( $c ) { // anything else the list asks for answers with nothing
@@ -231,6 +233,31 @@ $p = sp_pager( '', 101 );
 ok( 'a list of 101 shows 1 and 2', array( 1, 2 ) === $p['show'], $p['show'] );
 $p = sp_pager( '', 3605, true );
 ok( 'phones and tablets have no pager, as before', 0 === $p['nav'], $p );
+
+/** The rail: Cover licenses under More, with how many ended or end soon, and what More's own number is about. */
+function sp_rail( $lic, $due = 0, $phone = false ) {
+	sp_open( '' );
+	$GLOBALS['sp_lic']   = $lic;
+	$GLOBALS['sp_due']   = $due;
+	$GLOBALS['sp_phone'] = $phone;
+	$m                   = new ReflectionMethod( 'Songpress_Frontend', 'shell' );
+	$m->setAccessible( true );
+	$h = $m->invoke( null, 'catalog', '/songpress/' );
+	preg_match( '~<details class="sp-group sp-more".*?</summary>~s', $h, $g );
+	preg_match( '~<a href="[^"]*sp_page=licenses[^"]*"[^>]*>.*?</a>~s', $h, $a );
+	$b = function ( $x ) { return preg_match( '~<span class="sp-badge" title="([^"]*)">(\d+)<~', (string) $x, $m ) ? array( (int) $m[2], $m[1] ) : 0; };
+	return array( $a ? trim( preg_replace( '/\s*\d+$/', '', strip_tags( $a[0] ) ) ) : '', $b( $a[0] ?? '' ), $b( $g[0] ?? '' ) );
+}
+$soon = 'Cover licenses that ended or end soon';
+ok( 'rail: no Cover licenses until a version has one', array( '', 0, 0 ) === sp_rail( null ), sp_rail( null ) );
+ok( 'rail: Cover licenses, with no number while none ends soon', array( 'Cover licenses', 0, 0 ) === sp_rail( 0 ), sp_rail( 0 ) );
+ok( 'rail: its number shows on it and on More', array( 'Cover licenses', array( 3, $soon ), array( 3, $soon ) ) === sp_rail( 3 ), sp_rail( 3 ) );
+ok( 'rail: with pitches to follow up as well, More counts both', array( 'Cover licenses', array( 3, $soon ), array( 5, 'Follow-ups due and cover licenses' ) ) === sp_rail( 3, 2 ), sp_rail( 3, 2 ) );
+ok( 'rail: pitches alone are as before', array( 'Cover licenses', 0, array( 2, 'Follow-ups due' ) ) === sp_rail( 0, 2 ), sp_rail( 0, 2 ) );
+$GLOBALS['sp_old'] = 4; // signed agreements out of date
+ok( 'rail: agreements out of date alone', array( 'Cover licenses', 0, array( 4, 'Agreements out of date' ) ) === sp_rail( 0 ), sp_rail( 0 ) );
+ok( 'rail: More counts pitches, cover licenses and agreements together', array( 'Cover licenses', array( 3, $soon ), array( 9, 'Follow-ups due and cover licenses, agreements out of date' ) ) === sp_rail( 3, 2 ), sp_rail( 3, 2 ) );
+$GLOBALS['sp_old'] = 0;
 
 echo $fails ? "\n$fails failed\n" : "\nall passed\n";
 exit( $fails ? 1 : 0 );

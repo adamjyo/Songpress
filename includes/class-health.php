@@ -272,6 +272,7 @@ class Songpress_Health {
 		$o   .= '<div id="sp-isrc">' . self::isrc_note() . ( class_exists( 'Songpress_Isrc' ) ? Songpress_Isrc::report_html() : '' ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_isrc_check', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_isrc_check"><button class="spe-btn" type="submit">' . esc_html__( 'Check ISRCs now', 'songpress' ) . '</button></form></div>';
 		$o   .= '<div id="sp-roots">' . Songpress_Songs::roots_html() . '</div>';
 		$o   .= Songpress_UniqueOff::report_html();
+		$o   .= Songpress_TakeOriginal::report_html();
 		$o   .= Songpress_OtherTitles::report_html();
 		$o   .= Songpress_RootCodes::report_html();
 		$errs = get_option( 'songpress_errors', array() );
