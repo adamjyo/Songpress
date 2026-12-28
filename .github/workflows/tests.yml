@@ -53,6 +53,7 @@ jobs:
           node tests/unique-tick.js
           node tests/editor-people.js
           node tests/editor-deal.js
+          node tests/editor-relcheck.js
           node tests/editor-notation.js
           node tests/editor-cover.js
           node tests/art-apply.js
