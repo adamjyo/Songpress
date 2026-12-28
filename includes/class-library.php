@@ -5,8 +5,9 @@
  *
  * What counts as "in use":
  *  - the cover or audio of a work, a profile photo, the sheet logo, the site logo and icon (by attachment id);
+ *  - a picture in the art tool: on a project, or kept as a saved element, a band logo or in a template (by address);
  *  - a file name that appears in the content of a page or post.
- * A file only mentioned in SongPress's own text (an art project's layers, a note) is not locked.
+ * A file only mentioned in SongPress's own text (a note) is not locked.
  * Deleting is permanent: WordPress removes the file and every size of it.
  */
 defined( 'ABSPATH' ) || exit;
@@ -21,10 +22,11 @@ class Songpress_Library {
 		add_action( 'admin_post_songpress_media_delete', array( __CLASS__, 'handle_delete' ) );
 	}
 
-	/** Pure: the name a file is looked up by. "cover-300x300.jpg" and "cover-scaled.jpg" both become "cover.jpg". */
+	/** Pure: the name a file is looked up by. "cover-300x300.jpg", "cover-scaled.jpg" and "cover-e1766900000123.jpg" (edited in WordPress) all become "cover.jpg". */
 	public static function norm( $name ) {
 		$name = strtolower( rawurldecode( (string) $name ) );
 		$name = preg_replace( '/-\d+x\d+(?=\.[a-z0-9]+$)/', '', $name );
+		$name = preg_replace( '/-e\d{13}(?=\.[a-z0-9]+$)/', '', $name );
 		return preg_replace( '/-scaled(?=\.[a-z0-9]+$)/', '', $name );
 	}
 
@@ -83,6 +85,22 @@ class Songpress_Library {
 		return $map;
 	}
 
+	/** Pictures the art tool uses: a map of where the file is in the uploads folder => reason. Just the file's name when its address is not in this site's uploads folder (saved before the site moved). */
+	private static function art_files() {
+		static $map = null;
+		if ( null !== $map ) {
+			return $map;
+		}
+		$map  = array();
+		$base = rtrim( (string) wp_parse_url( wp_upload_dir()['baseurl'], PHP_URL_PATH ), '/' ) . '/';
+		foreach ( Songpress_Art::pictures() as $url => $why ) {
+			$path = (string) wp_parse_url( $url, PHP_URL_PATH );
+			$map += array( self::norm( 0 === strpos( $path, $base ) ? substr( $path, strlen( $base ) ) : wp_basename( $path ) ) => $why );
+		}
+		unset( $map[''] );
+		return $map;
+	}
+
 	/** True when a file's name appears in the content of a page or post. */
 	public static function named_in_pages( $file ) {
 		$n = self::norm( wp_basename( (string) $file ) );
@@ -95,7 +113,12 @@ class Songpress_Library {
 		if ( isset( $ids[ (int) $id ] ) ) {
 			return $ids[ (int) $id ];
 		}
-		$n = self::norm( wp_basename( (string) $file ) );
+		$n   = self::norm( wp_basename( (string) $file ) );
+		$art = self::art_files();
+		$why = $art[ self::norm( $file ) ] ?? ( $art[ $n ] ?? '' );
+		if ( '' !== $why ) {
+			return $why;
+		}
 		if ( '' !== $n && isset( self::site_names()[ $n ] ) ) {
 			return __( 'Used in a page or post', 'songpress' );
 		}
@@ -184,7 +207,7 @@ class Songpress_Library {
 		if ( ! empty( $_GET['m_err'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$o .= '<p class="spe-note bad" role="alert">' . esc_html( sanitize_text_field( wp_unslash( $_GET['m_err'] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
 		}
-		$o .= '<p class="spe-help">' . esc_html__( 'Browse the WordPress media folder and delete many files at once. Files that a work, a profile, a page or the site logo still uses are locked. Deleting is permanent, and removes every size of the file.', 'songpress' ) . '</p>';
+		$o .= '<p class="spe-help">' . esc_html__( 'Browse the WordPress media folder and delete many files at once. Files that a work, a profile, an art project, a page or the site logo still uses are locked. Deleting is permanent, and removes every size of the file.', 'songpress' ) . '</p>';
 
 		$o .= '<form method="get" class="spl-filters" action="' . esc_url( Songpress_Editor::list_url() ) . '"><input type="hidden" name="sp_page" value="media">';
 		foreach ( array( 'page_id', 'p' ) as $keep ) { // plain permalinks keep the page in the query string
