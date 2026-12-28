@@ -2,11 +2,16 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
-## 0.72.361
+## 0.72.362
 * Release: a cover's mechanical license can have an end date. The button for it shows on a version once a license is noted, the date can stay empty, and the notes you have stay as they are. Like the license, it belongs to that version alone: a new or duplicated version starts without one, and it never goes onto the original work.
 * Cover licenses, a new page under More once a version has a license: what has ended, what ends in the next 60 days, what ends later, and licenses with no end date. The number on it is how many have ended or end soon.
 * Notifications gets a notice 60 days before a license ends, 14 days before, and once it has ended, each only once. Several on one day make one notice, and a new date starts over. A license with no end date gets none.
 * Merging versions never puts one license's end date on another license. The Works CSV has the date in a last column, license_end_date.
+
+## 0.72.361
+* Money and People: a Summary button for each person opens one page to print or save as a PDF. It shows what they earned, what you paid them and what is still owed. Choose a quarter, a year or all time at the top, or another person.
+* The page lists the money by where it came from, by quarter for a year and by year for all time, and each payment with its date. A payment counts in the quarter it was paid for, even when it was sent later, and the page says so.
+* The figures are the Money screen's own. Only people who may open Money can open a summary: Managers and Administrators. Nothing is sent to anyone.
 
 ## 0.72.360
 * Media: a picture used in an album art project now counts as in use. It says "Used in an art project", is left out of "Not used anywhere", and can't be deleted there. This covers every picture on the project, hidden layers too, and its finished picture.
