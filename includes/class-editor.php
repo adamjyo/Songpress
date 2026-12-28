@@ -558,7 +558,7 @@ class Songpress_Editor {
 				$o .= '<label class="spe-field spe-own' . ( '' !== trim( $v ) ? ' has-val' : '' ) . '"><span>' . esc_html( 0 === $n ? $label : $label . ' Alt' . ( $n > 1 ? ' ' . $n : '' ) ) . '</span><input type="hidden" name="codes[' . $k . (int) $n . '][kind]" value="' . $k . '"><input name="codes[' . $k . (int) $n . '][value]" value="' . esc_attr( $v ) . '"></label>';
 			}
 		}
-		return $o;
+		return $o . Songpress_SoundExchange::editor_field( $existing );
 	}
 
 	/** The "registration in progress" tick beside a publishing number: it turns that registry's tag gold in the Works list. */

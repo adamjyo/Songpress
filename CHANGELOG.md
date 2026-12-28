@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.354
+* Registrations has a SoundExchange list. SoundExchange pays for recordings, not songs, so every ISRC has its own line there: not filed, in progress or registered, with the days, a reference number and a note. The other registries still have one status for the whole song.
+* Tick several recordings, or the whole page, to mark them all at once. If the ISRC moves to another version, its status goes with it.
+* A version's Release section shows where its recording stands beside the ISRC, and a press opens its line. Released versions with no ISRC are listed too, since they can't be filed until they have one.
+* Everything starts as not filed. Songs, ISRCs, the other registrations and all money stay exactly as they were. The list is in SongPress backups, and it can be saved as a CSV with the other downloads.
+
 ## 0.72.351
 * Works: when a version is released under another title, that title is added to its original work's Other titles, on a line of its own. Capitals and extra spaces make no difference: a title that is already the work's title or in Other titles is not added again. Nothing is ever taken out of Other titles, and what you typed there stays as it is.
 * A title goes in about a minute after you stop typing it, or right away when you open the original. While the original's page is open it waits up to half an hour, so that page can still save. A title you take out of Other titles stays out, unless a version's release title changes.

@@ -233,6 +233,20 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_vinfo_col', '1' );
 		}
+		// Where each recording stands at SoundExchange (Songpress_SoundExchange): add its table to existing sites, once.
+		if ( '1' !== get_option( 'songpress_recfile_tbl' ) ) {
+			$tb = self::table( 'recording_filings' );
+			if ( ! $wpdb->get_var( "SHOW TABLES LIKE '{$tb}'" ) ) { // phpcs:ignore WordPress.DB
+				foreach ( self::statements( (string) file_get_contents( self::sql_file() ), $wpdb->prefix, $wpdb->get_charset_collate() ) as $st ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+					if ( 0 === strpos( $st, "CREATE TABLE {$tb} " ) ) {
+						$wpdb->query( $st ); // phpcs:ignore WordPress.DB
+					}
+				}
+			}
+			if ( $wpdb->get_var( "SHOW TABLES LIKE '{$tb}'" ) ) { // phpcs:ignore WordPress.DB -- tried again next time if the server refused.
+				update_option( 'songpress_recfile_tbl', '1' );
+			}
+		}
 		// A playlist's public link: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_plsh_col' ) ) {
 			global $wpdb;
@@ -464,7 +478,7 @@ class Songpress_Install {
 	}
 
 	public static function table_names() {
-		return array( 'families', 'songs', 'credits', 'identifiers', 'links', 'history', 'artists', 'profiles', 'earnings', 'person_earnings', 'payments', 'streams', 'stats', 'statement_lines', 'legacy_rows', 'expenses', 'journal', 'ratings', 'favorites', 'usage', 'playlists', 'playlist_songs', 'art', 'agreements', 'signers', 'registrations', 'sessions', 'session_people', 'session_chat', 'session_here', 'session_takes', 'session_tracks', 'activity', 'audit', 'note_versions', 'pitches', 'pitch_kits', 'lyric_versions' );
+		return array( 'families', 'songs', 'credits', 'identifiers', 'links', 'history', 'artists', 'profiles', 'earnings', 'person_earnings', 'payments', 'streams', 'stats', 'statement_lines', 'legacy_rows', 'expenses', 'journal', 'ratings', 'favorites', 'usage', 'playlists', 'playlist_songs', 'art', 'agreements', 'signers', 'registrations', 'recording_filings', 'sessions', 'session_people', 'session_chat', 'session_here', 'session_takes', 'session_tracks', 'activity', 'audit', 'note_versions', 'pitches', 'pitch_kits', 'lyric_versions' );
 	}
 
 	/** Where the schema lives. Edit SongPress.SQL, not this file, to change the database. */
