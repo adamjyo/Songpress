@@ -139,6 +139,7 @@ require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-unique-off.php';
+require __DIR__ . '/../includes/class-other-titles.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
@@ -2401,6 +2402,7 @@ check( 'one isrc, the button: a second press says nothing changed', false !== st
 $_POST = array();
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
+require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

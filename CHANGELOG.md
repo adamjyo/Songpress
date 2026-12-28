@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.351
+* Works: when a version is released under another title, that title is added to its original work's Other titles, on a line of its own. Capitals and extra spaces make no difference: a title that is already the work's title or in Other titles is not added again. Nothing is ever taken out of Other titles, and what you typed there stays as it is.
+* A title goes in about a minute after you stop typing it, or right away when you open the original. While the original's page is open it waits up to half an hour, so that page can still save. A title you take out of Other titles stays out, unless a version's release title changes.
+* Once, after the update: the same for every version already in Works. SongPress makes a backup first, and changes nothing if the backup can't be made. Settings, Health, Release titles added to Other titles lists every work that got one, and marks a title another work has too.
+* Search in Works finds the original by these titles, and a royalty statement line with no ISRC that uses one now finds the work. A work with that very title still comes first.
+
 ## 0.72.350
 * Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. It waits until every version that can have an original work has one, and leaves any that still have none as they are.
 * A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's. The same goes for versions that just got an original work.

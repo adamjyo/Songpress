@@ -91,6 +91,8 @@ class Songpress_History {
 				return sprintf( /* translators: %s: what it held, such as "Key: E; Lyrics" */ __( 'Unique turned off on every version. It follows the original work now; before that it held: %s', 'songpress' ), Songpress_UniqueOff::was_line( $d['was'] ?? array() ) );
 			case 'unique_filled':
 				return sprintf( /* translators: 1: what was filled in, 2: serial number */ __( 'Had none of its own, so it took these from %2$s: %1$s', 'songpress' ), implode( ', ', array_map( array( 'Songpress_UniqueOff', 'label' ), (array) ( $d['fields'] ?? array() ) ) ), (string) ( $d['from'] ?? '' ) );
+			case 'other_titles_added':
+				return sprintf( /* translators: %s: titles with serial numbers, such as "Harbor Lights (0001-01)" */ __( 'Added to Other titles from its versions: %s', 'songpress' ), Songpress_OtherTitles::line( $d['titles'] ?? array() ) );
 			case 'held_before':
 				return __( 'What it held before Unique was turned off was kept', 'songpress' );
 			case 'archived':

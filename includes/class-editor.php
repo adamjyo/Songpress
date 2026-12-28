@@ -108,6 +108,9 @@ class Songpress_Editor {
 	public static function render( $id ) {
 		$id   = (int) $id;
 		Songpress_Profiles::prime_photos(); // the credit faces come from one query
+		if ( $id && class_exists( 'Songpress_OtherTitles' ) ) {
+			Songpress_OtherTitles::opened( $id ); // release titles typed on its versions a moment ago are in Other titles before it is read
+		}
 		$song = $id ? Songpress_Songs::get( $id ) : null;
 		if ( $id && ! $song ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'That song was not found.', 'songpress' ) . '</p></div>';
