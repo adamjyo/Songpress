@@ -1015,7 +1015,7 @@ class Songpress_Editor {
 			foreach ( $held as $k => $v ) {
 				$li .= '<li><b>' . esc_html( $k ) . '</b> ' . esc_html( $v ) . '</li>';
 			}
-			$o .= '<p class="spe-help">' . esc_html__( 'The original work should not hold release information: that belongs to its versions. This came from the old catalog:', 'songpress' ) . '</p><ul class="spe-heldlist">' . $li . '</ul>';
+			$o .= '<p class="spe-help">' . esc_html__( 'The original work should not hold release information: that belongs to its versions. This came from the old catalog, or from a version that became this work:', 'songpress' ) . '</p><ul class="spe-heldlist">' . $li . '</ul>';
 		} else {
 			$o .= '<p class="spe-help">' . esc_html__( 'This work holds no release information, but it still shows a cover and its income includes anything reported on it directly.', 'songpress' ) . '</p>';
 		}
