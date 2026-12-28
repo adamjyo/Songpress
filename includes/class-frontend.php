@@ -254,6 +254,11 @@ class Songpress_Frontend {
 			$old    = Songpress_SplitCheck::count();
 			$more[] = $mk( 'agreements', __( 'Agreements', 'songpress' ), $svg( '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4M9 12h6"/><path d="M9 17c1-2 2-2 2.5 0s1.5 1 3.5-.5"/>' ), 'agreements', $old, __( 'Out of date', 'songpress' ) );
 		}
+		$lic = $phone ? null : Songpress_Licenses::menu(); // null until a version has a license
+		$lct = __( 'Cover licenses that ended or end soon', 'songpress' );
+		if ( null !== $lic ) {
+			$more[] = self::nav_item( add_query_arg( 'sp_page', 'licenses', $cat_url ), __( 'Cover licenses', 'songpress' ), $svg( '<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h4"/>' ), 'licenses' === $page, $lic, $lct );
+		}
 		if ( Songpress_Transcriber::can_use() ) {
 			$wave = $svg( '<path d="M5 3h14M6 3v18M10 3v18M14 3v18M18 3v18M6 9h12M6 15h12M6 21h12"/><circle cx="10" cy="6" r="1.8" fill="currentColor"/><circle cx="14" cy="12" r="1.8" fill="currentColor"/><circle cx="18" cy="12" r="1.8" fill="currentColor"/>' ); // a guitar chord box
 			// on the desktop it opens inside the app, under the rail; a phone has no screens, so it goes to the page itself
@@ -264,7 +269,11 @@ class Songpress_Frontend {
 		}
 		$more = array_values( array_filter( $more ) );
 		if ( count( $more ) > 1 ) {
-			$nav .= self::nav_group( 'sp-more', $svg( '<path d="M4 7h16M4 12h16M4 17h10"/>' ) . '<span>' . esc_html__( 'More', 'songpress' ) . '</span>', implode( '', $more ), $due + $old, $due && $old ? __( 'Follow-ups due and agreements out of date', 'songpress' ) : ( $old ? __( 'Agreements out of date', 'songpress' ) : __( 'Follow-ups due', 'songpress' ) ) );
+			$why = ! $lic ? __( 'Follow-ups due', 'songpress' ) : ( $due ? __( 'Follow-ups due and cover licenses', 'songpress' ) : $lct );
+			if ( $old ) {
+				$why = $due || $lic ? $why . ', ' . __( 'agreements out of date', 'songpress' ) : __( 'Agreements out of date', 'songpress' );
+			}
+			$nav .= self::nav_group( 'sp-more', $svg( '<path d="M4 7h16M4 12h16M4 17h10"/>' ) . '<span>' . esc_html__( 'More', 'songpress' ) . '</span>', implode( '', $more ), $due + $old + (int) $lic, $why );
 		} else {
 			$nav .= implode( '', $more ); // a single page needs no group around it
 		}

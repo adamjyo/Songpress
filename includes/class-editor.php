@@ -260,6 +260,7 @@ class Songpress_Editor {
 			if ( $legacy ) {
 				$rel .= '<p class="spe-note warn">' . esc_html__( 'This is the original work, which should not have release information. It came from the old catalog. Add a version and enter it there.', 'songpress' ) . '</p>';
 			}
+			$rel .= Songpress_ReleaseCheck::html( $song ); // what this version still lacks before it goes out
 			$rel .= '<div class="spe-grid">' . $artist_html . str_replace( '<span>' . esc_html__( 'Release date', 'songpress' ) . '</span>', '<span>' . esc_html__( 'Release date', 'songpress' ) . self::scheduled_box( $song ) . '</span>', self::input( 'release_date', __( 'Release date', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) ) . self::input( 'album', __( 'Album', 'songpress' ), $song ) . self::artist_select( $song );
 			$rel .= self::input( 'genre', __( 'Genre', 'songpress' ), $song, 'list="spe-genres"' );
 			$rel .= '<datalist id="spe-genres">';
@@ -427,7 +428,7 @@ class Songpress_Editor {
 
 	/**
 	 * A version's own publishing (Songpress_VersionInfo): the marks Co-published and Outside cover, the publishers of this version, who
-	 * owns the recording and the mechanical license. What is there shows, with a button for what can be added, never a blank field
+	 * owns the recording, the mechanical license and when it ends. What is there shows, with a button for what can be added, never a blank field
 	 * (assets/editor-deal.js). None of it changes the writers and publishers under People and Publishing, or the income split.
 	 */
 	private static function deal_box( $song ) {
@@ -456,6 +457,11 @@ class Songpress_Editor {
 			$o    .= '<label class="spe-field spe-vfield" data-field="' . $f . '"' . $hide( '' === $v ) . '><span>' . esc_html( $names[ $f ] ) . '</span><input name="' . $f . '" value="' . esc_attr( $v ) . '" maxlength="191" autocomplete="off" placeholder="' . esc_attr( $hint ) . '"></label>';
 			$open .= '<button type="button" class="spe-btn spe-vopen" data-field="' . $f . '"' . $hide( '' !== $v || ! in_array( 'cover', $kinds, true ) ) . '>+ ' . esc_html( $names[ $f ] ) . '</button>';
 		}
+		// when the license ends: offered beside a license, and it can stay empty
+		$end   = self::f( $song, 'license_end' );
+		$note  = Songpress_Licenses::note( $end );
+		$o    .= '<label class="spe-field spe-vfield" data-field="license_end"' . $hide( '' === $end ) . '><span>' . esc_html( $names['license_end'] ) . '</span><input type="date" name="license_end" value="' . esc_attr( $end ) . '">' . ( '' !== $note ? '<small class="spe-lnote">' . esc_html( $note ) . '</small>' : '' ) . '</label>';
+		$open .= '<button type="button" class="spe-btn spe-vopen" data-field="license_end"' . $hide( '' !== $end || '' === self::f( $song, 'license_info' ) ) . '>+ ' . esc_html( $names['license_end'] ) . '</button>';
 		return $o . '</div><div class="spe-vkinds">' . $open . '</div></div>';
 	}
 
@@ -1130,7 +1136,7 @@ class Songpress_Editor {
 			. 'function put(n,v){var e=f.elements[n];if(e)e.value=v}'
 			. 'window.addEventListener("pageshow",function(e){if(e.persisted){location.reload()}});function swapTop(){fetch(location.href,{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){var d=new DOMParser().parseFromString(h,"text/html"),nt=d.querySelector(".spe-top"),ot=document.querySelector(".spe-top");if(!nt||!ot)return;ot.replaceWith(nt);nt.querySelectorAll("script").forEach(function(x){var n=document.createElement("script");n.text=x.text;x.replaceWith(n)});["spe-nv-form","spe-dup-form"].forEach(function(id){var n=d.getElementById(id),o=document.getElementById(id);if(n){if(o){o.replaceWith(n)}else{f.parentNode.appendChild(n)}}})}).catch(function(){})}'
 			. 'function save(){if(busy){again=true;return}var now=snap();if(now===last)return;busy=true;show(C.saving,false);var d=new FormData(f);d.set("action","songpress_autosave");'
-			. 'fetch(C.ajax,{method:"POST",body:d,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){busy=false;if(j&&j.success){last=now;bad=null;put("revision",j.data.revision);var mt=document.getElementById("spe-meter");if(mt&&j.data.meter){mt.innerHTML=j.data.meter;mt.querySelectorAll(".spr-meter i").forEach(function(b){var g=document.querySelector(".spr-tag[data-reg=\""+b.textContent+"\"]");if(g)g.className="spr-tag "+b.className})}var se=f.elements.serial_edit;if(se&&j.data.serial&&se.dataset.was&&se.dataset.was!==j.data.serial){location.reload();return}if(j.data.id&&!+f.elements.song_id.value){put("song_id",j.data.id);try{var l=new URL(location.href);l.searchParams.set("sp_edit",j.data.id);history.replaceState(null,"",l.toString())}catch(e){}swapTop()}if(window.SPISRC)SPISRC.show(f,j.data.taken||[]);show(C.updated,false)}else{bad=now;if(j&&j.data&&j.data.revision){put("revision",j.data.revision)}var sf=f.elements.serial_edit;if(sf&&j&&j.data&&j.data.serial){sf.value=j.data.serial}show(C.failed+" "+((j&&j.data&&j.data.msg)||""),true)}if(again){again=false;save()}}).catch(function(){busy=false;bad=now;show(C.failed,true)})}'
+			. 'fetch(C.ajax,{method:"POST",body:d,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){busy=false;if(j&&j.success){last=now;bad=null;put("revision",j.data.revision);var mt=document.getElementById("spe-meter");if(mt&&j.data.meter){mt.innerHTML=j.data.meter;mt.querySelectorAll(".spr-meter i").forEach(function(b){var g=document.querySelector(".spr-tag[data-reg=\""+b.textContent+"\"]");if(g)g.className="spr-tag "+b.className})}var rc=document.getElementById("spe-relcheck");if(rc&&typeof j.data.check==="string")rc.innerHTML=j.data.check;var se=f.elements.serial_edit;if(se&&j.data.serial&&se.dataset.was&&se.dataset.was!==j.data.serial){location.reload();return}if(j.data.id&&!+f.elements.song_id.value){put("song_id",j.data.id);try{var l=new URL(location.href);l.searchParams.set("sp_edit",j.data.id);history.replaceState(null,"",l.toString())}catch(e){}swapTop()}if(window.SPISRC)SPISRC.show(f,j.data.taken||[]);show(C.updated,false)}else{bad=now;if(j&&j.data&&j.data.revision){put("revision",j.data.revision)}var sf=f.elements.serial_edit;if(sf&&j&&j.data&&j.data.serial){sf.value=j.data.serial}show(C.failed+" "+((j&&j.data&&j.data.msg)||""),true)}if(again){again=false;save()}}).catch(function(){busy=false;bad=now;show(C.failed,true)})}'
 			. 'f.spUnsaved=function(){return busy||snap()!==last};' // Previous / Next ask before leaving only while this is true (assets/step-guard.js)
 			. 'function soon(){clearTimeout(t);t=setTimeout(save,1200)}'
 			. 'f.addEventListener("input",soon);f.addEventListener("change",soon);f.addEventListener("click",function(e){if(e.target.closest("button"))soon()});'

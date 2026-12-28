@@ -60,7 +60,9 @@ class Songpress_Songs {
 	public static function get( $id ) {
 		$deal = array(
 			5 => array( 'version_deal' => 'copub', 'version_pubs' => '[{"name":"Larkspur Lane Music","ipi":"00777888999","pro":"BMI","share":"50","writers":"June Calloway"},{"name":"Tin \"Roof\" & Sons","share":"50","admin":"Big & Co","admin_ipi":"00321"}]' ),
-			6 => array( 'version_deal' => 'cover', 'artist' => 'The Outsiders', 'version_pubs' => '[{"name":"Faraway Tunes","pro":"SESAC"}]', 'rec_owner' => 'Outpost "Records"', 'license_info' => '' ),
+			6 => array( 'version_deal' => 'cover', 'artist' => 'The Outsiders', 'version_pubs' => '[{"name":"Faraway Tunes","pro":"SESAC"}]', 'rec_owner' => 'Outpost "Records"', 'license_info' => '', 'license_end' => '' ),
+			7 => array( 'license_info' => 'HFA 777' ),
+			8 => array( 'version_deal' => 'cover', 'license_info' => 'HFA 888', 'license_end' => '2027-03-01' ),
 		);
 		return new SP_Page_Song( ( $GLOBALS['sp_deal'] ? $deal[ $id ] ?? array() : array() ) + array( 'id' => $id, 'family_id' => 4, 'artist_id' => 1, 'version_no' => 4 === $id ? 0 : $id - 4, 'own_writers' => 6 === $id ? 1 : 0, 'serial' => '0004', 'title' => 'With Love', 'revision' => 3, 'archived_at' => null,
 			'lyrics' => "Walked along the river", 'chords_lyrics' => "G\nWalked along", 'chordpro' => "{title: With Love}\n[G]Walked along the [C]river" ) );
@@ -89,12 +91,15 @@ spl_autoload_register( function ( $c ) { // anything else the page asks for answ
 } );
 if ( $GLOBALS['sp_people'] ) { require SONGPRESS_DIR . 'includes/class-profiles.php'; }
 function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
+function current_time( $f ) { return '2027-03-04'; }
 require SONGPRESS_DIR . 'includes/class-versioninfo.php';
+require SONGPRESS_DIR . 'includes/class-licenses.php';
+require SONGPRESS_DIR . 'includes/class-release-check.php';
 require SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require SONGPRESS_DIR . 'includes/class-chordtool.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
 $out = array();
-foreach ( array( 'original' => 4, 'version' => 5, 'version of its own' => 6, 'new work' => 0 ) as $k => $id ) {
+foreach ( array( 'original' => 4, 'version' => 5, 'version of its own' => 6, 'new work' => 0 ) + ( $GLOBALS['sp_deal'] ? array( 'licensed cover' => 7, 'ending license' => 8 ) : array() ) as $k => $id ) {
 	$out[ $k ] = Songpress_Editor::render( $id );
 }
 echo json_encode( $out );
