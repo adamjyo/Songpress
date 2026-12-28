@@ -99,4 +99,8 @@ unset( $GLOBALS['sp_contributor'] );
 check( 'copies: a Manager gets it', json_decode( $ask( array( $bc, 'handle_mac' ), $good ), true )['ok'] ?? null, true );
 check( 'copies: and the page tells the app where to ask', array( strpos( $bc::announce(), 'SongPressNative.call("backups",{"op":"site"' ) > 0, strpos( $bc::announce(), Songpress_Backup::newest() ) > 0 ), array( true, true ) );
 unset( $_SERVER['HTTP_USER_AGENT'] );
+
+// the site and the app speak of the same things
+$sw = file_get_contents( __DIR__ . '/../apps/native/Sources/macOS/Backups.swift' );
+check( 'copies: this app is one that copies, and asks by the names the site answers to', array( version_compare( trim( file_get_contents( __DIR__ . '/../apps/native/VERSION' ) ), $bc::APP, '>=' ), strpos( $sw, '"songpress_backup_mac"' ) > 0, strpos( $sw, '"songpress_backup_download"' ) > 0, strpos( $sw, '"op": "have", "id": Self.thisMac, "mac": mac, "have": json' ) > 0 ), array( true, true, true, true ) );
 $wipe();

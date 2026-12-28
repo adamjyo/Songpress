@@ -3216,3 +3216,4 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spe-isrcmsg{margin-top:6px;text-transform:none;letter-spacing:0;font-weight:400}.spe-isrcmsg a{color:inherit;font-weight:700;text-decoration:underline!important}
 .spi-two,.spi-two ul{list-style:none;margin:0;padding:0}.spi-two>li{padding:14px 0 6px;border-bottom:1px solid var(--sp-line)}
 .spi-two ul li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 0}.spi-two ul li a{flex:1 1 220px;min-width:0}.spi-two ul li span{flex:0 1 190px;color:var(--sp-mute);font-variant-numeric:tabular-nums}.spi-two form{margin:0}
+.sp-backups h3{margin-top:26px}.sp-backups .spe-top+h3{margin-top:12px}.sp-backups .spa-area{white-space:nowrap}.sp-bk-what{margin:12px 0}.sp-bk-what summary{cursor:pointer}

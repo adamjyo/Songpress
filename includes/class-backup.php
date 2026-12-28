@@ -641,7 +641,6 @@ class Songpress_Backup {
 		$o .= '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_backup_make', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_backup_make"><button class="spe-save" type="submit">' . esc_html__( 'Back up now', 'songpress' ) . '</button></form>';
 		$all  = self::all();
 		$held = Songpress_BackupCopies::held();
-		$o   .= Songpress_BackupCopies::render_add();
 		if ( $all ) {
 			$o .= '<form method="post" class="spe-inline" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><h3>' . esc_html__( 'Bring back one work', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Puts a deleted work and its missing versions back from a backup, and changes nothing else. Song history does not come back.', 'songpress' ) . '</p>' . wp_nonce_field( 'songpress_backup_work', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_backup_work"><label class="spe-field"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input type="text" name="serial" placeholder="0012" required></label><label class="spe-field"><span>' . esc_html__( 'From this backup', 'songpress' ) . '</span><select name="file">';
 			foreach ( $all as $b ) {
@@ -649,6 +648,7 @@ class Songpress_Backup {
 			}
 			$o .= '</select></label><button class="spe-save" type="submit">' . esc_html__( 'Bring it back', 'songpress' ) . '</button></form>';
 		}
+		$o .= Songpress_BackupCopies::render_add();
 		if ( ! $all ) {
 			return $o . '<p class="spe-help">' . esc_html__( 'No backups yet.', 'songpress' ) . '</p></div>';
 		}
