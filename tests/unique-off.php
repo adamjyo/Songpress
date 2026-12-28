@@ -1,5 +1,5 @@
 <?php
-// Unique turned off on every version, once (0.72.345). Run by tests/versions.php, which has the stand-ins it needs.
+// Unique turned off on every version, once (0.72.350). Run by tests/versions.php, which has the stand-ins it needs.
 if ( ! function_exists( 'set_transient' ) ) { function set_transient( $k, $v ) { $GLOBALS['sp_tr'][ $k ] = $v; return true; } }
 if ( ! defined( 'HOUR_IN_SECONDS' ) ) { define( 'HOUR_IN_SECONDS', 3600 ); }
 
@@ -77,6 +77,9 @@ check( 'unique off, a leased song: its writers, shares, IPI numbers and publishe
 $pe = array(); foreach ( $wpdb->get_results( "SELECT person, src, amount FROM wp_songpress_person_earnings WHERE song_id = $l1 ORDER BY src, person" ) as $x ) { $pe[] = $x->src . ' ' . $x->person . ' ' . (float) $x->amount; }
 check( 'unique off, a leased song: writers\' money is split by the new shares, performers\' money is not touched', $pe, array( 'ascap Adam Page 50', 'ascap Josh G 50', 'distrokid Their Singer 12.34' ) );
 
+$vp = function ( $id ) use ( $uo_get ) { return array_map( function ( $r ) { return $r['name'] . '|' . $r['ipi'] . '|' . $r['share']; }, Songpress_VersionInfo::publishers( $uo_get( $id ) ) ); };
+check( 'unique off, a leased song: its own publisher stays on it as a publisher of this version, with no kind guessed', array( $vp( $l1 ), Songpress_VersionInfo::kinds( $uo_get( $l1 ) ), (int) $uo_get( $l1 )->own_writers ), array( array( 'Lease Pub||100' ), array(), 0 ) );
+check( 'unique off: a version with the original\'s publishers gets none of its own, and an original never does', array( $vp( $r1 ), $vp( $i1 ), $vp( $b2 ), $vp( $l0 ), $vp( $n1 ) ), array( array(), array(), array(), array(), array() ) );
 $g = $uo_get( $b0 );
 check( 'unique off, a blank original: it takes what only its versions had, lowest version first', array( $g->lyrics, $g->musical_key, $g->chordpro, people( $b0, 'writer' ), people( $b0, 'publisher' ) ), array( 'only here', 'D', '{title: B2}', array( 'Adam Page:50', 'Josh G:50' ), array( 'Red Beard Pub:-' ) ) );
 $bs = array(); foreach ( array( $b1, $b2, $b3 ) as $x ) { $g = $uo_get( $x ); $bs[] = array( $g->lyrics, $g->musical_key, $g->chordpro, count( people( $x, 'writer' ) ) ); }
@@ -144,6 +147,18 @@ $GLOBALS['opts']['songpress_unique_off'] = array( 'backup' => 'backup-x', 'after
 $uo_run();
 $ss = array(); foreach ( array( $s1, $s2, $s3, $s4 ) as $x ) { $ss[] = array( $uo_get( $x )->lyrics, count( people( $x, 'writer' ) ) ); }
 check( 'unique off: a work it stopped in the middle of is finished', array( $ss, $uo_held( $s2 )['lyrics'] ?? '', $uo_held( $s3 )['lyrics'] ?? '', $uo_tick() ), array( array_fill( 0, 4, array( 'taken from the first', 2 ) ), 'its own', 'its own too', 0 ) );
+
+// publishers: the same name in other letters is the original's; another share, or one publisher fewer, is its own; what was typed there stays
+$p0 = $uo_put( 9015, 0, array(), array( array( 'publisher', 'Red Beard Pub', 50, '900' ), array( 'publisher', 'Second Pub', 50 ) ) );
+$p1 = $uo_put( 9015, 1, array(), array( array( 'publisher', 'red beard pub' ), array( 'publisher', 'Second Pub', 50 ) ) );
+$p2 = $uo_put( 9015, 2, array(), array( array( 'publisher', 'Red Beard Pub', 25, '900' ), array( 'publisher', 'Second Pub', 75 ) ) );
+$p3 = $uo_put( 9015, 3, array(), array( array( 'publisher', 'Second Pub', 50 ) ) );
+$p4 = $uo_put( 9015, 4, array( 'version_deal' => 'copub', 'version_pubs' => '[{"name":"Typed Pub","share":"40"}]' ), array( array( 'publisher', 'Lease Pub', 100 ) ) );
+$p5 = $uo_put( 9015, 5, array(), array() );
+unset( $GLOBALS['opts']['songpress_unique_off'] );
+$uo_run();
+check( 'unique off, publishers: only a version\'s own ones move to its details', array_map( $vp, array( $p0, $p1, $p2, $p3, $p4, $p5 ) ), array( array(), array(), array( 'Red Beard Pub|900|25', 'Second Pub||75' ), array( 'Second Pub||50' ), array( 'Typed Pub||40' ), array() ) );
+check( 'unique off, publishers: every version now has the original\'s, and the record has the rest', array( people( $p2, 'publisher' ), people( $p3, 'publisher' ), people( $p4, 'publisher' ), people( $p5, 'publisher' ), Songpress_VersionInfo::kinds( $uo_get( $p4 ) ), $uo_held( $p4 )['people']['publisher'][0]['name'] ), array_merge( array_fill( 0, 4, array( 'Red Beard Pub:50', 'Second Pub:50' ) ), array( array( 'copub' ), 'Lease Pub' ) ) );
 
 // words too long for one history row are kept in several
 $long = str_repeat( "[Am]é words \"and\" chords\n", 12000 );

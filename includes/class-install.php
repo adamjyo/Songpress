@@ -151,7 +151,17 @@ class Songpress_Install {
 			Songpress_Songs::roots_batch( 100 );
 			delete_transient( 'songpress_roots_out_lock' );
 		}
-		// 0.72.320: versions whose key, words or writers already differ from their original's are ticked Unique; the rest follow it.
+		// Once, after the originals above: an ISRC twice on one work, or on an original as well as its own version, stays in one place (Adam, 2026-12-27). Any other repeat waits on Health.
+		if ( ! empty( get_option( 'songpress_roots_made' )['done'] ) && ! get_option( 'songpress_isrc_tidy_once' ) && ! get_transient( 'songpress_roots_out_lock' ) && ! get_transient( 'songpress_isrc_tidy_wait' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			update_option( 'songpress_isrc_tidy_once', 1, false );
+			if ( Songpress_Isrc::tidy()['failed'] ) { // no backup could be saved, so nothing was changed: try again tomorrow
+				delete_option( 'songpress_isrc_tidy_once' );
+				set_transient( 'songpress_isrc_tidy_wait', 1, DAY_IN_SECONDS );
+			}
+			delete_transient( 'songpress_roots_out_lock' );
+		}
+		// 0.72.320: versions that match their original but for blanks take its key, words and writers. Nothing is ticked Unique (0.72.348).
 		$um = get_option( 'songpress_unique_marked' );
 		if ( empty( $um['done'] ) && ! get_option( Songpress_UniqueOff::OPTION ) && get_option( 'songpress_ownw_col' ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
 			set_transient( 'songpress_roots_out_lock', 1, 120 );
@@ -204,6 +214,18 @@ class Songpress_Install {
 				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN work_type varchar(16) NOT NULL DEFAULT '' AFTER stage" ); // phpcs:ignore WordPress.DB
 			}
 			update_option( 'songpress_type_col', '1' );
+		}
+		// A version's own publishing, for a co-published version or an outside artist's cover (Songpress_VersionInfo): add its columns to existing sites, once.
+		if ( '1' !== get_option( 'songpress_vinfo_col' ) ) {
+			$tb    = self::table( 'songs' );
+			$after = 'format';
+			foreach ( array( 'version_deal' => "varchar(16) NOT NULL DEFAULT ''", 'version_pubs' => 'longtext NULL', 'rec_owner' => "varchar(191) NOT NULL DEFAULT ''", 'license_info' => "varchar(191) NOT NULL DEFAULT ''" ) as $col => $type ) {
+				if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE '{$col}'" ) ) { // phpcs:ignore WordPress.DB
+					$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN {$col} {$type} AFTER {$after}" ); // phpcs:ignore WordPress.DB
+				}
+				$after = $col;
+			}
+			update_option( 'songpress_vinfo_col', '1' );
 		}
 		// A playlist's public link: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_plsh_col' ) ) {

@@ -2,10 +2,28 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
-## 0.72.346
+## 0.72.350
 * Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. It waits until every version that can have an original work has one, and leaves any that still have none as they are.
 * A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's. The same goes for versions that just got an original work.
+* A version whose publishers are not the original's keeps them, as Publishers of this version in its Release section. It is not marked Co-published or Outside cover for you.
 * Settings, Health, Unique turned off lists every version that changed. Each version's own screen keeps everything it held before, whole.
+
+## 0.72.349
+* Work editor: a version can be marked Co-published or Outside cover, in its Release section. Only the two buttons show until you use them.
+* Publishers of this version: name, IPI, society (ASCAP, BMI and so on), share, the writers they publish, and who administers for them when it is somebody else. A new publisher joins your Publishers list.
+* Outside cover: who owns the recording, and the mechanical license. Performing artist now takes a name that is not in the list yet: choose Someone new at the end of it.
+* These are notes about that version. They do not change the original, do not tick Unique, and do not change how income is split. They show in the work's history and in the CSV export.
+
+## 0.72.348
+* Work editor: the Unique tick on a version now shows as a real checkbox beside Release, in the dark and light looks. A style meant for the text boxes had squeezed it to no width. It saves the moment you click it, and music keeps playing.
+* A version is Unique only when you tick it. Saving, copying a version, a writing session, the phone editor, a transcribed chart and the one-time catch-up of 0.72.320 no longer tick it for you. Versions already ticked are not changed by this update.
+* A version that is not Unique has its original work's key, tempo, time signature, words, charts, writers and publishers. The phone editor shows those words read-only there, and a session or a transcribed chart says to tick Unique first. Nothing typed is lost: a version's own words are kept under Earlier versions, and a blank on the original never wipes what a version has.
+
+## 0.72.347
+* Works: one ISRC, one work. If you type an ISRC another work already has, that number is not saved, and a note under the box names the work that has it, with a link. Everything else you typed is saved, and the work keeps its own number. Hyphens, spaces and small letters make no difference.
+* Works: the same goes for Corrections and for bringing one work back from a backup: a taken number is left out, and the message says which work has it.
+* Health: ISRCs on more than one work are listed as they are right now, with each work's sales. Press Keep it here on the right one: the number comes off the others, and its DistroKid sales and money go to that work. A backup is taken first.
+* Once, after a backup: an ISRC typed twice on one work is kept once, and an original that shares its own version's ISRC gives it up to that version, with that number's sales. Health lists what changed. Every other repeat waits for you.
 
 ## 0.72.345
 * Works: every version now has an original work. Once, after this update, SongPress takes a backup and then goes through the works that have versions but no original. A version without an ISRC becomes the original itself and keeps its audio, cover and release details. When every version has an ISRC, the lowest-numbered one is copied to make the original, without the release details, and the version stays as it is. If the backup cannot be written, nothing is changed and Health says so.

@@ -35,6 +35,10 @@ class Songpress_History {
 			if ( $a === $b ) {
 				continue;
 			}
+			if ( in_array( $f, Songpress_VersionInfo::FIELDS, true ) ) { // a version's own publishers read as words, whole
+				$out[ $f ] = array( Songpress_VersionInfo::text( $f, $a ), Songpress_VersionInfo::text( $f, $b ) );
+				continue;
+			}
 			$out[ $f ] = in_array( $f, self::LONG_FIELDS, true )
 				? array( strlen( $a ) . ' characters', strlen( $b ) . ' characters' )
 				: array( mb_substr( $a, 0, 120 ), mb_substr( $b, 0, 120 ) );
@@ -97,10 +101,11 @@ class Songpress_History {
 				return __( 'Imported from the old catalog', 'songpress' );
 			case 'edited':
 				$parts = array();
+				$names = Songpress_VersionInfo::labels();
 				foreach ( $d as $field => $pair ) {
 					$parts[] = in_array( $field, self::LONG_FIELDS, true )
 						? ucfirst( str_replace( '_', ' ', $field ) ) . ' changed'
-						: ucfirst( str_replace( '_', ' ', $field ) ) . ': ' . ( '' === $pair[0] ? '(empty)' : $pair[0] ) . ' → ' . ( '' === $pair[1] ? '(empty)' : $pair[1] );
+						: ( $names[ $field ] ?? ucfirst( str_replace( '_', ' ', $field ) ) ) . ': ' . ( '' === $pair[0] ? '(empty)' : $pair[0] ) . ' → ' . ( '' === $pair[1] ? '(empty)' : $pair[1] );
 				}
 				return implode( '; ', $parts );
 			case 'sharing':

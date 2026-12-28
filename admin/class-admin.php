@@ -15,6 +15,7 @@ class Songpress_Admin {
 		add_action( 'admin_post_songpress_own_writers', array( __CLASS__, 'handle_own_writers' ) );
 		add_action( 'admin_post_songpress_unique', array( __CLASS__, 'handle_unique' ) );
 		add_action( 'admin_post_songpress_set_serial', array( __CLASS__, 'handle_set_serial' ) );
+		add_action( 'wp_ajax_songpress_unique_ajax', array( __CLASS__, 'handle_unique_ajax' ) );
 		add_action( 'wp_ajax_songpress_set_serial_ajax', array( __CLASS__, 'handle_set_serial_ajax' ) );
 		add_action( 'admin_post_songpress_settings', array( __CLASS__, 'handle_settings' ) );
 		add_action( 'admin_post_songpress_export', array( __CLASS__, 'handle_export' ) );
@@ -130,7 +131,7 @@ class Songpress_Admin {
 			}
 			$sid = (int) ( $args['song'] ?? 0 );
 			$row = $sid ? Songpress_Songs::get( $sid ) : null;
-			wp_send_json_success( array( 'id' => $sid, 'revision' => $row ? (int) $row->revision : 0, 'serial' => $row ? (string) $row->serial : '', 'meter' => ( $row && Songpress_Caps::can( 'registrations' ) ) ? Songpress_Registrations::meter( $row ) : '', 'warn' => isset( $args['noacct'] ) ? rawurldecode( (string) $args['noacct'] ) : '' ) );
+			wp_send_json_success( array( 'id' => $sid, 'revision' => $row ? (int) $row->revision : 0, 'serial' => $row ? (string) $row->serial : '', 'meter' => ( $row && Songpress_Caps::can( 'registrations' ) ) ? Songpress_Registrations::meter( $row ) : '', 'warn' => isset( $args['noacct'] ) ? rawurldecode( (string) $args['noacct'] ) : '', 'taken' => isset( $args['isrc'] ) ? Songpress_Isrc::taken_rows() : array() ) );
 		}
 		// A form posted from the front-end app carries sp_return: go back there, not to the WordPress admin.
 		$ret = isset( $_POST['sp_return'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['sp_return'] ) ), '' ) : ''; // phpcs:ignore WordPress.Security.NonceVerification -- every caller has already checked its nonce.
@@ -282,6 +283,9 @@ class Songpress_Admin {
 		}
 		if ( isset( $_GET['dropped'] ) ) {
 			echo '<div class="notice notice-warning"><p>' . esc_html__( 'The ISRC, DistroKid and UPC numbers were not saved because this is the original work. Add a version and enter them there.', 'songpress' ) . '</p></div>';
+		}
+		if ( isset( $_GET['isrc'] ) ) {
+			echo str_replace( '<p class="spe-note warn">', '<p class="notice notice-warning" style="padding:10px 12px">', Songpress_Isrc::taken_html( sanitize_text_field( wp_unslash( $_GET['isrc'] ) ) ) ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped in taken_html().
 		}
 		if ( isset( $_GET['noacct'] ) ) {
 			/* translators: %s: names */
@@ -664,10 +668,11 @@ class Songpress_Admin {
 		$data = Songpress_Songs::sanitize( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized per field inside.
 		// A version that follows its original shows the original's key, tempo, time, words, charts, writers and publishers greyed: they
 		// are never saved from here, so a stray edit or an old autosave cannot change them. Ticking Unique makes them its own.
-		$follows = $id && ! empty( $current ) && 0 !== (int) $current->version_no && ! Songpress_Songs::is_unique( $current );
+		$follows = $id && ! empty( $current ) && Songpress_Songs::follows( $current );
 		if ( $follows ) {
 			$data = array_diff_key( $data, array_flip( Songpress_Songs::INHERITED_FIELDS ) );
 		}
+		$data = Songpress_VersionInfo::allowed( $data );
 		// Removing a library item also forgets the old outside link, so Remove really removes it.
 		if ( ! empty( $_POST['art_clear'] ) && '1' === $_POST['art_clear'] && empty( $data['art_id'] ) ) {
 			$data['art_url'] = '';
@@ -794,6 +799,9 @@ class Songpress_Admin {
 		if ( $dropped ) {
 			$args['dropped'] = $dropped;
 		}
+		if ( Songpress_Songs::$isrc_taken ) {
+			$args['isrc'] = Songpress_Isrc::taken_arg();
+		}
 		if ( $unknown ) {
 			$args['noacct'] = rawurlencode( implode( ', ', array_map( 'sanitize_text_field', $unknown ) ) );
 		}
@@ -868,7 +876,21 @@ class Songpress_Admin {
 		self::back( 'songpress-song', array( 'song' => $id, 'saved' => 1, 'tab' => 'people' ) );
 	}
 
-	/** The Unique tick beside a version's Release heading. */
+	/** The Unique tick beside a version's Release heading (assets/editor-unique.js): saved on its own, so the page stays and music keeps playing. */
+	public static function handle_unique_ajax() {
+		check_ajax_referer( 'songpress_unique' );
+		$id = absint( $_POST['song_id'] ?? 0 );
+		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) ) {
+			wp_send_json_error( array( 'msg' => __( 'Not allowed.', 'songpress' ) ), 403 );
+		}
+		if ( ! Songpress_Songs::set_unique( $id, ! empty( $_POST['unique'] ) ) ) {
+			wp_send_json_error( array( 'msg' => __( 'Only a version can be Unique.', 'songpress' ) ) );
+		}
+		$now = Songpress_Songs::get( $id );
+		wp_send_json_success( array( 'unique' => Songpress_Songs::is_unique( $now ), 'revision' => (int) $now->revision ) );
+	}
+
+	/** The same tick, sent by a page that was open before 0.72.348. */
 	public static function handle_unique() {
 		check_admin_referer( 'songpress_unique' );
 		$id = absint( $_POST['song_id'] ?? 0 );

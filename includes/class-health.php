@@ -17,6 +17,7 @@ class Songpress_Health {
 		self::$t0 = microtime( true );
 		add_action( 'admin_post_songpress_health_clear', array( __CLASS__, 'handle_clear' ) );
 		add_action( 'admin_post_songpress_isrc_check', array( __CLASS__, 'handle_isrc' ) );
+		add_action( 'admin_post_songpress_isrc_keep', array( __CLASS__, 'handle_isrc_keep' ) );
 		register_shutdown_function( array( __CLASS__, 'on_shutdown' ) );
 		// Warnings raised inside this plugin's own files are written down too (PHP still handles them as usual).
 		set_error_handler( array( __CLASS__, 'on_warning' ), E_WARNING | E_USER_WARNING | E_DEPRECATED ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
@@ -130,9 +131,32 @@ class Songpress_Health {
 		if ( class_exists( 'Songpress_Backup' ) ) {
 			Songpress_Backup::snapshot( 'before ISRC check' );
 		}
+		Songpress_Isrc::tidy( true );
 		Songpress_Isrc::fix_all();
 		wp_safe_redirect( add_query_arg( 'sp_page', 'health', Songpress_Editor::list_url() ) . '#sp-isrc' );
 		exit;
+	}
+
+	/** Keep it here (the list of ISRCs on more than one work): the picked work keeps the number. */
+	public static function handle_isrc_keep() {
+		check_admin_referer( 'songpress_isrc_keep' );
+		if ( ! Songpress_Caps::can( 'settings' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
+		}
+		list( $ok, $msg ) = Songpress_Isrc::keep_here( sanitize_text_field( wp_unslash( $_POST['isrc'] ?? '' ) ), absint( $_POST['song_id'] ?? 0 ) );
+		wp_safe_redirect( add_query_arg( array( 'sp_page' => 'health', $ok ? 'i_ok' : 'i_err' => rawurlencode( $msg ) ), Songpress_Editor::list_url() ) . '#sp-isrc' );
+		exit;
+	}
+
+	/** What the last Keep it here did, above the list. */
+	private static function isrc_note() {
+		$o = '';
+		foreach ( array( 'i_ok' => 'ok', 'i_err' => 'bad' ) as $k => $c ) {
+			if ( ! empty( $_GET[ $k ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
+				$o .= '<p class="spe-note ' . $c . '">' . esc_html( sanitize_text_field( wp_unslash( $_GET[ $k ] ) ) ) . '</p>'; // phpcs:ignore WordPress.Security.NonceVerification
+			}
+		}
+		return $o;
 	}
 
 	public static function handle_clear() {
@@ -243,7 +267,7 @@ class Songpress_Health {
 			$o .= '<li class="sph-' . esc_attr( $c[2] ) . '"><span class="sph-dot" aria-hidden="true"></span><b>' . esc_html( $c[1] ) . '</b> <span class="sph-d">' . esc_html( $c[3] ) . '</span></li>';
 		}
 		$o   .= '</ul>';
-		$o   .= '<div id="sp-isrc">' . ( class_exists( 'Songpress_Isrc' ) ? Songpress_Isrc::report_html() : '' ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_isrc_check', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_isrc_check"><button class="spe-btn" type="submit">' . esc_html__( 'Check ISRCs now', 'songpress' ) . '</button></form></div>';
+		$o   .= '<div id="sp-isrc">' . self::isrc_note() . ( class_exists( 'Songpress_Isrc' ) ? Songpress_Isrc::report_html() : '' ) . '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_isrc_check', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_isrc_check"><button class="spe-btn" type="submit">' . esc_html__( 'Check ISRCs now', 'songpress' ) . '</button></form></div>';
 		$o   .= '<div id="sp-roots">' . Songpress_Songs::roots_html() . '</div>';
 		$o   .= Songpress_UniqueOff::report_html();
 		$errs = get_option( 'songpress_errors', array() );

@@ -44,7 +44,7 @@
     function tell(el, type) { el.dispatchEvent(new win.Event(type, { bubbles: true })); }
     function people(el) { el.dispatchEvent(new win.CustomEvent('spe:people', { bubbles: true })); } // the writer total counts again
 
-    /* Who a name is, as the People list has them: [ IPI, photo or initials ]. */
+    /* Who a name is, as the People list has them: [ IPI, photo or initials, society ]. */
     function known(kind, name) {
       var m = map[kind] || {}, k;
       if (Object.prototype.hasOwnProperty.call(m, name)) return m[name];
@@ -62,13 +62,26 @@
       return box;
     }
 
+    var MORE = ['pro', 'admin', 'admin_ipi', 'writers']; // what only a publisher of one version has (Songpress_Editor::deal_box)
+    function text(row, name) { var f = field(row, name); return f ? f.value.trim() : ''; }
+
+    /* The lines under a name, as Songpress_Editor::credit_row() writes them. */
+    function lines(row, ipi) {
+      var admin = text(row, 'admin'), aipi = text(row, 'admin_ipi'), writers = text(row, 'writers');
+      return [
+        [ipi && 'IPI ' + ipi, text(row, 'pro')].filter(Boolean).join(', '),
+        admin && 'Administered by ' + admin + (aipi ? ', IPI ' + aipi : ''),
+        writers && 'For ' + writers
+      ].filter(Boolean);
+    }
+
     /* The card says what the fields say, and leaves out what is not filled in. */
     function paint(row) {
       var card = row.querySelector('.spe-card'), who = card.querySelector('.spe-cwho'), name = nameOf(row),
         ipi = field(row, 'ipi').value.trim(), share = field(row, 'share').value.trim(), old = card.querySelector('.sp-face'), el;
       who.textContent = '';
       el = doc.createElement('b'); el.textContent = name; who.appendChild(el);
-      if (ipi) { el = doc.createElement('small'); el.textContent = 'IPI ' + ipi; who.appendChild(el); }
+      lines(row, ipi).forEach(function (t) { el = doc.createElement('small'); el.textContent = t; who.appendChild(el); });
       if (card.getAttribute('data-face') !== name) {
         if (old) card.removeChild(old);
         if (name) card.insertBefore(face(row.querySelector('.spe-pick').getAttribute('data-kind'), name), card.firstChild);
@@ -116,6 +129,12 @@
       else if (had) ipi.value = k ? k[0] : '';
       else if (k && k[0]) ipi.value = k[0];
       if (uid) uid.disabled = !same(name, first);
+      MORE.forEach(function (m) { // the last publisher's details never stay behind either
+        var f = field(row, m), v = m === 'pro' && k ? k[2] || '' : '';
+        if (!f) return;
+        if (name && same(name, first)) f.value = f.defaultValue;
+        else if (had || v) f.value = v;
+      });
       paint(row);
       after(g, was);
     }

@@ -223,7 +223,7 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spe-field{display:flex;flex-direction:column;gap:4px;margin:0 0 12px;min-width:0}
 .spe-grid .spe-field{margin:0}
 .spe-field>span,.spe-label{font-size:18px;color:#F4F6FF;font-family:var(--sp-disp);font-weight:400;letter-spacing:.04em;text-transform:uppercase}
-.spe-editor input,.sp-editor input:not([type=file]):not([type=hidden]),.sp-editor select,.sp-editor textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:0;border:1px solid var(--f-line);background:var(--f-bg);color:var(--sp-text);font:inherit;font-size:16px;box-shadow:none;margin:0}
+.spe-editor input:not(:where([type=checkbox],[type=radio])),.sp-editor input:not([type=file]):not([type=hidden]):not(:where([type=checkbox],[type=radio])),.sp-editor select,.sp-editor textarea{width:100%;min-height:44px;padding:10px 12px;border-radius:0;border:1px solid var(--f-line);background:var(--f-bg);color:var(--sp-text);font:inherit;font-size:16px;box-shadow:none;margin:0}
 .sp-editor textarea{min-height:90px;resize:vertical;line-height:1.45}
 .sp-editor textarea.spe-chart{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:14px;min-height:260px}
 .sp-editor input:focus,.sp-editor select:focus,.sp-editor textarea:focus{outline:2px solid var(--sp-accent);outline-offset:1px}
@@ -466,7 +466,7 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spa-tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
 .spa-tools .spe-btn.on{background:#c9a24a;color:#14161a;border-color:#c9a24a}
 .spa-tl{display:flex;gap:6px;align-items:center;font-size:12px;opacity:.85}
-.spa-tl input{width:90px}
+.spa-tl input{width:90px}.spa-tl input[type=checkbox]{width:auto}
 .spa-tools input[type=color]{width:34px;height:30px;padding:0;border:1px solid #4E5A88;background:none;border-radius:0}
 .spa-ai{border:1px solid #3E4875;border-radius:0;padding:12px;margin:0 0 12px;background:var(--sp-field,#222A49)}
 .spa-ai[hidden],.spa-aikey[hidden]{display:none!important}
@@ -2533,9 +2533,13 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spe-stpill.purple{background:rgba(167,123,255,.18);color:#c9a7ff;border-color:transparent}.spe-stpill.gold{background:rgba(245,196,96,.14);color:#f5c460;border-color:transparent}.spe-stpill.red{background:rgba(255,138,143,.14);color:#ff8a8f;border-color:transparent}
 .songpress-list li.sp-was{outline:2px solid var(--sp-accent,#f5a524);outline-offset:-2px;border-radius:0;transition:outline-color .6s}
 
-.spe-ownw{display:flex;align-items:center;gap:8px;margin:12px 0 4px;cursor:pointer}.spe-ownw input{width:20px;height:20px}
-.spe-uniq{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;cursor:pointer;color:var(--sp-text,inherit)}
-.spe-uniq input{width:18px;height:18px;margin:0}
+.spe-uniq{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;text-transform:none;letter-spacing:0;cursor:pointer;color:var(--sp-text,inherit);min-height:28px}
+.sp-app .spe-uniq input[type=checkbox]{-webkit-appearance:none;appearance:none;display:inline-block;flex:none;box-sizing:border-box;width:22px!important;height:22px;min-width:22px;min-height:22px;padding:0;margin:0;border:2px solid #c3c7ce!important;border-radius:6px;background:transparent!important;cursor:pointer;position:relative}
+.sp-app .spe-uniq input[type=checkbox]:checked{border-color:var(--sp-accent,#f5a524)!important;background:var(--sp-accent,#f5a524)!important}
+.sp-app .spe-uniq input[type=checkbox]:checked::after{content:"";position:absolute;left:5px;top:0;width:6px;height:12px;box-sizing:border-box;border:solid #14192F;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.sp-app .spe-uniq input[type=checkbox]:focus-visible{outline:2px solid var(--sp-accent,#f5a524);outline-offset:2px}
+.sp-app .spe-uniq input[type=checkbox]:disabled{opacity:.5;cursor:default}
+.spe-uniqmsg{font-family:Archivo,system-ui,-apple-system,sans-serif;font-size:14px;font-style:normal;font-weight:400;line-height:1.3;letter-spacing:0;text-transform:none;color:var(--sp-soft)}.spe-uniqmsg.bad{color:#ff8a8f}
 .spe-uniqbadge{display:inline-block;margin-left:6px;padding:1px 8px;border-radius:0;border:1px solid rgba(96,150,255,.5);background:rgba(96,150,255,.14);color:#8db4ff;font-size:15px;vertical-align:middle;font-family:var(--sp-disp);font-weight:400;letter-spacing:.04em;text-transform:uppercase}
 fieldset.spe-inherit{border:0;margin:0;padding:0;min-width:0}
 .spe-inherit input,.spe-inherit select,.spe-inherit textarea{opacity:.6;cursor:not-allowed}
@@ -2834,6 +2838,21 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .sp-app.sp-editor .spe-cacts .spe-cdone{margin:0;height:36px}
 .sp-app.sp-editor button.spe-cdrop{min-height:36px;padding:0 4px;border:0;background:none;color:#B4BCD8;font:400 14px/1 Archivo,Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .sp-app.sp-editor button.spe-cdrop:is(:hover,:focus-visible){color:#ff8a8f;text-decoration:underline}
+/* Release on a version: co-published or an outside cover, with its own publishers, the recording owner and the license (editor-deal.js) */
+.sp-editor .spe-vdeal{margin:14px 0 0;clear:both}
+.sp-editor .spe-vdeal [hidden]{display:none!important}
+.sp-editor .spe-vdeal .spe-cards{max-width:max(270px,calc((100% - 10px)/2));margin:0 0 10px}
+.sp-editor .spe-vkinds{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sp-app.sp-editor .spe-vkinds .spe-btn{margin:0;height:38px}
+.sp-editor .spe-vkind{display:inline-flex;align-items:center;height:38px;box-sizing:border-box;padding:0 0 0 12px;background:var(--sp-ver,#1F4390);color:#F4F6FF}
+.sp-editor .spe-vkind b{font:400 18px/1 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase;padding-top:.08em}
+.sp-app.sp-editor button.spe-voff{width:36px;height:38px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:#DCE2F5;font:400 20px/1 Archivo,system-ui,sans-serif;cursor:pointer}
+.sp-app.sp-editor button.spe-voff:is(:hover,:focus-visible){color:#fff;background:rgba(255,255,255,.12)}
+.sp-editor .spe-vdeal .spe-cwho small{white-space:normal;overflow-wrap:anywhere}
+.sp-editor .spe-vfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 10px}
+.sp-editor .spe-artsel [hidden]{display:none!important}
+.sp-editor .spe-artsel .spe-newartist{flex:1;min-width:0}
+.sp-editor .spe-vdeal .spe-cedit :is(.spe-c-writers,.spe-c-pro){grid-column:1/-1}
 /* on a version that follows the original: who they are, with nothing to press */
 .sp-editor .spe-inherit :is(.spe-add,.spe-x){display:none!important}
 .sp-app.sp-editor .spe-inherit button.spe-card{color:#A3ACCB;cursor:default;opacity:1}
@@ -3193,3 +3212,7 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 }
 .sp-app .spe-codes .spe-field>span:has(>.spe-regp){max-width:100%}
 @media (min-width:1100px){html.sp-ts-xl .sp-app .spe-codes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* One ISRC, one work: the note under an ISRC box, and the list on Health with a Keep it here button for each work. */
+.spe-isrcmsg{margin-top:6px;text-transform:none;letter-spacing:0;font-weight:400}.spe-isrcmsg a{color:inherit;font-weight:700;text-decoration:underline!important}
+.spi-two,.spi-two ul{list-style:none;margin:0;padding:0}.spi-two>li{padding:14px 0 6px;border-bottom:1px solid var(--sp-line)}
+.spi-two ul li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 0}.spi-two ul li a{flex:1 1 220px;min-width:0}.spi-two ul li span{flex:0 1 190px;color:var(--sp-mute);font-variant-numeric:tabular-nums}.spi-two form{margin:0}

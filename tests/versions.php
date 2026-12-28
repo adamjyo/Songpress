@@ -42,7 +42,7 @@ class FakeWpdb {
 	function __construct() {
 		$this->pdo = new PDO( 'sqlite::memory:' ); $this->pdo->setAttribute( PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_families (id INTEGER PRIMARY KEY AUTOINCREMENT, family_no INT UNIQUE, created_at TEXT)' );
-		$cols = 'family_id INT, version_no INT, rollup INT DEFAULT 0, own_writers INT DEFAULT 0, revision INT DEFAULT 0, serial TEXT UNIQUE, legacy_id INT, title TEXT, alt_titles TEXT, status TEXT, stage TEXT, work_type TEXT, writing_date TEXT, musical_key TEXT, tempo TEXT, time_signature TEXT, genre TEXT, artist TEXT, album TEXT, release_title TEXT, release_date TEXT, scheduled_at TEXT, copyright_date TEXT, production_date TEXT, format TEXT, style TEXT, themes TEXT, ai_prompt TEXT, art_prompt TEXT, lyrics TEXT, chords_lyrics TEXT, chordpro TEXT, story TEXT, notes TEXT, audio_url TEXT, art_id INT, audio_id INT, art_url TEXT, owner_id INT, artist_id INT DEFAULT 0, archived_at TEXT, share_token TEXT UNIQUE, created_at TEXT, updated_at TEXT';
+		$cols = "family_id INT, version_no INT, rollup INT DEFAULT 0, own_writers INT DEFAULT 0, revision INT DEFAULT 0, serial TEXT UNIQUE, legacy_id INT, title TEXT, alt_titles TEXT, status TEXT, stage TEXT, work_type TEXT, writing_date TEXT, musical_key TEXT, tempo TEXT, time_signature TEXT, genre TEXT, artist TEXT, album TEXT, release_title TEXT, release_date TEXT, scheduled_at TEXT, copyright_date TEXT, production_date TEXT, format TEXT, version_deal TEXT DEFAULT '', version_pubs TEXT, rec_owner TEXT DEFAULT '', license_info TEXT DEFAULT '', style TEXT, themes TEXT, ai_prompt TEXT, art_prompt TEXT, lyrics TEXT, chords_lyrics TEXT, chordpro TEXT, story TEXT, notes TEXT, audio_url TEXT, art_id INT, audio_id INT, art_url TEXT, owner_id INT, artist_id INT DEFAULT 0, archived_at TEXT, share_token TEXT UNIQUE, created_at TEXT, updated_at TEXT";
 		$this->pdo->exec( "CREATE TABLE wp_songpress_songs (id INTEGER PRIMARY KEY AUTOINCREMENT, $cols)" );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, role TEXT, name TEXT, ipi TEXT, share REAL, user_id INT, position INT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_identifiers (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, kind TEXT, value TEXT)' );
@@ -99,6 +99,7 @@ class FakeWpdb {
 }
 $wpdb = new FakeWpdb();
 require __DIR__ . '/../includes/class-serial.php';
+require __DIR__ . '/../includes/class-versioninfo.php';
 require __DIR__ . '/../includes/class-install.php';
 require __DIR__ . '/../includes/class-history.php';
 require __DIR__ . '/../includes/class-audit.php';
@@ -144,6 +145,8 @@ require __DIR__ . '/../includes/class-statements.php';
 require __DIR__ . '/../includes/class-corrections.php';
 require __DIR__ . '/../includes/class-persons.php';
 require __DIR__ . '/../includes/class-sessions.php';
+require __DIR__ . '/../includes/class-transcriber.php';
+require __DIR__ . '/../includes/class-phoneedit.php';
 
 $fail = 0; $n = 0;
 function check( $name, $got, $want ) { global $fail, $n; $n++; if ( $got !== $want ) { $fail++; echo "FAIL $name\n  got:  " . var_export( $got, true ) . "\n  want: " . var_export( $want, true ) . "\n"; } }
@@ -173,6 +176,7 @@ check( 'v1 keeps iswc, not isrc', $ids1, array( 'iswc' ) );
 check( 'v1 no streaming links', count( $GLOBALS['wpdb']->get_results( "SELECT 1 FROM wp_songpress_links WHERE song_id = $v1" ) ), 0 );
 check( 'v1 status writing', Songpress_Songs::get( $v1 )->status, 'writing' );
 
+Songpress_Songs::set_unique( $v1, true ); // ticked, so its writers are its own
 // change v1: new splits, 11 more writers (14 total), a performer and two producers
 $w = array( array( 'role' => 'writer', 'name' => 'A', 'share' => '40' ), array( 'role' => 'writer', 'name' => 'B', 'share' => '30' ), array( 'role' => 'writer', 'name' => 'C', 'share' => '10' ) );
 for ( $i = 4; $i <= 14; $i++ ) { $w[] = array( 'role' => 'writer', 'name' => "W$i", 'share' => '1.8182' ); }
@@ -185,11 +189,11 @@ check( 'ORIGINAL unchanged writers', people( $v0, 'writer' ), array( 'A:50', 'B:
 check( 'ORIGINAL unchanged performer', people( $v0, 'performer' ), array( 'Singer One:-' ) );
 check( 'ORIGINAL unchanged producer', people( $v0, 'producer' ), array( 'Producer One:10' ) );
 
-// version 02 made from v1 copies v1's 14 writers; changing v2 leaves v1 and the original alone
+// version 02 made from v1 is not Unique, so it starts with the original's writers; ticked and changed, it leaves v1 and the original alone
 $v2 = Songpress_Songs::create_version( $v1, 1 );
 check( 'v2 serial', Songpress_Songs::get( $v2 )->serial, '0001-02' );
-check( 'v2 copies v1 writers', count( people( $v2, 'writer' ) ), 14 );
-check( 'v2 splits from v1', people( $v2, 'writer' )[0], 'A:40' );
+check( 'v2 is not unique and has the original\'s writers', array( (int) Songpress_Songs::get( $v2 )->own_writers, people( $v2, 'writer' ) ), array( 0, array( 'A:50', 'B:30', 'C:20' ) ) );
+Songpress_Songs::set_unique( $v2, true );
 Songpress_Songs::replace_credits( $v2, array( array( 'role' => 'writer', 'name' => 'A', 'share' => '100' ), array( 'role' => 'performer', 'name' => 'Live Band' ) ) );
 check( 'v2 changed', people( $v2, 'writer' ), array( 'A:100' ) );
 check( 'v1 untouched by v2', count( people( $v1, 'writer' ) ), 14 );
@@ -244,6 +248,7 @@ check( 'history has created or version', in_array( 'version', $h ), true );
 check( 'history has edits', in_array( 'edited', $h ), true );
 $e = array_values( array_filter( Songpress_History::for_song( $v3 ), fn( $r ) => 'edited' === $r->action ) )[0];
 check( 'edit describes the change', Songpress_History::describe( $e ), 'Title: Edited once → Edited twice' );
+Songpress_Songs::set_unique( $v3, true );
 Songpress_Songs::update( $v3, array( 'lyrics' => 'secret words' ) );
 $e = Songpress_History::for_song( $v3, 1 )[0];
 check( 'long text not copied into history', false !== strpos( $e->detail, 'secret' ), false );
@@ -448,7 +453,7 @@ if ( ! function_exists( 'get_user_meta' ) ) {
 	function update_user_meta( $u, $k, $v ) { $GLOBALS['__um'][ $k ] = $v; }
 	function delete_user_meta( $u, $k ) { unset( $GLOBALS['__um'][ $k ] ); }
 }
-if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public static function can( $c ) { return true; } public static function can_edit_song( $id ) { return true; } } }
+if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public static function can( $c ) { return empty( $GLOBALS["sp_contributor"] ); } public static function can_edit_song( $id ) { return true; } } }
 if ( ! function_exists( 'get_current_user_id' ) ) { function get_current_user_id() { return 1; } }
 if ( ! function_exists( 'add_query_arg' ) ) { function add_query_arg( $a, $url = '', $u3 = null ) { if ( ! is_array( $a ) ) { $a = array( $a => $url ); $url = (string) $u3; } return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $a ); } }
 require_once __DIR__ . '/../includes/class-filters.php';
@@ -949,6 +954,7 @@ $ov = Songpress_Songs::create_version( $of, 1 );
 check( 'new version keeps copyright but starts without its own style and production date', array( Songpress_Songs::get( $ov )->style, Songpress_Songs::get( $ov )->copyright_date, Songpress_Songs::get( $ov )->production_date ), array( '', '2019-05-05', '' ) );
 $ro = Songpress_Songs::create( array( 'title' => 'Rule Song', 'status' => 'writing', 'style' => 'S', 'tempo' => '120', 'notes' => 'n', 'lyrics' => 'x' ), 1 );
 $rv = Songpress_Songs::create_version( $ro, 1 );
+Songpress_Songs::set_unique( $rv, true );
 Songpress_Songs::update( $rv, array( 'style' => 'S', 'tempo' => '99', 'notes' => 'n' ) );
 $rn = Songpress_Songs::apply_version_rules();
 $rg = Songpress_Songs::get( $rv );
@@ -958,6 +964,7 @@ $sa = Songpress_Songs::create( array( 'title' => 'Sync Song', 'status' => 'writi
 Songpress_Songs::replace_credits( $sa, array( array( 'role' => 'writer', 'name' => 'Ann', 'share' => 100 ), array( 'role' => 'performer', 'name' => 'Pat' ) ) );
 $sb = Songpress_Songs::create_version( $sa, 1 );
 Songpress_Songs::replace_credits( $sb, array( array( 'role' => 'writer', 'name' => 'Ann', 'share' => 100 ), array( 'role' => 'performer', 'name' => 'Vee' ) ) );
+Songpress_Songs::set_unique( $sb, true );
 Songpress_Songs::update( $sb, array( 'tempo' => '77' ) );
 Songpress_Songs::update( $sa, array( 'title' => 'Sync Song II', 'lyrics' => 'two' ) );
 Songpress_Songs::replace_credits( $sa, array( array( 'role' => 'writer', 'name' => 'Ann', 'share' => 60 ), array( 'role' => 'writer', 'name' => 'Bo', 'share' => 40 ), array( 'role' => 'label', 'name' => 'Lab' ) ) );
@@ -966,7 +973,7 @@ $sg = Songpress_Songs::get( $sb );
 $sw = array(); $sp = array();
 foreach ( Songpress_Songs::credits( $sb ) as $c ) { if ( 'performer' === $c->role ) { $sp[] = $c->name; } else { $sw[] = $c->role . ':' . $c->name; } }
 sort( $sw );
-check( 'a version given its own tempo becomes Unique: it keeps its words and writers, the title and label still follow', array( $sn, (int) $sg->own_writers, $sg->title, $sg->lyrics, $sg->tempo, $sw, $sp ), array( 1, 1, 'Sync Song II', 'one', '77', array( 'label:Lab', 'writer:Ann' ), array( 'Vee' ) ) );
+check( 'a version ticked Unique keeps its tempo, words and writers, the title and label still follow', array( $sn, (int) $sg->own_writers, $sg->title, $sg->lyrics, $sg->tempo, $sw, $sp ), array( 1, 1, 'Sync Song II', 'one', '77', array( 'label:Lab', 'writer:Ann' ), array( 'Vee' ) ) );
 check( 'sync twice changes nothing', Songpress_Songs::sync_shared( $sa ), 0 );
 // a change of shares works the money out again at once
 $ra = Songpress_Songs::create( array( 'title' => 'Live Split', 'status' => 'released' ), 1 );
@@ -1479,7 +1486,7 @@ Songpress_Songs::sync_shared( $wo );
 check( 'unique: the original\'s writers and words do not reach it, a following version gets both', array( $names( $wv1 ), $names( $wv2 ), Songpress_Songs::get( $wv2 )->lyrics, Songpress_Songs::get( $wv1 )->lyrics ), array( 'Adam Page,Josh G', 'Outside Writer', null, 'new words' ) );
 check( 'own writers: the label is still shared', $names( $wv2, 'label' ), 'Red Beard' );
 $wv3 = Songpress_Songs::duplicate_version( $wv2, 1 );
-check( 'own writers: a duplicate keeps them as its own', array( (int) Songpress_Songs::get( $wv3 )->own_writers, $names( $wv3 ) ), array( 1, 'Outside Writer' ) );
+check( 'own writers: a duplicate is not Unique and has the original\'s writers', array( (int) Songpress_Songs::get( $wv3 )->own_writers, $names( $wv3 ) ), array( 0, 'Adam Page,Josh G' ) );
 Songpress_Songs::set_own_writers( $wv2, false );
 check( 'own writers off: it takes the original work\'s writers again', $names( $wv2 ), 'Adam Page,Josh G' );
 check( 'own writers: never on an original work', Songpress_Songs::set_own_writers( $wo, true ), false );
@@ -1505,7 +1512,11 @@ check( 'unique: a unique version keeps its own key, tempo, words, writers, publi
 check( 'unique: nothing on a unique version reaches the original', array( Songpress_Songs::get( $uo )->musical_key, Songpress_Songs::get( $uo )->lyrics, $names( $uo ), $names( $uo, 'performer' ) ), array( 'Bb', 'root words 2', 'Adam Page,Josh G', '' ) );
 check( 'unique: the chord sheet heading reads the version\'s own key and writers', array( $ug2->musical_key, Songpress_Songs::authors_line( $uv2 ) !== Songpress_Songs::authors_line( $uv1 ) ), array( 'A', true ) );
 Songpress_Songs::update( $uv1, array( 'chordpro' => '{title: changed on the version}' ) );
-check( 'unique: a following version given its own chart becomes unique and keeps it', array( Songpress_Songs::is_unique( Songpress_Songs::get( $uv1 ) ), Songpress_Songs::get( $uv1 )->chordpro, Songpress_Songs::get( $uo )->chordpro ), array( true, '{title: changed on the version}', '{title: U}' ) );
+check( 'unique: a chart sent to a following version does not mark it, and the original\'s chart stays on both', array( Songpress_Songs::is_unique( Songpress_Songs::get( $uv1 ) ), Songpress_Songs::get( $uv1 )->chordpro, Songpress_Songs::get( $uo )->chordpro ), array( false, '{title: U}', '{title: U}' ) );
+check( 'unique: that chart is not lost, it is in the words history', in_array( '{title: changed on the version}', array_map( function ( $r ) { return $r['body']; }, Songpress_LyricVersions::of( $uv1 ) ), true ), true );
+Songpress_Songs::set_unique( $uv1, true );
+Songpress_Songs::update( $uv1, array( 'chordpro' => '{title: changed on the version}' ) );
+check( 'unique: once ticked, its own chart saves', Songpress_Songs::get( $uv1 )->chordpro, '{title: changed on the version}' );
 Songpress_Songs::set_unique( $uv1, false );
 $ug1 = Songpress_Songs::get( $uv1 );
 check( 'unique off: it takes the original\'s key, words, chart and writers again', array( Songpress_Songs::is_unique( $ug1 ), $ug1->musical_key, $ug1->lyrics, $ug1->chordpro, $names( $uv1 ) ), array( false, 'Bb', 'root words 2', '{title: U}', 'Adam Page,Josh G' ) );
@@ -1515,7 +1526,7 @@ Songpress_Songs::replace_credits( $uv1, array( array( 'role' => 'writer', 'name'
 check( 'unique: adding a performer to a following version keeps it following', Songpress_Songs::is_unique( Songpress_Songs::get( $uv1 ) ), false );
 $uv3 = Songpress_Songs::create_version( $uv2, 1 );
 $uv4 = Songpress_Songs::duplicate_version( $uv2, 1 );
-check( 'unique: a version made from or duplicated from a unique version is unique, with its key and words', array( Songpress_Songs::is_unique( Songpress_Songs::get( $uv3 ) ), Songpress_Songs::get( $uv3 )->musical_key, Songpress_Songs::get( $uv3 )->lyrics, Songpress_Songs::is_unique( Songpress_Songs::get( $uv4 ) ), $names( $uv4 ) ), array( true, 'A', 'leased rewrite', true, 'Outside Writer' ) );
+check( 'unique: a version made from or duplicated from a unique version is not unique, and has the original\'s key, words and writers', array( Songpress_Songs::is_unique( Songpress_Songs::get( $uv3 ) ), Songpress_Songs::get( $uv3 )->musical_key, Songpress_Songs::get( $uv3 )->lyrics, Songpress_Songs::is_unique( Songpress_Songs::get( $uv4 ) ), $names( $uv4 ) ), array( false, 'Bb', 'root words 2', false, 'Adam Page,Josh G' ) );
 // the editor's save: a following version's greyed fields and writers are never saved from it
 if ( ! function_exists( 'check_admin_referer' ) ) { function check_admin_referer( $a ) { return true; } }
 $ue = Songpress_Songs::create_version( $uo, 1 );
@@ -1557,8 +1568,96 @@ $GLOBALS['opts']['songpress_unique_marked'] = array( 'backup' => '-' );
 while ( ! Songpress_Songs::unique_batch( 2 ) ) {}
 $c1 = Songpress_Songs::get( $cv1 ); $c2 = Songpress_Songs::get( $cv2 ); $c3 = Songpress_Songs::get( $cv3 );
 check( 'catch-up: a blank version takes the original\'s key, tempo and words', array( Songpress_Songs::is_unique( $c1 ), $c1->musical_key, $c1->tempo, $c1->lyrics ), array( false, 'D', '80', 'catch words' ) );
-check( 'catch-up: versions with their own key or writers are ticked Unique and keep them', array( Songpress_Songs::is_unique( $c2 ), $c2->musical_key, Songpress_Songs::is_unique( $c3 ), $names( $cv3 ) ), array( true, 'E', true, 'Someone Else' ) );
-check( 'catch-up: runs once', array( Songpress_Songs::unique_batch( 2 ), (int) ( $GLOBALS['opts']['songpress_unique_marked']['marked'] ?? 0 ) >= 2 ), array( true, true ) );
+check( 'catch-up: versions with their own key or writers are not ticked Unique, and keep them', array( Songpress_Songs::is_unique( $c2 ), $c2->musical_key, Songpress_Songs::is_unique( $c3 ), $names( $cv3 ) ), array( false, 'E', false, 'Someone Else' ) );
+check( 'catch-up: runs once', Songpress_Songs::unique_batch( 2 ), true );
+
+// ---- only the tick makes a version Unique (0.72.348) ----
+$marks = function () { return (int) $GLOBALS['wpdb']->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs WHERE own_writers <> 0' ); };
+$m0    = $marks();
+$bodies = function ( $id ) { return array_map( function ( $r ) { return $r['body']; }, Songpress_LyricVersions::of( $id ) ); };
+$to = Songpress_Songs::create( array( 'title' => 'Tick Family', 'musical_key' => 'G', 'tempo' => '90', 'lyrics' => 'root words', 'chordpro' => '{title: T}' ), 1 );
+Songpress_Songs::replace_credits( $to, array( array( 'role' => 'writer', 'name' => 'June', 'share' => 100 ) ) );
+$tv = Songpress_Songs::create_version( $to, 1 );
+Songpress_Songs::update( $tv, array( 'musical_key' => 'A', 'tempo' => '140', 'time_signature' => '6/8', 'lyrics' => 'typed on the version', 'chords_lyrics' => 'c', 'chordpro' => '{title: V}', 'album' => 'Its Album' ) );
+Songpress_Songs::replace_credits( $tv, array( array( 'role' => 'writer', 'name' => 'Someone', 'share' => 100 ), array( 'role' => 'publisher', 'name' => 'Pub' ), array( 'role' => 'performer', 'name' => 'Band' ), array( 'role' => 'label', 'name' => 'Lab' ) ) );
+$tg = Songpress_Songs::get( $tv );
+check( 'only the tick: a save with its own words and writers leaves a version following its original, and its own album, band and label save', array( Songpress_Songs::is_unique( $tg ), $tg->musical_key, $tg->tempo, $tg->lyrics, $tg->chordpro, $names( $tv ), $names( $tv, 'publisher' ), $tg->album, $names( $tv, 'performer' ), $names( $tv, 'label' ) ), array( false, 'G', '90', 'root words', '{title: T}', 'June', '', 'Its Album', 'Band', 'Lab' ) );
+check( 'only the tick: words typed on it are in the words history', in_array( 'typed on the version', $bodies( $tv ), true ), true );
+$td1 = Songpress_Songs::duplicate_version( $tv, 1 );
+$td2 = Songpress_Songs::create_version( $tv, 1 );
+check( 'only the tick: copies and new versions are not marked', array( Songpress_Songs::is_unique( Songpress_Songs::get( $td1 ) ), Songpress_Songs::is_unique( Songpress_Songs::get( $td2 ) ) ), array( false, false ) );
+// a writing session linked to a following version
+$GLOBALS['wpdb']->insert( 'wp_songpress_sessions', array( 'title' => 'Sess', 'song_id' => $tv, 'session_date' => '2026-01-01', 'lyrics' => '[G]session words', 'audio_url' => '', 'notes' => '', 'owner_user_id' => 1 ) );
+$ts = (int) $GLOBALS['wpdb']->insert_id;
+$GLOBALS['wpdb']->insert( 'wp_songpress_session_people', array( 'session_id' => $ts, 'name' => 'June', 'share' => '' ) );
+$tr = Songpress_Sessions::make_work( $GLOBALS['wpdb']->get_row( "SELECT * FROM wp_songpress_sessions WHERE id = $ts" ) );
+check( 'only the tick: a session on a following version says why nothing changed', array( is_string( $tr ) && false !== strpos( $tr, 'Tick Unique' ), Songpress_Songs::get( $tv )->lyrics, $names( $tv ) ), array( true, 'root words', 'June' ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_sessions', array( 'lyrics' => 'root words' ), array( 'id' => $ts ) );
+$tr = Songpress_Sessions::make_work( $GLOBALS['wpdb']->get_row( "SELECT * FROM wp_songpress_sessions WHERE id = $ts" ) );
+check( 'only the tick: a session with the same words and writers still updates it', array( is_array( $tr ), Songpress_Songs::is_unique( Songpress_Songs::get( $tv ) ) ), array( true, false ) );
+// the chart writer
+$put = function ( $id ) { $_POST = array( 'song' => $id, 'chordpro' => "{title: Heard}\n", 'replace' => 1 ); try { Songpress_Transcriber::ajax_put(); } catch ( SP_Json_Answer $a ) { return $a; } return null; };
+$ta = $put( $tv );
+check( 'only the tick: a transcribed chart is turned away on a following version', array( $ta->ok, false !== strpos( $ta->data['msg'], 'Unique' ), empty( $ta->data['exists'] ), Songpress_Songs::get( $tv )->chordpro ), array( false, true, true, '{title: T}' ) );
+// the phone form: a save ends by sending the browser on, so here that is caught instead
+if ( ! defined( 'SONGPRESS_URL' ) ) { define( 'SONGPRESS_URL', '/' ); }
+if ( ! defined( 'HOUR_IN_SECONDS' ) ) { define( 'HOUR_IN_SECONDS', 3600 ); }
+if ( ! function_exists( 'esc_textarea' ) ) { function esc_textarea( $s ) { return htmlspecialchars( (string) $s ); } }
+if ( ! function_exists( 'remove_query_arg' ) ) { function remove_query_arg( $k, $u = '' ) { return 'https://site.test/'; } }
+if ( ! function_exists( 'get_transient' ) ) { function get_transient( $k ) { return $GLOBALS['sp_trans'][ $k ] ?? false; } }
+if ( ! function_exists( 'set_transient' ) ) { function set_transient( $k, $v, $t = 0 ) { $GLOBALS['sp_trans'][ $k ] = $v; return true; } }
+if ( ! function_exists( 'delete_transient' ) ) { function delete_transient( $k ) { unset( $GLOBALS['sp_trans'][ $k ] ); return true; } }
+if ( ! function_exists( 'wp_validate_redirect' ) ) { function wp_validate_redirect( $u, $d = '' ) { return $u; } }
+if ( ! function_exists( 'wp_safe_redirect' ) ) { function wp_safe_redirect( $u ) { throw new SP_Went( $u ); } }
+$goes = function ( $fn ) { try { call_user_func( $fn ); } catch ( SP_Went $e ) { return $e->getMessage(); } return null; };
+$get1 = $_GET;
+$_GET = array();
+$tp   = Songpress_PhoneEdit::render( $tv );
+check( 'only the tick: on the phone a following version shows its words read-only and its notes open', array( substr_count( $tp, '<textarea readonly' ), false !== strpos( $tp, 'name="notes"' ), false !== strpos( $tp, 'name="lyrics"' ) ), array( 3, true, false ) );
+check( 'only the tick: on the phone the original\'s words can be changed', substr_count( Songpress_PhoneEdit::render( $to ), '<textarea readonly' ), 0 );
+$_POST = array( 'song_id' => $tv, 'sp_return' => 'https://site.test/', 'lyrics' => 'typed on the phone', 'base_lyrics' => md5( 'root words' ), 'notes' => 'phone note', 'base_notes' => md5( (string) Songpress_Songs::get( $tv )->notes ) );
+$tu = $goes( array( 'Songpress_PhoneEdit', 'handle' ) );
+check( 'only the tick: words sent from the phone to a following version are handed back, not saved, and its notes save', array( false !== strpos( (string) $tu, 'sp_err=original' ), Songpress_Songs::get( $tv )->lyrics, Songpress_Songs::get( $tv )->notes ), array( true, 'root words', 'phone note' ) );
+$_GET = array( 'sp_err' => 'original' );
+check( 'only the tick: the phone form then shows what was typed', false !== strpos( Songpress_PhoneEdit::render( $tv ), 'typed on the phone' ), true );
+$_GET  = $get1;
+check( 'only the tick: nothing above marked any version', $marks(), $m0 );
+// the tick itself
+$tick = function ( $id, $on ) { $_POST = array( 'song_id' => $id ) + ( $on ? array( 'unique' => '1' ) : array() ); try { Songpress_Admin::handle_unique_ajax(); } catch ( SP_Json_Answer $a ) { return $a; } return null; };
+$ta   = $tick( $tv, true );
+check( 'the tick: marks the version, answers with the new revision, checks its own nonce', array( $ta->ok, $ta->data, Songpress_Songs::is_unique( Songpress_Songs::get( $tv ) ), $GLOBALS['sp_ajax_nonce'] ), array( true, array( 'unique' => true, 'revision' => (int) Songpress_Songs::get( $tv )->revision ), true, 'songpress_unique' ) );
+check( 'the tick: only on versions', $tick( $to, true )->ok, false );
+check( 'the tick: a ticked version takes a transcribed chart', array( $put( $tv )->ok, trim( Songpress_Songs::get( $tv )->chordpro ) ), array( true, '{title: Heard}' ) );
+Songpress_Songs::update( $tv, array( 'lyrics' => 'words of its own' ) );
+Songpress_Songs::replace_credits( $tv, array( array( 'role' => 'writer', 'name' => 'Lease Writer', 'share' => 100 ), array( 'role' => 'publisher', 'name' => 'Lease Pub' ) ) );
+$ta = $tick( $tv, false );
+$tg = Songpress_Songs::get( $tv );
+check( 'the tick off: it takes the original\'s words and writers, and keeps the publisher because the original has none', array( $ta->ok, $ta->data['unique'], $tg->lyrics, $tg->chordpro, $names( $tv ), $names( $tv, 'publisher' ) ), array( true, false, 'root words', '{title: T}', 'June', 'Lease Pub' ) );
+check( 'the tick off: its own words are in the words history', in_array( 'words of its own', $bodies( $tv ), true ), true );
+// a blank original never wipes a version
+$bo = Songpress_Songs::create( array( 'title' => 'Blank Family' ), 1 );
+$bv = Songpress_Songs::create_version( $bo, 1 );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'lyrics' => 'only on the version', 'musical_key' => 'E', 'own_writers' => 1 ), array( 'id' => $bv ) );
+$GLOBALS['wpdb']->insert( 'wp_songpress_credits', array( 'song_id' => $bv, 'role' => 'writer', 'name' => 'Only Here', 'position' => 0 ) );
+Songpress_Songs::forget_credits();
+Songpress_Songs::set_unique( $bv, false );
+Songpress_Songs::update( $bo, array( 'title' => 'Blank Family II', 'tempo' => '70' ) );
+Songpress_Songs::sync_shared( $bo );
+$bg = Songpress_Songs::get( $bv );
+check( 'a blank on the original never wipes a version\'s words, key or writers', array( $bg->title, $bg->tempo, $bg->lyrics, $bg->musical_key, $names( $bv ) ), array( 'Blank Family II', '70', 'only on the version', 'E', 'Only Here' ) );
+Songpress_Songs::update( $bo, array( 'lyrics' => 'now the original has words' ) );
+Songpress_Songs::sync_shared( $bo );
+check( 'once the original has words the version takes them, and its own are kept in the history', array( Songpress_Songs::get( $bv )->lyrics, in_array( 'only on the version', $bodies( $bv ), true ) ), array( 'now the original has words', true ) );
+Songpress_Songs::update( $bo, array( 'lyrics' => '', 'tempo' => '' ) );
+Songpress_Songs::sync_shared( $bo );
+check( 'clearing the original clears a version that held the same, and nothing it had of its own', array( (string) Songpress_Songs::get( $bv )->lyrics, (string) Songpress_Songs::get( $bv )->tempo, Songpress_Songs::get( $bv )->musical_key ), array( '', '', 'E' ) );
+// a version with no original in its family has nothing to follow
+$GLOBALS['wpdb']->query( "DELETE FROM wp_songpress_songs WHERE id = $bo" );
+Songpress_Songs::update( $bv, array( 'lyrics' => 'edited with no original' ) );
+Songpress_Songs::replace_credits( $bv, array( array( 'role' => 'writer', 'name' => 'New Writer', 'share' => 100 ) ) );
+check( 'a version with no original can be edited, and is not marked', array( Songpress_Songs::get( $bv )->lyrics, $names( $bv ), Songpress_Songs::is_unique( Songpress_Songs::get( $bv ) ) ), array( 'edited with no original', 'New Writer', false ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'own_writers' => 0 ), array( 'id' => $tv ) );
+$_POST = array();
 
 // ---- the whole catalog: release information and money move off originals ----
 $ids_of = function ( $fam ) { return array_map( 'intval', $GLOBALS['wpdb']->get_col( 'SELECT id FROM wp_songpress_songs WHERE family_id = ' . (int) $fam . ' ORDER BY version_no' ) ); };
@@ -1939,6 +2038,77 @@ $_GET = array( 'sp_genre' => ' Sea Shanty ', 'sp_year' => '19x', 'sp_reg' => 'no
 check( 'filter: the address is read, nonsense left out', Songpress_Filters::params(), array( 'sp_genre' => 'Sea Shanty' ) );
 $_GET = $get0;
 
+// ---- co-published versions and covers by an outside artist (0.72.349): what a version holds about its own publishing ----
+$vi  = 'Songpress_VersionInfo';
+$vo  = Songpress_Songs::create( array( 'title' => 'Lantern Hill', 'lyrics' => 'words', 'musical_key' => 'D' ), 1 );
+Songpress_Songs::replace_credits( $vo, array( array( 'role' => 'writer', 'name' => 'June Calloway', 'share' => 50 ), array( 'role' => 'writer', 'name' => 'Theo Marsh', 'share' => 50 ), array( 'role' => 'publisher', 'name' => 'Larkspur Lane Music', 'ipi' => '00777', 'share' => 100 ) ) );
+$vv  = Songpress_Songs::create_version( $vo, 1 );
+$row = function ( $x = array() ) { return array_merge( array_fill_keys( Songpress_VersionInfo::ROW, '' ), $x ); };
+$post = array( 'vi_seen' => '1', 'vi_deal' => array( 'copub' ), 'vi_pubs' => array(
+	3 => array( 'name' => ' Larkspur Lane  Music ', 'ipi' => '00777', 'pro' => 'BMI', 'share' => '50', 'admin' => '', 'admin_ipi' => '999', 'writers' => 'June Calloway' ),
+	7 => array( 'name' => 'Tin Roof Songs', 'ipi' => '00888', 'pro' => 'ASCAP', 'share' => '33,3%', 'admin' => 'Big Admin', 'admin_ipi' => '00999', 'writers' => 'Theo Marsh' ),
+	8 => array( 'name' => '  ', 'ipi' => '1', 'share' => '10' ),
+), 'rec_owner' => '', 'license_info' => '' );
+check( 'version info: a new version starts with none', array( $vi::kinds( Songpress_Songs::get( $vv ) ), $vi::publishers( Songpress_Songs::get( $vv ) ), $vi::has( Songpress_Songs::get( $vv ) ) ), array( array(), array(), false ) );
+$c_before = Songpress_Songs::credits( $vv );
+Songpress_Songs::update( $vv, Songpress_Songs::sanitize( $post ) );
+$s = Songpress_Songs::get( $vv );
+$pubs = array(
+	$row( array( 'name' => 'Larkspur Lane Music', 'ipi' => '00777', 'pro' => 'BMI', 'share' => '50', 'writers' => 'June Calloway' ) ),
+	$row( array( 'name' => 'Tin Roof Songs', 'ipi' => '00888', 'pro' => 'ASCAP', 'share' => '33.3', 'admin' => 'Big Admin', 'admin_ipi' => '00999', 'writers' => 'Theo Marsh' ) ),
+);
+check( 'co-published: each publisher is kept with IPI, PRO, share, administrator and writers; no name, no row', array( $vi::kinds( $s ), $vi::publishers( $s ) ), array( array( 'copub' ), $pubs ) );
+check( 'co-published: the version is not Unique and still has the original\'s writers and publishers', array( Songpress_Songs::is_unique( $s ), Songpress_Songs::credits( $vv ) == $c_before ), array( false, true ) );
+check( 'co-published: the original has none of it', $vi::has( Songpress_Songs::get( $vo ) ), false );
+check( 'co-published: history says it in words', Songpress_History::describe( Songpress_History::for_song( $vv, 1 )[0] ), 'Version type: (empty) → Co-published; Version publishers: (empty) → Larkspur Lane Music 50% (IPI 00777, BMI, for June Calloway); Tin Roof Songs 33.3% (IPI 00888, ASCAP, administered by Big Admin IPI 00999, for Theo Marsh)' );
+check( 'version info: a form that did not show it changes nothing', array( Songpress_Songs::sanitize( array( 'title' => 'x', 'rec_owner' => 'Sneaky', 'version_pubs' => '[]', 'version_deal' => '' ) ), Songpress_Songs::sanitize( array( 'vi_seen' => '1' ) ) ), array( array( 'title' => 'x' ), array( 'version_deal' => '', 'version_pubs' => '', 'rec_owner' => '', 'license_info' => '' ) ) );
+check( 'version info: nonsense is dropped', array( $vi::from_post( array( 'vi_seen' => '1', 'vi_deal' => array( 'nope', 'cover', 'cover' ), 'vi_pubs' => array( 'x', array( 'name' => array( 'a' ) ), array( 'name' => 'A Co', 'share' => 'half' ), array( 'name' => 'B Co', 'share' => '140' ), array( 'name' => 'C Co', 'share' => '-5' ), array( 'name' => 'D Co', 'share' => '0' ) ) ) )['version_deal'], array_column( $vi::publishers( (object) $vi::from_post( array( 'vi_seen' => '1', 'vi_pubs' => array( 'x', array( 'name' => array( 'a' ) ), array( 'name' => 'A Co', 'share' => 'half' ), array( 'name' => 'B Co', 'share' => '140' ), array( 'name' => 'C Co', 'share' => '-5' ), array( 'name' => 'D Co', 'share' => '0' ) ) ) ) ), 'share', 'name' ) ), array( 'cover', array( 'A Co' => '', 'B Co' => '', 'C Co' => '', 'D Co' => '0' ) ) );
+check( 'version info: broken stored text reads as none', array( $vi::publishers( (object) array( 'version_pubs' => '{oops' ) ), $vi::publishers( (object) array( 'version_pubs' => '["a"]' ) ), $vi::publishers( null ) ), array( array(), array(), array() ) );
+check( 'version info: a publisher typed here joins the Publishers list, and what the list already has stays', array( $wpdb->get_var( "SELECT ipi FROM wp_songpress_profiles WHERE kind = 'publisher' AND name = 'Tin Roof Songs'" ), $wpdb->get_var( "SELECT pro FROM wp_songpress_profiles WHERE kind = 'publisher' AND name = 'Tin Roof Songs'" ) ), array( '00888', 'ASCAP' ) );
+
+// a cover by an outside artist with another publisher
+$vc = Songpress_Songs::create_version( $vo, 1 );
+Songpress_Songs::update( $vc, array( 'artist' => 'The Outsiders' ) + Songpress_Songs::sanitize( array( 'vi_seen' => '1', 'vi_deal' => array( 'cover' ), 'vi_pubs' => array( array( 'name' => 'Faraway Tunes', 'pro' => 'SESAC' ) ), 'rec_owner' => 'Outpost Records', 'license_info' => 'HFA 12345' ) ) );
+$sc = Songpress_Songs::get( $vc );
+check( 'outside cover: artist, publisher, recording owner and license, and not Unique', array( $vi::kinds( $sc ), $sc->artist, array_column( $vi::publishers( $sc ), 'share', 'name' ), $sc->rec_owner, $sc->license_info, Songpress_Songs::is_unique( $sc ) ), array( array( 'cover' ), 'The Outsiders', array( 'Faraway Tunes' => '' ), 'Outpost Records', 'HFA 12345', false ) );
+
+$all = array( 'title' => 'x', 'version_deal' => 'copub', 'version_pubs' => '', 'rec_owner' => '', 'license_info' => '' );
+$GLOBALS['sp_contributor'] = true; $as_contributor = $vi::allowed( $all ); $GLOBALS['sp_contributor'] = false;
+check( 'version info: a Contributor cannot change it, like the credits; others can', array( $as_contributor, $vi::allowed( $all ), 1 === substr_count( file_get_contents( SONGPRESS_DIR . 'admin/class-admin.php' ), 'Songpress_VersionInfo::allowed( $data )' ) ), array( array( 'title' => 'x' ), $all, true ) );
+// what other parts of SongPress do with it
+$keep = function ( $id ) { $x = Songpress_Songs::get( $id ); return array( (string) $x->version_deal, (string) $x->version_pubs, (string) $x->rec_owner, (string) $x->license_info ); };
+$k0 = $keep( $vc );
+Songpress_Songs::set_unique( $vc, 1 ); $k1 = $keep( $vc ); Songpress_Songs::set_unique( $vc, 0 );
+check( 'ticking and unticking Unique keeps the details', array( $k1, $keep( $vc ), Songpress_Songs::is_unique( Songpress_Songs::get( $vc ) ) ), array( $k0, $k0, false ) );
+Songpress_Songs::update( $vo, array( 'lyrics' => 'new words' ) ); Songpress_Songs::sync_shared( $vo );
+check( 'a change on the original leaves the details alone and still reaches the version', array( $keep( $vc ), Songpress_Songs::get( $vc )->lyrics, $vi::has( Songpress_Songs::get( $vo ) ) ), array( $k0, 'new words', false ) );
+$vn = Songpress_Songs::create_version( $vc, 1 );
+check( 'a new version made from it starts empty', $keep( $vn ), array( '', '', '', '' ) );
+$vd = Songpress_Songs::duplicate_version( $vc, 1 );
+check( 'a duplicate has the publisher and owner, but not the license: that is for one recording', $keep( $vd ), array( $k0[0], $k0[1], $k0[2], '' ) );
+$h = Songpress_Songs::export_header(); $r = array_combine( $h, Songpress_Songs::export_row( $sc ) );
+check( 'the CSV has them', array( $r['version_type'], $r['version_publishers'], $r['recording_owner'], $r['mechanical_license'], $r['publishers'] ), array( 'Outside cover', 'Faraway Tunes (SESAC)', 'Outpost Records', 'HFA 12345', 'Larkspur Lane Music 100%' ) );
+check( 'merged into another version: what that one lacks is filled, what it has stays', array( Songpress_Songs::merge_into( $vd, $vv ), $keep( $vv )[0], array_column( $vi::publishers( Songpress_Songs::get( $vv ) ), 'name' ), $keep( $vv )[2] ), array( $vv, 'copub', array( 'Larkspur Lane Music', 'Tin Roof Songs' ), 'Outpost Records' ) );
+// money: the same before and after, for the work and for each person
+foreach ( array( 'distrokid' => 100, 'mlc' => 40 ) as $src => $amt ) { put( 'earnings', array( 'song_id' => $vn, 'quarter' => '2021-Q3', 'src' => $src, 'amount' => $amt ) ); }
+$money = function () use ( $wpdb, $vn ) { return array( Songpress_Money::work_income( array( $vn ) ), $wpdb->get_results( "SELECT person, src, amount FROM wp_songpress_person_earnings WHERE song_id = {$vn} ORDER BY person, src" ) ); };
+Songpress_Uploads::rebuild_song_people( $vn, false ); $m0 = $money();
+Songpress_Songs::update( $vn, Songpress_Songs::sanitize( $post ) ); Songpress_Uploads::rebuild_song_people( $vn, false ); Songpress_Songs::sync_shared( $vo );
+check( 'income and everybody\'s split are the same with the details on', array( count( $m0[1] ) > 0, $money() == $m0 ), array( true, true ) );
+// for the pass that turns Unique off: a version's own publishers are carried over without a kind being guessed
+$vu = Songpress_Songs::create_version( $vo, 1 );
+$ok = $vi::set_publishers( $vu, array( array( 'name' => 'Own Pub', 'ipi' => '5', 'share' => '100.0000' ) ) );
+check( 'set_publishers: keeps a version\'s own publisher, not Unique, no kind guessed, nothing on an original', array( $ok, $vi::kinds( Songpress_Songs::get( $vu ) ), $vi::publishers( Songpress_Songs::get( $vu ) ), Songpress_Songs::is_unique( Songpress_Songs::get( $vu ) ), $vi::set_publishers( $vo, array( array( 'name' => 'Own Pub' ) ) ), $vi::has( Songpress_Songs::get( $vo ) ) ), array( true, array(), array( $row( array( 'name' => 'Own Pub', 'ipi' => '5', 'share' => '100' ) ) ), false, false, false ) );
+// backups, and a site that updates
+$k0 = $keep( $vc );
+$bv = Songpress_Backup::snapshot( 'With version details' );
+$wpdb->update( 'wp_songpress_songs', array( 'version_pubs' => '', 'rec_owner' => '' ), array( 'id' => $vc ) );
+check( 'a backup brings them back', array( Songpress_Backup::restore( $bv )[0], $keep( $vc ) ), array( true, $k0 ) );
+$held = Songpress_Songs::held_release( (object) array( 'id' => 999999, 'version_no' => 0, 'version_deal' => 'copub,cover', 'version_pubs' => json_encode( array( array( 'name' => 'A Co', 'share' => '50' ) ) ), 'rec_owner' => 'R', 'license_info' => 'L' ) );
+check( 'an original that was a version lists what it holds, in words', $held, array( 'Version type' => 'Co-published, Outside cover', 'Version publishers' => 'A Co 50%', 'Recording owner' => 'R', 'Mechanical license' => 'L' ) );
+$sql = file_get_contents( SONGPRESS_DIR . 'SongPress.SQL' ); $ins = file_get_contents( SONGPRESS_DIR . 'includes/class-install.php' );
+check( 'new sites and existing sites both get the columns, and the database version stays', array( array_filter( $vi::FIELDS, fn( $f ) => ! preg_match( "/^\s+{$f} /m", $sql ) ), false !== strpos( $ins, "'songpress_vinfo_col'" ), 1 === preg_match( "/SONGPRESS_DB_VERSION', '39'/", file_get_contents( SONGPRESS_DIR . 'songpress.php' ) ) ), array( array(), true, true ) );
+
 // ---- every version gets an original work (0.72.345): families that have versions and no NNNN ----
 $wpdb = new FakeWpdb(); // a catalog of its own, with ids no earlier test used
 $wpdb->insert( 'wp_songpress_songs', array( 'id' => 90000, 'serial' => 'x', 'family_id' => 1, 'version_no' => 0 ) );
@@ -2092,6 +2262,143 @@ while ( empty( $GLOBALS['opts']['songpress_roots_made']['done'] ) && $pages < 10
 $copies = (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_songs WHERE version_no = 0 AND rollup = 1 AND serial >= '2001' AND serial <= '3200'" );
 $turned = (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_songs WHERE version_no = 0 AND rollup = 0 AND serial >= '2001' AND serial <= '3200'" );
 check( 'large catalog: 1,200 families over several page loads, each with one root', array( $pages > 5, $copies, $turned, count( $GLOBALS['opts']['songpress_roots_made']['made'] ), $GLOBALS['sp_trans'] ), array( true, 400, 800, 1200, array() ) );
+
+// ---- One ISRC, one work (Adam, 2026-12-27: "only one work should have each unique ISRC# there should be no duplicates") ----
+$W    = $GLOBALS['wpdb'];
+$one  = function ( $title ) { $r = Songpress_Songs::create( array( 'title' => $title ), 1 ); return array( $r, Songpress_Songs::create_version( $r, 1 ) ); };
+$has  = function ( $id, $kind = 'isrc' ) { $o = array(); foreach ( Songpress_Songs::identifiers( $id ) as $c ) { if ( $kind === $c->kind ) { $o[] = $c->value; } } return $o; };
+$raw  = function ( $id, $code ) use ( $W ) { $W->insert( 'wp_songpress_identifiers', array( 'song_id' => $id, 'kind' => 'isrc', 'value' => $code ) ); };
+$ser  = function ( $id ) { return (string) Songpress_Songs::get( $id )->serial; };
+$sale = function ( $key, $id, $code, $money, $month = '2024-05' ) use ( $W ) { $W->insert( 'wp_songpress_stats', array( 'row_key' => $key, 'month' => $month, 'store' => 'Spotify', 'title' => 'x', 'isrc' => $code, 'song_id' => $id, 'units' => 10, 'earnings' => $money ) ); };
+$paid = function ( $id, $q = '2024-Q2' ) use ( $W ) { return round( (float) $W->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings WHERE song_id = " . (int) $id . " AND quarter = '$q' AND src = 'distrokid'" ), 2 ); };
+$fresh = function () { foreach ( Songpress_Backup::all() as $b ) { array_map( 'unlink', (array) glob( Songpress_Backup::dir() . '/' . $b['file'] . '*' ) ); } };
+$dups = function () { return array_filter( Songpress_Isrc::holders(), function ( $h ) { return count( $h ) > 1; } ); };
+list( $oa, $oa1 ) = $one( 'One Work <A>' );
+list( $ob, $ob1 ) = $one( 'One Work B' );
+Songpress_Songs::replace_identifiers( $oa1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00001' ) ), 1 );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => 'qzone 2600001' ), array( 'kind' => 'upc', 'value' => '123456789012' ) ), 1 );
+check( 'one isrc: a number another work has is not saved, however it is typed; the rest is', array( $has( $ob1 ), $has( $ob1, 'upc' ), $has( $oa1 ) ), array( array(), array( '123456789012' ), array( 'QZ-ONE-26-00001' ) ) );
+check( 'one isrc: the save says which number and which work has it', Songpress_Songs::$isrc_taken, array( array( 'code' => 'qzone 2600001', 'holder' => $oa1, 'kept' => '' ) ) );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00002' ), array( 'kind' => 'isrc', 'value' => 'QZONE2600002' ), array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00003' ) ), 1 );
+check( 'one isrc: a free number saves, the same number twice on one work is kept once, a second number stays', array( $has( $ob1 ), Songpress_Songs::$isrc_taken ), array( array( 'QZ-ONE-26-00002', 'QZ-ONE-26-00003' ), array() ) );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => 'QZONE2600001' ), array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00003' ) ), 1 );
+check( 'one isrc: typing a taken number over a work\'s own number does not lose its own', array( $has( $ob1 ), Songpress_Songs::$isrc_taken[0]['kept'] ), array( array( 'QZ-ONE-26-00003', 'QZ-ONE-26-00002' ), 'QZ-ONE-26-00002' ) );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => '' ), array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00003' ) ), 1 );
+check( 'one isrc: emptying the box still takes a number off', $has( $ob1 ), array( 'QZ-ONE-26-00003' ) );
+Songpress_Songs::replace_identifiers( $oa1, array(), 1 );
+Songpress_Songs::replace_identifiers( $ob1, array( array( 'kind' => 'isrc', 'value' => 'QZONE2600001' ) ), 1 );
+check( 'one isrc: once the first work lets go of it, the number can be typed on another', array( $has( $ob1 ), Songpress_Songs::$isrc_taken ), array( array( 'QZONE2600001' ), array() ) );
+// a duplicate from before: an unrelated save must not quietly take the number off
+$raw( $oa1, 'QZONE2600001' );
+Songpress_Songs::replace_identifiers( $oa1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00001' ), array( 'kind' => 'upc', 'value' => '1' ) ), 1 );
+check( 'one isrc: a duplicate that was already there is left for the list, not dropped by a save', array( count( $has( $oa1 ) ), count( $has( $ob1 ) ), Songpress_Songs::$isrc_taken ), array( 1, 1, array() ) );
+// an original holds no ISRC: its own version may take the number from it
+list( $oc, $oc1 ) = $one( 'One Work C' );
+$raw( $oc, 'QZONE2600010' );
+Songpress_Songs::replace_identifiers( $oc1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00010' ) ), 1 );
+check( 'one isrc: a version takes the number its own original still had', array( $has( $oc ), $has( $oc1 ), Songpress_Songs::$isrc_taken ), array( array(), array( 'QZ-ONE-26-00010' ), array() ) );
+// a row left behind by a work that is gone holds nothing
+$raw( 999999, 'QZONE2600011' );
+Songpress_Songs::replace_identifiers( $oa1, array( array( 'kind' => 'isrc', 'value' => 'QZONE2600001' ), array( 'kind' => 'isrc', 'value' => 'QZONE2600011' ) ), 1 );
+check( 'one isrc: a number left behind by a deleted work is free', $has( $oa1 ), array( 'QZONE2600001', 'QZONE2600011' ) );
+
+// the editor's own save: everything else saves, and the answer names the work with a link
+$_POST = array( 'song_id' => $oc1, 'revision' => (int) Songpress_Songs::get( $oc1 )->revision, 'title' => 'One Work C', 'stage' => 'Demo', 'album' => 'Kept Album', 'codes' => array( 'isrc0' => array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00011' ), 'upc0' => array( 'kind' => 'upc', 'value' => '777' ) ) );
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $ans = $a; }
+$tk = $ans->data['taken'][0] ?? array();
+check( 'one isrc, editor: the work saves without the taken number and keeps its own', array( $ans->ok, Songpress_Songs::get( $oc1 )->album, $has( $oc1, 'upc' ), $has( $oc1 ) ), array( true, 'Kept Album', array( '777' ), array( 'QZ-ONE-26-00010' ) ) );
+check( 'one isrc, editor: the answer names the work that has it, with a link', array( $tk['code'] ?? '', $tk['work'] ?? '', $tk['url'] ?? '', $tk['kept'] ?? '' ), array( 'QZ-ONE-26-00011', $ser( $oa1 ) . ' One Work <A>', 'https://site.test/edit/' . $oa1, 'QZ-ONE-26-00010' ) );
+$_POST['revision'] = (int) Songpress_Songs::get( $oc1 )->revision;
+$_POST['codes']['isrc0']['value'] = 'QZ-ONE-26-00010';
+try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $ans = $a; }
+check( 'one isrc, editor: nothing to say once the number is its own', $ans->data['taken'] ?? null, array() );
+$_POST = array();
+$note = Songpress_Isrc::taken_html( 'QZONE2600011.' . $oa1 . ',<b>.1,QZONE2600011.0' );
+check( 'one isrc: the message on a full page load links the work and escapes its name', array( substr_count( $note, '<a ' ), false !== strpos( $note, 'href="https://site.test/edit/' . $oa1 . '"' ), false !== strpos( $note, 'One Work &lt;A&gt;' ), false === strpos( $note, '<b>.1' ) ), array( 1, true, true, true ) );
+
+// Corrections
+$nvers = (int) $W->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs' );
+$crx   = Songpress_Corrections::apply( array( array( $ob1, 'isrc', 'QZ-ONE-26-00011' ), array( -$ob, 'isrc', 'QZONE2600011' ), array( $ob1, 'isrc', 'qz-one-26-00001' ) ), array() );
+check( 'one isrc, Corrections: a taken number is skipped, no empty version is made for it, and the work that has it is named', array( $crx['codes'], (int) $W->get_var( 'SELECT COUNT(*) FROM wp_songpress_songs' ) - $nvers, $has( $ob1 ), $crx['skipped'] ), array( 0, 0, array( 'QZONE2600001' ), array( 'ISRC QZ-ONE-26-00011 is already on ' . $ser( $oa1 ) . ' One Work <A>', 'ISRC QZONE2600011 is already on ' . $ser( $oa1 ) . ' One Work <A>' ) ) );
+
+// taking the release information off an original: the number may be typed another way on another work
+list( $od, $od1 ) = $one( 'One Work D' );
+list( $oe, $oe1 ) = $one( 'One Work E' );
+$raw( $od, 'QZ-ONE-26-00020' );
+$raw( $oe1, 'QZONE2600020' );
+Songpress_Songs::clear_release( $od, 1 );
+check( 'one isrc, original cleared: a number another work has, typed another way, is not carried onto a version', array( $has( $od ), array_column( (array) $W->get_results( "SELECT i.song_id FROM wp_songpress_identifiers i WHERE i.kind = 'isrc' AND REPLACE(i.value,'-','') = 'QZONE2600020'" ), 'song_id' ) ), array( array(), array( $oe1 ) ) );
+
+// bringing one work back from a backup
+list( $of, $of1 ) = $one( 'One Work F' );
+Songpress_Songs::replace_identifiers( $of1, array( array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00030' ), array( 'kind' => 'isrc', 'value' => 'QZ-ONE-26-00031' ), array( 'kind' => 'upc', 'value' => '888' ) ), 1 );
+$ofs = $ser( $of );
+$bk  = Songpress_Backup::snapshot( 'one isrc test' );
+Songpress_Songs::delete( $of1 );
+Songpress_Songs::replace_identifiers( $oe1, array( array( 'kind' => 'isrc', 'value' => 'QZONE2600030' ) ), 1 );
+list( $bok, $bmsg ) = Songpress_Backup::restore_work( $bk, $ofs );
+check( 'one isrc, brought back from a backup: a number another work has now is left out, the rest comes back', array( $bok, $has( $of1 ), $has( $of1, 'upc' ), $has( $oe1 ) ), array( true, array( 'QZ-ONE-26-00031' ), array( '888' ), array( 'QZONE2600030' ) ) );
+check( 'one isrc, brought back from a backup: the message says which work has it', false !== strpos( $bmsg, 'QZ-ONE-26-00030 is already on ' . $ser( $oe1 ) . ' One Work E' ), true );
+
+// the plain cases: the same number twice on one work, and an original that shares its own version's number
+list( $og, $og1 ) = $one( 'One Work G' );
+$raw( $og1, 'QZ-ONE-26-00040' );
+$raw( $og1, 'QZONE2600040' );
+$raw( $og, 'QZONE2600040' );
+$sale( 'one-g', $og, 'QZONE2600040', 3.0 );
+$sale( 'one-gx', $og, 'QZONE2600041', 1.0 );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $og, 'quarter' => '2024-Q2', 'src' => 'distrokid', 'amount' => 4.0 ) );
+$sold = (float) $W->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings" );
+$fresh(); // only the newest backups are kept, so counting needs an empty folder
+$nb   = count( Songpress_Backup::all() );
+$td   = Songpress_Isrc::tidy();
+check( 'one isrc, plain cases: one copy stays, on the version, with its sales money', array( $has( $og1 ), $has( $og ), $paid( $og ), $paid( $og1 ) ), array( array( 'QZ-ONE-26-00040' ), array(), 1.0, 3.0 ) );
+check( 'one isrc, plain cases: a backup first, no money lost, and a list of what changed', array( count( Songpress_Backup::all() ) - $nb, round( (float) $W->get_var( "SELECT SUM(amount) FROM wp_songpress_earnings" ) - $sold, 2 ), in_array( array( 'QZONE2600040', $ser( $og ), $ser( $og1 ) ), $td['roots'], true ), in_array( array( 'QZONE2600040', $ser( $og1 ), $ser( $og1 ) ), $td['repeats'], true ) ), array( 1, 0.0, true, true ) );
+check( 'one isrc, plain cases: written in the original\'s history', false !== strpos( (string) $W->get_var( 'SELECT detail FROM wp_songpress_history WHERE song_id = ' . (int) $og . " AND action = 'codes' ORDER BY id DESC LIMIT 1" ), 'QZONE2600040' ), true );
+check( 'one isrc, plain cases: only that number\'s sales move', (int) $W->get_var( "SELECT song_id FROM wp_songpress_stats WHERE row_key = 'one-gx'" ), $og );
+$nb = count( Songpress_Backup::all() );
+$td = Songpress_Isrc::tidy();
+check( 'one isrc, plain cases: running it again finds nothing and takes no backup', array( $td['roots'], $td['repeats'], count( Songpress_Backup::all() ) - $nb ), array( array(), array(), 0 ) );
+check( 'one isrc: two works that both have a number are never settled by themselves', isset( $dups()['QZONE2600001'] ), true );
+
+// the list: one press keeps the number on the work he picks
+$sale( 'one-1', $oa1, 'QZONE2600001', 5.0 );
+$sale( 'one-2', $ob1, 'QZ-ONE-26-00001', 2.0 );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $oa1, 'quarter' => '2024-Q2', 'src' => 'distrokid', 'amount' => 5.0 ) );
+$W->insert( 'wp_songpress_earnings', array( 'song_id' => $ob1, 'quarter' => '2024-Q2', 'src' => 'distrokid', 'amount' => 9.0 ) );
+unset( $GLOBALS['opts']['songpress_isrc_report'] );
+$html = Songpress_Isrc::report_html();
+$li   = substr( $html, (int) strpos( $html, 'QZONE2600001' ), 3000 );
+check( 'one isrc, list: shows each work with a link, its sales and a button, even before any check has run', array( false !== strpos( $li, 'href="https://site.test/edit/' . $oa1 . '"' ), false !== strpos( $li, 'href="https://site.test/edit/' . $ob1 . '"' ), false !== strpos( $li, '$5.00' ), false !== strpos( $li, '$2.00' ), substr_count( substr( $li, 0, (int) strpos( $li, '</li></ul>' ) ), 'Keep it here' ), false === strpos( $html, 'One Work <A>' ) ), array( true, true, true, true, 2, true ) );
+$fresh();
+$nb = count( Songpress_Backup::all() );
+$kh = Songpress_Isrc::keep_here( 'QZ-ONE-26-00001', $oa1 );
+check( 'one isrc, Keep it here: only the picked work has the number, and its sales money comes along', array( $has( $oa1 ), $has( $ob1 ), $paid( $oa1 ), $paid( $ob1 ), isset( $dups()['QZONE2600001'] ) ), array( array( 'QZONE2600001', 'QZONE2600011' ), array(), 7.0, 7.0, false ) );
+check( 'one isrc, Keep it here: a backup first, and a message saying what moved', array( count( Songpress_Backup::all() ) - $nb, $kh[0], false !== strpos( $kh[1], $ser( $oa1 ) ), false !== strpos( $kh[1], $ser( $ob1 ) ), false !== strpos( $kh[1], '$2.00' ) ), array( 1, true, true, true, true ) );
+check( 'one isrc, Keep it here: written in the history of the work that lost it', false !== strpos( (string) $W->get_var( 'SELECT detail FROM wp_songpress_history WHERE song_id = ' . (int) $ob1 . " AND action = 'codes' ORDER BY id DESC LIMIT 1" ), $ser( $oa1 ) ), true );
+$nb = count( Songpress_Backup::all() );
+check( 'one isrc, Keep it here: a second press, or a work that never had it, changes nothing', array( Songpress_Isrc::keep_here( 'QZONE2600001', $oa1 )[0], Songpress_Isrc::keep_here( 'QZONE2600001', $og1 )[0], Songpress_Isrc::keep_here( '', $oa1 )[0], count( Songpress_Backup::all() ) - $nb, $has( $oa1 ) ), array( false, false, false, 0, array( 'QZONE2600001', 'QZONE2600011' ) ) );
+
+// the button on Health, and nothing is changed when no backup can be saved
+class SP_Went extends Exception {}
+if ( ! function_exists( 'wp_safe_redirect' ) ) { function wp_safe_redirect( $u ) { throw new SP_Went( $u ); } }
+list( $oh, $oh1 ) = $one( 'One Work H' );
+list( $oi, $oi1 ) = $one( 'One Work I' );
+$raw( $oh1, 'QZONE2600050' );
+$raw( $oi1, 'QZ-ONE-26-00050' );
+$raw( $oi, 'QZONE2600050' );
+$tmp0 = $GLOBALS['sp_tmp'];
+$GLOBALS['sp_tmp'] = '/dev/null/none';
+$kh = @Songpress_Isrc::keep_here( 'QZONE2600050', $oh1 );
+$td = @Songpress_Isrc::tidy();
+$GLOBALS['sp_tmp'] = $tmp0;
+check( 'one isrc: when no backup can be saved, neither the button nor the one-time pass changes anything', array( $kh[0], $td['failed'], $has( $oh1 ), $has( $oi1 ), $has( $oi ) ), array( false, true, array( 'QZONE2600050' ), array( 'QZ-ONE-26-00050' ), array( 'QZONE2600050' ) ) );
+$press = function ( $code, $id ) { $_POST = array( 'isrc' => $code, 'song_id' => (string) $id ); try { Songpress_Health::handle_isrc_keep(); } catch ( SP_Went $e ) { return rawurldecode( rawurldecode( $e->getMessage() ) ); /* the stand-in add_query_arg() encodes once more */ } return ''; };
+$went = $press( 'QZONE2600050', $oh1 );
+check( 'one isrc, the button: the number stays on the picked work alone', array( $has( $oh1 ), $has( $oi1 ), $has( $oi ) ), array( array( 'QZONE2600050' ), array(), array() ) );
+check( 'one isrc, the button: back to the list on Health with a message saying what was done', array( false !== strpos( $went, 'sp_page=health' ), false !== strpos( $went, 'i_ok=QZONE2600050 is now only on ' . $ser( $oh1 ) ), '#sp-isrc' === substr( $went, -8 ) ), array( true, true, true ) );
+check( 'one isrc, the button: a second press says nothing changed', false !== strpos( $press( 'QZONE2600050', $oh1 ), 'i_err=Nothing changed' ), true );
+$_POST = array();
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 

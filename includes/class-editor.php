@@ -163,7 +163,7 @@ class Songpress_Editor {
 		// The original work holds only what every version shares. Everything else is entered on a version.
 		$root = 0 === $version; // a work of its own always looks like one; release details belong to versions
 		// A version follows its original's key, tempo, time signature, words, charts, writers and publishers until it is ticked Unique.
-		$follows = $song && ! $root && ! Songpress_Songs::is_unique( $song );
+		$follows = $song && ! $root && Songpress_Songs::follows( $song );
 		// Cover art, with a play button under it, sits beside Basics on every work, the original included.
 		$media  = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="media"><h3>' . esc_html__( 'Art and audio', 'songpress' ) . '</h3><p class="spe-drop" id="spe-msg" aria-live="polite"></p><div class="spe-grid">';
 		$media .= self::cover_box( $song );
@@ -264,7 +264,7 @@ class Songpress_Editor {
 				$rel .= '<option value="' . esc_attr( $gn ) . '">';
 			}
 			$rel .= '</datalist>';
-			$rel .= self::key_tempo_time( $song, 'spe-own', $follows ) . self::input( 'format', __( 'Format', 'songpress' ), $song ) . self::input( 'production_date', __( 'Produced on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) . self::isrc_fields( $song ? Songpress_Songs::identifiers( $id ) : array() ) . '</div>';
+			$rel .= self::key_tempo_time( $song, 'spe-own', $follows ) . self::input( 'format', __( 'Format', 'songpress' ), $song ) . self::input( 'production_date', __( 'Produced on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) . self::isrc_fields( $song ? Songpress_Songs::identifiers( $id ) : array() ) . '</div>' . self::deal_box( $song );
 		} else {
 			$rel .= self::held_release_box( $song ) . self::released_list( $song );
 		}
@@ -320,9 +320,6 @@ class Songpress_Editor {
 		$o .= '</section>';
 
 		$o .= '</form>';
-		if ( $song && 0 !== (int) $song->version_no && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the Unique tick beside Release submits this
-			$o .= '<form method="post" id="spe-uq-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_unique', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_unique"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
-		}
 		if ( $song && 0 === (int) $song->version_no && ! Songpress_Media::is_rollup( $song ) && Songpress_Caps::can_edit_song( (int) $song->id ) ) { // the Remove release info button submits this
 			$o .= '<form method="post" id="spe-cr-form" hidden action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( 'songpress_clear_release', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_clear_release"><input type="hidden" name="song_id" value="' . (int) $id . '"><input type="hidden" name="sp_return" value="' . esc_url( self::list_url() ) . '"></form>';
 		}
@@ -334,7 +331,7 @@ class Songpress_Editor {
 		if ( $song ) {
 			$o .= self::versions_panel( $song );
 		}
-		$o .= '</div></div>' . self::autosave_script() . self::serial_script() . self::script() . self::people_script() . self::sections_script() . self::player_script( $song ) . '</div>';
+		$o .= '</div></div>' . self::isrc_script() . self::autosave_script() . self::serial_script() . self::unique_script() . self::script() . self::people_script() . self::deal_script() . self::sections_script() . self::player_script( $song ) . '</div>';
 		return $o;
 	}
 
@@ -349,6 +346,9 @@ class Songpress_Editor {
 		}
 		if ( isset( $_GET['sp_dropped'] ) ) {
 			$o .= '<p class="spe-note warn">' . esc_html__( 'The ISRC, DistroKid and UPC numbers were not saved because this is the original work. Add a version and enter them there.', 'songpress' ) . '</p>';
+		}
+		if ( isset( $_GET['sp_isrc'] ) ) {
+			$o .= Songpress_Isrc::taken_html( sanitize_text_field( wp_unslash( $_GET['sp_isrc'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
 		}
 		if ( isset( $_GET['sp_noacct'] ) ) {
 			/* translators: %s: names */
@@ -419,7 +419,46 @@ class Songpress_Editor {
 		$o .= '</div><template>' . self::credit_row( $role, '__I__', null ) . '</template>';
 		$o .= '<button type="button" class="spe-add">+ ' . esc_html( $add_label ) . '</button>';
 		// After the people, so the save knows this group was on the page: with nobody in it, everybody was taken off.
-		return $o . '<input type="hidden" name="credit_roles[]" value="' . esc_attr( $role ) . '"></div>';
+		return $o . ( 'vpub' === $role ? '<input type="hidden" name="vi_seen" value="1">' : '<input type="hidden" name="credit_roles[]" value="' . esc_attr( $role ) . '">' ) . '</div>';
+	}
+
+	/**
+	 * A version's own publishing (Songpress_VersionInfo): the marks Co-published and Outside cover, the publishers of this version, who
+	 * owns the recording and the mechanical license. What is there shows, with a button for what can be added, never a blank field
+	 * (assets/editor-deal.js). None of it changes the writers and publishers under People and Publishing, or the income split.
+	 */
+	private static function deal_box( $song ) {
+		$kinds = Songpress_VersionInfo::kinds( $song );
+		$rows  = array_map( function ( $r ) { return (object) $r; }, Songpress_VersionInfo::publishers( $song ) );
+		$hide  = function ( $x ) { return $x ? ' hidden' : ''; };
+		$help  = array(
+			'copub' => __( 'Another publisher shares the publishing of this version', 'songpress' ),
+			'cover' => __( 'An outside artist recorded this version, with a different publisher', 'songpress' ),
+		);
+		$chips = '';
+		$adds  = '';
+		foreach ( Songpress_VersionInfo::kind_names() as $k => $name ) {
+			$on     = in_array( $k, $kinds, true );
+			$chips .= '<span class="spe-vkind" data-kind="' . esc_attr( $k ) . '"' . $hide( ! $on ) . '><input type="hidden" name="vi_deal[]" value="' . esc_attr( $k ) . '"' . ( $on ? '' : ' disabled' ) . '><b>' . esc_html( $name ) . '</b><button type="button" class="spe-voff" aria-label="' . esc_attr( sprintf( /* translators: %s: Co-published or Outside cover */ __( 'Remove %s', 'songpress' ), $name ) ) . '">&times;</button></span>';
+			$adds  .= '<button type="button" class="spe-btn spe-von" data-kind="' . esc_attr( $k ) . '" title="' . esc_attr( $help[ $k ] ) . '"' . $hide( $on ) . '>+ ' . esc_html( $name ) . '</button>';
+		}
+		$group = self::credit_group( 'vpub', __( 'Publishers of this version', 'songpress' ), __( 'Add publisher', 'songpress' ), $rows, true );
+		$o     = '<div class="spe-vdeal"><div class="spe-vkinds">' . $chips . $adds . '</div>' . ( $kinds || $rows ? $group : preg_replace( '/^<div /', '<div hidden ', $group ) );
+		$open  = '';
+		$ph    = array( 'rec_owner' => __( 'Label or person', 'songpress' ), 'license_info' => __( 'Who issued it, and its number', 'songpress' ) );
+		$names = Songpress_VersionInfo::labels();
+		$o    .= '<div class="spe-vfields">';
+		foreach ( $ph as $f => $hint ) {
+			$v     = self::f( $song, $f );
+			$o    .= '<label class="spe-field spe-vfield" data-field="' . $f . '"' . $hide( '' === $v ) . '><span>' . esc_html( $names[ $f ] ) . '</span><input name="' . $f . '" value="' . esc_attr( $v ) . '" maxlength="191" autocomplete="off" placeholder="' . esc_attr( $hint ) . '"></label>';
+			$open .= '<button type="button" class="spe-btn spe-vopen" data-field="' . $f . '"' . $hide( '' !== $v || ! in_array( 'cover', $kinds, true ) ) . '>+ ' . esc_html( $names[ $f ] ) . '</button>';
+		}
+		return $o . '</div><div class="spe-vkinds">' . $open . '</div></div>';
+	}
+
+	private static function deal_script() {
+		$f = SONGPRESS_DIR . 'assets/editor-deal.js';
+		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
 	}
 
 	/** Performing artist or band: a drop-down of the bands (People > Bands) and artists already set up. A value a work already has stays in the list. */
@@ -443,7 +482,7 @@ class Songpress_Editor {
 		foreach ( $names as $n ) {
 			$chips[ $n ] = Songpress_Profiles::chip( $n, 28, 'band' );
 		}
-		return '<label class="spe-field"><span>' . esc_html__( 'Performing artist or band', 'songpress' ) . '</span><span class="spe-artsel"><span class="spe-artchip" aria-hidden="true">' . ( '' !== $cur ? $chips[ $cur ] ?? Songpress_Profiles::chip( $cur, 28, 'band' ) : '' ) . '</span><select name="artist" id="spe-artist">' . $o . '</select></span></label>'
+		return '<label class="spe-field"><span>' . esc_html__( 'Performing artist or band', 'songpress' ) . '</span><span class="spe-artsel"><span class="spe-artchip" aria-hidden="true">' . ( '' !== $cur ? $chips[ $cur ] ?? Songpress_Profiles::chip( $cur, 28, 'band' ) : '' ) . '</span><select name="artist" id="spe-artist">' . $o . '<option value="__new">' . esc_html__( '+ Someone new…', 'songpress' ) . '</option></select><input class="spe-newartist" hidden maxlength="191" autocomplete="off" placeholder="' . esc_attr__( 'Name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Performing artist or band', 'songpress' ) . '"></span></label>'
 			. '<script>(function(){var s=document.getElementById("spe-artist"),c=s&&s.parentNode.querySelector(".spe-artchip"),M=' . wp_json_encode( $chips ) . ';if(!s||!c)return;s.addEventListener("change",function(){c.innerHTML=M[s.value]||""})})()</script>';
 	}
 
@@ -485,9 +524,17 @@ class Songpress_Editor {
 		if ( ! Songpress_Caps::can_edit_song( (int) $song->id ) ) {
 			return Songpress_Songs::is_unique( $song ) ? ' <span class="spe-uniqbadge">' . esc_html__( 'Unique', 'songpress' ) . '</span>' : '';
 		}
-		$on  = Songpress_Songs::is_unique( $song );
-		$ask = __( 'Untick Unique? This version will take the original work\'s key, tempo, time signature, words, charts, writers and publishers again. Its own words stay in the lyric history.', 'songpress' );
-		return ' <label class="spe-uniq" title="' . esc_attr__( 'Unique: this version keeps its own key, tempo, time signature, words, charts, writers and publishers, for a rewrite, another artist\'s cut or a leased song. Unticked, it follows the original work.', 'songpress' ) . '"><input type="checkbox" form="spe-uq-form" name="unique" value="1"' . checked( $on, true, false ) . ' onchange="if(this.checked||confirm(' . esc_attr( wp_json_encode( $ask ) ) . ')){this.form.submit()}else{this.checked=true}"> ' . esc_html__( 'Unique', 'songpress' ) . '</label>';
+		$cfg = array( // what assets/editor-unique.js needs: it saves the tick on its own, once what was typed is saved
+			'ajax'   => admin_url( 'admin-ajax.php' ),
+			'nonce'  => wp_create_nonce( 'songpress_unique' ),
+			'song'   => (int) $song->id,
+			'ask'    => __( 'Untick Unique? This version will take the original work\'s key, tempo, time signature, words, charts, writers and publishers again. Where the original has none, this version keeps what it has. Its own words stay under Earlier versions.', 'songpress' ),
+			'saving' => __( 'Saving…', 'songpress' ),
+			'wait'   => __( 'Not changed: your last edits are still saving. Try again in a moment.', 'songpress' ),
+			'failed' => __( 'Not changed. Try again.', 'songpress' ),
+			'stuck'  => __( 'Saved. Something you typed is not saved yet, so this page was left as it is. Open it again once it is.', 'songpress' ),
+		);
+		return ' <label class="spe-uniq" title="' . esc_attr__( 'Unique: this version keeps its own key, tempo, time signature, words, charts, writers and publishers, for a rewrite, another artist\'s cut or a leased song. Unticked, it follows the original work.', 'songpress' ) . '"><input type="checkbox" id="spe-unique" autocomplete="off" data-sp="' . esc_attr( wp_json_encode( $cfg ) ) . '"' . checked( Songpress_Songs::is_unique( $song ), true, false ) . '> ' . esc_html__( 'Unique', 'songpress' ) . '</label><em class="spe-uniqmsg" id="spe-unique-msg" aria-live="polite"></em>';
 	}
 
 	/** The ISRC, DistroKid and UPC numbers belong to one recording or release, so they sit with the Release details. A second value gets its own field labelled "Alt". */
@@ -585,7 +632,7 @@ class Songpress_Editor {
 	/** The People table as a pick list for writers. Choosing a name fills in that person's IPI. */
 	private static $pick_cache = array();
 
-	/** Profiles of one kind for the credit drop-downs: name => array( name, ipi ). */
+	/** Profiles of one kind for the credit drop-downs: name => array( name, ipi, society ). */
 	private static function pick_profiles( $kind ) {
 		if ( ! isset( self::$pick_cache[ $kind ] ) ) {
 			global $wpdb;
@@ -601,11 +648,11 @@ class Songpress_Editor {
 					}
 				}
 			}
-			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT name, name_key, ipi FROM {$t} WHERE kind = %s ORDER BY name", $kind ) ) as $r ) {
+			foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT name, name_key, ipi, pro FROM {$t} WHERE kind = %s ORDER BY name", $kind ) ) as $r ) {
 				if ( isset( $bands[ $r->name_key ] ) ) {
 					continue;
 				}
-				$out[ $r->name ] = array( $r->name, (string) $r->ipi );
+				$out[ $r->name ] = array( $r->name, (string) $r->ipi, (string) ( $r->pro ?? '' ) );
 			}
 			if ( in_array( $kind, array( 'publisher', 'label' ), true ) ) { // companies already used on songs, or set as an artist's publisher, are offered even when they have no People entry yet
 				$cr   = Songpress_Install::table( 'credits' );
@@ -660,7 +707,7 @@ class Songpress_Editor {
 		$map = array( 'person' => array(), 'publisher' => array() );
 		foreach ( $map as $k => $none ) {
 			foreach ( self::pick_profiles( $k ) as $n => $r ) {
-				$map[ $k ][ $n ] = array( $r[1], Songpress_Profiles::chip( $n, 28, $k ) );
+				$map[ $k ][ $n ] = array( $r[1], Songpress_Profiles::chip( $n, 28, $k ), $r[2] ?? '' );
 			}
 		}
 		return '<script type="application/json" id="spe-people-map">' . wp_json_encode( array_map( function ( $m ) { return (object) $m; }, $map ), JSON_HEX_TAG ) . '</script><script>' . file_get_contents( $f ) . '</script>'; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- JSON from wp_json_encode and a fixed script from the plugin.
@@ -668,13 +715,25 @@ class Songpress_Editor {
 
 	/** One person: the card (what they have, never an empty box), the fields behind it, and the × that takes them off. */
 	private static function credit_row( $role, $i, $c ) {
-		$n     = 'credits[' . $role . '][' . $i . ']';
+		$own   = 'vpub' === $role; // a publisher of this version (deal_box), with the details only those have
+		$n     = $own ? 'vi_pubs[' . $i . ']' : 'credits[' . $role . '][' . $i . ']';
+		$x     = array();
+		foreach ( $own ? array( 'pro', 'admin', 'admin_ipi', 'writers' ) : array() as $k ) {
+			$x[ $k ] = (string) ( $c->$k ?? '' );
+		}
 		$name  = trim( (string) ( $c->name ?? '' ) );
 		$ipi   = trim( (string) ( $c->ipi ?? '' ) );
 		$share = ( isset( $c->share ) && null !== $c->share && '' !== $c->share ) ? rtrim( rtrim( number_format( (float) $c->share, 4, '.', '' ), '0' ), '.' ) : '';
-		$kind  = Songpress_Profiles::kind_for_role( $role );
+		$kind  = Songpress_Profiles::kind_for_role( $own ? 'publisher' : $role );
+		$lines = array_filter( array( implode( ', ', array_filter( array( '' !== $ipi ? 'IPI ' . $ipi : '', $x['pro'] ?? '' ), 'strlen' ) ) ), 'strlen' ); // the same lines editor-people.js puts on a card
+		if ( '' !== ( $x['admin'] ?? '' ) ) {
+			$lines[] = 'Administered by ' . $x['admin'] . ( '' !== $x['admin_ipi'] ? ', IPI ' . $x['admin_ipi'] : '' );
+		}
+		if ( '' !== ( $x['writers'] ?? '' ) ) {
+			$lines[] = 'For ' . $x['writers'];
+		}
 		$h     = '<div class="spe-credit"><button type="button" class="spe-card" aria-expanded="false" data-face="' . esc_attr( $name ) . '"' . ( '' === $name ? ' hidden' : '' ) . '>' . ( '' !== $name ? Songpress_Profiles::chip( $name, 28, $kind ) : '' );
-		$h    .= '<span class="spe-cwho"><b>' . esc_html( $name ) . '</b>' . ( '' !== $ipi ? '<small>IPI ' . esc_html( $ipi ) . '</small>' : '' ) . '</span>' . ( '' !== $share ? '<span class="spe-cshare">' . esc_html( $share ) . '%</span>' : '' ) . '</button>';
+		$h    .= '<span class="spe-cwho"><b>' . esc_html( $name ) . '</b>' . ( $lines ? '<small>' . implode( '</small><small>', array_map( 'esc_html', $lines ) ) . '</small>' : '' ) . '</span>' . ( '' !== $share ? '<span class="spe-cshare">' . esc_html( $share ) . '%</span>' : '' ) . '</button>';
 		$h    .= '<div class="spe-cedit" hidden><label class="spe-cname"><span>' . esc_html__( 'Name', 'songpress' ) . '</span><select class="spe-pick" data-kind="' . esc_attr( $kind ) . '">' . ( '' === $name ? '<option value="">' . esc_html__( 'Choose…', 'songpress' ) . '</option>' : '' );
 		$seen  = false;
 		foreach ( self::pick_profiles( $kind ) as $pn => $r ) {
@@ -689,8 +748,11 @@ class Songpress_Editor {
 		$h .= '<input class="spe-newname" hidden placeholder="' . esc_attr__( 'Name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Name', 'songpress' ) . '"></label>'; // what is typed here becomes the name once it is finished, so half a name is never saved
 		$h .= '<input type="hidden" class="spe-pickname" name="' . esc_attr( $n ) . '[name]" value="' . esc_attr( $name ) . '" data-was="' . esc_attr( $name ) . '">';
 		$h .= '<label><span>IPI</span><input name="' . esc_attr( $n ) . '[ipi]" value="' . esc_attr( $ipi ) . '" autocomplete="off"></label>';
-		$tip = 'performer' === $role ? __( 'Performer share of this recording. Leave blank for the default set in Settings > Earnings.', 'songpress' ) : '';
+		$tip = 'performer' === $role ? __( 'Performer share of this recording. Leave blank for the default set in Settings > Earnings.', 'songpress' ) : ( $own ? __( 'Their share of the publishing. Leave it blank when none is agreed.', 'songpress' ) : '' );
 		$h  .= '<label' . ( '' !== $tip ? ' title="' . esc_attr( $tip ) . '"' : '' ) . '><span>' . esc_html__( 'Share %', 'songpress' ) . '</span><input name="' . esc_attr( $n ) . '[share]" value="' . esc_attr( $share ) . '" inputmode="decimal" autocomplete="off"' . ( 'performer' === $role ? ' placeholder="' . esc_attr( rtrim( rtrim( number_format( (float) Songpress_Money::rules()['performer_default'], 2, '.', '' ), '0' ), '.' ) ) . '"' : '' ) . '></label>';
+		foreach ( $x ? array( 'pro' => __( 'Society (ASCAP, BMI…)', 'songpress' ), 'writers' => __( 'Writers they publish', 'songpress' ), 'admin' => __( 'Administrator, if not them', 'songpress' ), 'admin_ipi' => __( 'Admin. IPI', 'songpress' ) ) : array() as $k => $label ) {
+			$h .= '<label class="spe-c-' . $k . '"><span>' . esc_html( $label ) . '</span><input name="' . esc_attr( $n ) . '[' . $k . ']" value="' . esc_attr( $x[ $k ] ) . '" autocomplete="off"></label>';
+		}
 		// The account link is not shown; it is kept as it is so saving never unlinks a writer.
 		$h .= ( 'writer' === $role && ! empty( $c->user_id ) ) ? '<input type="hidden" name="' . esc_attr( $n ) . '[user_id]" value="' . (int) $c->user_id . '">' : '';
 		$h .= '<div class="spe-cacts"><button type="button" class="spe-btn spe-cdone">' . esc_html__( 'Done', 'songpress' ) . '</button><button type="button" class="spe-cdrop">' . esc_html__( 'Remove', 'songpress' ) . '</button></div></div>';
@@ -1065,7 +1127,7 @@ class Songpress_Editor {
 			. 'function put(n,v){var e=f.elements[n];if(e)e.value=v}'
 			. 'window.addEventListener("pageshow",function(e){if(e.persisted){location.reload()}});function swapTop(){fetch(location.href,{credentials:"same-origin"}).then(function(r){return r.text()}).then(function(h){var d=new DOMParser().parseFromString(h,"text/html"),nt=d.querySelector(".spe-top"),ot=document.querySelector(".spe-top");if(!nt||!ot)return;ot.replaceWith(nt);nt.querySelectorAll("script").forEach(function(x){var n=document.createElement("script");n.text=x.text;x.replaceWith(n)});["spe-nv-form","spe-dup-form"].forEach(function(id){var n=d.getElementById(id),o=document.getElementById(id);if(n){if(o){o.replaceWith(n)}else{f.parentNode.appendChild(n)}}})}).catch(function(){})}'
 			. 'function save(){if(busy){again=true;return}var now=snap();if(now===last)return;busy=true;show(C.saving,false);var d=new FormData(f);d.set("action","songpress_autosave");'
-			. 'fetch(C.ajax,{method:"POST",body:d,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){busy=false;if(j&&j.success){last=now;bad=null;put("revision",j.data.revision);var mt=document.getElementById("spe-meter");if(mt&&j.data.meter){mt.innerHTML=j.data.meter;mt.querySelectorAll(".spr-meter i").forEach(function(b){var g=document.querySelector(".spr-tag[data-reg=\""+b.textContent+"\"]");if(g)g.className="spr-tag "+b.className})}var se=f.elements.serial_edit;if(se&&j.data.serial&&se.dataset.was&&se.dataset.was!==j.data.serial){location.reload();return}if(j.data.id&&!+f.elements.song_id.value){put("song_id",j.data.id);try{var l=new URL(location.href);l.searchParams.set("sp_edit",j.data.id);history.replaceState(null,"",l.toString())}catch(e){}swapTop()}show(C.updated,false)}else{bad=now;if(j&&j.data&&j.data.revision){put("revision",j.data.revision)}var sf=f.elements.serial_edit;if(sf&&j&&j.data&&j.data.serial){sf.value=j.data.serial}show(C.failed+" "+((j&&j.data&&j.data.msg)||""),true)}if(again){again=false;save()}}).catch(function(){busy=false;bad=now;show(C.failed,true)})}'
+			. 'fetch(C.ajax,{method:"POST",body:d,credentials:"same-origin"}).then(function(r){return r.json()}).then(function(j){busy=false;if(j&&j.success){last=now;bad=null;put("revision",j.data.revision);var mt=document.getElementById("spe-meter");if(mt&&j.data.meter){mt.innerHTML=j.data.meter;mt.querySelectorAll(".spr-meter i").forEach(function(b){var g=document.querySelector(".spr-tag[data-reg=\""+b.textContent+"\"]");if(g)g.className="spr-tag "+b.className})}var se=f.elements.serial_edit;if(se&&j.data.serial&&se.dataset.was&&se.dataset.was!==j.data.serial){location.reload();return}if(j.data.id&&!+f.elements.song_id.value){put("song_id",j.data.id);try{var l=new URL(location.href);l.searchParams.set("sp_edit",j.data.id);history.replaceState(null,"",l.toString())}catch(e){}swapTop()}if(window.SPISRC)SPISRC.show(f,j.data.taken||[]);show(C.updated,false)}else{bad=now;if(j&&j.data&&j.data.revision){put("revision",j.data.revision)}var sf=f.elements.serial_edit;if(sf&&j&&j.data&&j.data.serial){sf.value=j.data.serial}show(C.failed+" "+((j&&j.data&&j.data.msg)||""),true)}if(again){again=false;save()}}).catch(function(){busy=false;bad=now;show(C.failed,true)})}'
 			. 'f.spUnsaved=function(){return busy||snap()!==last};' // Previous / Next ask before leaving only while this is true (assets/step-guard.js)
 			. 'function soon(){clearTimeout(t);t=setTimeout(save,1200)}'
 			. 'f.addEventListener("input",soon);f.addEventListener("change",soon);f.addEventListener("click",function(e){if(e.target.closest("button"))soon()});'
@@ -1118,6 +1180,18 @@ class Songpress_Editor {
 	private static function serial_script() {
 		$f = SONGPRESS_DIR . 'assets/editor-serial.js';
 		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
+	}
+
+	private static function unique_script() {
+		$f = SONGPRESS_DIR . 'assets/editor-unique.js';
+		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
+	}
+
+	/** The note under an ISRC box when another work has that number (assets/editor-isrc.js). */
+	private static function isrc_script() {
+		$f = SONGPRESS_DIR . 'assets/editor-isrc.js';
+		$t = array( 'taken' => __( 'Not saved. This ISRC is already on', 'songpress' ), 'kept' => __( 'This work keeps', 'songpress' ) );
+		return is_readable( $f ) ? '<script data-sp-isrc="' . esc_attr( wp_json_encode( $t ) ) . '">' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions, WordPress.Security.EscapeOutput -- a fixed script from the plugin.
 	}
 
 	private static function sections_script() {

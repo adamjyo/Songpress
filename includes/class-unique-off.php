@@ -9,6 +9,8 @@ defined( 'ABSPATH' ) || defined( 'SONGPRESS_TESTING' ) || exit;
  * - What the original has nothing for, and a version does, moves to the original first (the lowest version number that has it).
  * - What differs from the original is written, whole, to the version's history before anything changes. That record is not in backups
  *   and is never pruned. The version's own screen shows it, and Health lists every version it happened to.
+ * - Publishers of its own, not the original's, move to the version's co-publishing and cover details (Songpress_VersionInfo), which stay
+ *   with the version. Publishers already typed there are not changed.
  * A work whose original was only just made (Songpress_Songs::make_root()) goes the same way, marked Unique or not: nobody ever compared its
  * versions with that original, and its next save would write over them without a record.
  * Versions with no original work are left as they are. Once done it never runs again, so a version ticked Unique later stays Unique.
@@ -142,6 +144,9 @@ class Songpress_UniqueOff {
 			if ( $v->held && ! self::hold( $v ) ) {
 				return array( 'kept' => $on ); // it could not be kept, so this work stays as it is
 			}
+			if ( ! self::keep_publishers( $v, $after ) ) {
+				return array( 'kept' => $on );
+			}
 			$turn[] = $v;
 		}
 
@@ -189,6 +194,28 @@ class Songpress_UniqueOff {
 			Songpress_Songs::$auto_users = $auto;
 		}
 		return array( 'off' => $off );
+	}
+
+	/**
+	 * A version's own publishers, about to be replaced by the original's, stay on it as the publishers of this version. Its own means
+	 * other names than the original's, or another share. False when they could not be saved.
+	 */
+	private static function keep_publishers( $v, $root ) {
+		$its  = array();
+		$mine = array();
+		foreach ( $root->people['publisher'] as $r ) {
+			$its[ mb_strtolower( trim( $r['name'] ) ) ] = $r['share'];
+		}
+		$own = false;
+		foreach ( $v->people['publisher'] as $r ) {
+			$k          = mb_strtolower( trim( $r['name'] ) );
+			$mine[ $k ] = 1;
+			$own        = $own || ! isset( $its[ $k ] ) || ( '' !== $r['share'] && $r['share'] !== $its[ $k ] );
+		}
+		if ( ! $mine || ( ! $own && count( $mine ) === count( $its ) ) || Songpress_VersionInfo::publishers( $v ) ) {
+			return true;
+		}
+		return Songpress_VersionInfo::set_publishers( (int) $v->id, $v->people['publisher'] );
 	}
 
 	/** ASCAP, MLC and CCLI money goes by the writers and their shares, so it is split again when those change. DistroKid's is not touched. */
