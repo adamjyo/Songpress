@@ -377,6 +377,8 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spag-list{list-style:none;margin:0 0 12px;padding:0}.spag-list li{padding:10px 0;border-bottom:1px solid var(--sp-line)}
 .spag-st{float:right;color:var(--sp-mute);font-size:13px}.spag-st.done{color:#7ee2a0}
 .spag-link{width:min(100%,420px);font-size:13px}
+.spag-mark{float:right;margin-right:12px;padding:1px 8px;font-size:12px;font-weight:700;color:var(--sp-mute);border:1px solid var(--sp-line)}.spag-mark.out{background:#3d1517;border-color:#3d1517;color:#ff8a8f}.spag-mark.unsigned{background:#33344A;border-color:#33344A;color:#f5c460}
+.spag-out{margin:0 0 20px}.spag-why{margin:6px 0 8px;padding-left:20px}.spag-why li,.spag-list .spag-why li{padding:1px 0;border:0;list-style:disc}.spag-out-row form,.spag-out-row p,.spag-note form,.spag-note p{margin:6px 0 0}
 .spag-body{white-space:pre-wrap;background:var(--sp-field,#222A49);border:1px solid var(--sp-line);border-radius:0;padding:14px;color:var(--sp-soft);font:13px/1.55 "IBM Plex Mono",ui-monospace,monospace}
 
 /* Registrations */
@@ -3241,3 +3243,11 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 /* Registrations, Nothing received yet: a song a line, with MLC and ASCAP side by side. */
 .spnp-t{table-layout:fixed}.spnp-t th:first-child{width:27%}.spnp-t th:last-child{width:128px}.spnp-t td{vertical-align:top;padding:10px 8px}.spnp-t small{display:block;margin-top:4px;color:var(--sp-mute);font-size:13px}.spnp-t small a,.spnp-note a{text-decoration:underline!important}.spnp-go{text-align:right!important}.spnp-go .spe-btn{white-space:nowrap}.spr-tabs+h3{margin-top:14px}
 @media (max-width:760px){.spnp-t,.spnp-t tbody,.spnp-t tr,.spnp-t td{display:block;width:auto}.spnp-t thead{display:none}.spnp-t td{border:0;padding:4px 0}.spnp-t tr{border-bottom:1px solid var(--sp-line);padding:10px 0}.spnp-t td:nth-child(2)::before{content:"MLC "}.spnp-t td:nth-child(3)::before{content:"ASCAP "}.spnp-go{text-align:left!important}}
+/* SoundExchange: one line per recording */
+.spx-row{display:flex;align-items:flex-start;gap:10px}.spx-row>input[type=checkbox]{margin:15px 0 0;flex:none}.spx-row>.spr-row{flex:1 1 auto;min-width:0}
+.spx-row code{background:none;color:inherit;font-size:14px;letter-spacing:.03em}.spx-row .spr-chips{align-items:center;gap:8px}
+.sp-app .spx-edit select{width:auto;min-width:150px}.sp-app .spx-edit input[name=ref],.sp-app .spx-edit input[name=note]{width:170px}.sp-app .spx-edit input[name=note]{flex:1 1 200px}
+.sp-app .spx-edit label{display:inline-flex;align-items:center;gap:8px;margin:0}
+.spx-edit .spe-dwrap{display:inline-block;width:150px}
+.sp-app.sp-app .spx-tabs .on{background:none;color:var(--sp-accent)}
+.spx-field p{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;margin:0}
