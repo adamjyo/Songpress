@@ -190,9 +190,10 @@ class Songpress_SoundExchange {
 
 	/* ---------- handlers ---------- */
 
-	private static function back( $in, $msg ) {
+	/** Back to the list with a message, and anything more for its address. */
+	public static function back( $in, $msg, array $more = array() ) {
 		$ret  = isset( $in['sp_return'] ) && is_string( $in['sp_return'] ) ? wp_validate_redirect( esc_url_raw( $in['sp_return'] ), '' ) : '';
-		$args = array( 'sp_page' => 'registrations', 'rf' => 'soundex', 'sx' => self::tab( $in['sx'] ?? '' ), 'r_ok' => rawurlencode( $msg ) );
+		$args = array( 'sp_page' => 'registrations', 'rf' => 'soundex', 'sx' => self::tab( $in['sx'] ?? '' ) ) + ( '' !== $msg ? array( 'r_ok' => rawurlencode( $msg ) ) : array() ) + $more;
 		if ( ! empty( $in['one'] ) && is_string( $in['one'] ) ) {
 			$args['isrc'] = Songpress_Isrc::norm( $in['one'] );
 		}
@@ -200,7 +201,8 @@ class Songpress_SoundExchange {
 		exit;
 	}
 
-	private static function posted( $nonce ) {
+	/** What was sent, once the nonce and the right to change registrations are checked. */
+	public static function posted( $nonce ) {
 		check_admin_referer( $nonce );
 		if ( ! Songpress_Caps::can( 'registrations' ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
@@ -245,7 +247,7 @@ class Songpress_SoundExchange {
 
 	/** An address without this list's own choices, so one ISRC or a finished message does not stick to the next link. */
 	public static function bare( $url ) {
-		return remove_query_arg( array( 'sx', 'isrc', 'pg', 'r_ok', 'work' ), $url );
+		return remove_query_arg( array( 'sx', 'isrc', 'pg', 'r_ok', 'work', 'sxfile' ), $url );
 	}
 
 	public static function url( $args = array() ) {
@@ -281,7 +283,7 @@ class Songpress_SoundExchange {
 		return '<div class="spe-field spx-field"><span>SoundExchange</span><p>' . ( '' !== $o ? $o : '<small class="spe-help">' . esc_html__( 'Needs an ISRC first', 'songpress' ) . '</small>' ) . '</p></div>';
 	}
 
-	private static function form_head( $action, $sx, $id = '' ) {
+	public static function form_head( $action, $sx, $id = '' ) {
 		return '<form method="post"' . ( '' !== $id ? ' id="' . esc_attr( $id ) . '"' : '' ) . ' action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">' . wp_nonce_field( $action, '_wpnonce', true, false ) . '<input type="hidden" name="action" value="' . esc_attr( $action ) . '"><input type="hidden" name="sx" value="' . esc_attr( $sx ) . '"><input type="hidden" name="sp_return" value="' . esc_attr( self::base() ) . '">';
 	}
 
@@ -307,7 +309,11 @@ class Songpress_SoundExchange {
 		$sx   = self::tab( wp_unslash( $_GET['sx'] ?? '' ) );
 		$one  = isset( $_GET['isrc'] ) && is_string( $_GET['isrc'] ) ? Songpress_Isrc::norm( sanitize_text_field( wp_unslash( $_GET['isrc'] ) ) ) : '';
 		$page = max( 1, isset( $_GET['pg'] ) ? absint( $_GET['pg'] ) : 1 );
+		$file = empty( $_GET['sxfile'] ) ? '' : Songpress_SoundexCatalog::preview( $sx ); // a catalog file was just chosen: what it would do
 		// phpcs:enable
+		if ( '' !== $file ) {
+			return $file;
+		}
 		$all   = self::recordings();
 		$n     = self::counts( $all );
 		$o     = '<p class="spe-help">' . esc_html__( 'SoundExchange pays for recordings, so each ISRC has its own line here, whichever version of the song it is. Marking one never changes the song. If the ISRC moves to another version, its status goes with it.', 'songpress' ) . '</p>';
@@ -322,6 +328,7 @@ class Songpress_SoundExchange {
 			} ) );
 			return $o . Songpress_Editor::date_js() . ( $hit ? self::row( $hit[0], $sx, true ) : '<p class="spe-help">' . esc_html( sprintf( /* translators: %s: ISRC */ __( 'No work has the ISRC %s.', 'songpress' ), $one ) ) . '</p>' );
 		}
+		$o   .= Songpress_SoundexCatalog::form( $sx );
 		$gone = array();
 		$rows = array();
 		foreach ( $all as $r ) {

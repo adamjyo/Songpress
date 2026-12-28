@@ -35,6 +35,8 @@ class Songpress_Audit {
 		'songpress_session_save'      => array( 'sessions', 'Saved a session' ),
 		'songpress_soundex_save'      => array( 'registrations', 'Saved a SoundExchange status' ),
 		'songpress_soundex_bulk'      => array( 'registrations', 'Marked recordings at SoundExchange' ),
+		'songpress_soundex_file'      => array( 'registrations', 'Checked a SoundExchange catalog file' ),
+		'songpress_soundex_apply'     => array( 'registrations', 'Loaded a SoundExchange catalog file' ),
 		'songpress_statement'         => array( 'uploads', 'Uploaded a statement' ),
 	);
 

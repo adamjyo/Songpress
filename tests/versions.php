@@ -146,6 +146,7 @@ require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-not-paid.php';
 require __DIR__ . '/../includes/class-licenses.php';
 require __DIR__ . '/../includes/class-soundexchange.php';
+require __DIR__ . '/../includes/class-soundex-catalog.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-release-check.php';
 require __DIR__ . '/../includes/class-unique-off.php';
@@ -2431,6 +2432,7 @@ require __DIR__ . '/backup-copies.php'; // copies of the backups kept on a Mac
 require __DIR__ . '/licenses.php'; // when a cover's license ends, the list and the reminders
 require __DIR__ . '/not-paid.php'; // released songs with nothing yet from MLC or ASCAP
 require __DIR__ . '/recording-filings.php'; // where each recording stands at SoundExchange
+require __DIR__ . '/soundex-catalog.php'; // SoundExchange's catalog file loaded into that list
 require __DIR__ . '/split-check.php'; // signed agreements whose song has other writers or shares now
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );

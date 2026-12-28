@@ -38,6 +38,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Use a copy from your Mac: puts a backup back in the list on the server, where you can restore it or bring back one work from it. The whole file is checked first, and it is kept at least a week.
 * What a backup holds, and what it does not, is written there: audio and pictures in the Media Library, statement files and their lines, the activity log, song history and settings are not in it. Only Managers can fetch or add one, as with Download.
 
+= 0.72.367 =
+* Registrations, SoundExchange: a box takes the catalog file that SoundExchange gives a rights owner (a CSV). SongPress matches it to your works by ISRC and first shows how many it would mark, and which ISRCs in the file are on no work here. One press then marks the matches Registered, with SoundExchange's own number (the SXID) as the reference.
+* What you wrote stays: a recording marked In progress is only changed if you tick that box, and a reference number, a note or a day already there is never replaced. A recording that isn't in the file is left as it is.
+* The file is about the rights owner's side only, and the screen says so: the featured artist registers separately. Songs and money are not touched, and the payee number in the file is not kept.
+
 = 0.72.366 =
 * Works: each field can be edited where your list has it ticked: on the original work, on a version, or on a Unique version. What you enter carries down to the versions and never back up, apart from what they share.
 * Shared both ways between the original work and its versions that are not Unique: writers, publishers and their shares, lyrics, chords and charts, the ASCAP, ISWC, BMI, MLC, CCLI and copyright numbers, and their dates. Change them on either and the others have it. When shares change this way, songwriter money already loaded is split again by them, as it is when you change them on the original.
@@ -139,8 +144,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Art studio: Save project now says that the work's cover was not changed, and that Apply to serial puts the art on it. It used to say only "Saved."
 * Art studio: Apply to serial on an original work with no release of its own no longer says that the cover was set. It says that the cover goes on one of its versions.
 * While a song plays, what a page brings into view stops above the player bar instead of behind it.
-
-= 0.72.341 =
-* Work editor: Publishers, Writers, Performers and Producers show only the people who are there, each on a card with their picture or initials and the IPI and share they have, and an Add button. A group with nobody in it is just its name and the button; no more blank fields.
-* Click a card to change the person, IPI or share, or to remove them. Add opens one empty card, and closing it without a name leaves nothing behind. Changes save as before. Writers, Performers and Producers sit side by side, blue still means this version only, and a version that follows the original shows its people without buttons.
-* Changing a person in a row now takes the new person's own IPI instead of keeping the last one's, and the last publisher or writer on a Unique version can be removed.
