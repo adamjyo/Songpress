@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.360
+* Media: a picture used in an album art project now counts as in use. It says "Used in an art project", is left out of "Not used anywhere", and can't be deleted there. This covers every picture on the project, hidden layers too, and its finished picture.
+* The same goes for pictures kept in the art tool as saved elements, band logos and templates. To let one go, take it out of the art tool first.
+
 ## 0.72.353
 * Work editor: each version now says, in one small line at the top of its Release section, what is still needed for release: ISRC, cover art, audio, performing artist, genre, release date, and writers' splits that add up to 100%. When nothing is missing it says that. The line changes as you fill things in.
 * An outside cover is asked for its mechanical license instead of the writers' splits. A co-published version is also asked for its publishers, and for their shares to add up to 100% once each has one.

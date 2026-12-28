@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.353
+Stable tag: 0.72.360
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.360 =
+* Media: a picture used in an album art project now counts as in use. It says "Used in an art project", is left out of "Not used anywhere", and can't be deleted there. This covers every picture on the project, hidden layers too, and its finished picture.
+* The same goes for pictures kept in the art tool as saved elements, band logos and templates. To let one go, take it out of the art tool first.
 
 = 0.72.353 =
 * Work editor: each version now says, in one small line at the top of its Release section, what is still needed for release: ISRC, cover art, audio, performing artist, genre, release date, and writers' splits that add up to 100%. When nothing is missing it says that. The line changes as you fill things in.
@@ -121,6 +125,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.333 =
 * Works editor: Versions is now the list of versions and one row of buttons: Add a version, Duplicate version and Delete. The long explanations and the Serial number part are gone; the Serial number box in Basics has the same help beside it.
 * Delete in Versions takes two clicks, like the trash icon at the top. The first click turns it red and says that a delete cannot be undone, and on an original work that its versions stay.
-
-= 0.72.332 =
-* Works editor: Notation is shorter. The Rhymes button, the Sections chips, Credits, All ChordPro directives and ChordPro reference are gone from under the boxes. The line that counts syllables stays. The ChordPro tool keeps its sections, credits and directives, and the phone editor and Sessions keep Rhymes.
