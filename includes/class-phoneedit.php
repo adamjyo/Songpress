@@ -71,8 +71,8 @@ class Songpress_PhoneEdit {
 		}
 		$mine  = get_transient( self::stash_key( $id ) ); // what you typed, kept when someone else saved first
 		$clash = is_array( $mine ) && isset( $_GET['sp_err'] ); // phpcs:ignore WordPress.Security.NonceVerification -- only a message.
-		$follows = Songpress_Songs::follows( $s );
-		$typed   = $follows ? get_transient( self::stash_key( $id ) . '_w' ) : false; // words typed on a version that follows its original: shown so they can be copied
+		$locked  = Songpress_Songs::locked( $s );
+		$typed   = $locked ? get_transient( self::stash_key( $id ) . '_w' ) : false; // words typed on a version that follows its original: shown so they can be copied
 		$typed   = is_array( $typed ) && isset( $_GET['sp_err'] ) ? $typed : array(); // phpcs:ignore WordPress.Security.NonceVerification -- only a message.
 		$o     = '<div class="songpress-pedit"><div class="songpress-pedit-top"><a class="songpress-pedit-cancel" href="' . esc_url( $back ) . '">' . esc_html__( 'Cancel', 'songpress' ) . '</a><h2>' . esc_html( Songpress_Songs::display_title( $s ) ) . '</h2></div>';
 		if ( $typed ) {
@@ -93,7 +93,7 @@ class Songpress_PhoneEdit {
 		);
 		foreach ( $labels as $f => $l ) {
 			$show = $clash ? (string) ( $mine[ $f ] ?? '' ) : $vals[ $f ];
-			$read = $follows && in_array( $f, Songpress_Songs::INHERITED_FIELDS, true );
+			$read = in_array( $f, $locked, true );
 			if ( $read && isset( $typed[ $f ] ) ) {
 				$show = (string) $typed[ $f ];
 			}
@@ -130,8 +130,8 @@ class Songpress_PhoneEdit {
 		}
 		$mine = Songpress_Songs::sanitize( $posted );
 		$own  = array();
-		if ( Songpress_Songs::follows( $s ) ) { // its words are the original's: anything typed on them is handed back, not saved and not lost
-			$words = array_flip( Songpress_Songs::INHERITED_FIELDS );
+		$words = array_flip( Songpress_Songs::locked( $s ) );
+		if ( $words ) { // its words are the original's: anything typed on them is handed back, not saved and not lost
 			list( $own ) = self::plan( $opened, array_intersect_key( $mine, $words ), $now );
 			$mine = array_diff_key( $mine, $words );
 		}
@@ -145,7 +145,7 @@ class Songpress_PhoneEdit {
 		delete_transient( $stash );
 		if ( $set ) {
 			Songpress_Songs::update( $id, $set );
-			if ( array_intersect( array_keys( $set ), Songpress_Songs::SHARED_FIELDS ) ) {
+			if ( array_filter( array_keys( $set ), array( 'Songpress_Fields', 'goes_down' ) ) ) {
 				Songpress_Songs::sync_shared( $id );
 			}
 		}

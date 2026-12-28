@@ -1111,7 +1111,7 @@ class Songpress_Sessions {
 			Songpress_Songs::replace_credits( $sid, $writers );
 		} else {
 			$work = Songpress_Songs::get( $sid );
-			if ( Songpress_Songs::follows( $work ) && self::changes_shared( $work, $data, $writers ) ) { // it has the original's, so these would not stay; the session keeps them
+			if ( self::changes_shared( $work, $data, $writers ) ) { // it has the original's, so these would not stay; the session keeps them
 				/* translators: %s: serial number */
 				return sprintf( __( 'Work %s uses its original work\'s words and writers, so nothing was changed. Tick Unique on it first, then press this again.', 'songpress' ), (string) $work->serial );
 			}
@@ -1139,10 +1139,13 @@ class Songpress_Sessions {
 
 	/** Would a session's words, chart or writers change what a work has? A share left blank in the session does not count. */
 	private static function changes_shared( $work, array $data, array $writers ) {
-		foreach ( array( 'lyrics', 'chordpro' ) as $f ) {
+		foreach ( array_intersect( array( 'lyrics', 'chordpro' ), Songpress_Songs::locked( $work ) ) as $f ) {
 			if ( isset( $data[ $f ] ) && trim( str_replace( "\r\n", "\n", (string) $data[ $f ] ) ) !== trim( str_replace( "\r\n", "\n", (string) $work->$f ) ) ) {
 				return true;
 			}
+		}
+		if ( ! in_array( 'writer', Songpress_Songs::locked_roles( $work ), true ) ) {
+			return false;
 		}
 		$has = array();
 		foreach ( Songpress_Songs::credits( (int) $work->id ) as $c ) {

@@ -124,6 +124,7 @@ require __DIR__ . '/../includes/class-profiles.php';
 require __DIR__ . '/../includes/class-media.php';
 require __DIR__ . '/../includes/class-tags.php';
 require __DIR__ . '/../includes/class-chordpro.php';
+require __DIR__ . '/../includes/class-fields.php';
 require __DIR__ . '/../includes/class-songs.php';
 require __DIR__ . '/../includes/class-people.php';
 require __DIR__ . '/../includes/class-money.php';
@@ -1009,7 +1010,7 @@ check( 'a version\'s edits reach neither the original nor the other versions', a
 Songpress_Songs::update( $sa, array( 'lyrics' => 'three', 'themes' => 'b' ) );
 Songpress_Songs::replace_credits( $sa, array( array( 'role' => 'writer', 'name' => 'Ann', 'share' => 70 ), array( 'role' => 'writer', 'name' => 'Bo', 'share' => 30 ), array( 'role' => 'label', 'name' => 'Lab' ) ) );
 Songpress_Songs::sync_shared( $sa );
-check( 'a change on the original reaches the versions that still followed it, and keeps what a version changed itself', array( Songpress_Songs::get( $sb )->lyrics, Songpress_Songs::get( $sb )->themes, $wn( $sb ), Songpress_Songs::get( $sc )->lyrics, Songpress_Songs::get( $sc )->themes, $wn( $sc ) ), array( 'version words', 'b', 'Ann 50,Cy 50', 'three', 'b', 'Ann 70,Bo 30' ) );
+check( 'a change on the original reaches the versions that still followed it, and a Unique version keeps everything it has', array( Songpress_Songs::get( $sb )->lyrics, Songpress_Songs::get( $sb )->themes, $wn( $sb ), Songpress_Songs::get( $sc )->lyrics, Songpress_Songs::get( $sc )->themes, $wn( $sc ) ), array( 'version words', 'a', 'Ann 50,Cy 50', 'three', 'b', 'Ann 70,Bo 30' ) );
 $da = Songpress_Songs::create( array( 'title' => 'Code Song', 'status' => 'writing' ), 1 );
 $db_ = Songpress_Songs::create_version( $da, 1 );
 Songpress_Songs::replace_identifiers( $db_, array( array( 'kind' => 'distrokid', 'value' => 'DK9' ), array( 'kind' => 'isrc', 'value' => 'US9' ) ), 1 );
@@ -2188,7 +2189,7 @@ check( 'no title: the release title becomes the title', Songpress_Songs::get( $u
 $c = $root_of( $coded[1] );
 check( 'ISRC: the version is untouched', array( (array) Songpress_Songs::get( $coded[1] ), wp_ids( $coded[1] ), count( Songpress_Songs::links( $coded[1] ) ), count( Songpress_Songs::credits( $coded[1] ) ) ), array( (array) $was_coded, array( 'distrokid', 'isrc', 'iswc', 'upc' ), 1, 3 ) );
 check( 'ISRC: the root is a new work with the song on it', array( $c->serial, (int) $c->version_no, $c->title, $c->lyrics, $c->musical_key, $c->tempo, $c->genre, $c->status, (int) $c->artist_id, (int) $c->owner_id ), array( '0502', 0, 'Work 502', 'the words', 'G', '90', 'Folk', 'finished', 5, 3 ) );
-check( 'ISRC: the root has none of the version\'s details', array_filter( array_map( fn( $f ) => (string) $c->$f, array_combine( Songpress_Songs::VERSION_FIELDS, Songpress_Songs::VERSION_FIELDS ) ) ), array() );
+check( 'ISRC: the root has none of the version\'s details', array_filter( array_map( fn( $f ) => (string) $c->$f, array_combine( Songpress_Fields::empty_at_start(), Songpress_Fields::empty_at_start() ) ) ), array() );
 check( 'ISRC: the root has the writers and publishers and the song\'s own codes, not the release\'s', array( people( $c->id, 'writer' ), people( $c->id, 'publisher' ), people( $c->id, 'performer' ), wp_ids( $c->id ), Songpress_Songs::links( $c->id ) ), array( array( 'Wren Writer:50' ), array( 'Pub Co:50' ), array(), array( 'iswc' ), array() ) );
 check( 'ISRC: the root has a share link of its own', array( strlen( $c->share_token ), $c->share_token === $was_coded->share_token ), array( 24, false ) );
 $inc = Songpress_Money::work_income( array( $c->id, $coded[1] ) );
@@ -2401,6 +2402,7 @@ check( 'one isrc, the button: a second press says nothing changed', false !== st
 $_POST = array();
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
+require __DIR__ . '/field-levels.php'; // where each field can be edited, and what goes down to versions
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

@@ -20,6 +20,7 @@ class Songpress_UniqueOff {
 	const WAIT   = 'songpress_unique_off_wait'; // after a backup that failed, the next try is an hour later
 	const HELD   = 'held_before';
 	const NEW_ROOT = "'version_to_original','original_made'"; // what make_root() writes to an original's history
+	const ROLES  = array( 'writer', 'publisher' ); // the people the record holds
 	const PART   = 60000; // history keeps 65,535 bytes a row
 
 	private static function state() {
@@ -113,13 +114,13 @@ class Songpress_UniqueOff {
 		$roles = array();
 		$from  = array();
 		foreach ( $vers as $v ) {
-			foreach ( Songpress_Songs::INHERITED_FIELDS as $f ) {
+			foreach ( Songpress_Fields::locked( 'version' ) as $f ) {
 				if ( '' === trim( (string) $root->$f ) && ! isset( $fill[ $f ] ) && '' !== trim( (string) $v->$f ) ) {
 					$fill[ $f ]           = (string) $v->$f;
 					$from[ $v->serial ][] = $f;
 				}
 			}
-			foreach ( Songpress_Songs::OWN_WRITER_ROLES as $role ) {
+			foreach ( array_intersect( self::ROLES, Songpress_Fields::locked_roles( 'version' ) ) as $role ) {
 				if ( ! $root->people[ $role ] && ! isset( $roles[ $role ] ) && $v->people[ $role ] ) {
 					$roles[ $role ]       = $v;
 					$from[ $v->serial ][] = $role;
@@ -227,7 +228,7 @@ class Songpress_UniqueOff {
 
 	/** Writers and publishers by role, everything typed on them. */
 	private static function people( $id ) {
-		$out = array_fill_keys( Songpress_Songs::OWN_WRITER_ROLES, array() );
+		$out = array_fill_keys( self::ROLES, array() );
 		foreach ( Songpress_Songs::credits( $id ) as $c ) {
 			if ( isset( $out[ $c->role ] ) && '' !== trim( (string) $c->name ) ) {
 				$out[ $c->role ][] = array( 'name' => (string) $c->name, 'ipi' => (string) $c->ipi, 'share' => null === $c->share || '' === $c->share ? '' : (string) (float) $c->share );
@@ -243,12 +244,12 @@ class Songpress_UniqueOff {
 	/** What the version holds that its original will not: field => text, and people => role => rows. */
 	private static function differs( $v, $root ) {
 		$out = array();
-		foreach ( Songpress_Songs::INHERITED_FIELDS as $f ) {
+		foreach ( Songpress_Fields::locked( 'version' ) as $f ) {
 			if ( '' !== self::plain( $v->$f ) && self::plain( $v->$f ) !== self::plain( $root->$f ) ) {
 				$out[ $f ] = (string) $v->$f;
 			}
 		}
-		foreach ( Songpress_Songs::OWN_WRITER_ROLES as $role ) {
+		foreach ( array_intersect( self::ROLES, Songpress_Fields::locked_roles( 'version' ) ) as $role ) {
 			if ( $v->people[ $role ] && $v->people[ $role ] !== $root->people[ $role ] ) {
 				$out['people'][ $role ] = $v->people[ $role ];
 			}

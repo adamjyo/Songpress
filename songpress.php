@@ -44,6 +44,7 @@ require_once SONGPRESS_DIR . 'includes/class-caps.php';
 require_once SONGPRESS_DIR . 'includes/class-artists.php';
 require_once SONGPRESS_DIR . 'includes/class-profiles.php';
 require_once SONGPRESS_DIR . 'includes/class-versioninfo.php';
+require_once SONGPRESS_DIR . 'includes/class-fields.php';
 require_once SONGPRESS_DIR . 'includes/class-songs.php';
 require_once SONGPRESS_DIR . 'includes/class-people.php';
 require_once SONGPRESS_DIR . 'includes/class-import.php';

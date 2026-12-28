@@ -616,7 +616,7 @@ class Songpress_Admin {
 				continue;
 			}
 			Songpress_Songs::update( $id, array( $field => $value ) );
-			if ( in_array( $field, Songpress_Songs::SHARED_FIELDS, true ) || in_array( $field, Songpress_Songs::INHERITED_FIELDS, true ) ) {
+			if ( Songpress_Fields::goes_down( $field ) ) {
 				Songpress_Songs::sync_shared( $id );
 			}
 			++$done;
@@ -666,11 +666,10 @@ class Songpress_Admin {
 			}
 		}
 		$data = Songpress_Songs::sanitize( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized per field inside.
-		// A version that follows its original shows the original's key, tempo, time, words, charts, writers and publishers greyed: they
-		// are never saved from here, so a stray edit or an old autosave cannot change them. Ticking Unique makes them its own.
-		$follows = $id && ! empty( $current ) && Songpress_Songs::follows( $current );
-		if ( $follows ) {
-			$data = array_diff_key( $data, array_flip( Songpress_Songs::INHERITED_FIELDS ) );
+		// What a version has from its original (Songpress_Fields) is shown greyed: it is never saved from here, so a stray edit or an old
+		// autosave cannot change it.
+		if ( $id ) {
+			$data = array_diff_key( $data, array_flip( Songpress_Songs::locked( $current ) ) );
 		}
 		$data = Songpress_VersionInfo::allowed( $data );
 		// Removing a library item also forgets the old outside link, so Remove really removes it.
@@ -702,13 +701,14 @@ class Songpress_Admin {
 		$rows    = array();
 		$unknown = array();
 		$posted = isset( $_POST['credits'] ) && is_array( $_POST['credits'] ) ? wp_unslash( $_POST['credits'] ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- each field sanitized in replace_credits().
-		// A version that follows its original keeps the writers and publishers it has (the original's). So does a version whose form
-		// sent no writers or publishers at all (greyed boxes are not sent), so a save from a page shown before Unique was ticked
+		// A version keeps the people it has from its original (the greyed boxes). So does a version whose form sent no writers or
+		// publishers at all (greyed boxes are not sent), so a save from a page shown before Unique was ticked
 		// cannot empty them. A form that did show them says so (credit_roles), and then nobody listed means everybody was taken off.
 		$shown   = isset( $_POST['credit_roles'] ) && is_array( $_POST['credit_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['credit_roles'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- keys only.
 		$keep_wp = array();
-		foreach ( Songpress_Songs::OWN_WRITER_ROLES as $role ) {
-			if ( $follows || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) && ! in_array( $role, $shown, true ) ) ) {
+		$locked  = $id ? Songpress_Songs::locked_roles( Songpress_Songs::get( $id ) ) : array();
+		foreach ( array_unique( array_merge( array( 'writer', 'publisher' ), $locked ) ) as $role ) {
+			if ( in_array( $role, $locked, true ) || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) && ! in_array( $role, $shown, true ) ) ) {
 				$keep_wp[] = $role;
 				unset( $posted[ $role ] );
 			}
@@ -749,7 +749,7 @@ class Songpress_Admin {
 		$keep_own = $cur && 0 === (int) $cur->version_no;
 		if ( $keep_own ) {
 			foreach ( Songpress_Songs::credits( $id ) as $c ) {
-				if ( ! in_array( $c->role, Songpress_Songs::SHARED_ROLES, true ) && ! isset( $posted[ $c->role ] ) && ! in_array( $c->role, $shown, true ) ) {
+				if ( in_array( $c->role, array( 'performer', 'producer' ), true ) && ! isset( $posted[ $c->role ] ) && ! in_array( $c->role, $shown, true ) ) {
 					$rows[] = array( 'role' => $c->role, 'name' => $c->name, 'ipi' => $c->ipi, 'share' => $c->share, 'user_id' => (int) $c->user_id );
 				}
 			}

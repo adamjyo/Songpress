@@ -26,29 +26,10 @@ class Songpress_Songs {
 
 	/** Release information. Only versions have it. The original work (version 0) does not. */
 	const RELEASE_FIELDS      = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at' );
-	/**
-	 * What a version starts with from the original work. A change on the original reaches every version that still had the
-	 * original's value; a change on a version stays on that version and never reaches the original or the other versions.
-	 */
-	const SHARED_FIELDS = array( 'title', 'alt_titles', 'writing_date', 'copyright_date', 'lyrics', 'chords_lyrics', 'chordpro', 'story', 'themes' );
-	const SHARED_ROLES  = array( 'writer', 'publisher', 'label' );
-	/** The shared people a version can keep for itself (own_writers): a cover of an outside song has other writers and publishers. */
-	const OWN_WRITER_ROLES = array( 'writer', 'publisher' );
-	/**
-	 * What a version takes from its original work: the key, tempo, time signature, lyrics, chords and ChordPro chart (and, with
-	 * OWN_WRITER_ROLES, its writers and publishers). A version follows the original for all of these until it is ticked Unique: a
-	 * rewrite, an outside artist's cut or a leased song, which then keeps every one of them as its own. Only the tick itself makes a
-	 * version unique (set_unique): no save, copy or catch-up does. It is stored in the own_writers column, which the older "This
-	 * version has its own writers" tick used.
-	 */
-	const INHERITED_FIELDS = array( 'musical_key', 'tempo', 'time_signature', 'lyrics', 'chords_lyrics', 'chordpro' );
 	/** Numbers each version keeps for itself: never copied to a new version and never synced. */
 	const RELEASE_IDENTIFIERS = array( 'isrc', 'distrokid', 'upc' );
 	/** The original work holds none of them: they belong to a recording or release, so they are dropped from an original. */
 	const ROOT_DROPPED = array( 'isrc', 'distrokid', 'upc' );
-
-	/** What differs from one version to the next. A new version starts with these empty; everything else is shared and starts as a copy. */
-	const VERSION_FIELDS = array( 'work_type', 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'format', 'production_date', 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'audio_url', 'audio_id', 'art_id', 'art_url', 'stage', 'style', 'ai_prompt', 'art_prompt', 'notes' );
 
 	/** The writing stages offered in the editor. Any other stage a work already carries is kept in the list. */
 	const STAGES = array( 'Idea', 'Starter', 'Demo', 'Production', 'Post-production', 'Finished', 'Released', 'Taken down' );
@@ -665,20 +646,21 @@ class Songpress_Songs {
 		if ( ! $from ) {
 			return new WP_Error( 'songpress_missing', __( 'That song does not exist.', 'songpress' ) );
 		}
+		// A new version starts with what the original work passes down (Songpress_Fields), whichever version the button was pressed on.
+		$orig = self::get( self::original_id( (int) $from->family_id ) );
+		$orig = $orig ? $orig : $from;
 		$data = array();
 		foreach ( self::FIELDS as $f ) {
-			$data[ $f ] = $from->$f;
+			$data[ $f ] = $orig->$f;
 		}
-		// A new version is a new recording or arrangement and its own work: it keeps what is shared (title, lyrics, chords, story, themes,
-		// key, tempo, time signature, writers and publishers) and starts with its own release, band, art and audio left empty.
-		foreach ( self::VERSION_FIELDS as $f ) {
+		foreach ( Songpress_Fields::empty_at_start() as $f ) {
 			$data[ $f ] = in_array( $f, array( 'audio_id', 'art_id' ), true ) ? 0 : '';
 		}
-		$data['genre']           = (string) $from->genre; // the genre is the work's, so a new version starts with it
-		$data['status']          = 'writing';
+		$data['genre']  = (string) $data['genre'];
+		$data['status'] = 'writing';
 		$new = self::insert( false, (int) $from->family_id, $data, $owner_id );
 		if ( ! is_wp_error( $new ) ) {
-			self::copy_children( (int) $from->id, (int) $new );
+			self::copy_children( (int) $orig->id, (int) $new );
 			self::follow_original( (int) $new ); // Unique is not copied: a new version follows the original work until it is ticked
 			Songpress_History::log( $new, 'version', array( 'from' => $from->serial ) );
 			$made = self::get( $new );
@@ -723,8 +705,8 @@ class Songpress_Songs {
 		}
 		$data['updated_at'] = current_time( 'mysql', true );
 		if ( $was ) {
-			foreach ( array_unique( array_merge( self::SHARED_FIELDS, self::INHERITED_FIELDS ) ) as $f ) {
-				if ( array_key_exists( $f, $data ) && (string) $was->$f !== (string) $data[ $f ] ) {
+			foreach ( array_keys( $data ) as $f ) {
+				if ( Songpress_Fields::goes_down( $f ) && (string) $was->$f !== (string) $data[ $f ] ) {
 					self::remember( $was, 'f', $f, $was->$f );
 				}
 			}
@@ -732,10 +714,10 @@ class Songpress_Songs {
 		if ( $was && class_exists( 'Songpress_LyricVersions' ) ) {
 			Songpress_LyricVersions::record( $was, $data ); // every version of the words, kept per family
 		}
-		if ( $was && self::follows( $was ) ) {
-			// A version that follows its original has the original's key, tempo, time, words and charts, whatever a save sends. It is
-			// never made Unique here: only the tick does that. Words that were sent are in the lyric history (just above).
-			$data = array_diff_key( $data, array_flip( self::INHERITED_FIELDS ) );
+		if ( $was ) {
+			// What a version has from its original is not changed on the version, whatever a save sends. It is never made Unique here:
+			// only the tick does that. Words that were sent are in the lyric history (just above).
+			$data = array_diff_key( $data, array_flip( self::locked( $was ) ) );
 		}
 		$ok = false !== $wpdb->update( $t, $data, array( 'id' => (int) $id ) );
 		self::reset_lists();
@@ -924,17 +906,19 @@ class Songpress_Songs {
 		}
 		$t      = Songpress_Install::table( 'credits' );
 		$old_cr = self::credits( $song_id );
-		if ( self::follows( self::get( (int) $song_id ) ) ) {
-			// A version that follows its original keeps the original's writers and publishers, whatever a save sends. It is never made
-			// Unique here: only the tick does that. Its labels, performers and producers are saved as sent.
+		$locked = self::locked_roles( self::get( (int) $song_id ) );
+		if ( $locked ) {
+			// The people a version has from its original stay, whatever a save sends. It is never made Unique here: only the tick does
+			// that. Everyone else is saved as sent.
 			$kept = array();
 			foreach ( $old_cr as $c ) {
-				if ( in_array( $c->role, self::OWN_WRITER_ROLES, true ) ) {
+				if ( in_array( $c->role, $locked, true ) ) {
 					$kept[] = array( 'role' => $c->role, 'name' => $c->name, 'ipi' => $c->ipi, 'share' => null === $c->share ? '' : (string) $c->share, 'user_id' => (int) $c->user_id );
 				}
 			}
-			$rows = array_merge( $kept, array_values( array_filter( $rows, function ( $r ) {
-				return in_array( $r['role'] ?? 'writer', array( 'label', 'performer', 'producer' ), true );
+			$rows = array_merge( $kept, array_values( array_filter( $rows, function ( $r ) use ( $locked ) {
+				$role = $r['role'] ?? '';
+				return ! in_array( in_array( $role, Songpress_Fields::ROLES, true ) ? $role : 'writer', $locked, true );
 			} ) ) );
 		}
 		$before = self::credit_signature( $old_cr );
@@ -990,7 +974,7 @@ class Songpress_Songs {
 				continue;
 			}
 			$set = array();
-			foreach ( self::VERSION_FIELDS as $f ) {
+			foreach ( Songpress_Fields::empty_at_start() as $f ) {
 				if ( '' === (string) $orig->$f || '0' === (string) $orig->$f ) {
 					continue;
 				}
@@ -1022,6 +1006,23 @@ class Songpress_Songs {
 	 */
 	public static function follows( $song ) {
 		return $song && 0 !== (int) $song->version_no && ! self::is_unique( $song ) && self::original_id( (int) $song->family_id ) > 0;
+	}
+
+	/** 'standard' for an original work, 'version', or 'unique' for a version ticked Unique: the columns of Songpress_Fields. */
+	public static function level( $song ) {
+		return 0 === (int) $song->version_no ? 'standard' : ( self::is_unique( $song ) ? 'unique' : 'version' );
+	}
+
+	/** The fields this song has from its original work and cannot change. None on an original, or on a version with no original. */
+	public static function locked( $song ) {
+		$f = $song && 0 !== (int) $song->version_no ? Songpress_Fields::locked( self::level( $song ) ) : array();
+		return $f && self::original_id( (int) $song->family_id ) ? $f : array();
+	}
+
+	/** The people this song has from its original work and cannot change. */
+	public static function locked_roles( $song ) {
+		$r = $song && 0 !== (int) $song->version_no ? Songpress_Fields::locked_roles( self::level( $song ) ) : array();
+		return $r && self::original_id( (int) $song->family_id ) ? $r : array();
 	}
 
 	/** The original work (version 0) of a family, or 0. */
@@ -1166,9 +1167,10 @@ class Songpress_Songs {
 					'revision'    => (int) $from->revision + 1, // an editor page still open on the version is turned away as out of date
 				), array( 'id' => $id ) );
 			} else {
-				$row = array();
+				$row   = array();
+				$blank = Songpress_Fields::empty_at_start();
 				foreach ( self::FIELDS as $f ) {
-					$row[ $f ] = in_array( $f, self::VERSION_FIELDS, true ) ? ( in_array( $f, array( 'audio_id', 'art_id' ), true ) ? 0 : '' ) : $from->$f;
+					$row[ $f ] = in_array( $f, $blank, true ) ? ( in_array( $f, array( 'audio_id', 'art_id' ), true ) ? 0 : '' ) : $from->$f;
 				}
 				$now = current_time( 'mysql', true );
 				$ok  = (bool) $wpdb->insert( $t, array_merge( $row, array(
@@ -1283,13 +1285,14 @@ class Songpress_Songs {
 
 	/** Does a version have a key, tempo, time, words, chart, writers or publishers of its own that differ from its original's? Blanks do not count. */
 	private static function differs( $v, $root ) {
-		foreach ( self::INHERITED_FIELDS as $f ) {
+		foreach ( Songpress_Fields::locked( 'version' ) as $f ) {
 			if ( '' !== trim( (string) $v->$f ) && ! self::same_text( $v->$f, $root->$f ) ) {
 				return true;
 			}
 		}
-		$mine = self::role_signature( self::credits( (int) $v->id ), self::OWN_WRITER_ROLES );
-		return '' !== $mine && $mine !== self::role_signature( self::credits( (int) $root->id ), self::OWN_WRITER_ROLES );
+		$roles = Songpress_Fields::locked_roles( 'version' );
+		$mine  = self::role_signature( self::credits( (int) $v->id ), $roles );
+		return '' !== $mine && $mine !== self::role_signature( self::credits( (int) $root->id ), $roles );
 	}
 
 	/** credit_signature() of only these roles. */
@@ -1855,42 +1858,35 @@ class Songpress_Songs {
 			if ( ! $old ) {
 				continue;
 			}
-			// Fields: take the original's value where the version still held one the original had before.
+			$level  = self::level( $old );
+			$locked = Songpress_Fields::locked( $level );
 			$set    = array();
-			$unique = self::is_unique( $old );
-			foreach ( self::SHARED_FIELDS as $f ) {
-				$mine = (string) $old->$f;
-				if ( in_array( $f, self::INHERITED_FIELDS, true ) ) {
-					continue; // a unique version keeps its own; one that follows takes the original's below
+			$own    = array(); // what this version had of its own, not the original's
+			foreach ( $locked as $f ) { // always the original's
+				if ( (string) $old->$f === (string) $from->$f ) {
+					continue;
 				}
-				if ( $mine !== (string) $from->$f && in_array( $mine, $prior['f'][ $f ] ?? array(), true ) ) {
-					$set[ $f ] = $from->$f;
+				$was_its = in_array( (string) $old->$f, $prior['f'][ $f ] ?? array(), true ); // it held what the original held
+				if ( ! $was_its && '' !== trim( (string) $old->$f ) ) {
+					if ( '' === trim( (string) $from->$f ) ) {
+						continue; // the original has none: a blank never wipes what this version has
+					}
+					$own[] = $f;
 				}
+				$set[ $f ] = $from->$f;
 			}
-			$own = array(); // words this version had of its own, not the original's
-			if ( ! $unique ) { // a version that follows its original has the original's key, tempo, time, words and charts
-				foreach ( self::INHERITED_FIELDS as $f ) {
-					if ( (string) $old->$f === (string) $from->$f ) {
-						continue;
-					}
-					$was_its = in_array( (string) $old->$f, $prior['f'][ $f ] ?? array(), true ); // it held what the original held
-					if ( ! $was_its && '' !== trim( (string) $old->$f ) ) {
-						if ( '' === trim( (string) $from->$f ) ) {
-							continue; // the original has none: a blank never wipes what this version has
-						}
-						$own[] = $f;
-					}
+			foreach ( Songpress_Fields::follow( $level ) as $f ) { // the original's until it is changed on the version
+				$mine = (string) $old->$f;
+				if ( $mine !== (string) $from->$f && ( in_array( $mine, $prior['f'][ $f ] ?? array(), true ) || ( $only_to && '' === trim( $mine ) ) ) ) {
 					$set[ $f ] = $from->$f;
 				}
 			}
 			// People, a group at a time.
 			$roles   = array();
 			$to_cr   = self::credits( $to );
-			foreach ( self::SHARED_ROLES as $role ) {
-				$inherits = in_array( $role, self::OWN_WRITER_ROLES, true );
-				if ( $inherits && $unique ) {
-					continue; // a unique version (an outside artist's cut, a lease) keeps its writers and publishers
-				}
+			$lock_r  = Songpress_Fields::locked_roles( $level );
+			foreach ( array_merge( $lock_r, Songpress_Fields::follow_roles( $level ) ) as $role ) {
+				$inherits = in_array( $role, $lock_r, true );
 				$mine = self::role_signature( $to_cr, array( $role ) );
 				$its  = self::role_signature( $from_cr, array( $role ) );
 				if ( $mine === $its ) {
@@ -1909,7 +1905,7 @@ class Songpress_Songs {
 			}
 			// Work-level codes.
 			$mine_code  = self::work_codes( $to );
-			$take_codes = $mine_code !== $from_code && in_array( $mine_code, $prior['k'] ?? array(), true );
+			$take_codes = 'unique' !== $level && $mine_code !== $from_code && in_array( $mine_code, $prior['k'] ?? array(), true );
 			if ( ! $set && ! $roles && ! $take_codes ) {
 				continue;
 			}
@@ -1941,10 +1937,9 @@ class Songpress_Songs {
 
 	private static function copy_children( $from, $to ) {
 		global $wpdb;
-		// Each version has its own people. Writers, publishers and labels (with their splits) start as a copy so they can be changed
-		// without touching the original or any other version. Performers and producers differ per version, so they start empty.
+		// Each version has its own people. The ones Songpress_Fields passes down start as a copy, splits included.
 		$cr = Songpress_Install::table( 'credits' );
-		$wpdb->query( $wpdb->prepare( "INSERT INTO {$cr} (song_id, role, name, ipi, share, user_id, position) SELECT %d, role, name, ipi, share, user_id, position FROM {$cr} WHERE song_id = %d AND role IN ('writer','publisher','label')", $to, $from ) );
+		$wpdb->query( $wpdb->prepare( "INSERT INTO {$cr} (song_id, role, name, ipi, share, user_id, position) SELECT %d, role, name, ipi, share, user_id, position FROM {$cr} WHERE song_id = %d AND role IN ('" . implode( "','", Songpress_Fields::starting_roles() ) . "')", $to, $from ) ); // phpcs:ignore WordPress.DB
 		// Work-level codes (ISWC, CCLI, MLC...) follow the song. The ISRC, DistroKid, UPC and streaming links do not.
 		$id = Songpress_Install::table( 'identifiers' );
 		$in = implode( ',', array_fill( 0, count( self::RELEASE_IDENTIFIERS ), '%s' ) );
