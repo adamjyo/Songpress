@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.348
+Stable tag: 0.72.349
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.349 =
+* Work editor: a version can be marked Co-published or Outside cover, in its Release section. Only the two buttons show until you use them.
+* Publishers of this version: name, IPI, society (ASCAP, BMI and so on), share, the writers they publish, and who administers for them when it is somebody else. A new publisher joins your Publishers list.
+* Outside cover: who owns the recording, and the mechanical license. Performing artist now takes a name that is not in the list yet: choose Someone new at the end of it.
+* These are notes about that version. They do not change the original, do not tick Unique, and do not change how income is split. They show in the work's history and in the CSV export.
 
 = 0.72.348 =
 * Work editor: the Unique tick on a version now shows as a real checkbox beside Release, in the dark and light looks. A style meant for the text boxes had squeezed it to no width. It saves the moment you click it, and music keeps playing.
@@ -123,11 +129,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Save .html is the chord sheet itself. Lyrics leave out tab, grids and code, and name the parts of the song.
 * Transcriber: Verse, Chorus, Bridge, Intro and the rest become real sections ({sov: Verse 1} … {eov}) instead of comments, and {time} is written only when the work or the chart says what it is (it always wrote 4/4). Photo to ChordPro writes the same tags.
 * ABC and LilyPond are gone from the section list, because SongPress cannot draw their notes. A chart that has them keeps them, and their code no longer prints as lyrics.
-
-= 0.72.326 =
-* ChordPro charts follow the ChordPro standard more closely, in the chord sheet, the plain text, the lyrics and the web page.
-* Section headings written the standard way, {start_of_verse label="Verse 1"} or {sov: label="Verse 1"}, show as VERSE 1. The older {sov: Verse 1} still works.
-* A tag SongPress does not know, or one written with a space ({title My Song}), no longer prints as a line of the song. Tags and sections meant for another instrument ({comment-ukulele: …}) are left out.
-* Transposing a chart with Cb, E#, Fb or B# keeps those chords (they turned into [undefined]), and words in brackets such as [Chorus] or [Fine] are left alone.
-* Guitar tab ({sot} … {eot}) prints as typed, in letters of one width, small enough for its column. It is never transposed and stays out of the lyrics.
-* Every {copyright} line shows at the foot of the page, not only the last one.
