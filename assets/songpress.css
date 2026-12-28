@@ -3235,3 +3235,6 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .sp-lic .slc-when{display:flex;align-items:center;gap:10px;white-space:nowrap}
 .sp-lic .slc-when .spr-chip{font-size:14px}
 .sp-editor .spe-lnote{display:block;margin:4px 0 0;color:#FFE07A;font-size:14px}
+/* Registrations, Nothing received yet: a song a line, with MLC and ASCAP side by side. */
+.spnp-t{table-layout:fixed}.spnp-t th:first-child{width:27%}.spnp-t th:last-child{width:128px}.spnp-t td{vertical-align:top;padding:10px 8px}.spnp-t small{display:block;margin-top:4px;color:var(--sp-mute);font-size:13px}.spnp-t small a,.spnp-note a{text-decoration:underline!important}.spnp-go{text-align:right!important}.spnp-go .spe-btn{white-space:nowrap}.spr-tabs+h3{margin-top:14px}
+@media (max-width:760px){.spnp-t,.spnp-t tbody,.spnp-t tr,.spnp-t td{display:block;width:auto}.spnp-t thead{display:none}.spnp-t td{border:0;padding:4px 0}.spnp-t tr{border-bottom:1px solid var(--sp-line);padding:10px 0}.spnp-t td:nth-child(2)::before{content:"MLC "}.spnp-t td:nth-child(3)::before{content:"ASCAP "}.spnp-go{text-align:left!important}}

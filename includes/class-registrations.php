@@ -421,7 +421,11 @@ class Songpress_Registrations {
 		$base  = Songpress_Editor::list_url();
 		$works = self::works();
 		$rf    = isset( $_GET['rf'] ) ? sanitize_key( wp_unslash( $_GET['rf'] ) ) : 'progress'; // phpcs:ignore WordPress.Security.NonceVerification
-		$rf    = in_array( $rf, array( 'progress', 'waiting', 'unfiled', 'all' ), true ) ? $rf : 'progress';
+		$tabs  = array( 'progress' => __( 'In progress', 'songpress' ), 'waiting' => __( 'Waiting 30+ days', 'songpress' ), 'unfiled' => __( 'Released, not filed', 'songpress' ), 'unpaid' => __( 'Nothing received yet', 'songpress' ), 'all' => __( 'All works', 'songpress' ) );
+		if ( ! Songpress_Caps::can( 'money' ) ) {
+			unset( $tabs['unpaid'] );
+		}
+		$rf    = isset( $tabs[ $rf ] ) ? $rf : 'progress';
 		$one   = isset( $_GET['work'] ) ? absint( $_GET['work'] ) : 0; // phpcs:ignore WordPress.Security.NonceVerification
 		if ( $one ) {
 			$rf    = 'all';
@@ -481,10 +485,13 @@ class Songpress_Registrations {
 			$o .= '<li>' . esc_html( $fl ) . '<strong><span class="spr-g">' . (int) $ftot[ $fk ][0] . '</span> · <span class="spr-r">' . (int) $ftot[ $fk ][1] . '</span></strong></li>';
 		}
 		$o .= '</ul><p class="spe-help">' . esc_html__( 'Green: the work has the registry\'s code. Gold: you marked it in progress. Red: not filed. Released and ChordPro are green when any version of the work has a release date or a chord sheet, red when none does. The code on the song is never changed from here.', 'songpress' ) . '</p><p class="spr-tabs">';
-		foreach ( array( 'progress' => __( 'In progress', 'songpress' ), 'waiting' => __( 'Waiting 30+ days', 'songpress' ), 'unfiled' => __( 'Released, not filed', 'songpress' ), 'all' => __( 'All works', 'songpress' ) ) as $k => $l ) {
+		foreach ( $tabs as $k => $l ) {
 			$o .= '<a class="spe-btn' . ( $k === $rf ? ' on' : '' ) . '" href="' . esc_url( add_query_arg( array( 'sp_page' => 'registrations', 'rf' => $k ), $base ) ) . '">' . esc_html( $l ) . '</a> ';
 		}
 		$o .= '</p>';
+		if ( 'unpaid' === $rf ) { // released songs with no MLC or ASCAP money yet
+			return $o . Songpress_NotPaid::render( $works, $now ) . '</div>';
+		}
 		if ( ! $rows ) {
 			$o .= '<p class="spe-help">' . esc_html__( 'Nothing here.', 'songpress' ) . '</p>';
 		}
