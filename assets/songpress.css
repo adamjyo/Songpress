@@ -377,6 +377,8 @@ a.songpress-rowlink{flex:1;min-width:0;display:grid;grid-template-columns:auto m
 .spag-list{list-style:none;margin:0 0 12px;padding:0}.spag-list li{padding:10px 0;border-bottom:1px solid var(--sp-line)}
 .spag-st{float:right;color:var(--sp-mute);font-size:13px}.spag-st.done{color:#7ee2a0}
 .spag-link{width:min(100%,420px);font-size:13px}
+.spag-mark{float:right;margin-right:12px;padding:1px 8px;font-size:12px;font-weight:700;color:var(--sp-mute);border:1px solid var(--sp-line)}.spag-mark.out{background:#3d1517;border-color:#3d1517;color:#ff8a8f}.spag-mark.unsigned{background:#33344A;border-color:#33344A;color:#f5c460}
+.spag-out{margin:0 0 20px}.spag-why{margin:6px 0 8px;padding-left:20px}.spag-why li,.spag-list .spag-why li{padding:1px 0;border:0;list-style:disc}.spag-out-row form,.spag-out-row p,.spag-note form,.spag-note p{margin:6px 0 0}
 .spag-body{white-space:pre-wrap;background:var(--sp-field,#222A49);border:1px solid var(--sp-line);border-radius:0;padding:14px;color:var(--sp-soft);font:13px/1.55 "IBM Plex Mono",ui-monospace,monospace}
 
 /* Registrations */
