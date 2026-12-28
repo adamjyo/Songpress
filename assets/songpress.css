@@ -2938,8 +2938,8 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
  .sp-editor [data-panel=release]>.spe-grid>:has([name=release_date]){grid-column:span 3}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=artist]){grid-column:span 5}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=genre]){grid-column:span 5}
- .sp-editor [data-panel=release]>.spe-grid>:is(:has([name=musical_key],[name=tempo]),.spe-f-musical_key,.spe-f-tempo){grid-column:span 2}
- .sp-editor [data-panel=release]>.spe-grid>:is(:has([name=time_signature]),.spe-f-time_signature){grid-column:span 3}
+ .sp-editor [data-panel=release]>.spe-grid>:has([name=musical_key],[name=tempo]){grid-column:span 2}
+ .sp-editor [data-panel=release]>.spe-grid>:has([name=time_signature]){grid-column:span 3}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=format],[name=production_date]){grid-column:span 6}
 }
 

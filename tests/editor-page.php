@@ -73,6 +73,9 @@ class Songpress_Songs {
 	}
 	public static function display_title( $s ) { return $s->title; }
 	public static function is_unique( $s ) { return ! empty( $s->own_writers ); }
+	public static function locked( $s ) { return self::at( $s, 'locked' ); }
+	public static function locked_roles( $s ) { return self::at( $s, 'locked_roles' ); }
+	private static function at( $s, $f ) { return $s && 0 !== (int) $s->version_no ? Songpress_Fields::$f( self::is_unique( $s ) ? 'unique' : 'version' ) : array(); }
 	public static function follows( $s ) { return 0 !== (int) $s->version_no && empty( $s->own_writers ); }
 	public static function merge_options( $a, $b ) { return array_filter( array_merge( $a, $b ) ); }
 	public static function query( $a ) { return array( 'rows' => array(), 'total' => 0 ); }
@@ -89,6 +92,8 @@ spl_autoload_register( function ( $c ) { // anything else the page asks for answ
 } );
 if ( $GLOBALS['sp_people'] ) { require SONGPRESS_DIR . 'includes/class-profiles.php'; }
 function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
+require SONGPRESS_DIR . 'includes/class-fields.php';
+if ( 'fields' === ( $argv[1] ?? '' ) ) { Songpress_Fields::$ticks = (array) json_decode( $argv[2] ?? '{}', true ); } // "fields" (tests/editor-fields.js): other ticks in the table of fields
 require SONGPRESS_DIR . 'includes/class-versioninfo.php';
 require SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require SONGPRESS_DIR . 'includes/class-chordtool.php';

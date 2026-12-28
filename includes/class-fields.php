@@ -77,7 +77,7 @@ class Songpress_Fields {
 	public static $ticks = array();
 
 	private static function table() {
-		return self::$ticks + self::TABLE;
+		return array_replace( self::TABLE, self::$ticks );
 	}
 
 	/** Can this be edited at a level: 'standard', 'version' or 'unique'? */
@@ -136,6 +136,52 @@ class Songpress_Fields {
 	/** Fields a new version starts without: they belong to the version, or do not pass down. */
 	public static function empty_at_start() {
 		return self::pick( false, function ( $row ) { return ! $row[0] || self::NOTHING === $row[3]; } );
+	}
+
+	/** What ticking Unique makes a version's own: the fields and people that are the original's on a version and not on a Unique one. */
+	public static function freed() {
+		return array_merge( array_diff( self::locked( 'version' ), self::locked( 'unique' ) ), array_diff( self::locked_roles( 'version' ), self::locked_roles( 'unique' ) ) );
+	}
+
+	/** "key, tempo, words and writers": fields and people the way a sentence names them. */
+	public static function names( array $keys ) {
+		$l = array(
+			'title'          => __( 'title', 'songpress' ),
+			'release_title'  => __( 'release title', 'songpress' ),
+			'alt_titles'     => __( 'other titles', 'songpress' ),
+			'stage'          => __( 'status', 'songpress' ),
+			'work_type'      => __( 'type', 'songpress' ),
+			'genre'          => __( 'genre', 'songpress' ),
+			'musical_key'    => __( 'key', 'songpress' ),
+			'tempo'          => __( 'tempo', 'songpress' ),
+			'time_signature' => __( 'time signature', 'songpress' ),
+			'writing_date'   => __( 'writing date', 'songpress' ),
+			'copyright_date' => __( 'copyright date', 'songpress' ),
+			'art_id'         => __( 'cover art', 'songpress' ),
+			'art_url'        => __( 'cover art', 'songpress' ),
+			'audio_id'       => __( 'audio', 'songpress' ),
+			'audio_url'      => __( 'audio', 'songpress' ),
+			'writer'         => __( 'writers', 'songpress' ),
+			'publisher'      => __( 'publishers', 'songpress' ),
+			'label'          => __( 'label', 'songpress' ),
+			'performer'      => __( 'performers', 'songpress' ),
+			'producer'       => __( 'producers', 'songpress' ),
+			'lyrics'         => __( 'words', 'songpress' ),
+			'chords_lyrics'  => __( 'charts', 'songpress' ),
+			'chordpro'       => __( 'charts', 'songpress' ),
+			'story'          => __( 'story', 'songpress' ),
+			'themes'         => __( 'themes', 'songpress' ),
+			'ai_prompt'      => __( 'AI prompt', 'songpress' ),
+			'art_prompt'     => __( 'art prompt', 'songpress' ),
+			'notes'          => __( 'private notes', 'songpress' ),
+		);
+		$out = array();
+		foreach ( $keys as $k ) {
+			$out[] = $l[ $k ] ?? str_replace( '_', ' ', $k );
+		}
+		$out  = array_values( array_unique( $out ) );
+		$last = array_pop( $out );
+		return $out ? sprintf( /* translators: 1: names with commas between them, 2: the last one */ __( '%1$s and %2$s', 'songpress' ), implode( ', ', $out ), $last ) : (string) $last;
 	}
 
 	/** Does a change of this on an original work reach its versions? */
