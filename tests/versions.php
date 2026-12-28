@@ -116,7 +116,7 @@ if ( ! function_exists( 'wp_normalize_path' ) ) { function wp_normalize_path( $p
 if ( ! function_exists( 'wp_strip_all_tags' ) ) { function wp_strip_all_tags( $s ) { return strip_tags( (string) $s ); } }
 require_once __DIR__ . '/../includes/class-import.php';
 if ( ! function_exists( 'remove_accents' ) ) { function remove_accents( $s ) { return strtr( (string) $s, array( 'é' => 'e', 'è' => 'e', 'á' => 'a', 'ñ' => 'n', 'ç' => 'c', 'ü' => 'u', 'ö' => 'o' ) ); } }
-if ( ! class_exists( 'Songpress_Editor', false ) ) { class Songpress_Editor { public static function date_js() { return ''; } public static function list_url() { return 'https://site.test/app/'; } public static function edit_url( $id ) { return 'https://site.test/edit/' . (int) $id; } } }
+if ( ! class_exists( 'Songpress_Editor', false ) ) { class Songpress_Editor { public static function date_js() { return ''; } public static function list_url() { return 'https://site.test/app/'; } public static function edit_url( $id ) { return 'https://site.test/edit/' . (int) $id; } public static function art_url( $id ) { return 'https://site.test/art/' . (int) $id; } } }
 require __DIR__ . '/../includes/class-names.php';
 require __DIR__ . '/../includes/class-not-people.php';
 require __DIR__ . '/../includes/class-backup.php';
@@ -151,6 +151,8 @@ require __DIR__ . '/../includes/class-soundex-catalog.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-release-check.php';
 require __DIR__ . '/../includes/class-release-kit.php';
+require __DIR__ . '/../includes/class-guide-apply.php';
+require __DIR__ . '/../includes/class-guide.php';
 require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-put-back.php';
 require __DIR__ . '/../includes/class-take-original.php';
@@ -2440,6 +2442,7 @@ require __DIR__ . '/not-paid.php'; // released songs with nothing yet from MLC o
 require __DIR__ . '/recording-filings.php'; // where each recording stands at SoundExchange
 require __DIR__ . '/soundex-catalog.php'; // SoundExchange's catalog file loaded into that list
 require __DIR__ . '/split-check.php'; // signed agreements whose song has other writers or shares now
+require __DIR__ . '/guide.php'; // the publishing guide: each song's next step, the societies and the walk-throughs
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

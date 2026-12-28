@@ -249,6 +249,9 @@ class Songpress_Frontend {
 			$due    = (int) Songpress_Pitch::due_count();
 			$more[] = $mk( 'pitch', __( 'Pitch', 'songpress' ), $svg( '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>' ), 'pitch', $due );
 		}
+		if ( ! $phone ) {
+			$more[] = $mk( 'publishing', __( 'Publishing guide', 'songpress' ), $svg( '<path d="M9 6h12M9 12h12M9 18h12M3 6l1.5 1.5L7 5M3 12l1.5 1.5L7 11M3.5 18h3"/>' ), 'registrations' );
+		}
 		$old = 0;
 		if ( Songpress_Caps::can( 'agreements' ) && ! $phone ) { // the badge: signed agreements whose song has other writers or shares now
 			$old    = Songpress_SplitCheck::count();
@@ -340,7 +343,7 @@ class Songpress_Frontend {
 		if ( $msg = self::gate() ) {
 			return $msg;
 		}
-		if ( ! isset( $_GET['sp_page'] ) && Songpress_Setup::due() ) { // phpcs:ignore WordPress.Security.NonceVerification -- a brand-new site: four questions first
+		if ( ! isset( $_GET['sp_page'] ) && Songpress_Setup::due() ) { // phpcs:ignore WordPress.Security.NonceVerification -- a brand-new site: three questions first
 			wp_enqueue_style( 'songpress' );
 			return Songpress_Setup::render();
 		}

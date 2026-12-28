@@ -3296,3 +3296,39 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .sp-kit .kit-copy.on{border-color:#5FE3A1;color:#5FE3A1}
 .sp-kit .kit-row.yours{border-left:4px solid #FFE07A;padding-left:10px}
 .sp-kit .kit-row.yours em{font-style:normal;color:#FFE07A;font-weight:600}
+/* The publishing guide (class-guide.php): its questions, the places to join, and each song's next step. */
+.sp-guide h3{margin:18px 0 4px}.sp-guide h4{margin:20px 0 6px;font-size:17px}
+.sp-guide .spr-tabs{margin:0 0 8px}
+.sp-guide .spg-list,.sp-guide .spg-steps{list-style:none;margin:0 0 14px;padding:0}
+.sp-guide .spg-list>li{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;margin:0 0 4px;padding:10px 14px;background:var(--sp-card,#1A2140);color:#F4F6FF}
+.sp-guide .spg-go{display:flex;align-items:center;gap:14px;flex:1 1 240px;min-width:0;color:inherit;text-decoration:none}
+.sp-guide .spg-list>li:has(>.spg-go:is(:hover,:focus-visible)){background:var(--sp-field,#222A49)}
+.sp-guide .spg-main{flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.sp-guide .spg-main b{display:block;font-weight:600}
+.sp-guide .spg-main small{display:block;color:#B4BCD8;font-size:14px}
+.sp-guide .spg-list .spe-btn,.sp-guide .spg-inline .spe-btn{margin:0}
+.sp-guide .spg-btns,.sp-guide .spg-links{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.sp-guide .spg-links{margin:18px 0 0}.sp-guide .spg-links .spe-btn{margin:0}
+.sp-guide .spg-inline{display:inline-flex;margin:0}
+.sp-guide .spr-chip{font-size:14px;white-space:nowrap}.sp-guide .spg-off{background:#262E50;color:#C3CAE4}.sp-guide .spg-next.spr-chip{background:var(--sp-accent);color:#14182B}
+.sp-guide .spg-do>li.spg-next{background:var(--sp-field,#222A49);box-shadow:inset 3px 0 0 var(--sp-accent)}
+.sp-guide .spg-do>li:is(.spg-later,.spg-skip,.spg-opt) .spg-main b{font-weight:400;color:#C3CAE4}
+.sp-guide .spg-steps{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:4px;margin:12px 0 0}
+.sp-guide .spg-steps a{display:flex;align-items:baseline;gap:10px;height:100%;box-sizing:border-box;padding:10px 14px;background:var(--sp-card,#1A2140);color:#F4F6FF;text-decoration:none}
+.sp-guide .spg-steps a:is(:hover,:focus-visible){background:var(--sp-field,#222A49)}.sp-guide .spg-steps b{font-family:var(--sp-disp);font-size:24px;font-weight:400;line-height:1;min-width:30px}
+.sp-guide .spg-steps a.on{box-shadow:inset 0 -3px 0 var(--sp-accent);background:var(--sp-field,#222A49)}
+.sp-guide .spg-text{max-width:720px;font-size:16px;line-height:1.5}.sp-guide .spg-text p{margin:0 0 10px}.sp-guide .spg-text :is(ul,ol):not(.spg-list){margin:0 0 10px;padding:0 0 0 22px}.sp-guide .spg-text :is(ul,ol):not(.spg-list) li{margin:0 0 6px}
+.sp-guide .spg-lead{font-size:18px}
+.sp-app.sp-guide .spg-text ul:not(.spg-list):not(.spg-fees)>li{list-style:disc!important}.sp-app.sp-guide .spg-text ol>li{list-style:decimal!important}
+.sp-app.sp-guide button.spe-btn.on{background:var(--sp-accent);border-color:var(--sp-accent);color:#14182B}
+.sp-guide .spg-text .spg-fees:not(.spg-list){list-style:none;padding:0}.sp-guide .spg-fees b{display:inline-block;min-width:52px}
+.sp-guide .spg-yours{margin:14px 0;padding:10px 14px;border-left:3px solid var(--sp-accent);background:var(--sp-card,#1A2140);max-width:720px;font-size:15px}
+.sp-guide .spg-fine{margin:12px 0 0!important;color:#B4BCD8;font-size:14px}
+.sp-guide .spg-start{display:flex;align-items:center;justify-content:space-between;gap:10px 20px;flex-wrap:wrap;margin:10px 0 0;padding:14px 16px;background:var(--sp-field,#222A49);border-left:3px solid var(--sp-accent)}.sp-guide .spg-start p{margin:0;font-size:16px}
+.sp-guide .spg-ask{margin:14px 0 0}.sp-guide .spg-ask h3{margin:0 0 2px;font-size:24px}.sp-guide .spg-count{margin:0 0 6px;color:#B4BCD8;font-size:14px}
+.sp-guide .sps-pick small{display:block;color:#B4BCD8;font-size:14px}.sp-guide .sps-go{flex-wrap:wrap}.sp-guide .sps-go .spe-btn{margin:0}
+.sp-guide .spg-other[hidden],.sp-setup #sps-other[hidden]{display:none}
+.sp-guide .spg-pick{flex:0 1 230px}.sp-guide .spg-pick select{width:100%}.sp-guide .spg-writers .spg-ipi{flex:0 0 170px}
+.sp-guide .spg-ipi{color:#B4BCD8;font-size:14px}.sp-guide .spg-ipi summary{cursor:pointer}.sp-guide .spg-ipi input{width:100%;box-sizing:border-box;margin:6px 0 0}
+.sp-guide .spg-pager{display:flex;align-items:center;gap:10px}
+.sp-guide p:not(.spr-tabs):not(.spg-links):not(.sps-go) a:not(.spe-btn),.spe-relcheck a{text-decoration:underline!important}
+.sp-editor .spe-relcheck .ok{color:#7ee2a0}

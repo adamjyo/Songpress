@@ -1,7 +1,7 @@
 /* The release kit's page (includes/class-release-kit.php): the cover at 3000 x 3000, the version's WAV with its details in it, and the
    answers as a text file, saved into the version's folder in the Songwriting Archive by the Mac app (apps/native, SongArchive.swift).
-   What is in the archive is only read. A song's folder is known by its number; a file's name never decides which version it is: the WAV
-   that is as long as the version's own MP3 is offered, and when that leaves a doubt the person picks.
+   What is in the archive is only read. A song's folder is known by its number. A WAV named with the song's and this version's number
+   ("0348-07 ...") is offered; many have only the song's number or none, and then the person picks.
    Nothing here goes near DistroKid's site. */
 (function (root, make) {
   var K = make(root, root.SPWav || (typeof require === 'function' ? require('./wav-tag.js') : null));
@@ -30,12 +30,17 @@
     function has(p) { return p && wavs.some(function (w) { return w.path === p; }); }
     if (has(c.last)) return { path: c.last, why: 'last' };
     if (has(c.target)) return { path: c.target, why: 'saved' };
-    if (!c.length) return null;
-    var fit = wavs.filter(function (w) {
-      var n = said(base(w.path), c.number), d = said(base(up(w.path)), c.number);
-      return Math.abs(w.seconds - c.length) <= 1 && (n === null || n === c.version) && (d === null || d === c.version);
+    var named = wavs.filter(function (w) {
+      var d = said(base(up(w.path)), c.number);
+      return said(base(w.path), c.number) === c.version && (d === null || d === c.version);
     });
-    return fit.length === 1 ? { path: fit[0].path, why: 'length' } : null;
+    return named.length === 1 && !(c.length && Math.abs(named[0].seconds - c.length) > 3) ? { path: named[0].path, why: 'name' } : null;
+  }
+
+  /* The likeliest first: named for this version, as long as its MP3, then by name. Ones named for another version go last. */
+  function inOrder(wavs, c) {
+    function rank(w) { var n = said(base(w.path), c.number); return (n === c.version ? 0 : n === null ? 2 : 4) + (c.length && Math.abs(w.seconds - c.length) <= 1 ? 0 : 1); }
+    return wavs.slice().sort(function (a, b) { return rank(a) - rank(b) || (a.path < b.path ? -1 : 1); });
   }
 
   /* What a cover of this size can do: {ok, note} */
@@ -188,7 +193,7 @@
           return q.then(function () { return W.look(A.source(w)); }).then(function (i) { w.seconds = i.seconds; w.rate = i.rate; w.bits = i.bits; }, function () { w.broken = true; });
         }, Promise.resolve()).then(heard).then(function () {
           if (mine !== turn) return;
-          S.wavs = list.filter(function (w) { return !w.broken; });
+          S.wavs = inOrder(list.filter(function (w) { return !w.broken; }), { number: C.number, version: C.version, length: S.length });
           var last = null;
           try { last = root.localStorage.getItem(KEY); } catch (e) {}
           var b = best(S.wavs, { number: C.number, version: C.version, length: S.length, target: S.dir + '/' + C.names.wav, last: last });
@@ -312,5 +317,5 @@
     return Promise.all([a, A ? A.ask('where').then(open).catch(function (e) { msg(e.message, 1); }) : null]);
   }
 
-  return { said: said, songFolder: songFolder, best: best, coverFit: coverFit, newEnough: newEnough, archive: archive, page: page, boot: boot };
+  return { said: said, songFolder: songFolder, best: best, inOrder: inOrder, coverFit: coverFit, newEnough: newEnough, archive: archive, page: page, boot: boot };
 });

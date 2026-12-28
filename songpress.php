@@ -4,7 +4,7 @@
  * Plugin URI:        https://github.com/adamjyo/Songpress
  * GitHub Plugin URI: adamjyo/Songpress
  * Description:       A song catalog manager. Keep every song and every version under one serial number, share your catalog, and see your own works.
- * Version:           0.72.369
+ * Version:           0.72.370
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Adam Page
@@ -18,7 +18,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-define( 'SONGPRESS_VERSION', '0.72.369' );
+define( 'SONGPRESS_VERSION', '0.72.370' );
 define( 'SONGPRESS_DB_VERSION', '39' );
 define( 'SONGPRESS_FILE', __FILE__ );
 define( 'SONGPRESS_DIR', plugin_dir_path( __FILE__ ) );
@@ -75,6 +75,8 @@ require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-release-check.php';
 require_once SONGPRESS_DIR . 'includes/class-archive-names.php'; // how folders and files are named in the Songwriting Archive
 require_once SONGPRESS_DIR . 'includes/class-release-kit.php';
+require_once SONGPRESS_DIR . 'includes/class-guide-apply.php';
+require_once SONGPRESS_DIR . 'includes/class-guide.php';
 require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
 require_once SONGPRESS_DIR . 'includes/class-put-back.php';
 require_once SONGPRESS_DIR . 'includes/class-take-original.php';
@@ -134,6 +136,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Licenses::init();
 		Songpress_SoundExchange::init();
 		Songpress_SoundexCatalog::init();
+		Songpress_Guide::init();
 		Songpress_Uploads::init();
 		Songpress_DbExport::init();
 		Songpress_Reconcile::init();

@@ -812,7 +812,7 @@ class Songpress_Journal {
 			$add( substr( (string) $r->spent_on, 0, 10 ), 'Expenses', trim( $r->payee . ' — $' . number_format( (float) $r->amount, 2 ) . ( '' !== $r->category ? ' (' . $r->category . ')' : '' ) ) );
 		}
 		foreach ( (array) $wpdb->get_results( 'SELECT family_id, society, started_on, reference FROM ' . Songpress_Install::table( 'registrations' ) . ' WHERE started_on IS NOT NULL' ) as $r ) { // phpcs:ignore WordPress.DB
-			$add( substr( (string) $r->started_on, 0, 10 ), 'Registrations', strtoupper( $r->society ) . ' — ' . ( isset( $root[ (int) $r->family_id ] ) ? $label( $root[ (int) $r->family_id ] ) : 'work ' . (int) $r->family_id ) . ( '' !== $r->reference ? ' (' . $r->reference . ')' : '' ) );
+			$add( substr( (string) $r->started_on, 0, 10 ), 'Registrations', strtoupper( preg_replace( '/^pro_/', '', $r->society ) ) . ' — ' . ( isset( $root[ (int) $r->family_id ] ) ? $label( $root[ (int) $r->family_id ] ) : 'work ' . (int) $r->family_id ) . ( '' !== $r->reference ? ' (' . $r->reference . ')' : '' ) );
 		}
 		foreach ( (array) $wpdb->get_results( "SELECT pay_year, pay_quarter, kind, party, amount, paid_on FROM {$pt} WHERE paid = 1 AND paid_on IS NOT NULL" ) as $r ) { // phpcs:ignore WordPress.DB
 			$add( substr( (string) $r->paid_on, 0, 10 ), 'Payments', $r->party . ' — $' . number_format( (float) $r->amount, 2 ) . ' (Q' . (int) $r->pay_quarter . ' ' . (int) $r->pay_year . ', ' . $r->kind . ')' );

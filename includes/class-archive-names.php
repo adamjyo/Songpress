@@ -5,9 +5,9 @@ defined( 'ABSPATH' ) || exit;
  * How folders and files are named in the Songwriting Archive on a Mac: the one place these rules are kept.
  *
  *   2546 Rest Awhile [2026]/                  a folder per song: its number, its title and the year it was written
- *     2546 Rest Awhile.mp3
- *     2546-01 Rest Awhile/                    a folder per version
- *       2546-01 Rest Awhile.wav (and .mp3)
+ *     2546 Rest Awhile.mp3, 2546-01 ... .wav  its files, as they were named when the archive was put in order
+ *     2546-01 Rest Awhile/                    a version's release, as the release kit saves it
+ *       2546-01 Rest Awhile.wav
  *       2546-01 Rest Awhile cover.jpg
  *       2546-01 Rest Awhile stems.zip
  *       2546-01 Rest Awhile DistroKid.txt     the answers from the release kit
