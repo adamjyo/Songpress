@@ -141,6 +141,7 @@ require __DIR__ . '/../includes/class-not-paid.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-other-titles.php';
+require __DIR__ . '/../includes/class-root-codes.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
@@ -2405,6 +2406,7 @@ $_POST = array();
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
 require __DIR__ . '/not-paid.php'; // released songs with nothing yet from MLC or ASCAP
+require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
