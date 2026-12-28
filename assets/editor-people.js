@@ -152,11 +152,16 @@
       if (name) [].slice.call(sel.options).forEach(function (x) { if (x.value === '') sel.removeChild(x); }); // somebody is never changed to nobody: Remove does that
     }
 
+    function tool(name) { return !!(win.SPNotPeople && win.SPNotPeople.is(name)); }
+
     /* A typed name counts once it is finished, so half a name is never saved. */
     function takeTyped(row) {
       var box = row.querySelector('.spe-newname'), name = box.value.trim();
       if (box.hidden) return;
-      if (name && name !== nameOf(row)) setPerson(row, name);
+      if (tool(name)) { // a tool (Suno) is nobody: whoever was on the row stays, and the note stands under the group
+        win.SPNotPeople.say(box, false);
+        win.SPNotPeople.say(group(row).querySelector('.spe-rows'), true);
+      } else if (name && name !== nameOf(row)) setPerson(row, name);
       showName(row);
     }
 
@@ -164,7 +169,8 @@
 
     function open(row) {
       all(ed, '.spe-credit.open').forEach(function (r) { if (r !== row) close(r); });
-      var blank = nameOf(row) === '';
+      var blank = nameOf(row) === '', rows = group(row).querySelector('.spe-rows');
+      if (win.SPNotPeople && rows) win.SPNotPeople.say(rows, false); // read by now
       row.classList.add('open');
       row.querySelector('.spe-card').hidden = true;
       row.querySelector('.spe-card').setAttribute('aria-expanded', 'true');

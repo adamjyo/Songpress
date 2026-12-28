@@ -135,6 +135,16 @@ class Songpress_Tags {
 				$id   = 'TYER';
 				$body = "\x00" . $m[1];
 			}
+			if ( in_array( $id, array( 'TPE1', 'TPE2', 'TPE3', 'TPE4', 'TCOM', 'TEXT', 'TPUB', 'TOPE', 'TOLY' ), true ) ) {
+				$who = trim( self::text_of( $body ), "\x00 " );
+				$now = Songpress_NotPeople::clean( $who );
+				if ( '' === $now ) {
+					continue; // a tool (Suno) is nobody: not kept from the file either
+				}
+				if ( $now !== $who ) {
+					$body = "\x01" . self::u16( $now );
+				}
+			}
 			if ( ( 'T' === $id[0] || in_array( $id, array( 'COMM', 'USLT' ), true ) ) && ord( $body[0] ) > 1 ) {
 				continue; // UTF-8 text: v2.3 cannot hold it
 			}

@@ -275,6 +275,7 @@ class Songpress_Health {
 		$o   .= Songpress_TakeOriginal::report_html();
 		$o   .= Songpress_OtherTitles::report_html();
 		$o   .= Songpress_RootCodes::report_html();
+		$o   .= Songpress_NoSuno::report_html();
 		$errs = get_option( 'songpress_errors', array() );
 		if ( ! empty( $errs ) ) {
 			$o .= '<h3>' . esc_html__( 'Recent plugin errors', 'songpress' ) . '</h3><ul class="spa-list">';

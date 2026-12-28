@@ -39,6 +39,14 @@ class Songpress_Artists {
 					$out[ $k ] = sanitize_text_field( $v );
 			}
 		}
+		foreach ( array( 'writer', 'publisher' ) as $w ) { // who a new song starts with is never a tool
+			$n = Songpress_NotPeople::clean( $out[ $w . '_name' ] );
+			if ( '' === $n && '' !== $out[ $w . '_name' ] ) {
+				$out[ $w . '_ipi' ]   = '';
+				$out[ $w . '_share' ] = '';
+			}
+			$out[ $w . '_name' ] = $n;
+		}
 		return $out;
 	}
 
@@ -65,13 +73,13 @@ class Songpress_Artists {
 		foreach ( (array) $wpdb->get_results( "SELECT id, name FROM {$at}" ) as $a ) { // phpcs:ignore WordPress.DB
 			$k            = Songpress_Profiles::key( $a->name );
 			$have[ $k ]   = true;
-			if ( '' !== $k && ! isset( $band[ $k ] ) ) {
+			if ( '' !== $k && ! isset( $band[ $k ] ) && ! Songpress_NotPeople::is( $a->name ) ) {
 				Songpress_Profiles::upsert( 'band', (string) $a->name, array() );
 				$changed = true;
 			}
 		}
 		foreach ( $band as $k => $n ) {
-			if ( '' !== $k && ! isset( $have[ $k ] ) ) {
+			if ( '' !== $k && ! isset( $have[ $k ] ) && ! Songpress_NotPeople::is( $n ) ) {
 				self::save( 0, $n, array() );
 				$changed = true;
 			}
@@ -130,19 +138,19 @@ class Songpress_Artists {
 	/** The artist every clean install starts with, named after the site. Rename it any time. */
 	public static function create_default() {
 		$name = trim( (string) get_bloginfo( 'name' ) );
-		$id   = self::save( 0, '' !== $name ? $name : __( 'My catalog', 'songpress' ), array() );
+		$id   = self::save( 0, '' !== $name && ! Songpress_NotPeople::is( $name ) ? $name : __( 'My catalog', 'songpress' ), array() );
 		if ( $id ) {
 			update_option( 'songpress_default_artist', $id );
 		}
 		return (int) $id;
 	}
 
-	/** Create (id 0) or update an artist. Returns the id, or 0 on failure. */
+	/** Create (id 0) or update an artist. Returns the id, or 0 on failure. A tool (Songpress_NotPeople) is no artist: none is made or renamed to it. */
 	public static function save( $id, $name, array $settings ) {
 		global $wpdb;
 		$t    = Songpress_Install::table( 'artists' );
 		$name = trim( sanitize_text_field( $name ) );
-		if ( '' === $name ) {
+		if ( '' === $name || ( Songpress_NotPeople::is( $name ) && ( ! $id || strtolower( $name ) !== strtolower( (string) ( self::get( $id )->name ?? '' ) ) ) ) ) {
 			return 0;
 		}
 		$json = wp_json_encode( self::clean_settings( $settings ) );
