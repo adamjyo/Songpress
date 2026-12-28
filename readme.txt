@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.366
+Stable tag: 0.72.367
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.367 =
+* Registrations, SoundExchange: a box takes the catalog file that SoundExchange gives a rights owner (a CSV). SongPress matches it to your works by ISRC and first shows how many it would mark, and which ISRCs in the file are on no work here. One press then marks the matches Registered, with SoundExchange's own number (the SXID) as the reference.
+* What you wrote stays: a recording marked In progress is only changed if you tick that box, and a reference number, a note or a day already there is never replaced. A recording that isn't in the file is left as it is.
+* The file is about the rights owner's side only, and the screen says so: the featured artist registers separately. Songs and money are not touched, and the payee number in the file is not kept.
 
 = 0.72.366 =
 * Works: each field can be edited where your list has it ticked: on the original work, on a version, or on a Unique version. What you enter carries down to the versions and never back up, apart from what they share.
@@ -136,6 +141,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Work editor: Publishers, Writers, Performers and Producers show only the people who are there, each on a card with their picture or initials and the IPI and share they have, and an Add button. A group with nobody in it is just its name and the button; no more blank fields.
 * Click a card to change the person, IPI or share, or to remove them. Add opens one empty card, and closing it without a name leaves nothing behind. Changes save as before. Writers, Performers and Producers sit side by side, blue still means this version only, and a version that follows the original shows its people without buttons.
 * Changing a person in a row now takes the new person's own IPI instead of keeping the last one's, and the last publisher or writer on a Unique version can be removed.
-
-= 0.72.339 =
-* Art studio: Apply to serial sets the cover in one press. The second box, with Replace cover and Cancel, is gone. The message names the work that got the cover, a serial no work has is still refused, and pressing again while it works does nothing. The picture it replaces stays in the Media Library.
