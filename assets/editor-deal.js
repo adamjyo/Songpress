@@ -1,5 +1,5 @@
-/* The Release section of a version: marking it co-published or an outside cover, the buttons that open who owns the recording and the
-   license, and typing an artist who is not in the list. Only what is there and the buttons show; nothing is ever a blank field.
+/* The Release section of a version: marking it co-published or an outside cover, the buttons that open who owns the recording, the
+   license and when it ends, and typing an artist who is not in the list. Only what is there and the buttons show; nothing is ever a blank field.
    The publishers are cards like the ones under Publishing (editor-people.js). Everything is in the form and saves with the rest.
    Inlined by Songpress_Editor::deal_script() after the editor; it listens on the box itself, which is new each time the page changes. */
 (function (doc, win) {
@@ -12,12 +12,13 @@
     var pubs = box.querySelector('.spe-group');
     function chip(k) { return box.querySelector('.spe-vkind[data-kind=' + k + ']'); }
     function is(k) { return !chip(k).querySelector('input').disabled; }
-    /* The publishers show on a marked version, or while there is one. A cover also offers the owner and the license; one that is filled in always shows. */
+    /* The publishers show on a marked version, or while there is one. A cover also offers the owner and the license, and a license its end date; one that is filled in always shows. */
+    function vfield(k) { return box.querySelector('.spe-vfield[data-field=' + k + ']'); }
     var show = function () {
       pubs.hidden = !is('copub') && !is('cover') && !pubs.querySelector('.spe-credit');
       all('.spe-vopen').forEach(function (b) {
-        var f = box.querySelector('.spe-vfield[data-field=' + b.getAttribute('data-field') + ']');
-        b.hidden = !f.hidden || !is('cover');
+        var k = b.getAttribute('data-field');
+        b.hidden = !vfield(k).hidden || (k === 'license_end' ? vfield('license_info').hidden : !is('cover'));
       });
     };
     var mark = function (k, on) {
@@ -34,11 +35,15 @@
       if (on) mark(on.getAttribute('data-kind'), true);
       else if (off) mark(off.closest('.spe-vkind').getAttribute('data-kind'), false);
       else if (field) {
-        f = box.querySelector('.spe-vfield[data-field=' + field.getAttribute('data-field') + ']');
+        f = vfield(field.getAttribute('data-field'));
         f.hidden = false;
         show();
         f.querySelector('input').focus();
       }
+    });
+    box.addEventListener('change', function (e) { // "Ends in 12 days" was about the date before this one
+      var n = e.target.name === 'license_end' && vfield('license_end').querySelector('.spe-lnote');
+      if (n) n.hidden = true;
     });
     box.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.isComposing && e.target.closest('.spe-vfield')) e.preventDefault(); }); // never sends the form
     box.addEventListener('spe:people', show); // the last publisher was taken off

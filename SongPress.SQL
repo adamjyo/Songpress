@@ -47,6 +47,7 @@ CREATE TABLE {prefix}songpress_songs (
   version_pubs longtext NULL,
   rec_owner varchar(191) NOT NULL DEFAULT '',
   license_info varchar(191) NOT NULL DEFAULT '',
+  license_end varchar(10) NOT NULL DEFAULT '',
   style varchar(128) NOT NULL DEFAULT '',
   themes varchar(255) NOT NULL DEFAULT '',
   ai_prompt text NULL,

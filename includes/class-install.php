@@ -239,6 +239,14 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_vinfo_col', '1' );
 		}
+		// The day a version's mechanical license ends (Songpress_Licenses): add its column to existing sites, once.
+		if ( '1' !== get_option( 'songpress_license_end_col' ) ) {
+			$tb = self::table( 'songs' );
+			if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE 'license_end'" ) ) { // phpcs:ignore WordPress.DB
+				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN license_end varchar(10) NOT NULL DEFAULT '' AFTER license_info" ); // phpcs:ignore WordPress.DB
+			}
+			update_option( 'songpress_license_end_col', '1' );
+		}
 		// Where each recording stands at SoundExchange (Songpress_SoundExchange): add its table to existing sites, once.
 		if ( '1' !== get_option( 'songpress_recfile_tbl' ) ) {
 			$tb = self::table( 'recording_filings' );
