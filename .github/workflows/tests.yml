@@ -35,6 +35,7 @@ jobs:
           php tests/works-pager.php
           php tests/art-gemini.php
           php tests/art-target.php
+          php tests/media-used.php
       - name: JavaScript tests
         run: |
           node tests/session-merge.js
@@ -54,6 +55,7 @@ jobs:
           node tests/editor-people.js
           node tests/editor-fields.js
           node tests/editor-deal.js
+          node tests/editor-relcheck.js
           node tests/editor-notation.js
           node tests/editor-cover.js
           node tests/art-apply.js

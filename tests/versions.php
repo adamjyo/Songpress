@@ -139,6 +139,7 @@ require __DIR__ . '/../includes/class-art.php';
 require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
+require __DIR__ . '/../includes/class-release-check.php';
 require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-put-back.php';
 require __DIR__ . '/../includes/class-take-original.php';
@@ -2413,6 +2414,7 @@ require __DIR__ . '/field-ticks.php'; // the same with the ticks as they are, an
 require __DIR__ . '/shared-save.php'; // and saving from the pages: the editor, phone, sessions, chart writer, serial box, bulk edit
 require __DIR__ . '/shared-safe.php'; // and what that must never lose or overwrite
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
+require __DIR__ . '/release-check.php'; // what a version still lacks before release
 array_map( 'unlink', array_filter( glob( Songpress_Backup::dir() . '/*' ), 'is_file' ) ); // so many were taken above in one second that the next one could be the one cleared away
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 

@@ -99,6 +99,7 @@ function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
 require SONGPRESS_DIR . 'includes/class-fields.php';
 if ( 'fields' === ( $argv[1] ?? '' ) ) { Songpress_Fields::$ticks = (array) json_decode( $argv[2] ?? '{}', true ); } // "fields" (tests/editor-fields.js): other ticks in the table of fields
 require SONGPRESS_DIR . 'includes/class-versioninfo.php';
+require SONGPRESS_DIR . 'includes/class-release-check.php';
 require SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require SONGPRESS_DIR . 'includes/class-chordtool.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
