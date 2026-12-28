@@ -2795,6 +2795,10 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 /* Basics explains a field only while you are in it */
 .sp-editor [data-panel=basics] .spe-help{display:none}
 .sp-editor [data-panel=basics] .spe-field:focus-within .spe-help{display:block}
+.sp-editor [data-panel=basics] .spe-inherit-note{display:block;margin:0}
+/* Greyed: changed on the original work. An outline and no fill, so it does not look like the shared boxes, which can be changed here */
+.sp-app.sp-editor .spe-inherit :is(input:not([type=hidden]):not([type=checkbox]):not([type=radio]),select,textarea){background-color:transparent!important;border:1px dashed #56608A!important;color:#A3ACCB;cursor:not-allowed}
+.sp-editor .spe-inherit :is(.spe-dbtn,.spe-dclr){display:none!important}
 .sp-editor .spe-help{color:#B4BCD8;font-size:14px}
 
 /* Publishing: each number wears its badge, the in-progress tick sits at the right */
@@ -2810,6 +2814,7 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
    Three columns where there is room, lined up with the three boxes of Notation. A clicked card opens into its fields (editor-people.js). */
 .sp-editor .spe-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:4px 10px;align-items:start}
 .sp-editor .spe-people>:is(.spe-own,.spe-rootperf){display:contents}
+.sp-editor .spe-people>.spe-shared-note,.sp-editor .spe-people>.spe-inherit-note{grid-column:1/-1;margin:0}
 .sp-editor [data-panel=publishing] .spe-cards{max-width:max(270px,calc((100% - 20px)/3))}
 .sp-editor .spe-cards{min-width:0}
 .sp-editor .spe-cards h4{margin:10px 0 8px}
@@ -2944,8 +2949,8 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
  .sp-editor [data-panel=release]>.spe-grid>:has([name=release_date]){grid-column:span 3}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=artist]){grid-column:span 5}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=genre]){grid-column:span 5}
- .sp-editor [data-panel=release]>.spe-grid>:is(:has([name=musical_key],[name=tempo]),.spe-f-musical_key,.spe-f-tempo){grid-column:span 2}
- .sp-editor [data-panel=release]>.spe-grid>:is(:has([name=time_signature]),.spe-f-time_signature){grid-column:span 3}
+ .sp-editor [data-panel=release]>.spe-grid>:has([name=musical_key],[name=tempo]){grid-column:span 2}
+ .sp-editor [data-panel=release]>.spe-grid>:has([name=time_signature]){grid-column:span 3}
  .sp-editor [data-panel=release]>.spe-grid>:has([name=format],[name=production_date]){grid-column:span 6}
 }
 

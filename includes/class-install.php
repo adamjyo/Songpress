@@ -175,6 +175,18 @@ class Songpress_Install {
 			Songpress_UniqueOff::batch( 50 );
 			delete_transient( 'songpress_roots_out_lock' );
 		}
+		// Once, after that: what it replaced in the fields that are now a version's own goes back on the version.
+		if ( Songpress_UniqueOff::done() && ! Songpress_PutBack::done() && ! get_transient( Songpress_PutBack::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_PutBack::batch( 50 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
+		// Once, after that: versions made earlier take what is one set with their original now (words, writers, publishers, publishing numbers).
+		if ( Songpress_PutBack::done() && ! Songpress_TakeOriginal::done() && ! get_transient( Songpress_TakeOriginal::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_TakeOriginal::batch( 50 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		// Once, after everything above that makes originals or moves release titles: versions' release titles go into their original's Other titles (Adam, 2026-12-28). Later ones go in as they are saved.
 		if ( Songpress_UniqueOff::done() && ! empty( get_option( 'songpress_roots_made' )['done'] ) && ! Songpress_OtherTitles::done() && ! get_transient( Songpress_OtherTitles::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
 			set_transient( 'songpress_roots_out_lock', 1, 300 );
@@ -295,6 +307,15 @@ class Songpress_Install {
 				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN own_writers tinyint(1) unsigned NOT NULL DEFAULT 0 AFTER rollup" ); // phpcs:ignore WordPress.DB
 			}
 			update_option( 'songpress_ownw_col', '1' );
+		}
+		// Which details that follow its original a version was given of its own (Songpress_Songs::mark_own()): add the column, once.
+		if ( '1' !== get_option( 'songpress_ownk_col' ) ) {
+			global $wpdb;
+			$tb = self::table( 'songs' );
+			if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE 'own_keys'" ) ) { // phpcs:ignore WordPress.DB
+				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN own_keys varchar(500) NOT NULL DEFAULT '' AFTER own_writers" ); // phpcs:ignore WordPress.DB
+			}
+			update_option( 'songpress_ownk_col', '1' );
 		}
 		// The Scheduled box beside the release date: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_sched_col' ) ) {

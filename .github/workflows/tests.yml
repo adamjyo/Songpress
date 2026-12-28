@@ -54,6 +54,7 @@ jobs:
           node tests/editor-serial.js
           node tests/unique-tick.js
           node tests/editor-people.js
+          node tests/editor-fields.js
           node tests/editor-deal.js
           node tests/editor-relcheck.js
           node tests/editor-notation.js

@@ -66,14 +66,28 @@ class Songpress_Corrections {
 			}
 			Songpress_Isrc::off_root( $value, (int) $song_id );
 		}
+		if ( ! in_array( $kind, Songpress_Songs::RELEASE_IDENTIFIERS, true ) ) { // one set for an original and its ordinary versions
+			$has = array();
+			foreach ( Songpress_Songs::identifiers( (int) $song_id ) as $i ) {
+				if ( $kind === $i->kind ) {
+					$has[] = (string) $i->value;
+				}
+			}
+			Songpress_Songs::set_work_codes( (int) $song_id, array( $kind => array_merge( $has, array( $value ) ) ) );
+			Songpress_Songs::sync_shared( (int) $song_id );
+			return true;
+		}
 		$wpdb->insert( $it, array( 'song_id' => (int) $song_id, 'kind' => $kind, 'value' => substr( $value, 0, 64 ) ) );
 		Songpress_History::log( (int) $song_id, 'codes', array( 'after' => $kind . ' ' . $value . ' (Corrections)' ) );
 		return true;
 	}
 
-	/** Add a title to a work's Other titles. */
+	/** Add a title to a work's Other titles. A version's are its original's, so it goes there. */
 	public static function add_title( $song_id, $title ) {
 		$s = Songpress_Songs::get( (int) $song_id );
+		if ( $s && in_array( 'alt_titles', Songpress_Songs::locked( $s ), true ) ) {
+			$s = Songpress_Songs::get( Songpress_Songs::original_id( (int) $s->family_id ) );
+		}
 		if ( ! $s || '' === trim( $title ) ) {
 			return false;
 		}
@@ -81,7 +95,8 @@ class Songpress_Corrections {
 		if ( in_array( Songpress_Money::norm_title( $title ), $have, true ) ) {
 			return false;
 		}
-		Songpress_Songs::update( (int) $song_id, array( 'alt_titles' => trim( trim( (string) $s->alt_titles ) . "\n" . trim( $title ) ) ) );
+		Songpress_Songs::update( (int) $s->id, array( 'alt_titles' => trim( trim( (string) $s->alt_titles ) . "\n" . trim( $title ) ) ) );
+		Songpress_Songs::sync_shared( (int) $s->id );
 		return true;
 	}
 

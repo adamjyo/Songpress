@@ -64,10 +64,8 @@ check('every field is still in the form: name, IPI, share, account', [w.saved('w
 check('the writer total', w.total(), 'Writer shares: 100%');
 check('loading the page changes nothing in the form', JSON.stringify(load(full.original).sent()), JSON.stringify(dom.sent(dom.page(full.original).document.querySelector('#spe-form'))));
 
-/* ---------- a version that follows the original ---------- */
-check('its writers and publishers are shown, greyed, and not sent', [v.see('writer'), v.saved('writer'), v.saved('publisher'), v.sent()['credit_roles[]']], [['June Calloway | IPI 00111222333 | 50%', 'Theo Marsh | 50%'], [], [], ['performer', 'producer']]);
-v.rows('writer')[0].querySelector('.spe-card').click();
-check('and do not open', v.see('writer')[0], 'June Calloway | IPI 00111222333 | 50%');
+/* ---------- a version ---------- */
+check('its writers and publishers are the original\'s, and can be changed here too', [v.see('writer'), v.saved('writer').length, v.saved('publisher').length, v.sent()['credit_roles[]'].slice().sort()], [['June Calloway | IPI 00111222333 | 50%', 'Theo Marsh | 50%'], 2, 1, ['performer', 'producer', 'publisher', 'writer']]);
 check('a version of its own sends them all', [own.saved('writer').length, own.sent()['credit_roles[]'].slice().sort()], [2, ['performer', 'producer', 'publisher', 'writer']]);
 check('its own people wear the blue of "this version only", the original\'s do not', [!!v.group('performer').closest('.spe-own'), !!v.group('producer').closest('.spe-own'), !!v.group('writer').closest('.spe-own'), !!w.group('performer').closest('.spe-own')], [true, true, false, false]);
 

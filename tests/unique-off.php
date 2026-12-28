@@ -67,8 +67,8 @@ check( 'unique off: backed up, finished, counted', array( 0 === strpos( $st['bac
 check( 'unique off: only the version with no original is still marked, and it is untouched', array( $uo_tick(), $uo_get( $n1 )->musical_key, $uo_get( $n1 )->lyrics, people( $n1, 'writer' ), (int) $uo_get( $n1 )->revision, $uo_held( $n1 ) ), array( 1, 'A', 'no root', array( 'Adam Page:50', 'Josh G:50' ), 0, null ) );
 
 $g = $uo_get( $r1 );
-check( 'unique off, a rewrite: it follows its original', array( $g->musical_key, $g->lyrics, $g->chordpro, people( $r1, 'writer' ) ), array( 'G', 'first words', '{title: One}', array( 'Adam Page:50', 'Josh G:50' ) ) );
-check( 'unique off, a rewrite: what it held is kept whole, and only what differed', $uo_held( $r1 ), array( 'musical_key' => 'E', 'lyrics' => "second words\nwith a line é", 'chordpro' => '{title: Two}' ) );
+check( 'unique off, a rewrite: it follows its original, and its key is its own', array( $g->musical_key, $g->lyrics, $g->chordpro, people( $r1, 'writer' ) ), array( 'E', 'first words', '{title: One}', array( 'Adam Page:50', 'Josh G:50' ) ) );
+check( 'unique off, a rewrite: what it held is kept whole, and only what differed', $uo_held( $r1 ), array( 'lyrics' => "second words\nwith a line é", 'chordpro' => '{title: Two}' ) );
 check( 'unique off, a rewrite: the original is not changed', array( $uo_get( $r0 )->musical_key, $uo_get( $r0 )->lyrics, (int) $uo_get( $r0 )->revision ), array( 'G', 'first words', 0 ) );
 check( 'unique off, a rewrite: a page left open cannot save over it', (int) $uo_get( $r1 )->revision > 0, true );
 
@@ -81,9 +81,9 @@ $vp = function ( $id ) use ( $uo_get ) { return array_map( function ( $r ) { ret
 check( 'unique off, a leased song: its own publisher stays on it as a publisher of this version, with no kind guessed', array( $vp( $l1 ), Songpress_VersionInfo::kinds( $uo_get( $l1 ) ), (int) $uo_get( $l1 )->own_writers ), array( array( 'Lease Pub||100' ), array(), 0 ) );
 check( 'unique off: a version with the original\'s publishers gets none of its own, and an original never does', array( $vp( $r1 ), $vp( $i1 ), $vp( $b2 ), $vp( $l0 ), $vp( $n1 ) ), array( array(), array(), array(), array(), array() ) );
 $g = $uo_get( $b0 );
-check( 'unique off, a blank original: it takes what only its versions had, lowest version first', array( $g->lyrics, $g->musical_key, $g->chordpro, people( $b0, 'writer' ), people( $b0, 'publisher' ) ), array( 'only here', 'D', '{title: B2}', array( 'Adam Page:50', 'Josh G:50' ), array( 'Red Beard Pub:-' ) ) );
+check( 'unique off, a blank original: it takes what only its versions had, lowest version first', array( $g->lyrics, $g->musical_key, $g->chordpro, people( $b0, 'writer' ), people( $b0, 'publisher' ) ), array( 'only here', '', '{title: B2}', array( 'Adam Page:50', 'Josh G:50' ), array( 'Red Beard Pub:-' ) ) );
 $bs = array(); foreach ( array( $b1, $b2, $b3 ) as $x ) { $g = $uo_get( $x ); $bs[] = array( $g->lyrics, $g->musical_key, $g->chordpro, count( people( $x, 'writer' ) ) ); }
-check( 'unique off, a blank original: every version follows it and none goes blank', $bs, array_fill( 0, 3, array( 'only here', 'D', '{title: B2}', 2 ) ) );
+check( 'unique off, a blank original: every version follows it and none goes blank', $bs, array( array( 'only here', 'D', '{title: B2}', 2 ), array( 'only here', '', '{title: B2}', 2 ), array( 'only here', '', '{title: B2}', 2 ) ) );
 check( 'unique off, a blank original: the version that differed has its words kept', array( $uo_held( $b1 ), $uo_held( $b2 ), $uo_held( $b3 ) ), array( null, array( 'lyrics' => 'other words' ), null ) );
 
 check( 'unique off, the same as its original: only the tick goes, no record needed', array( $uo_held( $i1 ), (int) $uo_get( $i1 )->own_writers, people( $i1, 'writer' ) ), array( null, 0, array( 'Adam Page:50', 'Josh G:50' ) ) );
@@ -95,11 +95,11 @@ check( 'unique off: a later save of the original leaves its versions\' words, wr
 
 // what the person sees
 $hl = Songpress_UniqueOff::report_html();
-check( 'unique off: Health lists each version that changed and what it held', array( substr_count( $hl, '<li>' ), false !== strpos( $hl, 'Key: E; Lyrics; ChordPro chart' ), false !== strpos( $hl, 'Writers: Outside One 75%, Outside Two 25%; Publishers: Lease Pub 100%' ), false !== strpos( $hl, $st['backup'] ), false !== strpos( $hl, 'no original work: 1' ) ), array( 3, true, true, true, true ) );
+check( 'unique off: Health lists each version that changed and what it held', array( substr_count( $hl, '<li>' ), false !== strpos( $hl, 'Lyrics; ChordPro chart' ), false !== strpos( $hl, 'Writers: Outside One 75%, Outside Two 25%; Publishers: Lease Pub 100%' ), false !== strpos( $hl, $st['backup'] ), false !== strpos( $hl, 'no original work: 1' ) ), array( 3, true, true, true, true ) );
 $bx = Songpress_UniqueOff::box( $l1 ) . Songpress_UniqueOff::box( $r1 );
 check( 'unique off: the version\'s own screen shows it whole', array( false !== strpos( $bx, 'Outside One 75% · IPI 222' ), false !== strpos( $bx, "second words\nwith a line é" ), Songpress_UniqueOff::box( $i1 ) ), array( true, true, '' ) );
 $dl = array_map( array( 'Songpress_History', 'describe' ), array_merge( Songpress_History::for_song( $r1 ), Songpress_History::for_song( $b0 ) ) );
-check( 'unique off: the history says so in words', array( in_array( 'Unique turned off on every version. It follows the original work now; before that it held: Key: E; Lyrics; ChordPro chart', $dl, true ), in_array( 'Had none of its own, so it took these from 9003-01: Key, Lyrics', $dl, true ), in_array( 'held_before', $dl, true ) ), array( true, true, false ) );
+check( 'unique off: the history says so in words', array( in_array( 'Unique turned off on every version. It follows the original work now; before that it held: Lyrics; ChordPro chart', $dl, true ), in_array( 'Had none of its own, so it took these from 9003-01: Lyrics', $dl, true ), in_array( 'held_before', $dl, true ) ), array( true, true, false ) );
 
 // a second run does nothing, even with a version ticked Unique since
 Songpress_Songs::set_unique( $r1, true );
@@ -130,7 +130,7 @@ $rv = (array) $uo_get( $q2[1] );
 $uo_run();
 $g  = $uo_get( $q[2] );
 $pe = array(); foreach ( $wpdb->get_results( "SELECT person, amount FROM wp_songpress_person_earnings WHERE song_id = {$q[2]} ORDER BY person" ) as $x ) { $pe[] = $x->person . ' ' . (float) $x->amount; }
-check( 'unique off, a new original: a version that differed follows it, with a record, and nothing goes blank', array( (int) $uo_get( $q[1] )->version_no, $g->lyrics, $g->musical_key, $uo_get( $q[1] )->musical_key, people( $q[2], 'writer' ), $pe, $uo_held( $q[2] ) ), array( 0, 'first', 'F', 'F', array( 'Adam Page:50', 'Josh G:50' ), array( 'Adam Page 5', 'Josh G 5' ), array( 'lyrics' => 'second', 'people' => array( 'writer' => array( array( 'name' => 'Outside One', 'ipi' => '222', 'share' => '100' ) ) ) ) ) );
+check( 'unique off, a new original: a version that differed follows it, with a record, and nothing goes blank', array( (int) $uo_get( $q[1] )->version_no, $g->lyrics, $g->musical_key, $uo_get( $q[1] )->musical_key, people( $q[2], 'writer' ), $pe, $uo_held( $q[2] ) ), array( 0, 'first', 'F', '', array( 'Adam Page:50', 'Josh G:50' ), array( 'Adam Page 5', 'Josh G 5' ), array( 'lyrics' => 'second', 'people' => array( 'writer' => array( array( 'name' => 'Outside One', 'ipi' => '222', 'share' => '100' ) ) ) ) ) );
 check( 'unique off, a new original that lacks nothing: the same', array( $uo_get( $q3[2] )->lyrics, $uo_held( $q3[2] ) ), array( 'first', array( 'lyrics' => 'second' ) ) );
 check( 'unique off, a new original: Health lists it', false !== strpos( Songpress_UniqueOff::report_html(), 'Outside One 100%' ), true );
 check( 'unique off, a new original copied from a version: that version is not touched', array( (array) $uo_get( $q2[1] ) === $rv, $uo_held( $q2[1] ) ), array( true, null ) );

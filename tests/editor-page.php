@@ -49,6 +49,7 @@ class SP_People_DB extends SP_Page_DB { // the People list
 		return $out;
 	}
 }
+$GLOBALS['sp_no_original'] = 'no-original' === ( $argv[3] ?? '' );
 $GLOBALS['wpdb'] = $GLOBALS['sp_people'] ? new SP_People_DB() : new SP_Page_DB();
 function current_user_can( $c ) { return false; }
 class SP_Page_Song extends stdClass { public function __construct( $v ) { foreach ( $v as $k => $x ) { $this->$k = $x; } } public function __get( $k ) { return ''; } } // a field with nothing in it
@@ -75,6 +76,12 @@ class Songpress_Songs {
 	}
 	public static function display_title( $s ) { return $s->title; }
 	public static function is_unique( $s ) { return ! empty( $s->own_writers ); }
+	public static function not_mine( $s ) { // as in class-songs.php; "no-original" is somebody who can't edit the original work
+		if ( ! $s || 0 === (int) $s->version_no ) { return array(); }
+		$level = self::is_unique( $s ) ? 'unique' : 'version';
+		$out   = array_merge( array_diff( Songpress_Fields::closed( $level ), Songpress_Fields::closed( 'standard' ) ), Songpress_Fields::locked_roles( $level ) );
+		return $GLOBALS['sp_no_original'] && 'version' === $level ? array_merge( $out, Songpress_Fields::shared(), Songpress_Fields::shared_roles(), array( 'codes' ) ) : $out;
+	}
 	public static function follows( $s ) { return 0 !== (int) $s->version_no && empty( $s->own_writers ); }
 	public static function merge_options( $a, $b ) { return array_filter( array_merge( $a, $b ) ); }
 	public static function query( $a ) { return array( 'rows' => array(), 'total' => 0 ); }
@@ -91,6 +98,8 @@ spl_autoload_register( function ( $c ) { // anything else the page asks for answ
 } );
 if ( $GLOBALS['sp_people'] ) { require SONGPRESS_DIR . 'includes/class-profiles.php'; }
 function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
+require SONGPRESS_DIR . 'includes/class-fields.php';
+if ( 'fields' === ( $argv[1] ?? '' ) ) { Songpress_Fields::$ticks = (array) json_decode( $argv[2] ?? '{}', true ); } // "fields" (tests/editor-fields.js): other ticks in the table of fields
 function current_time( $f ) { return '2027-03-04'; }
 require SONGPRESS_DIR . 'includes/class-versioninfo.php';
 require SONGPRESS_DIR . 'includes/class-licenses.php';

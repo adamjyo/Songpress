@@ -24,6 +24,7 @@ CREATE TABLE {prefix}songpress_songs (
   version_no smallint(5) unsigned NOT NULL DEFAULT 0,
   rollup tinyint(1) unsigned NOT NULL DEFAULT 0,
   own_writers tinyint(1) unsigned NOT NULL DEFAULT 0,
+  own_keys varchar(500) NOT NULL DEFAULT '',
   serial varchar(16) NOT NULL,
   title varchar(255) NOT NULL DEFAULT '',
   alt_titles text NULL,
