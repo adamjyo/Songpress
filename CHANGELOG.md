@@ -2,6 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.371
+* New: a release kit for DistroKid. Every song that isn't out yet has a Release button in the Works list. It asks which version when there is more than one, checks that nothing DistroKid asks for is missing, and lists every answer in the order of DistroKid's form, each with a Copy button.
+* You sign in to DistroKid, drop in the files, paste the answers and submit. SongPress does nothing on DistroKid's site. What is yours to decide, such as language, explicit words, AI and its terms, is listed but never answered for you.
+* From version 0.10.0 the SongPress app for Mac saves the kit in your Songwriting Archive. It asks for that folder once, finds the song by its number and the version's own folder in it, and offers the WAV that is there. The cover at 3000 x 3000 and the answers are saved beside it, and Show in Finder opens the folder with the files selected. Choose SongPress > Check for Updates… to get that version.
+* When the version's folder has no WAV, you pick one from the song's folder or add one. A copy with the version's details in it goes in the version's folder. Nothing that is already in your archive is changed, renamed or moved.
+* Publishing guide: a Release it step, between registering with your society and adding the ISRC, opens the kit. The Release section in the editor links to it too.
+* Album art: covers are now saved at 3000 x 3000.
+
 ## 0.72.370
 * New: the Publishing guide, in the menu beside Registrations. It asks eight short questions, then shows for every finished or released song the one thing to do next, so songs get registered and paid. The free steps come first.
 * Joining: a walk-through for ASCAP, BMI, The MLC, SoundExchange, your own publishing name and societies in other countries. Each says who it is for, what it costs, what to have ready and what to do. Joining, signing, ID checks, tax and bank details and paying are always yours to do, on their own site.
