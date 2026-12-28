@@ -63,7 +63,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
-        q = dict(urllib.parse.parse_qsl(u.query))
+        q = dict(urllib.parse.parse_qsl(u.query, keep_blank_values=True))
         if 'songpress_post' in q: self.door(q); return
         if u.path.endswith('/backups'):
             S['nonce'] = 1
@@ -84,7 +84,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         b = self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode('utf-8', 'replace')
-        if 'songpress_post' in self.path: self.door(dict(urllib.parse.parse_qsl(b))); return
+        if 'songpress_post' in self.path: self.door(dict(urllib.parse.parse_qsl(b, keep_blank_values=True))); return
         with open(sys.argv[2], 'a') as f: f.write(' '.join(b.split()) + '\n')
         self.send('ok', 'text/plain')
 
