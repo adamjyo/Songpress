@@ -200,7 +200,8 @@ final class Backups: NSObject, URLSessionTaskDelegate {
 
     private func fetch(_ get: URL, _ key: String, _ cookies: [HTTPCookie], name: String, size: Int64, sum: String, into at: URL) throws {
         var c = URLComponents(url: get, resolvingAgainstBaseURL: false)
-        c?.queryItems = (c?.queryItems ?? []) + [URLQueryItem(name: "action", value: "songpress_backup_download"), URLQueryItem(name: "file", value: name), URLQueryItem(name: "_wpnonce", value: key)]
+        let given = c?.queryItems ?? []
+        c?.queryItems = given + [URLQueryItem(name: "action", value: "songpress_backup_download"), URLQueryItem(name: "file", value: name), URLQueryItem(name: "_wpnonce", value: key)]
         guard let u = c?.url else { throw Problem(text: "The site did not answer as expected.") }
         let (tmp, http) = try send(request(u, cookies))
         let fm = FileManager.default
