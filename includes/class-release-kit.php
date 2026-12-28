@@ -172,7 +172,7 @@ class Songpress_ReleaseKit {
 		}
 		if ( in_array( 'cover', Songpress_VersionInfo::kinds( $song ), true ) ) {
 			if ( '' === trim( (string) ( $song->license_info ?? '' ) ) ) {
-				$out['license'] = __( 'This is a cover, and it has no mechanical license yet.', 'songpress' );
+				$out['license'] = __( 'This is an outside cover, and it has no mechanical license yet.', 'songpress' );
 			}
 		} elseif ( empty( $roles['writer'] ) ) {
 			$out['writers'] = __( 'There is no songwriter. DistroKid asks for every writer\'s real name.', 'songpress' );
@@ -234,15 +234,13 @@ class Songpress_ReleaseKit {
 		$a( __( 'Featured artist', 'songpress' ), $t['featured'] );
 		$a( __( 'Version', 'songpress' ), $t['version'], array( 'note' => __( 'Choose to add version information to the title.', 'songpress' ) ) );
 		$a( __( 'Audio file', 'songpress' ), Songpress_ArchiveNames::file( $song, 'wav' ), $pick + array( 'key' => 'wav', 'note' => __( 'Drag it in from the folder.', 'songpress' ) ) );
-		if ( in_array( 'cover', Songpress_VersionInfo::kinds( $song ), true ) ) {
-			$a( __( 'Songwriter', 'songpress' ), __( 'Another artist wrote it (a cover song)', 'songpress' ), $pick );
+		if ( in_array( 'cover', Songpress_VersionInfo::kinds( $song ), true ) ) { // whose song it is to the account that uploads it, only that person knows
+			$y( __( 'Songwriter: original or cover?', 'songpress' ), __( 'SongPress has this version as an outside cover. For a cover, DistroKid also asks who recorded it first.', 'songpress' ) );
 			$a( __( 'Cover license', 'songpress' ), trim( (string) ( $song->license_info ?? '' ) ) );
-			$a( __( 'Original songwriters', 'songpress' ), $roles['writer'] ?? array() );
-			$y( __( 'Original artist, and that nothing is sampled', 'songpress' ), '' );
 		} else {
 			$a( __( 'Songwriter', 'songpress' ), __( 'Original song', 'songpress' ), $pick );
-			$a( __( 'Songwriters\' real names', 'songpress' ), $roles['writer'] ?? array() );
 		}
+		$a( __( 'Songwriters\' real names', 'songpress' ), $roles['writer'] ?? array() );
 		$y( __( 'Explicit lyrics?', 'songpress' ), __( 'If not, it also asks whether this is a radio edit of an explicit song.', 'songpress' ) );
 		$y( __( 'Instrumental?', 'songpress' ), '' !== trim( (string) ( $song->lyrics ?? '' ) ) ? __( 'SongPress has lyrics for it.', 'songpress' ) : __( 'SongPress has no lyrics for it.', 'songpress' ) );
 		$y( __( 'Preview clip start time', 'songpress' ), __( 'You can leave it to the stores.', 'songpress' ), 'preview' );

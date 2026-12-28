@@ -1320,6 +1320,6 @@ total();
 })();
 JS;
 		$wav = SONGPRESS_DIR . 'assets/wav-tag.js'; // SPWav: puts the version's details in the release WAV
-		return '<script>' . ( is_readable( $wav ) ? file_get_contents( $wav ) : '' ) . '</script><script>var CFG=' . $cfg . ';' . $js . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput,WordPress.WP.AlternativeFunctions -- JSON from wp_json_encode and fixed scripts.
+		return '<script>' . ( is_readable( $wav ) ? file_get_contents( $wav ) : '' ) . ';var CFG=' . $cfg . ';' . $js . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput,WordPress.WP.AlternativeFunctions -- JSON from wp_json_encode and fixed scripts.
 	}
 }

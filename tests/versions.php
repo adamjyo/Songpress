@@ -150,6 +150,7 @@ require __DIR__ . '/../includes/class-soundexchange.php';
 require __DIR__ . '/../includes/class-soundex-catalog.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-release-check.php';
+require __DIR__ . '/../includes/class-release-kit.php';
 require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-put-back.php';
 require __DIR__ . '/../includes/class-take-original.php';
@@ -2429,6 +2430,7 @@ require __DIR__ . '/shared-safe.php'; // and what that must never lose or overwr
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
 require __DIR__ . '/release-check.php'; // what a version still lacks before release
 require __DIR__ . '/archive-names.php'; // how folders and files are named in the Songwriting Archive
+require __DIR__ . '/release-kit.php'; // the release kit for DistroKid
 array_map( 'unlink', array_filter( glob( Songpress_Backup::dir() . '/*' ), 'is_file' ) ); // so many were taken above in one second that the next one could be the one cleared away
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 require __DIR__ . '/no-suno.php'; // a tool is no performer, writer or publisher
