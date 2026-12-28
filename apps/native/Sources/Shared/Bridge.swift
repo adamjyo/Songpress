@@ -58,6 +58,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Set by the app: prints the page that asked (main frame) or the copy of a frame's page that came with the request.
     var onPrint: ((_ args: [String: Any], _ page: WKWebView?, _ mainFrame: Bool, _ done: @escaping (String?) -> Void) -> Void)?
 
+    /// Set by the Mac app: copies of the site's backups (Backups.swift). Asked by a page of the site, never by a frame in it.
+    var onBackups: ((_ args: [String: Any], _ done: @escaping (Any?, String?) -> Void) -> Void)?
+
     init(siteHost: @escaping () -> String?) {
         self.siteHost = siteHost
         super.init()
@@ -135,6 +138,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "print":
             guard let p = onPrint else { replyHandler(nil, "Printing is not available here."); return }
             p(args, message.webView, message.frameInfo.isMainFrame) { err in replyHandler(err == nil ? true : nil, err) }
+        case "backups":
+            guard let b = onBackups else { replyHandler(nil, "Backups are not copied here."); return }
+            b(args, replyHandler)
         case "version":
             replyHandler(Self.appVersion, nil)
         default:

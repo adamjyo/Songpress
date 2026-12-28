@@ -117,6 +117,7 @@ if ( ! function_exists( 'remove_accents' ) ) { function remove_accents( $s ) { r
 if ( ! class_exists( 'Songpress_Editor', false ) ) { class Songpress_Editor { public static function date_js() { return ''; } public static function list_url() { return 'https://site.test/app/'; } public static function edit_url( $id ) { return 'https://site.test/edit/' . (int) $id; } } }
 require __DIR__ . '/../includes/class-names.php';
 require __DIR__ . '/../includes/class-backup.php';
+require __DIR__ . '/../includes/class-backup-copies.php';
 require __DIR__ . '/../includes/class-health.php';
 if ( ! defined( 'SONGPRESS_TESTING' ) ) { define( 'SONGPRESS_TESTING', 1 ); }
 require __DIR__ . '/../includes/class-artists.php';
@@ -1529,7 +1530,7 @@ $uv3 = Songpress_Songs::create_version( $uv2, 1 );
 $uv4 = Songpress_Songs::duplicate_version( $uv2, 1 );
 check( 'unique: a version made from or duplicated from a unique version is not unique, and has the original\'s key, words and writers', array( Songpress_Songs::is_unique( Songpress_Songs::get( $uv3 ) ), Songpress_Songs::get( $uv3 )->musical_key, Songpress_Songs::get( $uv3 )->lyrics, Songpress_Songs::is_unique( Songpress_Songs::get( $uv4 ) ), $names( $uv4 ) ), array( false, 'Bb', 'root words 2', false, 'Adam Page,Josh G' ) );
 // the editor's save: a following version's greyed fields and writers are never saved from it
-if ( ! function_exists( 'check_admin_referer' ) ) { function check_admin_referer( $a ) { return true; } }
+if ( ! function_exists( 'check_admin_referer' ) ) { function check_admin_referer( $a ) { if ( ! empty( $GLOBALS['sp_bad_nonce'] ) ) { throw new Exception( 'nonce' ); } return true; } }
 $ue = Songpress_Songs::create_version( $uo, 1 );
 $ur = (int) Songpress_Songs::get( $ue )->revision;
 $_POST = array( 'song_id' => $ue, 'revision' => $ur, 'title' => 'Uniq Family', 'stage' => 'Demo', 'musical_key' => 'F#', 'tempo' => '200', 'lyrics' => 'typed by mistake', 'album' => 'Its Album', 'credits' => array( 'performer' => array( array( 'name' => 'Session Band' ) ) ) );
@@ -2403,6 +2404,7 @@ $_POST = array();
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
+require __DIR__ . '/backup-copies.php'; // copies of the backups kept on a Mac
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

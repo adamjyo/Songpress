@@ -1,5 +1,5 @@
 # A pretend SongPress site for test-mac.sh: the pages the app is tried on. Run: python3 server.py <port> <log file>
-import sys, urllib.parse
+import gzip, hashlib, json, os, sys, urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOME = '''<!doctype html><html><head><title>Home</title></head><body style="margin:0">
@@ -17,6 +17,14 @@ addEventListener('beforeunload', function (e) { if (!dirty) return; e.preventDef
 addEventListener('pagehide', function () { var d = new FormData(); d.append('tag', window.tag || 'none'); navigator.sendBeacon('/songpress/beacon', d); });
 </script></body></html>'''
 
+# The site's backups, as the plugin sends them: a page that tells the app where to ask, the list, the files.
+# /songpress/set?... changes how it behaves: put=<name>, drop=<name>, mode=cut|swap|out|page|away.
+BACKUPS = '''<!doctype html><html><head><title>Backups</title></head><body><script>
+SongPressNative.call('backups', { op: 'site', url: location.origin + '/?songpress_post=1', nonce: 'n1', newest: '%s' }).then(function () { window.told = 1; }, function (m) { window.told = String(m); });
+</script></body></html>'''
+A, B = 'backup-20261227-080000-before-a-test.json.gz', 'backup-20261228-080000-daily-for-your-mac.json.gz'
+S = {'files': {n: gzip.compress((n + ' ').encode() * 4000 + os.urandom(3000)) for n in (A, B)}, 'mode': '', 'nonce': 1, 'have': None, 'asked': 0, 'sent': []}
+
 
 class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
@@ -30,9 +38,43 @@ class H(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(b)
 
+    def mine(self): return 'wordpress_logged_in_t=adam' in (self.headers.get('Cookie') or '') and 'elsewhere' not in (self.headers.get('Cookie') or '')
+
+    def door(self, q):
+        S['asked'] += 1
+        if S['mode'] == 'page' or not self.mine(): self.send('<!doctype html><title>Sign in</title>'); return
+        if S['mode'] == 'away':
+            self.send_response(302); self.send_header('Location', 'http://localhost:%s/songpress/leak' % sys.argv[1]); self.end_headers(); return
+        if S['mode'] == 'out': self.send_response(403); self.end_headers(); return
+        if q.get('action') == 'songpress_backup_download' and q.get('_wpnonce') == 'g1' and q.get('file') in S['files']:
+            b = S['files'][q['file']]
+            S['sent'].append(q['file'])
+            if S['mode'] == 'cut': b = b[:-20]
+            if S['mode'] == 'swap': b = gzip.compress(b'x' * len(b))[:len(b)].ljust(len(b), b'0')
+            self.send_response(200); self.send_header('Content-Type', 'application/gzip'); self.send_header('Content-Length', str(len(b))); self.end_headers()
+            self.wfile.write(b); return
+        if q.get('action') != 'songpress_backup_mac' or q.get('_wpnonce') != 'n%d' % S['nonce']: self.send_response(403); self.end_headers(); return
+        if q.get('op') == 'have':
+            S['have'] = dict(q, have=json.loads(q['have']))
+            self.send(json.dumps({'ok': True, 'kind': 'ok', 'line': 'Last copied to %s.' % q['mac']}), 'application/json'); return
+        S['nonce'] += 1
+        self.send(json.dumps({'ok': True, 'nonce': 'n%d' % S['nonce'], 'get': 'http://127.0.0.1:%s/?songpress_post=1' % sys.argv[1], 'getnonce': 'g1', 'failed': False,
+            'files': [{'name': n, 'size': len(b), 'sha256': hashlib.sha256(b).hexdigest()} for n, b in S['files'].items()] + [{'name': '../../evil.json.gz', 'size': 1, 'sha256': 'x'}]}), 'application/json')
+
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
         q = dict(urllib.parse.parse_qsl(u.query))
+        if 'songpress_post' in q: self.door(q); return
+        if u.path.endswith('/backups'):
+            S['nonce'] = 1
+            self.send(BACKUPS % max(S['files']), extra=[('Set-Cookie', 'wordpress_logged_in_t=adam; Path=/; HttpOnly'), ('Set-Cookie', 'elsewhere=1; Path=/other')]); return
+        if u.path.endswith('/set'):
+            if 'put' in q: S['files'][q['put']] = gzip.compress(q['put'].encode())
+            if 'drop' in q: S['files'].pop(q['drop'], None)
+            if 'mode' in q: S['mode'] = q['mode']
+            S['sent'] = [] if 'fresh' in q else S['sent']
+            self.send(json.dumps({'have': S['have'], 'asked': S['asked'], 'sent': S['sent'], 'files': {n: hashlib.sha256(b).hexdigest() for n, b in S['files'].items()}, 'leak': S.get('leak', False)}), 'application/json'); return
+        if u.path.endswith('/leak'): S['leak'] = True
         if u.path.endswith('/file'):
             self.send('the file: ' + q.get('name', ''), q.get('ct', 'text/plain') + '; charset=utf-8', [('Content-Disposition', 'attachment; filename="%s"' % q.get('name', 'x'))])
         elif u.path.endswith('/dirty'): self.send(DIRTY)
@@ -42,6 +84,7 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         b = self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode('utf-8', 'replace')
+        if 'songpress_post' in self.path: self.door(dict(urllib.parse.parse_qsl(b))); return
         with open(sys.argv[2], 'a') as f: f.write(' '.join(b.split()) + '\n')
         self.send('ok', 'text/plain')
 

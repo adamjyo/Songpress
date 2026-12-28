@@ -10,6 +10,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigati
     let updater = Updater()
     let printer = Printer()
     var signIn: SignIn!
+    var backups: Backups!
     let siteKey = "siteURL", lastKey = "lastURL", zoomKey = "pageZoom"
 
     /// The page the menus act on: the one in front.
@@ -50,6 +51,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigati
             }
         }
         signIn.webView = webView
+        backups = Backups(siteURL: { [weak self] in self?.siteURL }, page: { [weak self] in self?.webView })
+        bridge.onBackups = { [weak self] args, done in self?.backups.request(args, done: done) }
 
         window.setFrameAutosaveName("SongPressMain")
         if !window.setFrameUsingName("SongPressMain") { window.center() }
@@ -156,7 +159,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigati
             c.path = "/songpress/"
             u = c.url ?? u
         }
-        if !Bridge.sameSite(u.host, siteURL?.host) { pages.clear(); UserDefaults.standard.removeObject(forKey: lastKey) }
+        if !Bridge.sameSite(u.host, siteURL?.host) { pages.clear(); backups.siteChanged(); UserDefaults.standard.removeObject(forKey: lastKey) }
         siteURL = u
         if let last = UserDefaults.standard.string(forKey: lastKey).flatMap(URL.init(string:)), isSite(last) {
             webView.load(URLRequest(url: last))
@@ -172,6 +175,19 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigati
 
     @objc func changeSite(_ s: Any?) { askForSite(first: false) }
     @objc func checkUpdates(_ s: Any?) { updater.check(manual: true) }
+
+    @objc func copyBackups(_ s: Any?) {
+        backups.copy { said, err in
+            let a = NSAlert()
+            a.messageText = said != nil ? "Backups copied" : "The backups were not copied"
+            a.informativeText = said.map { [$0.text, $0.line].filter { !$0.isEmpty }.joined(separator: "\n") } ?? err?.localizedDescription ?? ""
+            a.runModal()
+        }
+    }
+    @objc func showBackups(_ s: Any?) {
+        guard let err = backups.show() else { return }
+        let a = NSAlert(); a.messageText = "Nothing to show"; a.informativeText = err; a.runModal()
+    }
 
     func askForSite(first: Bool, prefill: String? = nil) {
         let saved = SavedSites.all
@@ -400,6 +416,9 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigati
             .separator(),
             item("Change Site…", #selector(changeSite(_:)), ",", target: self),
             item("Forget Saved Password", #selector(forgetPassword(_:)), target: self),
+            .separator(),
+            item("Copy Backups to This Mac Now", #selector(copyBackups(_:)), target: self),
+            item("Show Backups in Finder", #selector(showBackups(_:)), target: self),
             .separator(),
             item("Hide SongPress", #selector(NSApplication.hide(_:)), "h"),
             item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),

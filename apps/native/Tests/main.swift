@@ -105,6 +105,98 @@ func saved(_ name: String) -> Bool {
     return (try? String(contentsOf: u, encoding: .utf8))?.contains(name) == true
 }
 
+/// Changes how the pretend site's backups behave and says what it has seen.
+@discardableResult func siteSet(_ q: String) -> [String: Any] {
+    guard let d = try? Data(contentsOf: URL(string: site + "set?" + q)!), let o = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { return [:] }
+    return o
+}
+/// What the page gets for a press of "Copy to this Mac now".
+func copyNow() -> (text: String, line: String) {
+    let r = jsAsync("try{var r=await SongPressNative.call('backups',{op:'now'});return [r.text,r.line]}catch(e){return ['error: '+(e&&e.message||e),'']}") as? [String]
+    return (r?.first ?? "no answer", r?.last ?? "")
+}
+
+func backupTests() {
+    let b = delegate.backups!, fm = FileManager.default
+    b.root = folder.appendingPathComponent("SongPress Backups")
+    let dir = b.root.appendingPathComponent("127.0.0.1")
+    let a1 = "backup-20261227-080000-before-a-test.json.gz", a2 = "backup-20261228-080000-daily-for-your-mac.json.gz"
+    func mode(_ f: URL) -> Int { ((try? fm.attributesOfItem(atPath: f.path))?[.posixPermissions] as? NSNumber)?.intValue ?? 0 }
+    var shown: [String] = []
+    b.reveal = { shown.append($0.lastPathComponent) }
+
+    go("other")
+    check("backups: a page that says nothing copies nothing", !fm.fileExists(atPath: b.root.path) && copyNow().text.contains("Open a page"))
+    check("backups: with none copied, there is nothing to show", (jsAsync("try{await SongPressNative.call('backups',{op:'show'});return 'yes'}catch(e){return String(e&&e.message||e)}") as? String)?.contains("No backup has been copied") == true && shown.isEmpty)
+    check("backups: a page can't point the app at another site", (jsAsync("try{await SongPressNative.call('backups',{op:'site',url:'https://elsewhere.example/',nonce:'x'});return 'yes'}catch(e){return String(e&&e.message||e)}") as? String)?.contains("not on your") == true)
+
+    go("backups"); spin(8) { !b.working && b.held(dir).count == 2 }
+    var seen = siteSet("")
+    let sums = seen["files"] as? [String: String] ?? [:]
+    check("backups: opening a page copies them by itself", b.held(dir) == [a1, a2] && js("window.told") as? Int == 1, "\(b.held(dir)) \(js("window.told") ?? "")")
+    check("backups: they are the same to the last byte", sums.count == 2 && b.held(dir).allSatisfy { Backups.sha256(dir.appendingPathComponent($0)) == sums[$0] })
+    check("backups: only you can read them", mode(b.root) == 0o700 && mode(dir) == 0o700 && mode(dir.appendingPathComponent(a1)) == 0o600, String(mode(dir.appendingPathComponent(a1)), radix: 8))
+    let have = seen["have"] as? [String: Any]
+    check("backups: the site is told which Mac holds what", have?["have"] as? [String] == [a1, a2] && have?["mac"] as? String == Host.current().localizedName && have?["id"] as? String == Backups.thisMac, "\(String(describing: have))")
+    check("backups: a file name that leaves the folder is ignored", !fm.fileExists(atPath: folder.appendingPathComponent("evil.json.gz").path) && (try? fm.contentsOfDirectory(atPath: dir.path))?.count == 2)
+
+    // ---------- again, and by hand ----------
+    let asked = siteSet("fresh=1")["asked"] as? Int ?? 0
+    go("backups"); spin(1.5)
+    check("backups: with nothing new, the next page doesn't ask again", siteSet("")["asked"] as? Int == asked)
+    var r = copyNow()
+    check("backups: by hand, it says there was nothing new, and the site's line", r.text == "This Mac already has every backup." && r.line.hasPrefix("Last copied to "), "\(r)")
+    check("backups: and fetched nothing twice", (siteSet("")["sent"] as? [String])?.isEmpty == true)
+    let a3 = "backup-20261228-090000-before-delete.json.gz"
+    siteSet("put=\(a3)&drop=\(a1)")
+    go("backups"); spin(6) { !b.working && b.held(dir).count == 3 }
+    check("backups: a new one is copied at the next page, and one the site let go stays", b.held(dir) == [a1, a2, a3], "\(b.held(dir))")
+    jsAsync("await SongPressNative.call('backups',{op:'show'})")
+    check("backups: Show in Finder picks the newest", shown == [a3], "\(shown)")
+    check("backups: the menu has both", menuItem("Copy Backups to This Mac Now") != nil && menuItem("Show Backups in Finder") != nil)
+    dialogs = []; press = ""
+    choose("Copy Backups to This Mac Now"); spin(5) { !dialogs.isEmpty }
+    check("backups: from the menu, it says how it went", dialogs.first?.contains("already has every backup") == true, "\(dialogs)")
+
+    // ---------- things going wrong ----------
+    let a4 = "backup-20261228-100000-later.json.gz"
+    siteSet("put=\(a4)&mode=cut"); r = copyNow()
+    check("backups: one that arrives cut short is not kept", r.text.contains("did not arrive whole") && b.held(dir) == [a1, a2, a3], "\(r) \(b.held(dir))")
+    seen = siteSet("mode=swap")
+    check("backups: and the site is not told it is here", ((seen["have"] as? [String: Any])?["have"] as? [String])?.contains(a4) == false)
+    r = copyNow()
+    check("backups: one with other contents is not kept either", r.text.contains("did not arrive whole") && b.held(dir).count == 3 && (try? fm.contentsOfDirectory(atPath: dir.path))?.count == 3, "\(r)")
+    siteSet("mode="); r = copyNow()
+    check("backups: the next try fetches it", r.text == "Copied 1 backup to this Mac." && b.held(dir).last == a4, "\(r)")
+    try? Data("damaged".utf8).write(to: dir.appendingPathComponent(a2)); r = copyNow()
+    check("backups: a copy that went bad here is fetched again", Backups.sha256(dir.appendingPathComponent(a2)) == sums[a2], "\(r)")
+    try? fm.removeItem(at: dir.appendingPathComponent(a2)); try? fm.copyItem(at: dir.appendingPathComponent(a3), to: dir.appendingPathComponent(a2)); r = copyNow()
+    check("backups: a good copy that differs from the site's is left alone, and said", r.text.contains("differ") && Backups.sha256(dir.appendingPathComponent(a2)) == Backups.sha256(dir.appendingPathComponent(a3)), "\(r)")
+    try? fm.removeItem(at: dir.appendingPathComponent(a2))
+    siteSet("mode=away"); r = copyNow()
+    check("backups: your sign-in is not sent on to another address", r.text.contains("error (302)") && siteSet("")["leak"] as? Bool == false, "\(r)")
+    siteSet("mode=page"); r = copyNow()
+    check("backups: signed out, it says to sign in, and keeps what is here", r.text.contains("signed in as a Manager") && b.held(dir) == [a1, a3, a4], "\(r) \(b.held(dir))")
+    check("backups: and stops asking until a page of yours opens", copyNow().text.contains("Open a page"))
+    siteSet("mode="); go("backups"); r = copyNow()
+    check("backups: then carries on", b.held(dir) == [a1, a2, a3, a4], "\(r) \(b.held(dir))")
+
+    // ---------- which are kept ----------
+    func name(_ daysAgo: Int, _ hour: Int = 12) -> String {
+        let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "UTC"); f.dateFormat = "yyyyMMdd"
+        return "backup-\(f.string(from: Date(timeIntervalSince1970: 1_798_459_200 - Double(daysAgo) * 86400)))-\(String(format: "%02d", hour))0000-x.json.gz" // back from Dec 28, 2026
+    }
+    let now = Date(timeIntervalSince1970: 1_798_459_200)
+    let many = (0..<400).flatMap { [name($0, 9), name($0, 18)] }
+    let gone = Set(Backups.toRemove(many, keeping: [name(200, 9)], now: now)), kept = many.filter { !gone.contains($0) }
+    let evenings = kept.filter { $0.contains("-180000-") }.count, mornings = kept.filter { $0.contains("-090000-") }.count
+    check("backups: kept are the newest 30, the last of each day for 60 days and of each month", (0...59).allSatisfy { !gone.contains(name($0, 18)) } && (0..<15).allSatisfy { !gone.contains(name($0, 9)) } && evenings == 61 + 11 && mornings == 15 + 1, "\(evenings) evenings, \(mornings) mornings")
+    check("backups: one still on the site is never removed, nor any file by another name", !gone.contains(name(200, 9)) && Backups.toRemove(["notes.txt", "backup-1.json.gz"], keeping: [], now: now).isEmpty)
+    func cookie(_ d: String, _ p: String = "/", secure: Bool = false) -> HTTPCookie { var x: [HTTPCookiePropertyKey: Any] = [.domain: d, .path: p, .name: "a", .value: "b"]; if secure { x[.secure] = "TRUE" }; return HTTPCookie(properties: x)! }
+    let home = URL(string: "http://site.example/?x=1")!
+    check("backups: only the cookies a browser would send", [cookie("site.example"), cookie(".site.example"), cookie("other.example"), cookie("te.example"), cookie("site.example", "/wp-admin"), cookie("site.example", secure: true)].map { Backups.goes($0, to: home) } == [true, true, false, false, false, false])
+}
+
 func tests() {
     spin(20) { delegate.webView?.url != nil && !delegate.webView.isLoading }
     spin(1)
@@ -180,6 +272,8 @@ func tests() {
     check("a page changed in place names the window", delegate.window.title == "Swapped", delegate.window.title)
     check("a page changed in place is the one opened next time", UserDefaults.standard.string(forKey: "lastURL")?.hasSuffix("/swapped") == true, UserDefaults.standard.string(forKey: "lastURL") ?? "")
 
+    backupTests()
+
     // ---------- unsaved work ----------
     go("dirty")
     click(x: 50, y: 50); spin(0.3)
@@ -215,6 +309,6 @@ let start = Timer(timeInterval: 0.5, repeats: true) { t in
     guard !dialogs.isEmpty, NSApp.modalWindow == nil else { return }
     t.invalidate(); tests()
 }
-DispatchQueue.global().asyncAfter(deadline: .now() + 120) { print("FAIL  took too long"); exit(1) }
+DispatchQueue.global().asyncAfter(deadline: .now() + 240) { print("FAIL  took too long"); exit(1) }
 RunLoop.main.add(start, forMode: .default)
 app.run()

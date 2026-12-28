@@ -32,6 +32,7 @@ require_once SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require_once SONGPRESS_DIR . 'includes/class-audit.php';
 require_once SONGPRESS_DIR . 'includes/class-names.php';
 require_once SONGPRESS_DIR . 'includes/class-backup.php';
+require_once SONGPRESS_DIR . 'includes/class-backup-copies.php';
 require_once SONGPRESS_DIR . 'includes/class-dbexport.php';
 require_once SONGPRESS_DIR . 'includes/class-library.php';
 require_once SONGPRESS_DIR . 'includes/class-health.php';
@@ -137,6 +138,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_Audit::init();
 		Songpress_Names::init();
 		Songpress_Backup::init();
+		Songpress_BackupCopies::init();
 		Songpress_Library::init();
 		Songpress_Health::init();
 		Songpress_People::init();
