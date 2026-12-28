@@ -44,9 +44,20 @@ class Songpress_TakeOriginal {
 			update_option( self::OPTION, $st, false );
 		}
 		foreach ( $fams as $fam ) {
-			$st['took']  = array_values( array_unique( array_merge( $st['took'], self::family( $fam ) ) ) );
+			$one = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d LIMIT 1", $fam ) ); // phpcs:ignore WordPress.DB
+			if ( ! Songpress_Songs::lock_family( $one ) ) {
+				return false; // somebody is saving it: carry on from here on the next request
+			}
+			$again = (int) ( $st['doing'] ?? 0 ) === $fam; // the last request was cut off in the middle of this one
+			if ( ! $again ) {
+				$st['doing'] = $fam;
+				update_option( self::OPTION, $st, false );
+			}
+			$st['took']  = array_values( array_unique( array_merge( $st['took'], self::family( $fam, $again ) ) ) );
 			$st['after'] = $fam;
+			unset( $st['doing'] );
 			update_option( self::OPTION, $st, false );
+			Songpress_Songs::unlock_family();
 		}
 		if ( count( $fams ) < (int) $limit ) {
 			$st['done'] = 1;
@@ -56,8 +67,8 @@ class Songpress_TakeOriginal {
 		return false;
 	}
 
-	/** One work and its versions. Returns the ids of the versions something was replaced on. */
-	private static function family( $fam ) {
+	/** One work and its versions; $again when it was cut off, and the money of any of them may still be split the old way. Returns the ids of the versions something was replaced on. */
+	private static function family( $fam, $again ) {
 		global $wpdb;
 		$root = Songpress_Songs::original_id( $fam );
 		if ( ! $root ) {
@@ -75,14 +86,17 @@ class Songpress_TakeOriginal {
 				$who = self::writers( $id );
 				$n   = self::notes( $id );
 				Songpress_Songs::sync_shared( $root, $id );
-				if ( self::notes( $id ) > $n ) {
+				if ( self::notes( $id ) > ( $again ? 0 : $n ) ) {
 					$took[] = $id;
 				}
-				if ( self::writers( $id ) !== $who && class_exists( 'Songpress_Uploads' ) ) { // DistroKid money goes by the performers, which stay
+				if ( ( $again || self::writers( $id ) !== $who ) && class_exists( 'Songpress_Uploads' ) ) { // DistroKid money goes by the performers, which stay
 					Songpress_Uploads::rebuild_song_people( $id, false, array( 'ascap', 'mlc', 'ccli' ) );
 				}
 			}
 			Songpress_Songs::sync_shared( $root ); // what moved up reaches the Unique versions that had none
+			foreach ( (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$t} WHERE family_id = %d AND version_no > 0", (int) $fam ) ) as $id ) { // phpcs:ignore WordPress.DB
+				Songpress_Songs::mark_own( (int) $id );
+			}
 		} finally {
 			Songpress_Songs::$auto_users = $auto;
 		}
@@ -106,8 +120,8 @@ class Songpress_TakeOriginal {
 			$its = array();
 			foreach ( Songpress_Songs::identifiers( $id ) as $c ) {
 				if ( ! isset( $has[ $c->kind ] ) && '' !== trim( (string) $c->value ) ) {
-					$more[]          = array( 'kind' => $c->kind, 'value' => $c->value );
-					$its[ $c->kind ] = 1;
+					$more[ $c->kind ][] = (string) $c->value;
+					$its[ $c->kind ]    = 1;
 				}
 			}
 			$has += $its;
@@ -116,10 +130,7 @@ class Songpress_TakeOriginal {
 			Songpress_Songs::update( $root, $set );
 		}
 		if ( $more ) {
-			foreach ( $codes as $c ) {
-				$more[] = array( 'kind' => $c->kind, 'value' => $c->value );
-			}
-			Songpress_Songs::replace_identifiers( $root, $more, 0 );
+			Songpress_Songs::set_work_codes( $root, $more );
 		}
 	}
 
@@ -145,14 +156,12 @@ class Songpress_TakeOriginal {
 		if ( empty( $st['backup'] ) ) {
 			return '';
 		}
+		global $wpdb;
 		$list = '';
-		foreach ( $st['took'] as $id ) {
-			$s = Songpress_Songs::get( $id );
-			foreach ( $s ? Songpress_History::for_song( $id, 500 ) : array() as $h ) {
-				if ( 'took_original' === $h->action ) {
-					$list .= '<li><a href="' . esc_url( Songpress_Editor::edit_url( $id ) ) . '">' . esc_html( $s->serial . ' ' . $s->title ) . '</a><small>' . esc_html( Songpress_History::describe( $h ) ) . '</small></li>';
-				}
-			}
+		$took = array_map( 'intval', (array) $st['took'] );
+		$rows = $took ? (array) $wpdb->get_results( 'SELECT h.*, s.serial, s.title FROM ' . Songpress_Install::table( 'history' ) . ' h JOIN ' . Songpress_Install::table( 'songs' ) . " s ON s.id = h.song_id WHERE h.action = 'took_original' AND h.song_id IN (" . implode( ',', $took ) . ') ORDER BY s.serial, h.id' ) : array(); // phpcs:ignore WordPress.DB
+		foreach ( $rows as $h ) {
+			$list .= '<li><a href="' . esc_url( Songpress_Editor::edit_url( (int) $h->song_id ) ) . '">' . esc_html( $h->serial . ' ' . $h->title ) . '</a><small>' . esc_html( Songpress_History::describe( $h ) ) . '</small></li>';
 		}
 		return '<div id="take-original"><h3>' . esc_html__( 'Versions sharing one set with their original', 'songpress' ) . '</h3>' . self::report_line()
 			. ( $list ? '<details><summary>' . esc_html__( 'What each one had before', 'songpress' ) . '</summary><ul class="spa-list">' . $list . '</ul></details>' : '' ) . '</div>';

@@ -685,7 +685,9 @@ class Songpress_Admin {
 		if ( ! in_array( 'title', $not_mine, true ) && ( ! isset( $data['title'] ) || '' === $data['title'] ) && 'starter' !== strtolower( trim( (string) ( $data['stage'] ?? '' ) ) ) ) {
 			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( __( 'A title is required.', 'songpress' ) ) ) );
 		}
+		$joined = false;
 		if ( $id ) {
+			Songpress_Songs::hold( $id ); // what this page changed of the set it shares with its original goes there in one go, below
 			Songpress_Songs::update( $id, $data );
 			// The serial number is not saved from here: the Basics box saves it on its own (handle_set_serial_ajax), so an autosave can never move a work.
 		} else {
@@ -699,6 +701,7 @@ class Songpress_Admin {
 				if ( is_wp_error( $set ) ) { // the work is saved with the next free number; say why the typed one was not used
 					self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $set->get_error_message() ) ) );
 				}
+				$joined = Songpress_Songs::hold( $id ); // typed as a version of a work that is there
 			}
 		}
 		$rows    = array();
@@ -794,6 +797,11 @@ class Songpress_Admin {
 		unset( $l );
 		if ( ! $keep_own || isset( $_POST['links'] ) ) {
 			Songpress_Songs::replace_links( $id, $links );
+		}
+		if ( $joined ) {
+			Songpress_Songs::join_family( $id ); // the family's words, writers and numbers, not the ones a new page starts with
+		} else {
+			Songpress_Songs::pass_up( $id );
 		}
 		Songpress_Songs::sync_shared( $id );
 		$sum = 0.0;

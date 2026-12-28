@@ -42,7 +42,7 @@ class FakeWpdb {
 	function __construct() {
 		$this->pdo = new PDO( 'sqlite::memory:' ); $this->pdo->setAttribute( PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_families (id INTEGER PRIMARY KEY AUTOINCREMENT, family_no INT UNIQUE, created_at TEXT)' );
-		$cols = "family_id INT, version_no INT, rollup INT DEFAULT 0, own_writers INT DEFAULT 0, revision INT DEFAULT 0, serial TEXT UNIQUE, legacy_id INT, title TEXT, alt_titles TEXT, status TEXT, stage TEXT, work_type TEXT, writing_date TEXT, musical_key TEXT, tempo TEXT, time_signature TEXT, genre TEXT, artist TEXT, album TEXT, release_title TEXT, release_date TEXT, scheduled_at TEXT, copyright_date TEXT, production_date TEXT, format TEXT, version_deal TEXT DEFAULT '', version_pubs TEXT, rec_owner TEXT DEFAULT '', license_info TEXT DEFAULT '', style TEXT, themes TEXT, ai_prompt TEXT, art_prompt TEXT, lyrics TEXT, chords_lyrics TEXT, chordpro TEXT, story TEXT, notes TEXT, audio_url TEXT, art_id INT, audio_id INT, art_url TEXT, owner_id INT, artist_id INT DEFAULT 0, archived_at TEXT, share_token TEXT UNIQUE, created_at TEXT, updated_at TEXT";
+		$cols = "family_id INT, version_no INT, rollup INT DEFAULT 0, own_writers INT DEFAULT 0, own_keys TEXT DEFAULT '', revision INT DEFAULT 0, serial TEXT UNIQUE, legacy_id INT, title TEXT, alt_titles TEXT, status TEXT, stage TEXT, work_type TEXT, writing_date TEXT, musical_key TEXT, tempo TEXT, time_signature TEXT, genre TEXT, artist TEXT, album TEXT, release_title TEXT, release_date TEXT, scheduled_at TEXT, copyright_date TEXT, production_date TEXT, format TEXT, version_deal TEXT DEFAULT '', version_pubs TEXT, rec_owner TEXT DEFAULT '', license_info TEXT DEFAULT '', style TEXT, themes TEXT, ai_prompt TEXT, art_prompt TEXT, lyrics TEXT, chords_lyrics TEXT, chordpro TEXT, story TEXT, notes TEXT, audio_url TEXT, art_id INT, audio_id INT, art_url TEXT, owner_id INT, artist_id INT DEFAULT 0, archived_at TEXT, share_token TEXT UNIQUE, created_at TEXT, updated_at TEXT";
 		$this->pdo->exec( "CREATE TABLE wp_songpress_songs (id INTEGER PRIMARY KEY AUTOINCREMENT, $cols)" );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_credits (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, role TEXT, name TEXT, ipi TEXT, share REAL, user_id INT, position INT)' );
 		$this->pdo->exec( 'CREATE TABLE wp_songpress_identifiers (id INTEGER PRIMARY KEY AUTOINCREMENT, song_id INT, kind TEXT, value TEXT)' );
@@ -2410,6 +2410,7 @@ require __DIR__ . '/put-back.php'; // and what that replaced in a version's own 
 require __DIR__ . '/field-levels.php'; // where each field can be edited, and what goes down to versions
 require __DIR__ . '/field-ticks.php'; // the same with the ticks as they are, and what an original and its versions share
 require __DIR__ . '/shared-save.php'; // and saving from the pages: the editor, phone, sessions, chart writer, serial box, bulk edit
+require __DIR__ . '/shared-safe.php'; // and what that must never lose or overwrite
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );

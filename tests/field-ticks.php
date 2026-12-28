@@ -96,7 +96,7 @@ check( 'Unique off: back to the shared words and writers and the original\'s num
 $took = $ft_log( $u, 'took_original' );
 check( 'Unique off: its own writers and numbers are in its history, its words in the words history', array( count( $took ), $took[0]['writer'] ?? null, $took[0]['iswc'] ?? null, in_array( 'unique words', array_column( Songpress_LyricVersions::of( $u ), 'body' ), true ) ), array( 1, 'Ann 100%, Extra 5%', 'T-9', true ) );
 $h = array_values( array_filter( Songpress_History::for_song( $u ), function ( $x ) { return 'took_original' === $x->action; } ) );
-check( 'Unique off: the history says it in words', Songpress_History::describe( $h[0] ), 'Takes the original work\'s from here on. Before that it had: Writers: Ann 100%, Extra 5%; ISWC: T-9' );
+check( 'Unique off: the history says it in words', Songpress_History::describe( $h[0] ), 'Takes the original work\'s from here on. Before that it had: Lyrics: kept in the lyric history; Writers: Ann 100%, Extra 5%; ISWC: T-9' );
 
 // ---- publishing numbers: in the shared set ----
 list( $r, $v, $w ) = $ft_make();

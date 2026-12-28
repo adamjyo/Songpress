@@ -191,6 +191,11 @@ class Songpress_Fields {
 		return self::pick( false, function ( $row ) { return ! $row[0] || self::NOTHING === $row[3]; } );
 	}
 
+	/** Fields a new version starts with a copy of, that then have nothing to do with the original's. */
+	public static function copied() {
+		return self::pick( false, function ( $row ) { return $row[0] && self::COPY === $row[3]; } );
+	}
+
 	/** What a version can have of its own only when Unique is ticked: people and fields, and the publishing numbers ('codes'). */
 	public static function freed() {
 		return array_merge( array_diff( self::same_roles( 'version' ), self::same_roles( 'unique' ) ), array_diff( self::same( 'version' ), self::same( 'unique' ) ), array( 'codes' ) );

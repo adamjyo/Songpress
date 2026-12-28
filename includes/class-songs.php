@@ -619,6 +619,7 @@ class Songpress_Songs {
 		if ( 0 === $p['version'] && (int) $song->version_no > 0 ) {
 			self::become_root( (int) $song_id );
 		}
+		self::join_family( (int) $song_id ); // a version of another work now: it has that work's words, people and numbers
 		Songpress_History::log( (int) $song_id, 'serial_changed', array( 'from' => $song->serial, 'serial' => $new ) );
 		if ( ( $p['version'] > 0 || (int) $song->version_no > 0 ) && class_exists( 'Songpress_OtherTitles' ) ) {
 			Songpress_OtherTitles::queue( (int) $song_id ); // it may have another original now
@@ -667,6 +668,7 @@ class Songpress_Songs {
 		}
 		self::copy_codes( (int) $orig->id, (int) $new );
 		self::follow_new( (int) $new );
+		self::mark_own( (int) $new ); // such as the key of the version it was copied from
 		$made = self::get( $new );
 		Songpress_History::log( (int) $new, 'duplicated', array( 'from' => $from->serial ) );
 		Songpress_History::log( (int) $from->id, 'version_made', array( 'serial' => $made ? $made->serial : '' ) );
@@ -750,13 +752,11 @@ class Songpress_Songs {
 				$data['status'] = self::status_key_for( $st );
 			}
 		}
-		$up = array(); // what a version changed of the set it shares with its original: saved on both, and passed on to the others
+		$held = self::hold( $id );
 		if ( self::follows( $was ) ) {
 			foreach ( array_intersect( Songpress_Fields::shared(), array_keys( $data ) ) as $f ) {
 				if ( self::same_text( $was->$f, $data[ $f ] ) ) {
-					unset( $data[ $f ] );
-				} else {
-					$up[ $f ] = $data[ $f ];
+					unset( $data[ $f ] ); // only line endings or space at the ends
 				}
 			}
 		}
@@ -812,11 +812,12 @@ class Songpress_Songs {
 			if ( $ok && $new_aud > 0 && class_exists( 'Songpress_Tags' ) ) {
 				Songpress_Tags::queue( (int) $id ); // its details go into the MP3 a minute later
 			}
-			if ( $ok && $up ) {
-				$root = self::original_id( (int) $was->family_id );
-				self::update( $root, $up );
-				self::sync_shared( $root );
+			if ( 0 !== (int) $was->version_no ) {
+				self::mark_own( $id, array_keys( $changes ) );
 			}
+		}
+		if ( $held ) {
+			self::pass_up( $id );
 		}
 		return $ok;
 	}
@@ -989,6 +990,7 @@ class Songpress_Songs {
 			$rows = Songpress_People::link_rows( $rows );
 		}
 		$t      = Songpress_Install::table( 'credits' );
+		$held   = self::hold( $song_id );
 		$old_cr = self::credits( $song_id );
 		$song   = self::get( (int) $song_id );
 		$role   = function ( $r ) {
@@ -1041,15 +1043,125 @@ class Songpress_Songs {
 				}
 			}
 		}
-		$new_cr = self::credits( $song_id );
-		$up     = array_values( array_filter( $shared, function ( $k ) use ( $old_cr, $new_cr ) {
-			return self::role_ipis( $old_cr, $k ) !== self::role_ipis( $new_cr, $k );
-		} ) );
-		if ( $up ) {
-			$root = self::original_id( (int) $song->family_id );
-			self::replace_credits( $root, array_merge( self::credit_rows( self::of_roles( $new_cr, $up ) ), self::credit_rows( self::of_roles( self::credits( $root ), $up, false ) ) ) );
-			self::sync_shared( $root );
+		if ( $song && 0 !== (int) $song->version_no ) {
+			self::mark_own( $song_id, self::roles_changed( $old_cr, self::credits( $song_id ), Songpress_Fields::ROLES ) );
 		}
+		if ( $held ) {
+			self::pass_up( $song_id );
+		}
+	}
+
+	/** Which of these roles have other people, shares, IPI numbers or accounts now. */
+	private static function roles_changed( $before, $after, array $roles ) {
+		return array_values( array_filter( $roles, function ( $k ) use ( $before, $after ) {
+			return self::role_ipis( $before, $k ) !== self::role_ipis( $after, $k );
+		} ) );
+	}
+
+	/** An ordinary version in the middle of a save: its id, and what it shared before it. */
+	private static $held = null;
+
+	/**
+	 * A save of an ordinary version starts. Whatever it changes of the set the version shares with its original is passed on once, by
+	 * pass_up() at the end, compared with what the version held here. So a save made of several steps never takes the original's value
+	 * from one step for something typed in the next. Returns false when there is nothing to hold, or a save that is under way holds it.
+	 */
+	public static function hold( $id ) {
+		$song = self::get( (int) $id );
+		if ( ( self::$held && self::$held['id'] === (int) $id ) || ! self::follows( $song ) ) {
+			return false;
+		}
+		self::$held = array( 'id' => (int) $id, 'song' => $song, 'credits' => self::credits( (int) $id ), 'codes' => self::work_codes( (int) $id ) );
+		return true;
+	}
+
+	/** The save is over: what it changed of the shared set goes to the original, and from there to the other versions. */
+	public static function pass_up( $id ) {
+		$was = self::$held;
+		if ( ! $was || $was['id'] !== (int) $id ) {
+			return;
+		}
+		self::$held = null;
+		$song  = self::get( (int) $id );
+		$set   = array();
+		$codes = array();
+		foreach ( Songpress_Fields::shared() as $f ) {
+			if ( ! self::same_text( $was['song']->$f, $song->$f ) ) {
+				$set[ $f ] = $song->$f;
+			}
+		}
+		$now   = self::credits( (int) $id );
+		$roles = self::roles_changed( $was['credits'], $now, Songpress_Fields::shared_roles() );
+		$has   = self::work_codes( (int) $id );
+		foreach ( self::kinds_changed( $was['codes'], $has ) as $kind ) {
+			$codes[ $kind ] = $has[ $kind ] ?? array();
+		}
+		if ( ! $set && ! $roles && ! $codes ) {
+			return;
+		}
+		$root = self::original_id( (int) $song->family_id );
+		self::update( $root, $set ); // also when only people or numbers changed: a page left open on the original is out of date now
+		if ( $roles ) {
+			self::replace_credits( $root, array_merge( self::credit_rows( self::of_roles( $now, $roles ) ), self::credit_rows( self::of_roles( self::credits( $root ), $roles, false ) ) ) );
+		}
+		if ( $codes ) {
+			self::set_work_codes( $root, $codes );
+		}
+		self::sync_shared( $root );
+	}
+
+	/** A version that has just come to a family takes what the family shares; what it had of its own there is noted in its history. */
+	public static function join_family( $id ) {
+		self::$held = null;
+		self::follow_original( (int) $id );
+		self::mark_own( (int) $id );
+	}
+
+	/**
+	 * Which of the things that follow the original (Songpress_Fields) a version has of its own, kept in own_keys: fields, roles, and
+	 * publishing numbers on a Unique version as k_iswc. Something is its own when it is filled in and not what the original has, and is
+	 * from then on, even when the original later holds the same for a while. $only: just these were changed, the others stay as marked.
+	 */
+	public static function mark_own( $id, $only = null ) {
+		global $wpdb;
+		$song = self::get( (int) $id );
+		if ( ! $song || ! isset( $song->own_keys ) || array() === $only ) {
+			return;
+		}
+		$root = 0 !== (int) $song->version_no ? self::get( self::original_id( (int) $song->family_id ) ) : null;
+		if ( ! $root && 0 !== (int) $song->version_no ) {
+			return;
+		}
+		$own = array();
+		if ( $root ) {
+			$level = self::level( $song );
+			foreach ( Songpress_Fields::follow( $level ) as $f ) {
+				$own[ $f ] = '' !== trim( (string) $song->$f ) && ! self::same_text( $song->$f, $root->$f );
+			}
+			$mine = self::credits( (int) $song->id );
+			$its  = self::credits( (int) $root->id );
+			foreach ( Songpress_Fields::follow_roles( $level ) as $r ) {
+				$own[ $r ] = '' !== self::role_signature( $mine, array( $r ) ) && self::role_signature( $mine, array( $r ) ) !== self::role_signature( $its, array( $r ) );
+			}
+			$mine = 'unique' === $level ? self::work_codes( (int) $song->id ) : array();
+			$its  = self::work_codes( (int) $root->id );
+			foreach ( $mine as $kind => $x ) {
+				$own[ 'k_' . $kind ] = $x !== ( $its[ $kind ] ?? array() );
+			}
+		}
+		$keys = array_keys( array_filter( $own ) );
+		if ( null !== $only ) {
+			$keys = array_merge( array_diff( self::own_keys( $song ), $only ), array_intersect( $keys, $only ) );
+		}
+		sort( $keys );
+		$keys = implode( ',', $keys );
+		if ( $keys !== (string) $song->own_keys ) {
+			$wpdb->update( self::table_songs(), array( 'own_keys' => $keys ), array( 'id' => (int) $song->id ) );
+		}
+	}
+
+	private static function own_keys( $song ) {
+		return array_filter( explode( ',', (string) ( $song->own_keys ?? '' ) ) );
 	}
 
 	/**
@@ -1216,6 +1328,7 @@ class Songpress_Songs {
 		if ( ! $on ) { // it takes the original work's shared details again
 			self::follow_original( (int) $song->id );
 		}
+		self::mark_own( (int) $song->id );
 		return true;
 	}
 
@@ -1311,7 +1424,7 @@ class Songpress_Songs {
 				), array( 'id' => $id ) );
 			} else {
 				$row   = array();
-				$blank = Songpress_Fields::empty_at_start();
+				$blank = array_merge( Songpress_Fields::empty_at_start(), Songpress_Fields::copied() ); // the status, type, cover and recording are the release's
 				foreach ( self::FIELDS as $f ) {
 					$row[ $f ] = in_array( $f, $blank, true ) ? ( in_array( $f, array( 'audio_id', 'art_id' ), true ) ? 0 : '' ) : $from->$f;
 				}
@@ -1348,6 +1461,7 @@ class Songpress_Songs {
 			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
 		}
 		self::reset_lists();
+		self::mark_own( $id );
 		return array( $id, $serial, (string) $from->serial, $plain ? 'moved' : 'copied' );
 	}
 
@@ -1443,11 +1557,11 @@ class Songpress_Songs {
 		return self::credit_signature( self::of_roles( $credits, $roles ) );
 	}
 
-	/** The people of one role with everything typed on them, IPI numbers too, to tell whether a save changed any. */
+	/** The people of one role with everything typed on them, IPI numbers and accounts too, to tell whether a save changed any. */
 	private static function role_ipis( $credits, $role ) {
 		$o = array();
 		foreach ( self::of_roles( $credits, array( $role ) ) as $c ) {
-			$o[] = $c->name . '|' . ( null === $c->share || '' === (string) $c->share ? '' : (float) $c->share ) . '|' . $c->ipi;
+			$o[] = $c->name . '|' . ( null === $c->share || '' === (string) $c->share ? '' : (float) $c->share ) . '|' . $c->ipi . '|' . (int) $c->user_id;
 		}
 		return implode( "\n", $o );
 	}
@@ -1985,6 +2099,45 @@ class Songpress_Songs {
 		return $o;
 	}
 
+	/** The kinds of number that differ between two work_codes(). */
+	private static function kinds_changed( array $before, array $after ) {
+		return array_values( array_filter( array_keys( $before + $after ), function ( $k ) use ( $before, $after ) {
+			return ( $before[ $k ] ?? array() ) !== ( $after[ $k ] ?? array() );
+		} ) );
+	}
+
+	/** Set some of a song's publishing numbers, kind => values, and leave every other code on it as it is. */
+	public static function set_work_codes( $song_id, array $codes ) {
+		global $wpdb;
+		$t      = Songpress_Install::table( 'identifiers' );
+		$song   = self::get( (int) $song_id );
+		$held   = self::hold( $song_id );
+		$was    = self::work_codes( (int) $song_id );
+		$before = self::pair_signature( self::identifiers( (int) $song_id ), 'value' );
+		self::remember( $song, 'k', '', $was );
+		foreach ( array_diff_key( $codes, array_flip( self::RELEASE_IDENTIFIERS ) ) as $kind => $values ) {
+			$wpdb->delete( $t, array( 'song_id' => (int) $song_id, 'kind' => $kind ) );
+			foreach ( $values as $v ) {
+				$wpdb->insert( $t, array( 'song_id' => (int) $song_id, 'kind' => $kind, 'value' => substr( (string) $v, 0, 64 ) ) );
+			}
+		}
+		self::codes_saved( $song, $was, $before, $held );
+	}
+
+	/** After a song's codes were saved: the history line, what is its own now, and what goes to its original. */
+	private static function codes_saved( $song, array $was, $before, $held ) {
+		$after = self::pair_signature( self::identifiers( (int) $song->id ), 'value' );
+		if ( $after !== $before ) {
+			Songpress_History::log( (int) $song->id, 'codes', array( 'after' => $after ) );
+		}
+		if ( 0 !== (int) $song->version_no ) {
+			self::mark_own( (int) $song->id, array_map( function ( $k ) { return 'k_' . $k; }, self::kinds_changed( $was, self::work_codes( (int) $song->id ) ) ) );
+		}
+		if ( $held ) {
+			self::pass_up( (int) $song->id );
+		}
+	}
+
 	/**
 	 * Pass an original work's changes on to its versions, by the rules in Songpress_Fields. Called with a version, nothing happens: what is
 	 * changed there of the set it shares went to the original in the save itself.
@@ -2028,6 +2181,7 @@ class Songpress_Songs {
 				continue;
 			}
 			$level = self::level( $old );
+			$keeps = self::own_keys( $old ); // changed on this version: not the original's any more
 			$set   = array();
 			$own   = array(); // what this version had of its own, not the original's
 			foreach ( Songpress_Fields::same( $level ) as $f ) { // always the original's
@@ -2047,6 +2201,9 @@ class Songpress_Songs {
 			}
 			foreach ( Songpress_Fields::follow( $level ) as $f ) { // the original's until it is changed on the version
 				$mine = (string) $old->$f;
+				if ( in_array( $f, $keeps, true ) && '' !== trim( $mine ) ) {
+					continue;
+				}
 				if ( $mine !== (string) $from->$f && ( in_array( $mine, $prior['f'][ $f ] ?? array(), true ) || ( $only_to && '' === trim( $mine ) ) ) ) {
 					$set[ $f ] = $from->$f;
 				}
@@ -2059,6 +2216,9 @@ class Songpress_Songs {
 			foreach ( array_merge( $same, Songpress_Fields::follow_roles( $level ) ) as $role ) {
 				$mine = self::role_signature( $to_cr, array( $role ) );
 				$its  = self::role_signature( $from_cr, array( $role ) );
+				if ( '' !== $mine && in_array( $role, $keeps, true ) && ! in_array( $role, $same, true ) ) {
+					continue;
+				}
 				if ( $mine === $its ) {
 					$full = self::role_ipis( $to_cr, $role );
 					foreach ( $full === self::role_ipis( $from_cr, $role ) ? array() : ( $prior['c'] ?? array() ) as $was ) {
@@ -2090,7 +2250,7 @@ class Songpress_Songs {
 			foreach ( array_keys( $from_code + $to_code ) as $kind ) {
 				$mine = $to_code[ $kind ] ?? array();
 				$its  = $from_code[ $kind ] ?? array();
-				if ( $mine === $its ) {
+				if ( $mine === $its || ( $mine && 'unique' === $level && in_array( 'k_' . $kind, $keeps, true ) ) ) {
 					continue;
 				}
 				$followed = $only_to && ! $mine;
@@ -2114,10 +2274,8 @@ class Songpress_Songs {
 				if ( class_exists( 'Songpress_LyricVersions' ) ) {
 					Songpress_LyricVersions::keep( $old, array_keys( $own ) ); // the words it had of its own stay in the lyric history
 				}
-				$note = array_diff_key( $own, array_flip( class_exists( 'Songpress_LyricVersions' ) ? Songpress_LyricVersions::FIELDS : array() ) );
-				if ( $note ) {
-					Songpress_History::log( $to, 'took_original', $note );
-				}
+				$words = array_intersect_key( $own, array_flip( class_exists( 'Songpress_LyricVersions' ) ? Songpress_LyricVersions::FIELDS : array() ) );
+				Songpress_History::log( $to, 'took_original', array_fill_keys( array_keys( $words ), __( 'kept in the lyric history', 'songpress' ) ) + $own );
 				if ( isset( $own['title'] ) && '' === trim( (string) $old->release_title ) && mb_strtolower( trim( $own['title'] ) ) !== mb_strtolower( trim( (string) $from->title ) ) ) {
 					$set['release_title'] = trim( $own['title'] ); // the name this version was known by
 				}
@@ -2266,9 +2424,9 @@ class Songpress_Songs {
 		$old     = self::identifiers( $song_id );
 		$before  = self::pair_signature( $old, 'value' );
 		$song    = self::get( (int) $song_id );
-		$follows = self::follows( $song );
+		$held    = self::hold( $song_id );
 		$codes   = self::work_codes( (int) $song_id );
-		if ( $follows ) {
+		if ( self::follows( $song ) ) {
 			$sent = array_map( array( __CLASS__, 'code_kind' ), array_column( $rows, 'kind' ) );
 			foreach ( $old as $o ) {
 				if ( isset( $codes[ $o->kind ] ) && ! in_array( $o->kind, $sent, true ) ) {
@@ -2323,32 +2481,9 @@ class Songpress_Songs {
 			$wpdb->insert( $t, array( 'song_id' => $song_id, 'kind' => 'isrc', 'value' => $value ) );
 			self::$isrc_taken[ $i ]['kept'] = $value;
 		}
-		$after = self::pair_signature( self::identifiers( $song_id ), 'value' );
-		if ( $after !== $before ) {
-			Songpress_History::log( $song_id, 'codes', array( 'after' => $after ) );
-		}
-		if ( $follows ) {
-			$new = self::work_codes( (int) $song_id );
-			$up  = array();
-			foreach ( $codes + $new as $kind => $x ) {
-				if ( ( $codes[ $kind ] ?? array() ) !== ( $new[ $kind ] ?? array() ) ) {
-					$up[ $kind ] = $new[ $kind ] ?? array();
-				}
-			}
-			if ( $up ) {
-				$root  = self::original_id( (int) $song->family_id );
-				$its   = array();
-				foreach ( array_diff_key( self::work_codes( $root ), $up ) + $up as $kind => $values ) {
-					foreach ( $values as $v ) {
-						$its[] = array( 'kind' => $kind, 'value' => $v );
-					}
-				}
-				$taken = self::$isrc_taken; // what this save found, not the original's
-				self::replace_identifiers( $root, $its, 0 );
-				self::$isrc_taken = $taken;
-				self::sync_shared( $root );
-			}
-		}
+		$taken = self::$isrc_taken; // what this save found
+		self::codes_saved( $song, $codes, $before, $held );
+		self::$isrc_taken = $taken;
 		return $dropped;
 	}
 

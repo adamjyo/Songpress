@@ -13,7 +13,7 @@ $ss_mk   = function () {
 	return array( $r, Songpress_Songs::create_version( $r, 1 ), Songpress_Songs::create_version( $r, 1 ) );
 };
 $ss_send = function ( $id, $post ) { // the editor's save
-	$_POST = $post + array( 'song_id' => $id, 'revision' => (int) Songpress_Songs::get( $id )->revision, 'stage' => 'Demo' );
+	$_POST = $post + array( 'song_id' => $id, 'revision' => (int) ( Songpress_Songs::get( $id )->revision ?? 0 ), 'stage' => 'Demo' );
 	$got = null;
 	try { Songpress_Admin::handle_autosave(); } catch ( SP_Json_Answer $a ) { $got = $a; }
 	$_POST = array();

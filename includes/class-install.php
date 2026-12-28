@@ -280,6 +280,15 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_ownw_col', '1' );
 		}
+		// Which details that follow its original a version was given of its own (Songpress_Songs::mark_own()): add the column, once.
+		if ( '1' !== get_option( 'songpress_ownk_col' ) ) {
+			global $wpdb;
+			$tb = self::table( 'songs' );
+			if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE 'own_keys'" ) ) { // phpcs:ignore WordPress.DB
+				$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN own_keys varchar(500) NOT NULL DEFAULT '' AFTER own_writers" ); // phpcs:ignore WordPress.DB
+			}
+			update_option( 'songpress_ownk_col', '1' );
+		}
 		// The Scheduled box beside the release date: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_sched_col' ) ) {
 			global $wpdb;

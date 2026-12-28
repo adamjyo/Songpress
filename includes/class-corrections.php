@@ -66,13 +66,15 @@ class Songpress_Corrections {
 			}
 			Songpress_Isrc::off_root( $value, (int) $song_id );
 		}
-		$song = Songpress_Songs::get( (int) $song_id );
-		if ( Songpress_Songs::follows( $song ) && ! in_array( $kind, Songpress_Songs::RELEASE_IDENTIFIERS, true ) ) { // one set with the original and its other versions
-			$rows = array( array( 'kind' => $kind, 'value' => $value ) );
+		if ( ! in_array( $kind, Songpress_Songs::RELEASE_IDENTIFIERS, true ) ) { // one set for an original and its ordinary versions
+			$has = array();
 			foreach ( Songpress_Songs::identifiers( (int) $song_id ) as $i ) {
-				$rows[] = array( 'kind' => $i->kind, 'value' => $i->value );
+				if ( $kind === $i->kind ) {
+					$has[] = (string) $i->value;
+				}
 			}
-			Songpress_Songs::replace_identifiers( (int) $song_id, $rows, (int) $song->version_no );
+			Songpress_Songs::set_work_codes( (int) $song_id, array( $kind => array_merge( $has, array( $value ) ) ) );
+			Songpress_Songs::sync_shared( (int) $song_id );
 			return true;
 		}
 		$wpdb->insert( $it, array( 'song_id' => (int) $song_id, 'kind' => $kind, 'value' => substr( $value, 0, 64 ) ) );

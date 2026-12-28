@@ -33,11 +33,15 @@ class Songpress_PutBack {
 		$h   = Songpress_Install::table( 'history' );
 		$ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT song_id FROM {$h} WHERE action = %s AND song_id > %d ORDER BY song_id LIMIT %d", Songpress_UniqueOff::HELD, (int) ( $st['after'] ?? 0 ), (int) $limit ) ) ); // phpcs:ignore WordPress.DB
 		foreach ( $ids as $id ) {
+			if ( ! Songpress_Songs::lock_family( $id ) ) {
+				return false; // somebody is saving it: carry on from here on the next request
+			}
 			$song = Songpress_Songs::get( $id );
 			$set  = $song && 0 !== (int) $song->version_no ? self::plan( $song ) : array();
 			if ( $set && empty( $st['backup'] ) ) {
 				$file = class_exists( 'Songpress_Backup' ) ? (string) Songpress_Backup::snapshot( 'before versions got their own details back' ) : '';
 				if ( '' === $file ) {
+					Songpress_Songs::unlock_family();
 					set_transient( self::WAIT, 1, HOUR_IN_SECONDS );
 					return false;
 				}
@@ -46,6 +50,7 @@ class Songpress_PutBack {
 			if ( $set ) {
 				self::apply( $song, $set );
 			}
+			Songpress_Songs::unlock_family();
 			$st['after'] = $id;
 			update_option( self::OPTION, $st, false );
 		}

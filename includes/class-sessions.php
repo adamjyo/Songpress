@@ -1115,10 +1115,21 @@ class Songpress_Sessions {
 				/* translators: %s: serial number */
 				return sprintf( __( 'Work %s shares its words and writers with its original work, and you cannot change that one, so nothing was changed.', 'songpress' ), (string) $work->serial );
 			}
+			Songpress_Songs::hold( $sid );
 			if ( $data ) {
 				Songpress_Songs::update( $sid, $data );
 			}
-			$keep = array();
+			$keep  = array();
+			$typed = array_filter( array_column( $writers, 'share' ), 'strlen' );
+			foreach ( Songpress_Songs::credits( $sid ) as $c ) { // what the session leaves blank stays as it is on the work; shares only when none is filled in
+				foreach ( $writers as $i => $w ) {
+					if ( 'writer' === $c->role && mb_strtolower( trim( $w['name'] ) ) === mb_strtolower( trim( (string) $c->name ) ) ) {
+						$writers[ $i ]['ipi']     = '' !== trim( $w['ipi'] ) ? $w['ipi'] : (string) $c->ipi;
+						$writers[ $i ]['user_id'] = $w['user_id'] ? $w['user_id'] : (int) $c->user_id;
+						$writers[ $i ]['share']   = $typed || null === $c->share ? $w['share'] : (string) $c->share;
+					}
+				}
+			}
 			foreach ( Songpress_Songs::credits( $sid ) as $c ) {
 				if ( 'writer' !== $c->role ) {
 					$keep[] = array( 'role' => $c->role, 'name' => $c->name, 'ipi' => $c->ipi, 'share' => null === $c->share ? '' : (string) $c->share, 'user_id' => (int) $c->user_id );
@@ -1127,6 +1138,7 @@ class Songpress_Sessions {
 			if ( $writers ) {
 				Songpress_Songs::replace_credits( $sid, array_merge( $writers, $keep ) );
 			}
+			Songpress_Songs::pass_up( $sid );
 			Songpress_Songs::sync_shared( $sid ); // on an original, its versions get the lyrics and writers too (a version passes them on in the save itself)
 		}
 		$song = Songpress_Songs::get( $sid );
