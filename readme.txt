@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.363
+Stable tag: 0.72.366
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -30,8 +30,8 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 == Changelog ==
 
-= 0.72.363 =
-* Works: every field now has one place in the code that says where it can be edited, from your list: on the original work, on a version, or on a Unique version. What you enter carries down to the versions and never back up, apart from what they share.
+= 0.72.366 =
+* Works: each field can be edited where your list has it ticked: on the original work, on a version, or on a Unique version. What you enter carries down to the versions and never back up, apart from what they share.
 * Shared both ways between the original work and its versions that are not Unique: writers, publishers and their shares, lyrics, chords and charts, the ASCAP, ISWC, BMI, MLC, CCLI and copyright numbers, and their dates. Change them on either and the others have it. When shares change this way, songwriter money already loaded is split again by them, as it is when you change them on the original.
 * A Unique version follows each of those until you change it there. From then on that one item is the version's own, and nothing it changes goes back to the original. Registrations stay one status per song.
 * Release: genre, key, tempo and time signature are each version's own. A version has the original's until you change it there, with no need to tick Unique. The key of a version's chord sheet is the version's.
@@ -40,6 +40,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Once, after that: versions made before this take the original's writers, words, publishers and numbers. What only a version had goes to the original first, and a blank on the original never clears a version. Another backup is made first. Settings, Health, Versions sharing one set with their original lists each version and what it had before.
 * A new version starts with the original's performers. Performers on versions you already have are not changed.
 * Work editor: when another save of the same work is still finishing, the page tries again by itself.
+
+= 0.72.363 =
+* Registrations: a new button, Nothing received yet, lists your released songs with no money so far from MLC, from ASCAP, or from either, on the statements you have loaded. Each song is listed once, with all its versions counted together, and opens from its line. Its registration shows beside it, with what to do next.
+* A song too new to have been paid is listed apart, with the first statement to look for it on. A song whose writers and publishers all belong to another society isn't counted as missing from ASCAP. Songs taken down are left out.
+* When a statement has money under the song's code, or a title almost the same as the song's, that isn't counted for it, or another song has the same title, the list says so. It also says how many statement titles match no song.
+* The list only shows. It changes nothing and registers nothing.
 
 = 0.72.362 =
 * Release: a cover's mechanical license can have an end date. The button for it shows on a version once a license is noted, the date can stay empty, and the notes you have stay as they are. Like the license, it belongs to that version alone: a new or duplicated version starts without one, and it never goes onto the original work.
@@ -127,13 +133,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 
 = 0.72.337 =
 * Works: page numbers beside the arrows at the top right. Click a number to go straight to that page; the page you are on is gold. The dots between the numbers open a menu of the pages they stand for. Your search, filters, sort and Show count stay on.
-
-= 0.72.336 =
-* A new look for every page, dark blue with your gold accent: Bebas Neue for headings and labels, Archivo for titles and fields, IBM Plex Mono for lyrics and ChordPro, square corners and a blue band at the top of each page. Light mode, Large and Extra large text, tablet and phone follow it. The fonts come with the plugin.
-* Menu: Works, Notes, Radio, Sessions, Money and Stats, then More with Calendar, Pitch, ChordPRO and App Usage. Your name is at the bottom and opens My page, Shortcuts, Settings and Log out; the notification bell is beside it.
-* Works: one Filter button filters by status, writer, band, genre, year and registration, together with the search. The list follows as you pick, the filter stays when you open a work and come back, and Export catalog and Bulk edit use it.
-* Works without cover art show a coloured tile with their first letters in place of the faded logo.
-* Works editor: the versions are under the cover art, and the long help texts show only while you are in the field.
-* Artwork: create is on the left and delete on the right. On a computer the tools on artwork, audio, credits, payments and expenses show on mouse over or with the Tab key; on a tablet or phone they always show.
-* Money: each writer's card holds their payments inside its quarterly table, with a delete icon that takes two clicks. The separate list of payments is gone, and the + beside Paid records a payment.
-* Phone: the Previous and Next buttons of the tour are no longer behind the bottom tabs, and the song card is no longer squeezed.
