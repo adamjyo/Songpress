@@ -138,6 +138,7 @@ require __DIR__ . '/../includes/class-art.php';
 require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
+require __DIR__ . '/../includes/class-release-check.php';
 require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-other-titles.php';
 require __DIR__ . '/../includes/class-isrc.php';
@@ -2403,6 +2404,7 @@ $_POST = array();
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
+require __DIR__ . '/release-check.php'; // what a version still lacks before release
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

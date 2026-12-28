@@ -90,6 +90,7 @@ spl_autoload_register( function ( $c ) { // anything else the page asks for answ
 if ( $GLOBALS['sp_people'] ) { require SONGPRESS_DIR . 'includes/class-profiles.php'; }
 function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
 require SONGPRESS_DIR . 'includes/class-versioninfo.php';
+require SONGPRESS_DIR . 'includes/class-release-check.php';
 require SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require SONGPRESS_DIR . 'includes/class-chordtool.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
