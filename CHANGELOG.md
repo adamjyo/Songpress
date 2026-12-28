@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.353
+* Media: a picture used in an album art project now counts as in use. It says "Used in an art project", is left out of "Not used anywhere", and can't be deleted there. This covers every picture on the project, hidden layers too, and its finished picture.
+* The same goes for pictures kept in the art tool as saved elements, band logos and templates. To let one go, take it out of the art tool first.
+
 ## 0.72.351
 * Works: when a version is released under another title, that title is added to its original work's Other titles, on a line of its own. Capitals and extra spaces make no difference: a title that is already the work's title or in Other titles is not added again. Nothing is ever taken out of Other titles, and what you typed there stays as it is.
 * A title goes in about a minute after you stop typing it, or right away when you open the original. While the original's page is open it waits up to half an hour, so that page can still save. A title you take out of Other titles stays out, unless a version's release title changes.
