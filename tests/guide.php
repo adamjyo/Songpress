@@ -133,7 +133,7 @@ check( 'guide: and it can be undone', isset( $g_steps( $old )['writers'] ), true
 
 /* writers: never an AI tool, never a publisher */
 Songpress_Profiles::upsert( 'publisher', 'Red Pub', array() );
-$ai = $g_song( 'With Suno', array( array( 'Suno', 50 ), array( 'Red Pub', 0 ), array( 'Ann Lee', 100 ) ), array( array( '', $out ) ) );
+$ai = $g_song( 'With Suno', array( array( 'made with Suno v4', 50 ), array( 'Red Pub', 0 ), array( 'Ann Lee', 100 ) ), array( array( '', $out ) ) );
 check( 'guide: Suno and a publisher are not writers', array_column( Songpress_Guide::songs( array( $ai->fam ) )[0]->writers, 'name' ), array( 'Ann Lee' ) );
 $all = Songpress_Guide::writers( Songpress_Guide::songs() );
 check( 'guide: each writer once, the one with the most songs first', array( array_column( $all, 0 ), isset( $all['suno'] ) ), array( array( 'Ann Lee', 'Bo Diaz', 'Cy Fox', 'Some Body' ), false ) );
@@ -155,6 +155,8 @@ check( 'guide, writers: a society that is not in the list is kept as its own cho
 unset( $GLOBALS['opts'][ Songpress_Guide::OPT ] );
 Songpress_Guide::forget();
 check( 'guide: it starts with who you are', array( Songpress_Guide::open_question(), Songpress_Guide::me() ), array( 'me', '' ) );
+$g_do( 'answer', array( 'q' => 'me', 'v' => '+', 'other' => 'Suno AI' ) );
+check( 'guide: an AI tool is not who you are', Songpress_Guide::open_question(), 'me' );
 $to = $g_do( 'answer', array( 'q' => 'me', 'v' => 'Ann Lee' ) );
 check( 'guide: an answer leads to the next question', array( Songpress_Guide::me(), false !== strpos( $to, 'q=country' ) ), array( 'Ann Lee', true ) );
 $to = $g_do( 'answer', array( 'q' => 'country', 'v' => 'moon' ) );

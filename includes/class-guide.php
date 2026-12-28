@@ -12,7 +12,6 @@ class Songpress_Guide {
 	const ASK     = array( 'me', 'country', 'society', 'collects', 'pubname', 'recordings', 'covers', 'ai' );
 	const NONE    = '-none';    // a writer who is with no society
 	const UNKNOWN = '-unknown'; // a writer whose society the person does not know
-	const TOOLS   = array( 'suno', 'udio' ); // AI tools: never a writer
 	const PER     = 40;
 
 	private static $answers = null;
@@ -49,10 +48,6 @@ class Songpress_Guide {
 
 	public static function forget() {
 		self::$answers = null;
-	}
-
-	private static function is_tool( $name ) {
-		return in_array( strtok( Songpress_Profiles::key( $name ) . ' ', ' ' ), self::TOOLS, true );
 	}
 
 	/** Where a writer stands: a society's key, 'other', NONE, UNKNOWN, or '' when nobody has said. */
@@ -162,7 +157,7 @@ class Songpress_Guide {
 			$w->writers = array();
 			foreach ( array_keys( $w->vers ) as $id ) { // the original's, or the first version's that has any
 				foreach ( Songpress_Songs::credits( $id ) as $c ) {
-					if ( 'writer' === $c->role && '' !== trim( (string) $c->name ) && ! self::is_tool( $c->name ) && ! isset( $firms[ Songpress_Profiles::key( $c->name ) ] ) ) {
+					if ( 'writer' === $c->role && '' !== trim( (string) $c->name ) && '' !== Songpress_NotPeople::clean( $c->name ) && ! isset( $firms[ Songpress_Profiles::key( $c->name ) ] ) ) {
 						$w->writers[] = $c;
 					}
 				}
@@ -525,7 +520,7 @@ class Songpress_Guide {
 			self::go( $in, array( 'g' => 'ask' ) );
 		}
 		if ( 'me' === $q ) {
-			$v = '+' === $v ? self::word( $in, 'other' ) : $v;
+			$v = Songpress_NotPeople::clean( '+' === $v ? self::word( $in, 'other' ) : $v ); // an AI tool is nobody's name
 			if ( '' !== $v ) {
 				self::save( array( 'me' => mb_substr( $v, 0, 190 ) ) );
 			}
