@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.350
+* Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. It waits until every version that can have an original work has one, and leaves any that still have none as they are.
+* A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's. The same goes for versions that just got an original work.
+* A version whose publishers are not the original's keeps them, as Publishers of this version in its Release section. It is not marked Co-published or Outside cover for you.
+* Settings, Health, Unique turned off lists every version that changed. Each version's own screen keeps everything it held before, whole.
+
 ## 0.72.349
 * Work editor: a version can be marked Co-published or Outside cover, in its Release section. Only the two buttons show until you use them.
 * Publishers of this version: name, IPI, society (ASCAP, BMI and so on), share, the writers they publish, and who administers for them when it is somebody else. A new publisher joins your Publishers list.

@@ -138,6 +138,7 @@ require __DIR__ . '/../includes/class-art.php';
 require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
+require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
@@ -2398,6 +2399,8 @@ check( 'one isrc, the button: the number stays on the picked work alone', array(
 check( 'one isrc, the button: back to the list on Health with a message saying what was done', array( false !== strpos( $went, 'sp_page=health' ), false !== strpos( $went, 'i_ok=QZONE2600050 is now only on ' . $ser( $oh1 ) ), '#sp-isrc' === substr( $went, -8 ) ), array( true, true, true ) );
 check( 'one isrc, the button: a second press says nothing changed', false !== strpos( $press( 'QZONE2600050', $oh1 ), 'i_err=Nothing changed' ), true );
 $_POST = array();
+
+require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

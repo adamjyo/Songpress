@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.349
+Stable tag: 0.72.350
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.350 =
+* Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. It waits until every version that can have an original work has one, and leaves any that still have none as they are.
+* A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's. The same goes for versions that just got an original work.
+* A version whose publishers are not the original's keeps them, as Publishers of this version in its Release section. It is not marked Co-published or Outside cover for you.
+* Settings, Health, Unique turned off lists every version that changed. Each version's own screen keeps everything it held before, whole.
 
 = 0.72.349 =
 * Work editor: a version can be marked Co-published or Outside cover, in its Release section. Only the two buttons show until you use them.
@@ -118,14 +124,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Chord sheet: copyright lines follow chordpro.org's {copyright: year owner}. From work writes one {copyright} line for each publisher on the work, with the year from Written on (a full date gives its year), in place of any copyright lines typed in the chart. A version that follows its original work takes the original's year and publishers when it has none of its own. With no Written on date the line is the publisher alone; with no publisher, From work leaves the chart's own copyright lines as they are.
 * The footer prints every {copyright} line, each with a © in front unless it already starts with ©, (c) or Copyright. A chart with no {copyright} line shows the work's own publishers and year. The publisher information in Settings > Chord sheet now prints only on a sheet with no copyright line.
 * The work's CCLI song number prints in the footer under the copyright lines, as "CCLI Song # 1234567". From work writes it into the chart as {meta: ccli 1234567}, the standard's form for a name it has no tag of its own for, in place of a {ccli: } line; a plain {ccli: } still prints. With a number in both the chart and the work it prints once. No number, no line.
-
-= 0.72.328 =
-* Chords can be written as chord grids ({sog} … {eog}), with bar lines and repeats, and they move with the key. {image: …} shows a picture, and the font, size and colour tags change the look of titles, chords and words.
-* {transpose: 2} moves the chords from there on, {capo} and {columns: 2} work as on chordpro.org, and {diagrams: off} or {no_grid} hides the chord diagrams. {new_song} starts another song in the same chart, on a new page.
-* Down writes flats and Up writes sharps, as ChordPro does. The sharp and flat switch still has the last word. A second {key} further down is shown where the key changes.
-* [*text] prints a note above the words, and a line that ends in \ goes on with the next one.
-* {artist} is the performer and {arranger} has its own place in Credits. {subtitle} has a line of its own under the title and is no longer read as a writer. The ISWC is written {meta: iswc …}.
-* Editing a chord shape keeps its finger numbers and the name it is shown by.
-* Save .html is the chord sheet itself. Lyrics leave out tab, grids and code, and name the parts of the song.
-* Transcriber: Verse, Chorus, Bridge, Intro and the rest become real sections ({sov: Verse 1} … {eov}) instead of comments, and {time} is written only when the work or the chart says what it is (it always wrote 4/4). Photo to ChordPro writes the same tags.
-* ABC and LilyPond are gone from the section list, because SongPress cannot draw their notes. A chart that has them keeps them, and their code no longer prints as lyrics.
