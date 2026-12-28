@@ -123,6 +123,9 @@ class Songpress_Admin {
 			if ( isset( $args['err'] ) ) {
 				$d   = array( 'msg' => rawurldecode( (string) $args['err'] ) );
 				$sid = (int) ( $args['song'] ?? 0 );
+				if ( ! empty( $args['wait'] ) ) {
+					$d['wait'] = true; // the page tries again by itself
+				}
 				$row = ( ! empty( $args['keep'] ) && $sid ) ? Songpress_Songs::get( $sid ) : null; // the rest of the form was saved: hand back the new revision and the real serial
 				if ( $row ) {
 					$d['revision'] = (int) $row->revision;
@@ -660,7 +663,7 @@ class Songpress_Admin {
 			$locked  = Songpress_Songs::lock_family( $id ); // until back(): a version's save changes its original and the other versions too
 			$current = Songpress_Songs::get( $id );
 			if ( ! $locked ) {
-				self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( __( 'Not saved yet: another save of this song or one of its versions is still finishing. Try again in a moment.', 'songpress' ) ) ) );
+				self::back( 'songpress-song', array( 'song' => $id, 'wait' => 1, 'err' => rawurlencode( __( 'Not saved yet: another save of this song or one of its versions is still finishing. Try again in a moment.', 'songpress' ) ) ) );
 			}
 			if ( ! $current ) { // deleted while the editor was open (its last autosave can arrive after the delete): write nothing for it
 				self::back( 'songpress', array( 'err' => rawurlencode( __( 'This work was deleted, so these changes were not saved.', 'songpress' ) ) ) );

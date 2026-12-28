@@ -143,6 +143,7 @@ require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-put-back.php';
 require __DIR__ . '/../includes/class-take-original.php';
 require __DIR__ . '/../includes/class-other-titles.php';
+require __DIR__ . '/../includes/class-root-codes.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
@@ -2412,6 +2413,8 @@ require __DIR__ . '/field-ticks.php'; // the same with the ticks as they are, an
 require __DIR__ . '/shared-save.php'; // and saving from the pages: the editor, phone, sessions, chart writer, serial box, bulk edit
 require __DIR__ . '/shared-safe.php'; // and what that must never lose or overwrite
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
+array_map( 'unlink', array_filter( glob( Songpress_Backup::dir() . '/*' ), 'is_file' ) ); // so many were taken above in one second that the next one could be the one cleared away
+require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

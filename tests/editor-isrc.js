@@ -50,16 +50,16 @@ check('an address that is not a web page is not linked', [notes(e).length, e.for
 
 /* ---------- the page: the real autosave gets the server's answer and the note shows ---------- */
 (function () {
-  var g = editor(), w = g.page.window, sent = 0, timers = [];
+  var g = editor(), w = g.page.window, sent = 0, timers = [], tick = null, say = null;
   var scripts = [].map.call(g.page.document.querySelectorAll('script'), function (s) { return s; });
   var auto = scripts.filter(function (s) { return /songpress_autosave/.test(s.textContent); })[0], mine = scripts.filter(function (s) { return s.hasAttribute('data-sp-isrc'); })[0];
   check('the page prints the script, before the autosave can need it', !!mine && !!auto, true);
   if (!mine || !auto) return;
   w.FormData = function (f) { this.e = dom.sent(f); };
   w.FormData.prototype = { forEach: function (cb) { var s = this; Object.keys(s.e).forEach(function (k) { cb(String(s.e[k]), k); }); }, set: function (k, v) { this.e[k] = v; } };
-  w.setTimeout = function (fn) { timers.push(fn); return timers.length; }; w.clearTimeout = function () {}; w.setInterval = function () { return 0; };
+  w.setTimeout = function (fn) { timers.push(fn); return timers.length; }; w.clearTimeout = function () {}; w.setInterval = function (fn) { tick = fn; return 0; };
   w.location = { href: 'https://site.test/app/', reload: function () {} };
-  w.fetch = function () { sent++; return Promise.resolve({ json: function () { return { success: true, data: { revision: 4, id: 5, taken: [row] } }; } }); };
+  w.fetch = function () { sent++; return Promise.resolve({ json: function () { return say || { success: true, data: { revision: 4, id: 5, taken: [row] } }; } }); };
   if (!g.form.elements) g.form.elements = { revision: g.form.querySelector('[name=revision]'), song_id: g.form.querySelector('[name=song_id]') };
   g.page.document.currentScript = mine; g.page.run(mine.textContent); g.page.document.currentScript = null;
   g.page.run(auto.textContent);
@@ -68,7 +68,12 @@ check('an address that is not a web page is not linked', [notes(e).length, e.for
   setImmediate(function () { setImmediate(function () { setImmediate(function () {
     check('on the page: one save, and the note shows with the site\'s own words', [sent, notes(g)], [1, ['Not saved. This ISRC is already on 0012-01 Made <Up>.']]);
     check('on the page: the rest was saved, and it says so', /Saved/.test(g.page.document.getElementById('spe-updated').textContent), true);
-    done();
+    var tries = [{ msg: 'No.' }, { msg: 'Another save is finishing.', wait: true }].map(function (d) { return { success: false, data: d }; }), left = [];
+    (function next() { // not saved: tried again by itself only when it had to wait for another save
+      if (!tries.length) { check('a save that had to wait for another one is tried again by itself, a refused one is not', left, [0, 1]); return done(); }
+      say = tries.shift(); type(g, 'QZ-ONE-26-0000' + (8 - tries.length)); timers.splice(0).forEach(function (fn) { fn(); });
+      setImmediate(function () { setImmediate(function () { setImmediate(function () { timers = []; tick(); left.push(timers.length); next(); }); }); });
+    })();
   }); }); });
   return true;
 })() || done();

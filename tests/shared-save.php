@@ -90,7 +90,7 @@ $_POST = array( 'song_id' => $v, 'sp_return' => 'https://site.test/', 'lyrics' =
 $go = $ss_go( array( 'Songpress_PhoneEdit', 'handle' ) );
 $_POST = array();
 $GLOBALS['wpdb'] = $wpdb = $ss_db;
-check( 'shared, two saves at once: while one of the family is being saved, another waits and then says so', array( $a->ok, false !== strpos( $a->data['msg'], 'another save' ), $ss_f( $v, 'lyrics' ), $ss_f( $v, 'musical_key' ), false !== strpos( $go, 'sp_err=clash' ) ), array( false, true, 'first words', 'C', true ) );
+check( 'shared, two saves at once: while one of the family is being saved, another waits and then says so', array( $a->ok, ! empty( $a->data['wait'] ) && false !== strpos( $a->data['msg'], 'another save' ), $ss_f( $v, 'lyrics' ), $ss_f( $v, 'musical_key' ), false !== strpos( $go, 'sp_err=clash' ) ), array( false, true, 'first words', 'C', true ) );
 $old = (int) Songpress_Songs::get( $w )->revision;
 $ss_send( $v, array( 'lyrics' => 'newer words' ) );
 $a = $ss_send( $w, array( 'revision' => $old, 'lyrics' => 'older page' ) );

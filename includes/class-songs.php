@@ -28,8 +28,10 @@ class Songpress_Songs {
 	const RELEASE_FIELDS      = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at' );
 	/** Numbers each version keeps for itself: never copied to a new version and never synced. */
 	const RELEASE_IDENTIFIERS = array( 'isrc', 'distrokid', 'upc' );
-	/** The original work holds none of them: they belong to a recording or release, so they are dropped from an original. */
+	/** The original work takes none of them: they belong to a recording or release, so they are dropped from an original. */
 	const ROOT_DROPPED = array( 'isrc', 'distrokid', 'upc' );
+	/** But a version that became the original keeps these when it is saved (Adam, 2026-12-28). Only Remove release info takes them off. */
+	const ROOT_KEEPS = array( 'distrokid', 'upc' );
 
 	/** The writing stages offered in the editor. Any other stage a work already carries is kept in the list. */
 	const STAGES = array( 'Idea', 'Starter', 'Demo', 'Production', 'Post-production', 'Finished', 'Released', 'Taken down' );
@@ -2408,6 +2410,7 @@ class Songpress_Songs {
 	/**
 	 * Replace a song's codes. Any number, any kind. The ISRC, DistroKid and UPC are dropped from an original work,
 	 * because the original has no release information. Returns the number of codes dropped for that reason.
+	 * A DistroKid or UPC the original already holds stays, sent by the page or not (ROOT_KEEPS).
 	 *
 	 * An ISRC another work has is left out too, and $isrc_taken says which one and who has it. An ISRC this work already had
 	 * stays even if another work has it as well: those are settled on the Health screen, not by an unrelated save. When a taken
@@ -2436,7 +2439,11 @@ class Songpress_Songs {
 		}
 		$had     = array();
 		$got     = array();
+		$stay    = array();
 		foreach ( $old as $r ) {
+			if ( 0 === (int) $version_no && in_array( strtolower( (string) $r->kind ), self::ROOT_KEEPS, true ) ) {
+				$stay[] = array( 'song_id' => $song_id, 'kind' => (string) $r->kind, 'value' => (string) $r->value );
+			}
 			if ( 'isrc' === $r->kind ) {
 				$had[ Songpress_Isrc::norm( $r->value ) ] = (string) $r->value;
 			}
@@ -2451,6 +2458,11 @@ class Songpress_Songs {
 				continue;
 			}
 			if ( 0 === (int) $version_no && in_array( $kind, self::ROOT_DROPPED, true ) ) {
+				foreach ( $stay as $x ) {
+					if ( strtolower( $x['kind'] ) === $kind && trim( $x['value'] ) === $value ) {
+						continue 2; // put back below
+					}
+				}
 				++$dropped;
 				continue;
 			}
@@ -2470,6 +2482,9 @@ class Songpress_Songs {
 				}
 			}
 			$wpdb->insert( $t, array( 'song_id' => $song_id, 'kind' => $kind, 'value' => substr( $value, 0, 64 ) ) );
+		}
+		foreach ( $stay as $x ) {
+			$wpdb->insert( $t, $x );
 		}
 		$lost = array();
 		foreach ( self::$isrc_taken ? array_diff_key( $had, $got ) : array() as $code => $value ) {
