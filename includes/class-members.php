@@ -84,6 +84,9 @@ class Songpress_Members {
 		} elseif ( strlen( $pass ) < 8 ) {
 			self::go( array( 'sp_err' => rawurlencode( __( 'A password needs at least 8 characters.', 'songpress' ) ) ) );
 		}
+		if ( Songpress_NotPeople::is( $first . ' ' . $last ) ) {
+			self::go( array( 'sp_err' => rawurlencode( Songpress_NotPeople::note() ) ) );
+		}
 		$login = self::make_login( $first, $last );
 		if ( '' === $login ) {
 			self::go( array( 'sp_err' => rawurlencode( __( 'That name cannot be turned into a username.', 'songpress' ) ) ) );

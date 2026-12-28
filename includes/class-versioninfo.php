@@ -74,6 +74,24 @@ class Songpress_VersionInfo {
 		return $rows ? (string) wp_json_encode( $rows ) : '';
 	}
 
+	/** Publishers about to be saved, without a tool's name (Songpress_NotPeople), as publisher, administrator or writer. One the version already has under that name stays. */
+	public static function without_tools( $value, $was = null ) {
+		$had = array();
+		foreach ( $was ? self::publishers( $was ) : array() as $r ) {
+			$had[ strtolower( $r['name'] ) ] = 1;
+		}
+		$out = array();
+		foreach ( self::clean( json_decode( (string) $value, true ) ) as $r ) {
+			if ( ! isset( $had[ strtolower( $r['name'] ) ] ) ) {
+				$r['name'] = Songpress_NotPeople::clean( $r['name'] );
+			}
+			$r['admin']   = Songpress_NotPeople::clean( $r['admin'] );
+			$r['writers'] = Songpress_NotPeople::clean( $r['writers'] );
+			$out[]        = $r; // one with no name left is dropped by pack()
+		}
+		return self::pack( $out );
+	}
+
 	/** These columns from the editor's form, or nothing when that form did not show them (vi_seen), so another form can never empty them. */
 	public static function from_post( array $in ) {
 		if ( empty( $in['vi_seen'] ) ) {

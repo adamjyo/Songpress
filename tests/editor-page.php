@@ -102,6 +102,7 @@ function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
 require SONGPRESS_DIR . 'includes/class-fields.php';
 if ( 'fields' === ( $argv[1] ?? '' ) ) { Songpress_Fields::$ticks = (array) json_decode( $argv[2] ?? '{}', true ); } // "fields" (tests/editor-fields.js): other ticks in the table of fields
 function current_time( $f ) { return '2027-03-04'; }
+require SONGPRESS_DIR . 'includes/class-not-people.php';
 require SONGPRESS_DIR . 'includes/class-versioninfo.php';
 require SONGPRESS_DIR . 'includes/class-licenses.php';
 require SONGPRESS_DIR . 'includes/class-release-check.php';
@@ -110,6 +111,7 @@ require SONGPRESS_DIR . 'includes/class-chordtool.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
 $out = array();
 foreach ( array( 'original' => 4, 'version' => 5, 'version of its own' => 6, 'new work' => 0 ) + ( $GLOBALS['sp_deal'] ? array( 'licensed cover' => 7, 'ending license' => 8 ) : array() ) as $k => $id ) {
+	Closure::bind( function () { self::$printed = false; }, null, 'Songpress_NotPeople' )(); // each is a page of its own
 	$out[ $k ] = Songpress_Editor::render( $id );
 }
 echo json_encode( $out );

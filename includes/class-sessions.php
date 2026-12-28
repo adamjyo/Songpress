@@ -82,6 +82,9 @@ class Songpress_Sessions {
 		if ( '' === Songpress_People::key_for( $name ) || mb_strlen( $name ) > 80 ) {
 			return array( $name, $email, __( 'Type your name as it should appear in the credits.', 'songpress' ) );
 		}
+		if ( Songpress_NotPeople::is( $name ) ) {
+			return array( $name, $email, Songpress_NotPeople::note() );
+		}
 		if ( ! is_email( $email ) ) {
 			return array( $name, $email, __( 'That email address does not look right.', 'songpress' ) );
 		}
@@ -297,10 +300,15 @@ class Songpress_Sessions {
 
 	public static function set_people( $sid, array $people ) {
 		global $wpdb;
+		$had = array_flip( (array) $wpdb->get_col( $wpdb->prepare( 'SELECT person_key FROM ' . self::t( 'session_people' ) . ' WHERE session_id = %d', $sid ) ) ); // phpcs:ignore WordPress.DB
 		$wpdb->delete( self::t( 'session_people' ), array( 'session_id' => $sid ) );
 		$seen = array();
 		foreach ( $people as $p ) {
 			$k = Songpress_People::key_for( $p['name'] );
+			if ( ! isset( $had[ $k ] ) ) { // a tool (Suno) is nobody in a session; one the session already lists with a share stays until it is taken off
+				$p['name'] = Songpress_NotPeople::clean( $p['name'] );
+				$k         = Songpress_People::key_for( $p['name'] );
+			}
 			if ( '' === $k || isset( $seen[ $k ] ) ) {
 				continue;
 			}
@@ -2156,7 +2164,7 @@ class Songpress_Sessions {
 		$o .= '<h4>' . esc_html__( 'People in this session', 'songpress' ) . '</h4><div id="spl-people"></div>';
 		if ( $full ) {
 			$o .= '<div class="spl-add"><select id="spl-pick" aria-label="' . esc_attr__( 'Add a person', 'songpress' ) . '"><option value="">' . esc_html__( 'Add someone with a login…', 'songpress' ) . '</option></select>';
-			$o .= '<input id="spl-addname" placeholder="' . esc_attr__( 'or type a name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Name', 'songpress' ) . '"><button type="button" class="spe-btn" id="spl-add">' . esc_html__( 'Add', 'songpress' ) . '</button></div>';
+			$o .= '<input id="spl-addname" placeholder="' . esc_attr__( 'or type a name', 'songpress' ) . '" aria-label="' . esc_attr__( 'Name', 'songpress' ) . '"' . Songpress_NotPeople::attrs() . '>' . Songpress_NotPeople::script() . '<button type="button" class="spe-btn" id="spl-add">' . esc_html__( 'Add', 'songpress' ) . '</button></div>';
 			$o .= '<p class="spe-help">' . esc_html__( 'Shares are percentages and carry over when the session becomes a work.', 'songpress' ) . '</p>';
 			$o .= '<div class="spl-link"><button type="button" class="spe-btn" id="spl-share">' . esc_html__( 'Copy the join link', 'songpress' ) . '</button> <button type="button" class="spe-btn spl-quietbtn" id="spl-reshare">' . esc_html__( 'Make a new link', 'songpress' ) . '</button>';
 			$o .= '<p class="spe-help">' . esc_html__( 'Anyone you send the link to can join. People with a login log in; people without one make an account and join as a Contributor. A new link stops the old one working.', 'songpress' ) . '</p></div>';

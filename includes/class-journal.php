@@ -136,7 +136,7 @@ class Songpress_Journal {
 			'song_id'  => $sid,
 			'song_key' => mb_substr( sanitize_text_field( $in['song_key'] ?? '' ), 0, 16 ),
 			'tempo'    => mb_substr( sanitize_text_field( $in['tempo'] ?? '' ), 0, 16 ),
-			'authors'  => mb_substr( sanitize_text_field( $in['authors'] ?? '' ), 0, 255 ),
+			'authors'  => mb_substr( Songpress_NotPeople::clean( sanitize_text_field( $in['authors'] ?? '' ) ), 0, 255 ),
 		);
 		if ( array_key_exists( 'lat', $in ) ) {
 			$la = is_numeric( $in['lat'] ?? '' ) ? (float) $in['lat'] : null;
@@ -1016,7 +1016,7 @@ class Songpress_Journal {
 			'kind' => self::kind( (string) $n['kind'] ), 'title' => mb_substr( (string) $n['title'], 0, 255 ), 'notes' => (string) $n['notes'],
 			'place' => mb_substr( (string) $n['place'], 0, 191 ), 'song_id' => self::sole_song( $n['title'] . "\n" . $n['notes'], $byser ),
 			'pinned' => (int) $n['pinned'], 'archived' => (int) $n['archived'], 'song_key' => mb_substr( (string) $n['song_key'], 0, 16 ), 'tempo' => mb_substr( (string) $n['tempo'], 0, 16 ),
-			'authors' => mb_substr( (string) $n['authors'], 0, 255 ), 'latitude' => mb_substr( (string) $n['latitude'], 0, 24 ), 'longitude' => mb_substr( (string) $n['longitude'], 0, 24 ),
+			'authors' => mb_substr( Songpress_NotPeople::clean( $n['authors'] ), 0, 255 ), 'latitude' => mb_substr( (string) $n['latitude'], 0, 24 ), 'longitude' => mb_substr( (string) $n['longitude'], 0, 24 ),
 			'source_key' => '' === $source_key ? null : $source_key, 'user_id' => get_current_user_id(), 'created_at' => current_time( 'mysql' ),
 		) );
 		return true;

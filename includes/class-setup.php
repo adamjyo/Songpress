@@ -110,7 +110,8 @@ class Songpress_Setup {
 		if ( '' !== $full ) {
 			wp_update_user( array( 'ID' => (int) $uid, 'first_name' => $first, 'last_name' => $last, 'display_name' => $full ) );
 		}
-		$u = get_userdata( (int) $uid );
+		$u    = get_userdata( (int) $uid );
+		$band = Songpress_NotPeople::clean( $band );
 		if ( '' !== $band ) {
 			$id  = Songpress_Artists::default_id();
 			$row = Songpress_Artists::get( $id );

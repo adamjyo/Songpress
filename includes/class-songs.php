@@ -667,6 +667,9 @@ class Songpress_Songs {
 			}
 		}
 		foreach ( $people as $c ) {
+			if ( ! in_array( $c->role, $roles, true ) && Songpress_NotPeople::is( $c->name ) ) {
+				continue; // what is shared stays the same as the original's
+			}
 			$wpdb->insert( $cr, array( 'song_id' => (int) $new, 'role' => $c->role, 'name' => $c->name, 'ipi' => $c->ipi, 'share' => $c->share, 'user_id' => $c->user_id, 'position' => $c->position ) );
 		}
 		self::copy_codes( (int) $orig->id, (int) $new );
@@ -726,6 +729,7 @@ class Songpress_Songs {
 		$songs = Songpress_Install::table( 'songs' );
 		self::reset_lists();
 		$now   = current_time( 'mysql', true );
+		$data  = self::without_tools( $data );
 		$result = Songpress_Serial::allocate( $new_family, $family_id, function ( $fid, $fno, $ver, $serial ) use ( $wpdb, $songs, $data, $owner_id, $now ) {
 			$row = array_merge( $data, array(
 				'family_id'  => $fid,
@@ -742,11 +746,23 @@ class Songpress_Songs {
 		return $result;
 	}
 
+	/** The band and a version's publishers, as they are about to be saved, without a tool's name (Songpress_NotPeople). What the work already has is left as it is. */
+	private static function without_tools( array $data, $was = null ) {
+		if ( isset( $data['artist'] ) && ( ! $was || trim( (string) $was->artist ) !== trim( (string) $data['artist'] ) ) ) {
+			$data['artist'] = Songpress_NotPeople::clean( $data['artist'] );
+		}
+		if ( ! empty( $data['version_pubs'] ) && ( ! $was || (string) $was->version_pubs !== (string) $data['version_pubs'] ) ) {
+			$data['version_pubs'] = Songpress_VersionInfo::without_tools( $data['version_pubs'], $was );
+		}
+		return $data;
+	}
+
 	public static function update( $id, array $data ) {
 		global $wpdb;
 		$t    = Songpress_Install::table( 'songs' );
 		$data = array_intersect_key( $data, array_flip( self::FIELDS ) );
 		$was  = self::get( $id );
+		$data = self::without_tools( $data, $was );
 		if ( array_key_exists( 'stage', $data ) && ! array_key_exists( 'status', $data ) ) { // the editor has one Status field, kept in the writing stage; the older status follows it
 			$st = trim( (string) $data['stage'] );
 			if ( '' === $st ) {
@@ -989,12 +1005,13 @@ class Songpress_Songs {
 	 */
 	public static function replace_credits( $song_id, array $rows, array $clear = array() ) {
 		global $wpdb;
+		$old_cr = self::credits( $song_id );
+		$rows   = Songpress_NotPeople::rows( $rows, $old_cr );
 		if ( self::$auto_users && class_exists( 'Songpress_People' ) && Songpress_People::ready() ) {
 			$rows = Songpress_People::link_rows( $rows );
 		}
 		$t      = Songpress_Install::table( 'credits' );
 		$held   = self::hold( $song_id );
-		$old_cr = self::credits( $song_id );
 		$song   = self::get( (int) $song_id );
 		$role   = function ( $r ) {
 			return in_array( $r['role'] ?? '', Songpress_Fields::ROLES, true ) ? $r['role'] : 'writer';
@@ -2323,6 +2340,11 @@ class Songpress_Songs {
 		// Each version has its own people. The ones Songpress_Fields passes down start as a copy, splits included.
 		$cr = Songpress_Install::table( 'credits' );
 		$wpdb->query( $wpdb->prepare( "INSERT INTO {$cr} (song_id, role, name, ipi, share, user_id, position) SELECT %d, role, name, ipi, share, user_id, position FROM {$cr} WHERE song_id = %d AND role IN ('" . implode( "','", null === $roles ? Songpress_Fields::starting_roles() : $roles ) . "')", $to, $from ) ); // phpcs:ignore WordPress.DB
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, name FROM {$cr} WHERE song_id = %d AND role NOT IN ('" . implode( "','", Songpress_Fields::shared_roles() ) . "') AND name LIKE %s", $to, '%suno%' ) ) as $c ) { // phpcs:ignore WordPress.DB
+			if ( Songpress_NotPeople::is( $c->name ) ) { // a tool left on the original because money hangs on it is not carried on
+				$wpdb->delete( $cr, array( 'id' => (int) $c->id ) );
+			}
+		}
 		self::copy_codes( $from, $to );
 	}
 

@@ -1437,6 +1437,10 @@ class Songpress_Money {
 		if ( '' === Songpress_Profiles::key( $name ) ) {
 			self::go( 'money', array( 'm_err' => __( 'Choose a band.', 'songpress' ) ) );
 		}
+		if ( Songpress_NotPeople::is( $payee ) ) { // nobody to pay
+			self::go( 'money', array( 'm_err' => Songpress_NotPeople::note() ) );
+		}
+		$payee = Songpress_NotPeople::clean( $payee );
 		global $wpdb;
 		$t   = self::t( 'profiles' );
 		$old = (string) $wpdb->get_var( $wpdb->prepare( "SELECT payee FROM {$t} WHERE kind = 'band' AND name_key = %s", Songpress_Profiles::key( $name ) ) ); // phpcs:ignore WordPress.DB

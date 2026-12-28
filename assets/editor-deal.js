@@ -55,6 +55,9 @@
   var had = sel.value;
   function back(name) {
     if (typed.hidden) return;
+    var np = doc.defaultView && doc.defaultView.SPNotPeople, tool = !!(np && np.is(name)); // Suno is no artist: the one that was there stays, and a note says so
+    if (tool) name = '';
+    if (np) np.say(typed, tool);
     typed.hidden = true;
     sel.hidden = false;
     if (name) {
@@ -67,6 +70,8 @@
     if (name) tell(sel);
   }
   sel.addEventListener('change', function (e) {
+    var np = doc.defaultView && doc.defaultView.SPNotPeople;
+    if (np) np.say(typed, false); // read by now
     if (sel.value !== '__new') { had = sel.value; return; }
     e.stopPropagation(); // not an artist: nothing to save yet
     sel.value = had;

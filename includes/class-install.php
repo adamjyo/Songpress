@@ -199,6 +199,12 @@ class Songpress_Install {
 			Songpress_RootCodes::run();
 			delete_transient( 'songpress_roots_out_lock' );
 		}
+		// Suno is a tool, not a person: taken off every work, once, after the versions are settled.
+		if ( ! empty( get_option( 'songpress_roots_made' )['done'] ) && Songpress_RootCodes::done() && ! Songpress_NoSuno::done() && ! get_transient( Songpress_NoSuno::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_NoSuno::run();
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
 			update_option( 'songpress_pages_v2', '1' );

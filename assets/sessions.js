@@ -414,6 +414,7 @@
       if (u) people.push({ name: u.name, ipi: '', share: '', uid: u.uid });
       pick.value = '';
     } else if (nm.value.trim()) {
+      if (window.SPNotPeople && window.SPNotPeople.is(nm.value)) { window.SPNotPeople.say(nm, true); nm.focus(); return; } // a tool is nobody: the note says so
       people.push({ name: nm.value.trim(), ipi: '', share: '', uid: 0 });
       nm.value = '';
     } else return;

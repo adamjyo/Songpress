@@ -48,14 +48,24 @@ class Songpress_Profiles {
 		}
 		$t   = Songpress_Install::table( 'profiles' );
 		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE kind = %s AND name_key = %s", $kind, $key ) );
+		if ( ! $row ) {
+			$who = Songpress_NotPeople::clean( $name );
+			if ( $who !== $name ) { // a tool gets no profile; somebody named beside it does
+				return '' === $who ? 0 : self::upsert( $kind, $who, $f );
+			}
+		}
 		$in  = array();
 		foreach ( array( 'aliases', 'bio', 'email', 'phone', 'website', 'ipi', 'pro', 'birthday', 'address' ) as $k ) {
 			if ( isset( $f[ $k ] ) && '' !== trim( (string) $f[ $k ] ) ) {
 				$in[ $k ] = 'bio' === $k || 'aliases' === $k || 'address' === $k ? sanitize_textarea_field( $f[ $k ] ) : ( 'website' === $k ? esc_url_raw( $f[ $k ] ) : sanitize_text_field( $f[ $k ] ) );
 			}
 		}
+		if ( isset( $in['aliases'] ) && ( ! $row || (string) $row->aliases !== $in['aliases'] ) ) {
+			$in['aliases'] = Songpress_NotPeople::aliases( $in['aliases'] );
+		}
 		if ( array_key_exists( 'payee', $f ) ) {
 			$py = sanitize_text_field( (string) $f['payee'] );
+			$py = $row && (string) $row->payee === $py ? $py : Songpress_NotPeople::clean( $py );
 			if ( '' !== $py ) {
 				$in['payee'] = $py;
 			} elseif ( empty( $f['keep'] ) ) {

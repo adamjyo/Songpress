@@ -199,8 +199,8 @@ class Songpress_Media {
 
 	/**
 	 * Performer, tempo, key and genre written in an audio file's name or title, the way Adam names his files:
-	 * "0005-02 The Mystery Is Me [2008] Suno | 106bpm | G (Punk)" gives Suno, 106, G and Punk. The performer is
-	 * what stands between the year and the tempo (none when there is no year), the key comes right after
+	 * "0005-02 The Mystery Is Me [2008] Suno | 106bpm | G (Punk)" gives 106, G and Punk. The performer is
+	 * what stands between the year and the tempo (none when there is no year, or when it is a tool such as Suno), the key comes right after
 	 * the tempo, and everything after the key is the genre, with any brackets taken off. Missing parts are ''.
 	 */
 	public static function audio_info( $text ) {
@@ -242,7 +242,7 @@ class Songpress_Media {
 			}
 		}
 		$who  = $year >= 0 ? trim( implode( ' ', array_map( $bare, array_slice( $tok, $year + 1, $at - $year - 1 ) ) ) ) : ''; // with no year there is no telling where the title ends
-		$out['performer'] = ( '' !== $who && ! preg_match( '/^[\d\s.-]+$/', $who ) ) ? sanitize_text_field( $who ) : '';
+		$out['performer'] = ( '' !== $who && ! preg_match( '/^[\d\s.-]+$/', $who ) ) ? Songpress_NotPeople::clean( sanitize_text_field( $who ) ) : '';
 		// the key, right after the tempo
 		$j = $at + $len;
 		if ( $j < $n && preg_match( '/^([A-Ga-g])(#|b|♯|♭|sharp|flat)?(m|min|minor|maj|major)?$/u', $bare( $tok[ $j ] ), $k ) ) {
