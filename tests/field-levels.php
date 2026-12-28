@@ -28,7 +28,7 @@ $fl_save( $r, array( 'musical_key' => 'D' ) );
 check( 'levels, all three: a change on the original reaches only the version that was not changed', array( $fl( $v, 'musical_key' ), $fl( $w, 'musical_key' ) ), array( 'E', 'D' ) );
 Songpress_Songs::set_unique( $w, true );
 $fl_save( $r, array( 'musical_key' => 'G' ) );
-check( 'levels, all three: a Unique version takes no change from the original', $fl( $w, 'musical_key' ), 'D' );
+check( 'levels, all three: a Unique version follows the original until it is changed there', $fl( $w, 'musical_key' ), 'G' );
 Songpress_Songs::set_unique( $v, true );
 Songpress_Songs::set_unique( $v, false );
 check( 'levels, all three: unticking Unique leaves what is the version\'s own', $fl( $v, 'musical_key' ), 'E' );
@@ -36,7 +36,7 @@ $x = Songpress_Songs::create_version( $v, 1 );
 check( 'levels, all three: a version made from a version starts with the original\'s', $fl( $x, 'musical_key' ), 'G' );
 
 // ticked on the original and a Unique version
-list( $r, $v ) = $fl_new( array() );
+list( $r, $v ) = $fl_new( array( 'lyrics' => array( 1, 0, 1, 2 ) ) );
 $fl_save( $v, array( 'lyrics' => 'typed on the version' ) );
 check( 'levels, not on a version: the version shows the original\'s, whatever is sent', $fl( $v, 'lyrics' ), 'root words' );
 Songpress_Songs::set_unique( $v, true );
@@ -69,8 +69,7 @@ $cast( $v, 'Typed Singer' );
 check( 'levels, people: not ticked on a version, it shows the original\'s', people( $v, 'performer' ), array( 'Root Singer:-' ) );
 
 // a version whose performers are blank today is not filled in by a catch-up: performers share DistroKid money
-Songpress_Fields::$ticks = array();
-list( $r, $v ) = $fl_new( array() );
+list( $r, $v ) = $fl_new( array( 'performer' => array( 1, 1, 1, 0 ) ) );
 Songpress_Fields::$ticks = $perf;
 Songpress_Songs::set_unique( $v, true );
 Songpress_Songs::set_unique( $v, false );

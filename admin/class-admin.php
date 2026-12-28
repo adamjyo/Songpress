@@ -118,6 +118,7 @@ class Songpress_Admin {
 	}
 
 	private static function back( $page, $args = array() ) {
+		Songpress_Songs::unlock_family();
 		if ( self::$ajax ) {
 			if ( isset( $args['err'] ) ) {
 				$d   = array( 'msg' => rawurldecode( (string) $args['err'] ) );
@@ -572,7 +573,7 @@ class Songpress_Admin {
 		if ( 'status' === $field ) {
 			return isset( Songpress_Songs::statuses()[ $status ] ) ? $status : '';
 		}
-		return in_array( $field, array( 'genre', 'style', 'artist', 'themes' ), true ) ? sanitize_text_field( $text ) : '';
+		return in_array( $field, array( 'genre', 'artist', 'themes' ), true ) ? sanitize_text_field( $text ) : '';
 	}
 
 	public static function handle_bulk() {
@@ -595,7 +596,7 @@ class Songpress_Admin {
 		}
 		$field = sanitize_key( wp_unslash( $_POST['field'] ?? '' ) );
 		$value = self::bulk_value( $field, sanitize_key( wp_unslash( $_POST['value_status'] ?? '' ) ), wp_unslash( $_POST['value_text'] ?? '' ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
-		if ( '' === $field || ( '' === $value && 'status' === $field ) ) {
+		if ( ! in_array( $field, array( 'status', 'genre', 'artist', 'themes' ), true ) || ( '' === $value && 'status' === $field ) ) {
 			self::back( 'songpress', array( 'err' => rawurlencode( __( 'Choose what to change and its new value.', 'songpress' ) ) ) );
 		}
 		$done = 0;
@@ -606,9 +607,7 @@ class Songpress_Admin {
 				++$skip;
 				continue;
 			}
-			// An original work with no release of its own holds no band or style: those belong to a release.
-			$root_bare = 0 === (int) $song->version_no && '' === trim( $song->artist . $song->album . $song->release_title . $song->release_date );
-			if ( $root_bare && in_array( $field, array( 'artist', 'style' ), true ) ) {
+			if ( 'status' !== $field && ! Songpress_Fields::can( $field, Songpress_Songs::level( $song ) ) ) { // such as the band, which belongs to a release
 				++$skip;
 				continue;
 			}
@@ -658,7 +657,11 @@ class Songpress_Admin {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
 		if ( $id ) {
+			$locked  = Songpress_Songs::lock_family( $id ); // until back(): a version's save changes its original and the other versions too
 			$current = Songpress_Songs::get( $id );
+			if ( ! $locked ) {
+				self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( __( 'Not saved yet: another save of this song or one of its versions is still finishing. Try again in a moment.', 'songpress' ) ) ) );
+			}
 			if ( ! $current ) { // deleted while the editor was open (its last autosave can arrive after the delete): write nothing for it
 				self::back( 'songpress', array( 'err' => rawurlencode( __( 'This work was deleted, so these changes were not saved.', 'songpress' ) ) ) );
 			}
@@ -667,11 +670,10 @@ class Songpress_Admin {
 			}
 		}
 		$data = Songpress_Songs::sanitize( $_POST ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized per field inside.
-		// What a version has from its original (Songpress_Fields) is shown greyed: it is never saved from here, so a stray edit or an old
-		// autosave cannot change it.
-		if ( $id ) {
-			$data = array_diff_key( $data, array_flip( Songpress_Songs::locked( $current ) ) );
-		}
+		// What is shown greyed on a version (Songpress_Songs::not_mine) is never saved from here, so a stray edit or an old autosave
+		// cannot change it. The rest of what it shares with its original is saved on both.
+		$not_mine = $id ? Songpress_Songs::not_mine( $current ) : array();
+		$data     = array_diff_key( $data, array_flip( array_merge( $not_mine, $id ? Songpress_Songs::locked( $current ) : array() ) ) );
 		$data = Songpress_VersionInfo::allowed( $data );
 		// Removing a library item also forgets the old outside link, so Remove really removes it.
 		if ( ! empty( $_POST['art_clear'] ) && '1' === $_POST['art_clear'] && empty( $data['art_id'] ) ) {
@@ -680,7 +682,7 @@ class Songpress_Admin {
 		if ( ! empty( $_POST['audio_clear'] ) && '1' === $_POST['audio_clear'] && empty( $data['audio_id'] ) ) {
 			$data['audio_url'] = '';
 		}
-		if ( ( ! isset( $data['title'] ) || '' === $data['title'] ) && 'starter' !== strtolower( trim( (string) ( $data['stage'] ?? '' ) ) ) ) {
+		if ( ! in_array( 'title', $not_mine, true ) && ( ! isset( $data['title'] ) || '' === $data['title'] ) && 'starter' !== strtolower( trim( (string) ( $data['stage'] ?? '' ) ) ) ) {
 			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( __( 'A title is required.', 'songpress' ) ) ) );
 		}
 		if ( $id ) {
@@ -707,9 +709,9 @@ class Songpress_Admin {
 		// cannot empty them. A form that did show them says so (credit_roles), and then nobody listed means everybody was taken off.
 		$shown   = isset( $_POST['credit_roles'] ) && is_array( $_POST['credit_roles'] ) ? array_map( 'sanitize_key', wp_unslash( $_POST['credit_roles'] ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- keys only.
 		$keep_wp = array();
-		$locked  = $id ? Songpress_Songs::locked_roles( Songpress_Songs::get( $id ) ) : array();
-		foreach ( array_unique( array_merge( array( 'writer', 'publisher' ), $locked ) ) as $role ) {
-			if ( in_array( $role, $locked, true ) || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) && ! in_array( $role, $shown, true ) ) ) {
+		$greyed  = array_values( array_intersect( Songpress_Fields::ROLES, $not_mine ) );
+		foreach ( array_unique( array_merge( array( 'writer', 'publisher' ), $greyed ) ) as $role ) {
+			if ( in_array( $role, $greyed, true ) || ( ! empty( $current ) && 0 !== (int) $current->version_no && ! isset( $posted[ $role ] ) && ! in_array( $role, $shown, true ) ) ) {
 				$keep_wp[] = $role;
 				unset( $posted[ $role ] );
 			}
@@ -763,16 +765,22 @@ class Songpress_Admin {
 						$mine = true;
 					}
 				}
-				if ( ! $mine && ! Songpress_Songs::user_is_credited( $id, get_current_user_id() ) ) {
+				if ( ! $mine && ! in_array( 'writer', $greyed, true ) && ! Songpress_Songs::user_is_credited( $id, get_current_user_id() ) ) {
 					$rows[] = array( 'role' => 'writer', 'name' => wp_get_current_user()->display_name, 'ipi' => '', 'share' => '', 'user_id' => get_current_user_id() );
 				}
 			}
-			Songpress_Songs::replace_credits( $id, $rows );
+			Songpress_Songs::replace_credits( $id, $rows, array_diff( $shown, $greyed ) );
 		}
 		$ver     = (int) ( Songpress_Songs::get( $id )->version_no ?? 0 );
 		$codes   = isset( $_POST['codes'] ) && is_array( $_POST['codes'] ) ? array_values( array_filter( wp_unslash( $_POST['codes'] ), 'is_array' ) ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- sanitized in replace_identifiers().
+		$pub     = ! in_array( 'codes', $not_mine, true ); // may the publishing numbers and the registration ticks be changed from here?
+		if ( ! $pub ) {
+			$codes = array_values( array_filter( $codes, function ( $c ) {
+				return in_array( Songpress_Songs::code_kind( $c['kind'] ?? '' ), Songpress_Songs::RELEASE_IDENTIFIERS, true );
+			} ) );
+		}
 		$dropped = Songpress_Songs::replace_identifiers( $id, $codes, $ver );
-		if ( ! empty( $_POST['reg_seen'] ) && is_array( $_POST['reg_seen'] ) && Songpress_Caps::can( 'registrations' ) ) { // the "in progress" ticks beside the publishing numbers
+		if ( $pub && ! empty( $_POST['reg_seen'] ) && is_array( $_POST['reg_seen'] ) && Songpress_Caps::can( 'registrations' ) ) { // the "in progress" ticks beside the publishing numbers
 			$fam = (int) ( Songpress_Songs::get( $id )->family_id ?? 0 );
 			foreach ( array_keys( wp_unslash( $_POST['reg_seen'] ) ) as $rk ) { // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 				$rk = sanitize_key( $rk );
@@ -818,7 +826,7 @@ class Songpress_Admin {
 		if ( ! Songpress_Caps::can_edit_song( $id ) || ! Songpress_Caps::can( 'edit_any' ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
-		$r = Songpress_Songs::set_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
+		$r = Songpress_Songs::change_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
 		if ( is_wp_error( $r ) ) {
 			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $r->get_error_message() ) ) );
 		}
@@ -832,7 +840,7 @@ class Songpress_Admin {
 		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) || ! Songpress_Caps::can( 'edit_any' ) ) {
 			wp_send_json_error( array( 'msg' => __( 'Not allowed.', 'songpress' ) ), 403 );
 		}
-		$r   = Songpress_Songs::set_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
+		$r   = Songpress_Songs::change_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
 		$now = Songpress_Songs::get( $id );
 		if ( is_wp_error( $r ) ) {
 			wp_send_json_error( array( 'msg' => $r->get_error_message(), 'serial' => $now ? (string) $now->serial : '' ) );

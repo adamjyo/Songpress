@@ -1122,16 +1122,50 @@ class Songpress_Songs {
 	/**
 	 * What to show greyed and not take from a save on this song: what a version only has from its original work and, for someone who can't
 	 * edit the original, the set the two share as well. 'codes' stands for the publishing numbers and the registration ticks.
+	 * Left out, $can_edit_original is asked for the signed-in person.
 	 */
-	public static function not_mine( $song, $can_edit_original ) {
-		if ( ! $song || 0 === (int) $song->version_no || ! self::original_id( (int) $song->family_id ) ) {
+	public static function not_mine( $song, $can_edit_original = null ) {
+		$root = $song && 0 !== (int) $song->version_no ? self::original_id( (int) $song->family_id ) : 0;
+		if ( ! $root ) {
 			return array();
+		}
+		if ( null === $can_edit_original ) {
+			$can_edit_original = Songpress_Caps::can_edit_song( $root );
 		}
 		$out = array_merge( array_diff( self::locked( $song ), Songpress_Fields::closed( 'standard' ) ), self::locked_roles( $song ) );
 		if ( ! $can_edit_original && self::follows( $song ) ) {
 			$out = array_merge( $out, Songpress_Fields::shared(), Songpress_Fields::shared_roles(), array( 'codes' ) );
 		}
 		return $out;
+	}
+
+	private static $save_lock = '';
+
+	/**
+	 * One save at a time in a family: a version's save also changes its original and the other versions, so two at once could undo half of
+	 * each other. Take it before reading what the save is compared with, and let it go when done. False when another save is still running.
+	 */
+	public static function lock_family( $song_id ) {
+		global $wpdb;
+		$song = self::get( (int) $song_id );
+		if ( ! $song ) {
+			return true;
+		}
+		$name = 'songpress_save_' . $wpdb->prefix . (int) $song->family_id;
+		$got  = $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 10)', $name ) );
+		if ( null !== $got && 1 !== (int) $got ) { // null: this database has no locks, and the revision check has to do
+			return false;
+		}
+		self::$save_lock = $name;
+		return true;
+	}
+
+	public static function unlock_family() {
+		global $wpdb;
+		if ( '' !== self::$save_lock ) {
+			$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', self::$save_lock ) );
+			self::$save_lock = '';
+		}
 	}
 
 	/** The original work (version 0) of a family, or 0. */
@@ -1296,7 +1330,7 @@ class Songpress_Songs {
 				) ) );
 				$id  = $ok ? (int) $wpdb->insert_id : 0;
 				if ( $ok ) {
-					self::copy_children( (int) $from->id, $id );
+					self::copy_children( (int) $from->id, $id, array( 'writer', 'publisher', 'label' ) ); // the band stays with the release
 				}
 			}
 			if ( ! $ok ) {
@@ -2116,11 +2150,11 @@ class Songpress_Songs {
 		return $n;
 	}
 
-	private static function copy_children( $from, $to ) {
+	private static function copy_children( $from, $to, $roles = null ) {
 		global $wpdb;
 		// Each version has its own people. The ones Songpress_Fields passes down start as a copy, splits included.
 		$cr = Songpress_Install::table( 'credits' );
-		$wpdb->query( $wpdb->prepare( "INSERT INTO {$cr} (song_id, role, name, ipi, share, user_id, position) SELECT %d, role, name, ipi, share, user_id, position FROM {$cr} WHERE song_id = %d AND role IN ('" . implode( "','", Songpress_Fields::starting_roles() ) . "')", $to, $from ) ); // phpcs:ignore WordPress.DB
+		$wpdb->query( $wpdb->prepare( "INSERT INTO {$cr} (song_id, role, name, ipi, share, user_id, position) SELECT %d, role, name, ipi, share, user_id, position FROM {$cr} WHERE song_id = %d AND role IN ('" . implode( "','", null === $roles ? Songpress_Fields::starting_roles() : $roles ) . "')", $to, $from ) ); // phpcs:ignore WordPress.DB
 		self::copy_codes( $from, $to );
 	}
 
@@ -2319,7 +2353,7 @@ class Songpress_Songs {
 	}
 
 	/** The way a code's kind is stored. */
-	private static function code_kind( $kind ) {
+	public static function code_kind( $kind ) {
 		return substr( strtolower( preg_replace( '/[^a-z0-9_]/i', '', sanitize_text_field( $kind ) ) ), 0, 16 );
 	}
 
