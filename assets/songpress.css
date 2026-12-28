@@ -2808,6 +2808,7 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
    Three columns where there is room, lined up with the three boxes of Notation. A clicked card opens into its fields (editor-people.js). */
 .sp-editor .spe-people{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:4px 10px;align-items:start}
 .sp-editor .spe-people>:is(.spe-own,.spe-rootperf){display:contents}
+.sp-editor .spe-people>.spe-shared-note,.sp-editor .spe-people>.spe-inherit-note{grid-column:1/-1;margin:0}
 .sp-editor [data-panel=publishing] .spe-cards{max-width:max(270px,calc((100% - 20px)/3))}
 .sp-editor .spe-cards{min-width:0}
 .sp-editor .spe-cards h4{margin:10px 0 8px}
