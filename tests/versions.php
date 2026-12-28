@@ -139,6 +139,7 @@ require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-licenses.php';
 require __DIR__ . '/../includes/class-uploads.php';
+require __DIR__ . '/../includes/class-release-check.php';
 require __DIR__ . '/../includes/class-unique-off.php';
 require __DIR__ . '/../includes/class-other-titles.php';
 require __DIR__ . '/../includes/class-root-codes.php';
@@ -2405,6 +2406,7 @@ $_POST = array();
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
+require __DIR__ . '/release-check.php'; // what a version still lacks before release
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 require __DIR__ . '/licenses.php'; // when a cover's license ends, the list and the reminders
 

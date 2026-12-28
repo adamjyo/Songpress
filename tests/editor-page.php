@@ -94,6 +94,7 @@ function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
 function current_time( $f ) { return '2027-03-04'; }
 require SONGPRESS_DIR . 'includes/class-versioninfo.php';
 require SONGPRESS_DIR . 'includes/class-licenses.php';
+require SONGPRESS_DIR . 'includes/class-release-check.php';
 require SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require SONGPRESS_DIR . 'includes/class-chordtool.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
