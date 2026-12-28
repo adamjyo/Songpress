@@ -208,6 +208,18 @@ class Songpress_Install {
 			}
 			update_option( 'songpress_type_col', '1' );
 		}
+		// A version's own publishing, for a co-published version or an outside artist's cover (Songpress_VersionInfo): add its columns to existing sites, once.
+		if ( '1' !== get_option( 'songpress_vinfo_col' ) ) {
+			$tb    = self::table( 'songs' );
+			$after = 'format';
+			foreach ( array( 'version_deal' => "varchar(16) NOT NULL DEFAULT ''", 'version_pubs' => 'longtext NULL', 'rec_owner' => "varchar(191) NOT NULL DEFAULT ''", 'license_info' => "varchar(191) NOT NULL DEFAULT ''" ) as $col => $type ) {
+				if ( ! $wpdb->get_var( "SHOW COLUMNS FROM {$tb} LIKE '{$col}'" ) ) { // phpcs:ignore WordPress.DB
+					$wpdb->query( "ALTER TABLE {$tb} ADD COLUMN {$col} {$type} AFTER {$after}" ); // phpcs:ignore WordPress.DB
+				}
+				$after = $col;
+			}
+			update_option( 'songpress_vinfo_col', '1' );
+		}
 		// A playlist's public link: add its column to existing sites, once.
 		if ( '1' !== get_option( 'songpress_plsh_col' ) ) {
 			global $wpdb;

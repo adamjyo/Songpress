@@ -3,7 +3,8 @@
 // for tests/editor-notation.js. The editor and the ChordPro tool are the real ones; everything they ask is a stand-in.
 // Run by that test: php tests/editor-page.php
 // With "people" (tests/editor-people.js) the works have made-up writers, performers, producers and publishers, and a People list to pick from.
-$GLOBALS['sp_people'] = 'people' === ( $argv[1] ?? '' );
+$GLOBALS['sp_deal'] = 'deal' === ( $argv[1] ?? '' ); // "deal" (tests/editor-deal.js): the same, and the version is co-published, the version of its own an outside cover
+$GLOBALS['sp_people'] = $GLOBALS['sp_deal'] || 'people' === ( $argv[1] ?? '' );
 define( 'ABSPATH', '/' );
 define( 'SONGPRESS_DIR', dirname( __DIR__ ) . '/' );
 define( 'SONGPRESS_URL', '/wp-content/plugins/songpress/' );
@@ -42,7 +43,7 @@ class SP_People_DB extends SP_Page_DB { // the People list
 		$out = array();
 		foreach ( array( array( 'person', 'June Calloway', '00111222333', '' ), array( 'person', 'Rosa "Ro" Finch', '00444555666', '' ), array( 'person', 'Theo Marsh', '', 'https://site.test/theo.jpg' ), array( 'publisher', 'Larkspur Lane Music', '00777888999', '' ), array( 'publisher', 'Tin Roof Songs', '', '' ) ) as $r ) {
 			if ( false === strpos( $q, 'WHERE' ) || false !== strpos( $q, "WHERE kind = '" . $r[0] . "'" ) ) {
-				$out[] = (object) array( 'kind' => $r[0], 'name' => $r[1], 'name_key' => strtolower( $r[1] ), 'ipi' => $r[2], 'photo_id' => 0, 'photo_url' => $r[3], 'payee' => '', 'aliases' => '' );
+				$out[] = (object) array( 'kind' => $r[0], 'name' => $r[1], 'name_key' => strtolower( $r[1] ), 'ipi' => $r[2], 'pro' => 'Tin Roof Songs' === $r[1] ? 'ASCAP' : '', 'photo_id' => 0, 'photo_url' => $r[3], 'payee' => '', 'aliases' => '' );
 			}
 		}
 		return $out;
@@ -57,7 +58,11 @@ class Songpress_Caps {
 class Songpress_Songs {
 	const ARCHIVING = false, TYPES = array( 'Song' ), TIME_SIGNATURES = array( '4/4' ), LINK_KINDS = array( 'spotify' => 'Spotify' );
 	public static function get( $id ) {
-		return new SP_Page_Song( array( 'id' => $id, 'family_id' => 4, 'artist_id' => 1, 'version_no' => 4 === $id ? 0 : $id - 4, 'own_writers' => 6 === $id ? 1 : 0, 'serial' => '0004', 'title' => 'With Love', 'revision' => 3, 'archived_at' => null,
+		$deal = array(
+			5 => array( 'version_deal' => 'copub', 'version_pubs' => '[{"name":"Larkspur Lane Music","ipi":"00777888999","pro":"BMI","share":"50","writers":"June Calloway"},{"name":"Tin \"Roof\" & Sons","share":"50","admin":"Big & Co","admin_ipi":"00321"}]' ),
+			6 => array( 'version_deal' => 'cover', 'artist' => 'The Outsiders', 'version_pubs' => '[{"name":"Faraway Tunes","pro":"SESAC"}]', 'rec_owner' => 'Outpost "Records"', 'license_info' => '' ),
+		);
+		return new SP_Page_Song( ( $GLOBALS['sp_deal'] ? $deal[ $id ] ?? array() : array() ) + array( 'id' => $id, 'family_id' => 4, 'artist_id' => 1, 'version_no' => 4 === $id ? 0 : $id - 4, 'own_writers' => 6 === $id ? 1 : 0, 'serial' => '0004', 'title' => 'With Love', 'revision' => 3, 'archived_at' => null,
 			'lyrics' => "Walked along the river", 'chords_lyrics' => "G\nWalked along", 'chordpro' => "{title: With Love}\n[G]Walked along the [C]river" ) );
 	}
 	public static function credits( $id ) {
@@ -83,6 +88,8 @@ spl_autoload_register( function ( $c ) { // anything else the page asks for answ
 	if ( 0 === strpos( $c, 'Songpress_' ) ) { eval( "class $c { public static function __callStatic( \$f, \$a ) { return ''; } }" ); } // phpcs:ignore
 } );
 if ( $GLOBALS['sp_people'] ) { require SONGPRESS_DIR . 'includes/class-profiles.php'; }
+function sanitize_text_field( $s ) { return trim( strip_tags( (string) $s ) ); }
+require SONGPRESS_DIR . 'includes/class-versioninfo.php';
 require SONGPRESS_DIR . 'includes/class-lyricversions.php';
 require SONGPRESS_DIR . 'includes/class-chordtool.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';

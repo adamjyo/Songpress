@@ -2838,6 +2838,21 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .sp-app.sp-editor .spe-cacts .spe-cdone{margin:0;height:36px}
 .sp-app.sp-editor button.spe-cdrop{min-height:36px;padding:0 4px;border:0;background:none;color:#B4BCD8;font:400 14px/1 Archivo,Inter,system-ui,sans-serif;letter-spacing:0;text-transform:none;cursor:pointer}
 .sp-app.sp-editor button.spe-cdrop:is(:hover,:focus-visible){color:#ff8a8f;text-decoration:underline}
+/* Release on a version: co-published or an outside cover, with its own publishers, the recording owner and the license (editor-deal.js) */
+.sp-editor .spe-vdeal{margin:14px 0 0;clear:both}
+.sp-editor .spe-vdeal [hidden]{display:none!important}
+.sp-editor .spe-vdeal .spe-cards{max-width:max(270px,calc((100% - 10px)/2));margin:0 0 10px}
+.sp-editor .spe-vkinds{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.sp-app.sp-editor .spe-vkinds .spe-btn{margin:0;height:38px}
+.sp-editor .spe-vkind{display:inline-flex;align-items:center;height:38px;box-sizing:border-box;padding:0 0 0 12px;background:var(--sp-ver,#1F4390);color:#F4F6FF}
+.sp-editor .spe-vkind b{font:400 18px/1 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase;padding-top:.08em}
+.sp-app.sp-editor button.spe-voff{width:36px;height:38px;min-height:0;margin:0;padding:0;border:0;border-radius:0;background:none;color:#DCE2F5;font:400 20px/1 Archivo,system-ui,sans-serif;cursor:pointer}
+.sp-app.sp-editor button.spe-voff:is(:hover,:focus-visible){color:#fff;background:rgba(255,255,255,.12)}
+.sp-editor .spe-vdeal .spe-cwho small{white-space:normal;overflow-wrap:anywhere}
+.sp-editor .spe-vfields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:0 10px}
+.sp-editor .spe-artsel [hidden]{display:none!important}
+.sp-editor .spe-artsel .spe-newartist{flex:1;min-width:0}
+.sp-editor .spe-vdeal .spe-cedit :is(.spe-c-writers,.spe-c-pro){grid-column:1/-1}
 /* on a version that follows the original: who they are, with nothing to press */
 .sp-editor .spe-inherit :is(.spe-add,.spe-x){display:none!important}
 .sp-app.sp-editor .spe-inherit button.spe-card{color:#A3ACCB;cursor:default;opacity:1}

@@ -672,6 +672,7 @@ class Songpress_Admin {
 		if ( $follows ) {
 			$data = array_diff_key( $data, array_flip( Songpress_Songs::INHERITED_FIELDS ) );
 		}
+		$data = Songpress_VersionInfo::allowed( $data );
 		// Removing a library item also forgets the old outside link, so Remove really removes it.
 		if ( ! empty( $_POST['art_clear'] ) && '1' === $_POST['art_clear'] && empty( $data['art_id'] ) ) {
 			$data['art_url'] = '';

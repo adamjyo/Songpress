@@ -48,7 +48,7 @@ class Songpress_Songs {
 	const ROOT_DROPPED = array( 'isrc', 'distrokid', 'upc' );
 
 	/** What differs from one version to the next. A new version starts with these empty; everything else is shared and starts as a copy. */
-	const VERSION_FIELDS = array( 'work_type', 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'format', 'production_date', 'audio_url', 'audio_id', 'art_id', 'art_url', 'stage', 'style', 'ai_prompt', 'art_prompt', 'notes' );
+	const VERSION_FIELDS = array( 'work_type', 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'format', 'production_date', 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'audio_url', 'audio_id', 'art_id', 'art_url', 'stage', 'style', 'ai_prompt', 'art_prompt', 'notes' );
 
 	/** The writing stages offered in the editor. Any other stage a work already carries is kept in the list. */
 	const STAGES = array( 'Idea', 'Starter', 'Demo', 'Production', 'Post-production', 'Finished', 'Released', 'Taken down' );
@@ -196,7 +196,7 @@ class Songpress_Songs {
 	/** Columns a form may set. Anything else is ignored. */
 	const FIELDS = array(
 		'title', 'alt_titles', 'status', 'stage', 'work_type', 'writing_date', 'musical_key', 'tempo', 'time_signature', 'genre',
-		'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'copyright_date', 'production_date', 'format', 'style', 'themes', 'ai_prompt', 'art_prompt', 'lyrics', 'chords_lyrics', 'chordpro', 'story', 'notes',
+		'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'copyright_date', 'production_date', 'format', 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'style', 'themes', 'ai_prompt', 'art_prompt', 'lyrics', 'chords_lyrics', 'chordpro', 'story', 'notes',
 		'audio_url', 'audio_id', 'art_id', 'art_url', 'artist_id',
 	);
 
@@ -504,7 +504,7 @@ class Songpress_Songs {
 		$out = array();
 		$long = array( 'lyrics', 'chords_lyrics', 'chordpro', 'story', 'notes', 'alt_titles', 'ai_prompt', 'art_prompt' );
 		foreach ( self::FIELDS as $f ) {
-			if ( ! array_key_exists( $f, $in ) ) {
+			if ( ! array_key_exists( $f, $in ) || in_array( $f, Songpress_VersionInfo::FIELDS, true ) ) {
 				continue;
 			}
 			$v = wp_unslash( $in[ $f ] );
@@ -526,7 +526,7 @@ class Songpress_Songs {
 				$out[ $f ] = sanitize_text_field( $v );
 			}
 		}
-		return $out;
+		return $out + Songpress_VersionInfo::from_post( $in ); // a version's own publishers, sent as rows
 	}
 
 	/** New song: gets the next family number, version 00. @return int|WP_Error song id */
@@ -642,6 +642,7 @@ class Songpress_Songs {
 			$data[ $f ] = $from->$f;
 		}
 		$data['status'] = 'writing';
+		$data['license_info'] = ''; // a mechanical license is for one recording
 		$new = self::insert( false, (int) $from->family_id, $data, $owner_id );
 		if ( is_wp_error( $new ) ) {
 			return $new;
@@ -740,6 +741,9 @@ class Songpress_Songs {
 		self::reset_lists();
 		// Every save bumps the revision. The editor compares it to detect that someone else saved first.
 		$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET revision = revision + 1 WHERE id = %d", $id ) );
+		if ( $ok && ! empty( $data['version_pubs'] ) && self::$auto_users && class_exists( 'Songpress_Profiles' ) ) {
+			Songpress_VersionInfo::remember_publishers( (object) $data );
+		}
 		if ( $was ) {
 			$changes = Songpress_History::diff( $was, $data, self::FIELDS );
 			if ( $changes ) {
@@ -1326,7 +1330,7 @@ class Songpress_Songs {
 	}
 
 	/** What an original work can still hold from a release (old catalogs put it there): the fields, the cover, the release numbers and links. */
-	const HELD_RELEASE_FIELDS = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'production_date', 'format' );
+	const HELD_RELEASE_FIELDS = array( 'artist', 'album', 'release_title', 'release_date', 'scheduled_at', 'production_date', 'format', 'version_deal', 'version_pubs', 'rec_owner', 'license_info' );
 
 	/**
 	 * The release information an original work (NNNN) still holds, as label => value lines, for the editor to list.
@@ -1336,11 +1340,11 @@ class Songpress_Songs {
 		if ( ! $song || 0 !== (int) $song->version_no ) {
 			return array();
 		}
-		$labels = array( 'artist' => __( 'Artist', 'songpress' ), 'album' => __( 'Album', 'songpress' ), 'release_title' => __( 'Release title', 'songpress' ), 'release_date' => __( 'Release date', 'songpress' ), 'scheduled_at' => __( 'Scheduled', 'songpress' ), 'production_date' => __( 'Produced on', 'songpress' ), 'format' => __( 'Format', 'songpress' ) );
+		$labels = array( 'artist' => __( 'Artist', 'songpress' ), 'album' => __( 'Album', 'songpress' ), 'release_title' => __( 'Release title', 'songpress' ), 'release_date' => __( 'Release date', 'songpress' ), 'scheduled_at' => __( 'Scheduled', 'songpress' ), 'production_date' => __( 'Produced on', 'songpress' ), 'format' => __( 'Format', 'songpress' ) ) + Songpress_VersionInfo::labels();
 		$out    = array();
 		foreach ( self::HELD_RELEASE_FIELDS as $f ) {
 			if ( '' !== trim( (string) ( $song->$f ?? '' ) ) ) {
-				$out[ $labels[ $f ] ] = (string) $song->$f;
+				$out[ $labels[ $f ] ] = Songpress_VersionInfo::text( $f, $song->$f );
 			}
 		}
 		if ( ! empty( $song->art_id ) || '' !== trim( (string) ( $song->art_url ?? '' ) ) ) {
@@ -1948,7 +1952,7 @@ class Songpress_Songs {
 	}
 
 	public static function export_header() {
-		return array( 'serial', 'title', 'catalog_owner', 'status', 'archived', 'key', 'tempo', 'genre', 'artist', 'album', 'release_title', 'release_date', 'copyright_date', 'production_date', 'format', 'style', 'themes', 'ai_prompt', 'art_prompt', 'writers', 'publishers', 'labels', 'performers', 'producers', 'codes', 'links', 'audio_url', 'notes' );
+		return array( 'serial', 'title', 'catalog_owner', 'status', 'archived', 'key', 'tempo', 'genre', 'artist', 'album', 'release_title', 'release_date', 'copyright_date', 'production_date', 'format', 'style', 'themes', 'ai_prompt', 'art_prompt', 'writers', 'publishers', 'labels', 'performers', 'producers', 'codes', 'links', 'audio_url', 'notes', 'version_type', 'version_publishers', 'recording_owner', 'mechanical_license' );
 	}
 
 	/** One CSV row. People are "Name 50%" joined by "; ". Cells that start with = + - @ get a leading apostrophe so a spreadsheet never runs them as formulas. */
@@ -1969,6 +1973,9 @@ class Songpress_Songs {
 		$art = ! empty( $s->artist_id ) ? Songpress_Artists::get( (int) $s->artist_id ) : null;
 		$row = array( $s->serial, $s->title, $art ? $art->name : '', $s->status, $s->archived_at ? 'yes' : '', $s->musical_key, $s->tempo, $s->genre, $s->artist, $s->album, $s->release_title, $s->release_date, $s->copyright_date, $s->production_date, $s->format, $s->style, $s->themes, $s->ai_prompt, $s->art_prompt,
 			implode( '; ', $by['writer'] ), implode( '; ', $by['publisher'] ), implode( '; ', $by['label'] ), implode( '; ', $by['performer'] ), implode( '; ', $by['producer'] ), implode( '; ', $codes ), implode( '; ', $links ), Songpress_Media::audio_url( $s ), $s->notes );
+		foreach ( Songpress_VersionInfo::FIELDS as $f ) {
+			$row[] = Songpress_VersionInfo::text( $f, $s->$f ?? '' );
+		}
 		return array_map( function ( $v ) {
 			$v = (string) $v;
 			return ( '' !== $v && false !== strpos( "=+-@\t\r", $v[0] ) ) ? "'" . $v : $v;
