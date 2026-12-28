@@ -4,7 +4,7 @@
  * to the works it matches, and the chart, the totals and the table all follow it.
  *
  * Words are AND-ed; OR between groups; a leading - excludes; "quotes" keep a phrase; field:value narrows one field.
- * Fields: title serial artist band writer performer producer label person genre style theme release status lyrics isrc
+ * Fields: title serial artist band writer performer producer label person genre theme release status lyrics isrc (and style, which is on no screen any more)
  *         store, year, month, quarter, from, to; and per-song totals: streams>N  income>N (also >= < <= =).
  */
 defined( 'ABSPATH' ) || exit;
@@ -272,11 +272,11 @@ class Songpress_Statsearch {
 
 	public static function help_html() {
 		$rows = array(
-			array( 'oh hey hi', __( 'every word must match: title, number, artist, genre, style, writer…', 'songpress' ) ),
+			array( 'oh hey hi', __( 'every word must match: title, number, artist, genre, writer…', 'songpress' ) ),
 			array( '"a little piece"', __( 'quotes keep a phrase together', 'songpress' ) ),
 			array( 'country OR punk', __( 'either one', 'songpress' ) ),
 			array( '-acoustic', __( 'leave out anything that matches', 'songpress' ) ),
-			array( 'artist:"Oh Hey Hi"  writer:page  genre:folk', __( 'search one field: title serial artist writer performer producer label person genre style theme release status lyrics isrc', 'songpress' ) ),
+			array( 'artist:"Oh Hey Hi"  writer:page  genre:folk', __( 'search one field: title serial artist writer performer producer label person genre theme release status lyrics isrc', 'songpress' ) ),
 			array( 'year:2025  quarter:2025-Q3  month:2025-08  from:2024-06  to:2025-02', __( 'only those months', 'songpress' ) ),
 			array( 'store:spotify  store:apple', __( 'only one store', 'songpress' ) ),
 			array( 'streams>10000  income>=50', __( 'works whose total plays or income pass the number', 'songpress' ) ),

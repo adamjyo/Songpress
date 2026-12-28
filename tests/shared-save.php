@@ -115,3 +115,20 @@ check( 'bulk: the style is on no level any more', array( $ss_f( $r, 'style' ), $
 $ss_bulk( 'genre', 'Folk', array( $w ) );
 $ss_bulk( 'genre', 'Rock', array( $r ) );
 check( 'bulk: genre on an original reaches the versions that still follow it', array( $ss_f( $r, 'genre' ), $ss_f( $v, 'genre' ), $ss_f( $w, 'genre' ) ), array( 'Rock', 'Rock', 'Folk' ) );
+
+// ---- the chord sheet's heading ----
+list( $r, $v, $w ) = $ss_mk();
+if ( ! function_exists( 'wp_parse_args' ) ) {
+	function wp_parse_args( $a, $d = array() ) { return array_merge( $d, (array) $a ); }
+}
+require_once __DIR__ . '/../includes/class-chordtool.php';
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'musical_key' => 'C', 'tempo' => '100', 'time_signature' => '4/4' ), array( 'id' => $r ) );
+$GLOBALS['wpdb']->update( 'wp_songpress_songs', array( 'musical_key' => 'E', 'tempo' => '0', 'time_signature' => '' ), array( 'id' => $v ) );
+$_GET = array( 'song' => $v );
+$a    = Songpress_ChordTool::sheet_config();
+$_GET = array();
+check( 'chord sheet: a version\'s own key heads it, and the original\'s tempo and time signature where it has none', array( $a['key'], $a['tempo'], $a['time'] ), array( 'E', '100', '4/4' ) );
+
+// ---- the style is on no screen ----
+$ss_src = function ( $f ) { return file_get_contents( __DIR__ . '/../includes/' . $f ); };
+check( 'style: not offered in the bulk edit or in the search help', array( strpos( $ss_src( 'class-frontend.php' ), '<option value="style">' ), strpos( $ss_src( 'class-statsearch.php' ), 'genre style' ), strpos( $ss_src( 'class-statsearch.php' ), 'genre, style, writer' ) ), array( false, false, false ) );

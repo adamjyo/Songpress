@@ -345,7 +345,7 @@ class Songpress_Admin {
 		echo '</details>';
 
 		echo '<details open><summary>' . esc_html__( 'People', 'songpress' ) . '</summary>';
-		echo '<p class="sp-help">' . esc_html__( 'Writer shares are the splits for this version and should add up to 100. Everyone listed here belongs to this version only. Type a username or email in Account to let that person see this song on their own profile. Add as many people as the song has.', 'songpress' ) . '</p>';
+		echo '<p class="sp-help">' . esc_html__( 'Writer shares should add up to 100. Type a username or email in Account to let that person see this song on their own profile. Add as many people as the song has.', 'songpress' ) . '</p>';
 		$by_role = array( 'writer' => array(), 'publisher' => array(), 'label' => array(), 'performer' => array(), 'producer' => array() );
 		foreach ( $song ? Songpress_Songs::credits( $id ) : array() as $c ) {
 			if ( isset( $by_role[ $c->role ] ) ) {
@@ -405,7 +405,7 @@ class Songpress_Admin {
 			echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="margin-top:6px">';
 			wp_nonce_field( 'songpress_new_version' );
 			echo '<input type="hidden" name="action" value="songpress_new_version"><input type="hidden" name="song_id" value="' . (int) $id . '">';
-			echo '<p class="sp-help">' . esc_html__( 'A version is a new recording, arrangement or release of this song. It gets the next number, like 0012-01. Writers and splits start as a copy of this one, and you can add writers or change splits freely. Performers and producers start empty. Nothing you change on a version affects the original or the other versions.', 'songpress' ) . '</p>';
+			echo '<p class="sp-help">' . esc_html__( 'A version is a new recording, arrangement or release of this song. It gets the next number, like 0012-01. It shares the words, charts, writers, publishers and publishing numbers with the original: a change on one shows on both. Tick Unique on the version to give it its own.', 'songpress' ) . '</p>';
 			submit_button( __( 'Add a version', 'songpress' ), 'secondary' );
 			echo '</form>';
 			}

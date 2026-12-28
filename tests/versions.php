@@ -457,7 +457,8 @@ if ( ! function_exists( 'get_user_meta' ) ) {
 	function update_user_meta( $u, $k, $v ) { $GLOBALS['__um'][ $k ] = $v; }
 	function delete_user_meta( $u, $k ) { unset( $GLOBALS['__um'][ $k ] ); }
 }
-if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public static function can( $c ) { return empty( $GLOBALS["sp_contributor"] ); } public static function can_edit_song( $id ) { return ! in_array( (int) $id, $GLOBALS["sp_no_edit"] ?? array(), true ); } } }
+if ( ! class_exists( 'Songpress_Caps', false ) ) { class Songpress_Caps { public static function can( $c ) { return empty( $GLOBALS["sp_contributor"] ); } public static function can_see_song( $id ) { return true; }
+	public static function can_edit_song( $id ) { return ! in_array( (int) $id, $GLOBALS["sp_no_edit"] ?? array(), true ); } } }
 if ( ! function_exists( 'get_current_user_id' ) ) { function get_current_user_id() { return 1; } }
 if ( ! function_exists( 'add_query_arg' ) ) { function add_query_arg( $a, $url = '', $u3 = null ) { if ( ! is_array( $a ) ) { $a = array( $a => $url ); $url = (string) $u3; } return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $a ); } }
 require_once __DIR__ . '/../includes/class-filters.php';

@@ -49,6 +49,7 @@ class SP_People_DB extends SP_Page_DB { // the People list
 		return $out;
 	}
 }
+$GLOBALS['sp_no_original'] = 'no-original' === ( $argv[3] ?? '' );
 $GLOBALS['wpdb'] = $GLOBALS['sp_people'] ? new SP_People_DB() : new SP_Page_DB();
 function current_user_can( $c ) { return false; }
 class SP_Page_Song extends stdClass { public function __construct( $v ) { foreach ( $v as $k => $x ) { $this->$k = $x; } } public function __get( $k ) { return ''; } } // a field with nothing in it
@@ -73,9 +74,12 @@ class Songpress_Songs {
 	}
 	public static function display_title( $s ) { return $s->title; }
 	public static function is_unique( $s ) { return ! empty( $s->own_writers ); }
-	public static function locked( $s ) { return self::at( $s, 'locked' ); }
-	public static function locked_roles( $s ) { return self::at( $s, 'locked_roles' ); }
-	private static function at( $s, $f ) { return $s && 0 !== (int) $s->version_no ? Songpress_Fields::$f( self::is_unique( $s ) ? 'unique' : 'version' ) : array(); }
+	public static function not_mine( $s ) { // as in class-songs.php; "no-original" is somebody who can't edit the original work
+		if ( ! $s || 0 === (int) $s->version_no ) { return array(); }
+		$level = self::is_unique( $s ) ? 'unique' : 'version';
+		$out   = array_merge( array_diff( Songpress_Fields::closed( $level ), Songpress_Fields::closed( 'standard' ) ), Songpress_Fields::locked_roles( $level ) );
+		return $GLOBALS['sp_no_original'] && 'version' === $level ? array_merge( $out, Songpress_Fields::shared(), Songpress_Fields::shared_roles(), array( 'codes' ) ) : $out;
+	}
 	public static function follows( $s ) { return 0 !== (int) $s->version_no && empty( $s->own_writers ); }
 	public static function merge_options( $a, $b ) { return array_filter( array_merge( $a, $b ) ); }
 	public static function query( $a ) { return array( 'rows' => array(), 'total' => 0 ); }

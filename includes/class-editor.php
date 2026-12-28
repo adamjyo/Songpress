@@ -63,8 +63,11 @@ class Songpress_Editor {
 		return is_readable( $f ) ? '<script>' . file_get_contents( $f ) . '</script>' : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
 	}
 
-	/** The fields and people of the work being shown that are the original work's (Songpress_Fields): shown greyed and not sent. */
+	/** The fields and people of the work being shown that can't be changed here (Songpress_Songs::not_mine): shown greyed and not sent. */
 	private static $locked = array();
+
+	/** Is the work being shown a version ticked Unique? */
+	private static $unique = false;
 
 	/** A field's box, greyed when the field is the original work's. */
 	private static function lk( $field, $html ) {
@@ -72,7 +75,7 @@ class Songpress_Editor {
 			return $html;
 		}
 		$html = preg_replace( '/<(input|select|textarea)\b/', '<$1 disabled', $html );
-		return preg_replace( '/^<label class="spe-field(.*?)( spe-own)?"/', '<label title="' . esc_attr( self::from_original( array( $field ) ) ) . '" class="spe-field spe-inherit$1"', $html, 1 );
+		return preg_replace( '/^<label class="spe-field(.*?)( spe-own)?"/', '<label title="' . esc_attr( self::why( $field )[0] ) . '" class="spe-field spe-inherit$1"', $html, 1 );
 	}
 
 	/** Is a field shown at all? On the original work only when it can be edited there; on a version always. */
@@ -80,22 +83,35 @@ class Songpress_Editor {
 		return ! $root || Songpress_Fields::can( $field, 'standard' );
 	}
 
-	/** Can the Unique tick make any of these this version's own? */
-	private static function tick_helps( array $keys ) {
-		return (bool) array_intersect( $keys, Songpress_Fields::freed() );
-	}
-
-	private static function from_original( array $keys ) {
-		return self::tick_helps( $keys ) ? __( 'From the original work. Tick Unique beside Release to change it on this version.', 'songpress' ) : __( 'From the original work, and changed there.', 'songpress' );
+	/** Why something greyed can't be changed here: the words on the box itself, and the line in its part of the page. */
+	private static function why( $key ) {
+		if ( ! self::$unique && ( 'codes' === $key || in_array( $key, array_merge( Songpress_Fields::shared(), Songpress_Fields::shared_roles() ), true ) ) ) { // one set with the original, greyed for somebody who can't edit the original
+			return array( __( 'Shared with the original work, which you can\'t change.', 'songpress' ), __( 'Greyed boxes here are shared with the original work, which you can\'t change.', 'songpress' ) );
+		}
+		if ( self::$unique && Songpress_Fields::can( $key, 'version' ) ) {
+			return array( __( 'Can\'t be changed while Unique is ticked.', 'songpress' ), __( 'Greyed boxes here can\'t be changed while Unique is ticked.', 'songpress' ) );
+		}
+		if ( ! self::$unique && Songpress_Fields::can( $key, 'unique' ) ) {
+			return array( __( 'From the original work. Tick Unique beside Release to change it on this version.', 'songpress' ), __( 'Greyed boxes here come from the original work. Tick Unique beside Release to change them on this version.', 'songpress' ) );
+		}
+		return array( __( 'From the original work, and changed there.', 'songpress' ), __( 'Greyed boxes here come from the original work, and are changed there.', 'songpress' ) );
 	}
 
 	/** The line in a part of the page that has greyed boxes; nothing where there are none. */
 	private static function lock_note( array $keys ) {
-		$keys = array_intersect( $keys, self::$locked );
-		if ( ! $keys ) {
+		$lines = array();
+		foreach ( array_intersect( $keys, self::$locked ) as $k ) {
+			$lines[] = self::why( $k )[1];
+		}
+		return $lines ? '<p class="spe-help wide spe-inherit-note">' . esc_html( implode( ' ', array_unique( $lines ) ) ) . '</p>' : '';
+	}
+
+	/** On a version, the line in a part that holds what is shared with the original work and can be changed here: where a change goes. */
+	private static function shared_note( $song, array $keys ) {
+		if ( ! $song || 0 === (int) $song->version_no || array_intersect( $keys, self::$locked ) ) {
 			return '';
 		}
-		return '<p class="spe-help wide spe-inherit-note">' . ( self::tick_helps( $keys ) ? esc_html__( 'Greyed boxes here come from the original work. Tick Unique beside Release to change them on this version.', 'songpress' ) : esc_html__( 'Greyed boxes here come from the original work, and are changed there.', 'songpress' ) ) . '</p>';
+		return '<p class="spe-help wide spe-shared-note">' . ( self::$unique ? esc_html__( 'These follow the original work until you change them here. What you change stays on this version.', 'songpress' ) : esc_html__( 'Shared: a change here also shows on the original work and its other versions.', 'songpress' ) ) . '</p>';
 	}
 
 	private static function input( $name, $label, $song, $extra = '', $class = '' ) {
@@ -200,9 +216,9 @@ class Songpress_Editor {
 		$artist_html   = $artist_hidden;
 		// The original work holds only what every version shares. Everything else is entered on a version.
 		$root = 0 === $version; // a work of its own always looks like one; release details belong to versions
-		// What of a version is its original's, and greyed here, is one table: Songpress_Fields.
-		self::$locked = $song && ! $root ? array_merge( Songpress_Songs::locked( $song ), Songpress_Songs::locked_roles( $song ) ) : array();
-		$unique       = $song && ! $root && Songpress_Songs::is_unique( $song );
+		// What of a version can't be changed here comes from one table: Songpress_Fields.
+		self::$locked = Songpress_Songs::not_mine( $song );
+		self::$unique = $song && ! $root && Songpress_Songs::is_unique( $song );
 		$freed        = Songpress_Fields::names( Songpress_Fields::freed() );
 		// Cover art, with a play button under it, sits beside Basics on every work, the original included.
 		$media  = '<section class="spe-panel simple' . ( $root ? '' : ' spe-own' ) . '" data-panel="media"><h3>' . esc_html__( 'Art and audio', 'songpress' ) . '</h3><p class="spe-drop" id="spe-msg" aria-live="polite"></p><div class="spe-grid">';
@@ -210,12 +226,12 @@ class Songpress_Editor {
 		$media .= '<div class="spe-audcol">' . self::stream_widget() . self::media_box( 'audio', __( 'Audio', 'songpress' ), 'audio/*', (int) self::f( $song, 'audio_id' ), self::f( $song, 'audio_url' ) ) . '</div>';
 		$media .= '</div></section>';
 		$o .= '<div class="spe-hero">' . $media . '<div class="spe-maincol">'; // the first sections sit in one column beside the cover
-		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend" title="' . esc_attr( '' === $freed ? '' : sprintf( $unique ? /* translators: %s: such as "words, charts and writers" */ __( 'This version is Unique: its %s are its own.', 'songpress' ) : /* translators: %s: such as "words, charts and writers" */ __( 'These come from the original work: %s. Tick Unique beside Release to make them this version\'s own.', 'songpress' ), $freed ) ) . '"><i></i>' . esc_html__( 'Blue fields belong to this version only', 'songpress' ) . '</span>' ) . '</h3><div class="spe-grid">';
+		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend" title="' . esc_attr( sprintf( self::$unique ? /* translators: %s: such as "words, charts and writers" */ __( 'This version is Unique, so its %s can be its own too.', 'songpress' ) : /* translators: %s: such as "words, charts and writers" */ __( 'The original work and its ordinary versions share one set of these: %s.', 'songpress' ), $freed ) ) . '"><i></i>' . esc_html__( 'Blue fields belong to this version only', 'songpress' ) . '</span>' ) . '</h3><div class="spe-grid">';
 		/* The serial number comes first, above the title, always. A saved work shows its own; a new one can be given a number (or left to get the next). */
-		if ( $song && Songpress_Caps::can( 'edit_any' ) ) { // typed into directly: saved on its own when you leave the box or press Enter (assets/editor-serial.js), never by the autosave
+		if ( $song && $root && Songpress_Caps::can( 'edit_any' ) ) { // typed into directly: saved on its own when you leave the box or press Enter (assets/editor-serial.js), never by the autosave
 			$o .= self::serial_box( $song );
 		} elseif ( $song ) {
-			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro"></label>';
+			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro">' . ( $root ? '' : '<small class="spe-help">' . esc_html__( 'Given automatically, from the number of the original work.', 'songpress' ) . '</small>' ) . '</label>';
 		} elseif ( Songpress_Caps::can( 'edit_any' ) ) {
 			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input name="new_serial" value="" size="10" placeholder="' . esc_attr( Songpress_Serial::format( 1 + (int) $GLOBALS['wpdb']->get_var( 'SELECT MAX(family_no) FROM ' . Songpress_Install::table( 'families' ) ), 0 ) ) . '"><small class="spe-help">' . esc_html__( 'Leave the serial number empty to get the next one. Or type your own: a work is four digits like 0012, a version of it is 0012-01.', 'songpress' ) . '</small></label>';
 		} else {
@@ -276,7 +292,7 @@ class Songpress_Editor {
 		$before = $o; // the panels from here down to Release are built apart, so a version can show them in its own order
 		$o      = '';
 		$o .= '<section class="spe-panel simple" data-panel="people"><h3>' . esc_html__( 'People and splits', 'songpress' ) . '</h3>';
-		$o .= '<div class="spe-people">' . self::inherited( 'writer', self::credit_group( 'writer', __( 'Writers', 'songpress' ), __( 'Add writer', 'songpress' ), $by_role['writer'], true ) );
+		$o .= '<div class="spe-people">' . self::shared_note( $song, array( 'writer' ) ) . self::inherited( 'writer', self::credit_group( 'writer', __( 'Writers', 'songpress' ), __( 'Add writer', 'songpress' ), $by_role['writer'], true ) );
 		if ( ! $root ) {
 			$own = '';
 			foreach ( array( 'performer' => array( __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ) ), 'producer' => array( __( 'Producers', 'songpress' ), __( 'Add producer', 'songpress' ) ) ) as $r => $t ) {
@@ -288,7 +304,7 @@ class Songpress_Editor {
 				}
 			}
 			$o .= '' !== $own ? '<div class="spe-own">' . $own . '</div>' : '';
-		} elseif ( self::has( 'performer', true ) ) { // the original work has a recording too, so who performs on it can be set here (it is not copied to versions)
+		} elseif ( self::has( 'performer', true ) ) { // the original work has a recording too, so who performs on it can be set here (a new version starts with them)
 			$o .= '<div class="spe-rootperf">' . self::credit_group( 'performer', __( 'Performers', 'songpress' ), __( 'Add performer', 'songpress' ), $by_role['performer'], false ) . '</div>';
 		}
 		$o .= '</div></section>';
@@ -297,7 +313,7 @@ class Songpress_Editor {
 
 		/* Publishing: the numbers, then who publishes and who releases it. Shared by every version except the ISRC. */
 		$o .= '<section class="spe-panel simple" data-panel="publishing"><h3 class="spe-h3row">' . esc_html__( 'Publishing', 'songpress' ) . ( ( $song && Songpress_Caps::can( 'registrations' ) ) ? '<span class="songpress-regs spr-m" id="spe-meter">' . Songpress_Registrations::meter( $song ) . '</span>' : '' ) . '</h3>';
-		$o .= self::code_fields( $song ? Songpress_Songs::identifiers( $id ) : array(), $root, $song );
+		$o .= self::shared_note( $song, array( 'codes', 'publisher' ) ) . self::inherited( 'codes', self::code_fields( $song ? Songpress_Songs::identifiers( $id ) : array(), $root, $song ) );
 		$o .= self::inherited( 'publisher', self::credit_group( 'publisher', __( 'Publishers', 'songpress' ), __( 'Add publisher', 'songpress' ), $by_role['publisher'], true ) );
 		$o .= '</section>';
 
@@ -339,7 +355,7 @@ class Songpress_Editor {
 			return ! empty( $lv[ $level ] ) && 'own' !== $lv[ $level ][1] && '' !== $lv[ $level ][0] ? ' placeholder="' . esc_attr( $lv[ $level ][0] ) . '"' : '';
 		};
 		$ro = function ( $f ) { return in_array( $f, self::$locked, true ) ? ' readonly' : ''; }; // readonly, not disabled: the words can still be copied (the save leaves them out)
-		$o .= self::lock_note( array( 'lyrics', 'chords_lyrics', 'chordpro' ) );
+		$o .= self::lock_note( array( 'lyrics', 'chords_lyrics', 'chordpro' ) ) . self::shared_note( $song, array( 'lyrics', 'chords_lyrics', 'chordpro' ) );
 		$o .= '<div class="spe-charts">'; // side by side where there is room (songpress.css), under each other where there is not
 		$o .= '<label class="spe-field"><span>' . esc_html__( 'Lyrics', 'songpress' ) . '</span><textarea class="spe-chart" name="lyrics" rows="14"' . $ro( 'lyrics' ) . $ph( 'lyrics' ) . '>' . esc_textarea( self::f( $song, 'lyrics' ) ) . '</textarea>' . $hint( 'lyrics' ) . '</label>';
 		$o .= '<label class="spe-field adv"><span>' . esc_html__( 'Chords and lyrics', 'songpress' ) . '</span><textarea class="spe-chart" name="chords_lyrics" rows="14"' . $ro( 'chords_lyrics' ) . $ph( 'chords_lyrics' ) . '>' . esc_textarea( self::f( $song, 'chords_lyrics' ) ) . '</textarea>' . $hint( 'chords_lyrics' ) . '</label>';
@@ -359,9 +375,9 @@ class Songpress_Editor {
 
 		/* Story and notes */
 		$o .= '<section class="spe-panel adv" data-panel="story"><h3>' . esc_html__( 'Story and notes', 'songpress' ) . '</h3>';
-		$o .= self::lock_note( array( 'story', 'style', 'themes', 'ai_prompt', 'art_prompt', 'notes' ) );
-		$o .= self::has( 'story', $root ) ? self::lk( 'story', '<label class="spe-field"><span>' . esc_html__( 'The story behind the song', 'songpress' ) . '</span><textarea name="story" rows="8">' . esc_textarea( self::f( $song, 'story' ) ) . '</textarea></label>' ) : '';
-		$o .= '<div class="spe-grid">' . ( $root ? '' : self::input( 'style', __( 'Style', 'songpress' ), $song, '', 'spe-own' ) ) . ( self::has( 'themes', $root ) ? self::input( 'themes', __( 'Themes', 'songpress' ), $song ) : '' ) . '</div>';
+		$o .= self::lock_note( array( 'story', 'themes', 'ai_prompt', 'art_prompt', 'notes' ) );
+		$o .= self::has( 'story', $root ) ? self::lk( 'story', '<label class="spe-field' . ( $root ? '' : ' spe-own' ) . '"><span>' . esc_html__( 'The story behind the song', 'songpress' ) . '</span><textarea name="story" rows="8">' . esc_textarea( self::f( $song, 'story' ) ) . '</textarea></label>' ) : '';
+		$o .= '<div class="spe-grid">' . ( self::has( 'themes', $root ) ? self::input( 'themes', __( 'Themes', 'songpress' ), $song, '', $root ? '' : 'spe-own' ) : '' ) . '</div>';
 		if ( ! $root ) {
 		$o .= self::lk( 'ai_prompt', '<label class="spe-field spe-own"><span>' . esc_html__( 'AI prompt (lyrics or music)', 'songpress' ) . '</span><textarea name="ai_prompt" rows="3">' . esc_textarea( self::f( $song, 'ai_prompt' ) ) . '</textarea></label>' );
 		$o .= self::lk( 'art_prompt', '<label class="spe-field spe-own"><span>' . esc_html__( 'Art prompt', 'songpress' ) . '</span><textarea name="art_prompt" rows="3">' . esc_textarea( self::f( $song, 'art_prompt' ) ) . '</textarea></label>' );
@@ -446,7 +462,7 @@ class Songpress_Editor {
 			. 'document.getElementById("spe-cp-open").addEventListener("click",open);var tp=document.getElementById("spe-cp-top");if(tp)tp.addEventListener("click",open);var tr=document.getElementById("spe-tr-open");if(tr)tr.addEventListener("click",function(){open(ed.getAttribute("data-tr"));});'
 			. 'window.addEventListener("message",function(e){if(e.origin!==location.origin||!e.data)return;var d=e.data;'
 			. 'if(d.type==="ct-ready"){ready=true;send();}'
-			. 'else if(d.type==="ct-save"&&ed.readOnly){if(String(d.text||"")!==ed.value){alert(' . wp_json_encode( self::tick_helps( array( 'chordpro' ) ) ? __( 'This version uses the original work\'s chart, so the change was not kept. Tick Unique beside Release to give this version a chart of its own, or change the chart on the original work.', 'songpress' ) : __( 'This version uses the original work\'s chart, so the change was not kept. Change the chart on the original work.', 'songpress' ) ) . ');}close();}'
+			. 'else if(d.type==="ct-save"&&ed.readOnly){if(String(d.text||"")!==ed.value){alert(' . wp_json_encode( /* translators: %s: why, such as "From the original work, and changed there." */ sprintf( __( 'The change to the chart was not kept. %s', 'songpress' ), self::why( 'chordpro' )[0] ) ) . ');}close();}'
 			. 'else if(d.type==="ct-save"){ed.value=String(d.text||"");ed.dispatchEvent(new Event("input",{bubbles:true}));close();}'
 			. 'else if(d.type==="ct-cancel"){close();}'
 			. 'else if(d.type==="ct-direct"){direct=true;box.hidden=true;ed.focus();}});'
@@ -553,12 +569,12 @@ class Songpress_Editor {
 		return $o . ( self::has( 'time_signature', $root ) ? self::time_select( $song, $class ) : '' );
 	}
 
-	/** Writers, publishers, performers or producers that are the original work's: shown, but greyed and not sent with the save. */
-	private static function inherited( $role, $html ) {
-		if ( ! in_array( $role, self::$locked, true ) ) {
+	/** People, or the publishing numbers ('codes'), that can't be changed here: shown, but greyed and not sent with the save. */
+	private static function inherited( $key, $html ) {
+		if ( ! in_array( $key, self::$locked, true ) ) {
 			return $html;
 		}
-		return '<fieldset class="spe-inherit" disabled>' . $html . '<small class="spe-help">' . ( self::tick_helps( array( $role ) ) ? esc_html__( 'From the original work. Tick Unique beside Release to give this version its own.', 'songpress' ) : esc_html__( 'From the original work, and changed there.', 'songpress' ) ) . '</small></fieldset>';
+		return '<fieldset class="spe-inherit" disabled>' . $html . '<small class="spe-help">' . esc_html( self::why( $key )[0] ) . '</small></fieldset>';
 	}
 
 	/** The Unique tick beside a version's Release heading. */
@@ -571,13 +587,13 @@ class Songpress_Editor {
 			'ajax'   => admin_url( 'admin-ajax.php' ),
 			'nonce'  => wp_create_nonce( 'songpress_unique' ),
 			'song'   => (int) $song->id,
-			'ask'    => sprintf( /* translators: %s: such as "words, charts and writers" */ __( 'Untick Unique? This version will take the original work\'s %s again. Where the original has none, this version keeps what it has. Its own words stay under Earlier versions.', 'songpress' ), $freed ),
+			'ask'    => sprintf( /* translators: %s: such as "words, charts and writers" */ __( 'Untick Unique? This version will take the original work\'s %s again, and what it holds now is kept in its history. Where the original has none, this version keeps what it has.', 'songpress' ), $freed ),
 			'saving' => __( 'Saving…', 'songpress' ),
 			'wait'   => __( 'Not changed: your last edits are still saving. Try again in a moment.', 'songpress' ),
 			'failed' => __( 'Not changed. Try again.', 'songpress' ),
 			'stuck'  => __( 'Saved. Something you typed is not saved yet, so this page was left as it is. Open it again once it is.', 'songpress' ),
 		);
-		return ' <label class="spe-uniq" title="' . esc_attr( sprintf( /* translators: %s: such as "words, charts and writers" */ __( 'Unique: this version keeps its own %s. Unticked, they come from the original work.', 'songpress' ), $freed ) ) . '"><input type="checkbox" id="spe-unique" autocomplete="off" data-sp="' . esc_attr( wp_json_encode( $cfg ) ) . '"' . checked( Songpress_Songs::is_unique( $song ), true, false ) . '> ' . esc_html__( 'Unique', 'songpress' ) . '</label><em class="spe-uniqmsg" id="spe-unique-msg" aria-live="polite"></em>';
+		return ' <label class="spe-uniq" title="' . esc_attr( sprintf( /* translators: %s: such as "words, charts and writers" */ __( 'Unique: this version can have its own %s. Each one follows the original work until you change it here, and a change here stays on this version. Unticked, they are the same on the original work and its ordinary versions.', 'songpress' ), $freed ) ) . '"><input type="checkbox" id="spe-unique" autocomplete="off" data-sp="' . esc_attr( wp_json_encode( $cfg ) ) . '"' . checked( Songpress_Songs::is_unique( $song ), true, false ) . '> ' . esc_html__( 'Unique', 'songpress' ) . '</label><em class="spe-uniqmsg" id="spe-unique-msg" aria-live="polite"></em>';
 	}
 
 	/** The ISRC, DistroKid and UPC numbers belong to one recording or release, so they sit with the Release details. A second value gets its own field labelled "Alt". */
@@ -1217,7 +1233,7 @@ class Songpress_Editor {
 			'offline' => __( 'Not saved. Check the connection and try again.', 'songpress' ),
 		) );
 		$serial = (string) $song->serial;
-		return '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input id="spe-serial" class="spe-serial-in" value="' . esc_attr( $serial ) . '" data-was="' . esc_attr( $serial ) . '" data-song="' . (int) $song->id . '" data-sp="' . esc_attr( $cfg ) . '" size="10" autocomplete="off" spellcheck="false"><small class="spe-serialmsg" id="spe-serial-msg" aria-live="polite"></small><small class="spe-help">' . esc_html__( 'Type a new number, then press Enter or click outside the box to save it. Esc puts the old number back. A work is 0012, a version of it is 0012-03: a plain number like 0300 makes a version a work of its own, and 0012-04 makes this a version of 0012.', 'songpress' ) . '</small></label>';
+		return '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input id="spe-serial" class="spe-serial-in" value="' . esc_attr( $serial ) . '" data-was="' . esc_attr( $serial ) . '" data-song="' . (int) $song->id . '" data-sp="' . esc_attr( $cfg ) . '" size="10" autocomplete="off" spellcheck="false"><small class="spe-serialmsg" id="spe-serial-msg" aria-live="polite"></small><small class="spe-help">' . esc_html__( 'Type a new number, then press Enter or click outside the box to save it. Esc puts the old number back. A work is a number like 0012, and its versions follow when it changes. A number like 0012-04 makes this a version of 0012.', 'songpress' ) . '</small></label>';
 	}
 
 	private static function serial_script() {
