@@ -3,15 +3,15 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * What a version holds about its own publishing: that it is co-published, or a cover by an outside artist whose publisher is a
- * different one, with those publishers, who owns the recording and the mechanical license.
+ * different one, with those publishers, who owns the recording, the mechanical license and the day that license ends.
  *
  * These are notes about the version, kept in columns of its own row. They are not credits: nothing here marks a version Unique,
  * replaces the writers and publishers it takes from the original work, or changes how income is split. The performing artist, ISRC,
  * release date and people are the version's ordinary fields.
  */
 class Songpress_VersionInfo {
-	/** version_deal: "copub", "cover", or both with a comma. version_pubs: the publishers as JSON, a list of ROW. */
-	const FIELDS = array( 'version_deal', 'version_pubs', 'rec_owner', 'license_info' );
+	/** version_deal: "copub", "cover", or both with a comma. version_pubs: the publishers as JSON, a list of ROW. license_end: YYYY-MM-DD, or empty for none. */
+	const FIELDS = array( 'version_deal', 'version_pubs', 'rec_owner', 'license_info', 'license_end' );
 	/** One publisher. share is their share of the song in percent; admin is named only when somebody else administers it. */
 	const ROW = array( 'name', 'ipi', 'pro', 'share', 'admin', 'admin_ipi', 'writers' );
 
@@ -20,7 +20,7 @@ class Songpress_VersionInfo {
 	}
 
 	public static function labels() {
-		return array( 'version_deal' => __( 'Version type', 'songpress' ), 'version_pubs' => __( 'Version publishers', 'songpress' ), 'rec_owner' => __( 'Recording owner', 'songpress' ), 'license_info' => __( 'Mechanical license', 'songpress' ) );
+		return array( 'version_deal' => __( 'Version type', 'songpress' ), 'version_pubs' => __( 'Version publishers', 'songpress' ), 'rec_owner' => __( 'Recording owner', 'songpress' ), 'license_info' => __( 'Mechanical license', 'songpress' ), 'license_end' => __( 'License end date', 'songpress' ) );
 	}
 
 	/** The kinds a version is marked with: none, "copub", "cover" or both. */
@@ -74,7 +74,7 @@ class Songpress_VersionInfo {
 		return $rows ? (string) wp_json_encode( $rows ) : '';
 	}
 
-	/** The four columns from the editor's form, or nothing when that form did not show them (vi_seen), so another form can never empty them. */
+	/** These columns from the editor's form, or nothing when that form did not show them (vi_seen), so another form can never empty them. */
 	public static function from_post( array $in ) {
 		if ( empty( $in['vi_seen'] ) ) {
 			return array();
@@ -86,6 +86,8 @@ class Songpress_VersionInfo {
 			$v         = $in[ $f ] ?? '';
 			$out[ $f ] = is_scalar( $v ) ? mb_substr( trim( sanitize_text_field( (string) $v ) ), 0, 191 ) : '';
 		}
+		$end                = $in['license_end'] ?? '';
+		$out['license_end'] = is_scalar( $end ) ? Songpress_Calendar::day( $end ) : '';
 		return $out;
 	}
 
@@ -114,7 +116,7 @@ class Songpress_VersionInfo {
 		}
 	}
 
-	/** One of the four columns in words, for the history, the CSV and the list of what an original still holds. */
+	/** One of these columns in words, for the history, the CSV and the list of what an original still holds. */
 	public static function text( $field, $value ) {
 		if ( 'version_deal' === $field ) {
 			return implode( ', ', array_intersect_key( self::kind_names(), array_flip( self::kinds( (object) array( 'version_deal' => $value ) ) ) ) );

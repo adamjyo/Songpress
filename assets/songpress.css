@@ -3220,3 +3220,16 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spe-isrcmsg{margin-top:6px;text-transform:none;letter-spacing:0;font-weight:400}.spe-isrcmsg a{color:inherit;font-weight:700;text-decoration:underline!important}
 .spi-two,.spi-two ul{list-style:none;margin:0;padding:0}.spi-two>li{padding:14px 0 6px;border-bottom:1px solid var(--sp-line)}
 .spi-two ul li{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px 0}.spi-two ul li a{flex:1 1 220px;min-width:0}.spi-two ul li span{flex:0 1 190px;color:var(--sp-mute);font-variant-numeric:tabular-nums}.spi-two form{margin:0}
+
+/* Cover licenses (class-licenses.php): each version by when its mechanical license ends; and the words beside that date in the editor */
+.sp-lic .slc-group{margin:0 0 22px}
+.sp-lic .slc-group h3{margin:0 0 6px}
+.sp-lic .slc-group h3 small{color:#A3ACCB;font-size:inherit;margin-left:4px}
+.sp-app .slc-row{display:flex;align-items:center;justify-content:space-between;gap:6px 16px;flex-wrap:wrap;margin:0 0 4px;padding:10px 14px;background:var(--sp-card,#1A2140);color:#F4F6FF;text-decoration:none}
+.sp-app .slc-row:is(:hover,:focus-visible){background:var(--sp-field,#222A49)}
+.sp-lic .slc-who{display:block;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.sp-lic .slc-who b{display:block;font-weight:600}
+.sp-lic .slc-who small{display:block;color:#B4BCD8;font-size:14px}
+.sp-lic .slc-when{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.sp-lic .slc-when .spr-chip{font-size:14px}
+.sp-editor .spe-lnote{display:block;margin:4px 0 0;color:#FFE07A;font-size:14px}
