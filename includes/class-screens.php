@@ -178,6 +178,9 @@ class Songpress_Screens {
 		if ( 'people' === $slug && ( empty( $_GET['kind'] ) || 'person' === $_GET['kind'] ) && empty( $_GET['profile'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			return Songpress_Persons::render();
 		}
+		if ( 'release' === $slug ) {
+			return Songpress_ReleaseKit::render();
+		}
 		if ( 'uploads' === $slug ) {
 			return Songpress_Uploads::render();
 		}

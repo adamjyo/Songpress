@@ -272,20 +272,22 @@ sq.addEventListener('pointermove',function(e){if(stroke){drawMove(e);return}if(!
  dirty=true;draw()});
 function end(){if(stroke){drawEnd();return}if(drag){drag=null;props()}}sq.addEventListener('pointerup',end);sq.addEventListener('pointercancel',end);
 /* output */
-function render(size){var c=document.createElement('canvas');c.width=c.height=size;paint(c.getContext('2d'),size);return c}
+function render(size){var c=document.createElement('canvas'),x=c.getContext('2d');c.width=c.height=size;x.imageSmoothingQuality='high';paint(x,size);return c}
 function mime(){return $('spa-type').value||'image/png'}
-function ext(){var m=mime();return m==='image/jpeg'?'.jpg':(m==='image/webp'?'.webp':'.png')}
+function ext(t){var m=t||mime();return m==='image/jpeg'?'.jpg':(m==='image/webp'?'.webp':'.png')}
 function blob(size,type,q){return new Promise(function(res,rej){var c=render(size);try{c.toBlob(function(b){b?res(b):rej(new Error('x'))},type||'image/png',q||0.92)}catch(e){rej(e)}})}
 function thumbData(){try{var c=document.createElement('canvas');c.width=c.height=120;c.getContext('2d').drawImage(cv,0,0,120,120);return c.toDataURL('image/jpeg',0.7)}catch(e){return ''}}
+/* A finished cover is 3000 x 3000, the size DistroKid and the stores ask for. A PNG that size can be too heavy to upload or carry around, so past HEAVY it becomes a JPEG. */
+var FULL=3000,HEAVY=8e6;
 function fname(){var s=($('spa-serial').value||'').trim(),n=($('spa-name').value||'cover').trim();return (s&&n.indexOf(s)<0?s+' ':'')+n}
 /* cover is the work the picture goes on ({serial, title}), or nothing to save the project alone */
 function save(cover){
  var fd=new FormData();fd.append('action','songpress_art_save');fd.append('nonce',C.nonce);fd.append('id',id);fd.append('for',C.for||0);fd.append('name',$('spa-name').value);fd.append('serial',$('spa-serial').value);fd.append('layers',JSON.stringify(L,function(k,v){return k.charAt(0)==='_'?undefined:v}));fd.append('thumb',thumbData());
  say(cover?'Rendering the cover…':'Saving…');
- var go=function(b){if(b){fd.append('file',b,'cover-'+Date.now()+ext());if(cover)fd.append('set_cover','1')}
+ var go=function(b){if(b){fd.append('file',b,'cover-'+Date.now()+ext(type));if(cover)fd.append('set_cover','1')}
   return fetch(C.ajax,{method:'POST',body:fd,credentials:'same-origin'}).then(function(r){return r.json()}).then(function(j){if(!j.success){say((j.data&&j.data.message)||'Could not save');return}
    id=j.data.id;dirty=false;say(cover?(j.data.cover?'Saved, and set as the cover of '+cover.serial+' '+cover.title+(used<w?' (shrunk to '+used+'px to fit this server\'s upload limit)':'')+'.':(j.data.note||'Saved. Add the work\'s serial to set it as the cover.')):(j.data.note||'Saved.'));if(!C.id||(C.for||0)!==(j.data.for||0)){C.id=id;history.replaceState(null,'',j.data.url)}onWork(j.data);refreshList(j.data.id)}).catch(function(){say('Could not save')})};
- var w=1000,used=w,fit=function(x){return blob(x,cover?mime():'image/png').then(function(b){if(cover&&C.max&&b.size>C.max*0.9&&x>600){return fit(Math.round(x*0.8))}used=x;return b})};
+ var w=cover?FULL:1000,used=w,limit=C.max?C.max*0.9:Infinity,type=cover?mime():'image/png',fit=function(x){return blob(x,type).then(function(b){if(cover&&type!=='image/jpeg'&&b.size>Math.min(limit,HEAVY)){type='image/jpeg';return fit(x)}if(cover&&b.size>limit&&x>600){return fit(Math.round(x*0.8))}used=x;return b})};
  return fit(w).then(go,function(){say('A picture on this project could not be copied into the cover (it is hosted elsewhere). Save the project without the cover, or upload that picture here.')});
 }
 function flush(){var jobs=L.filter(function(l){return l._bm&&l._dirty});if(!jobs.length)return Promise.resolve();say('Saving your drawing…');
@@ -299,7 +301,7 @@ $('spa-cover').onclick=function(){if(applying)return;var s=$('spa-serial').value
  applying=true;
  post('songpress_art_lookup',{serial:s}).then(function(j){if(!j.success){say((j.data&&j.data.message)||'No work has that serial.');return}
   $('spa-serial').value=j.data.serial;return go(j.data)},function(){say('Could not reach the site. The cover was not changed.')}).then(function(){applying=false},function(){applying=false;say('Could not save')})};
-$('spa-down').onclick=function(){blob(1000,mime()).then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fname().replace(/[\\/:*?"<>|]+/g,'-')+ext();document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)},function(){say('A picture on this project is hosted elsewhere and cannot be exported.')})};
+$('spa-down').onclick=function(){blob(FULL,mime()).then(function(b){var a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=fname().replace(/[\\/:*?"<>|]+/g,'-')+ext();document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)},function(){say('A picture on this project is hosted elsewhere and cannot be exported.')})};
 window.addEventListener('beforeunload',function(e){if(dirty){e.preventDefault();e.returnValue=''}});
 /* helpers: grid, safe area, small sizes, shortcuts, flip, title and band */
 function tog(id,fn){var b=$(id);b.onclick=function(){var on=b.getAttribute('aria-pressed')!=='true';b.setAttribute('aria-pressed',on?'true':'false');b.classList.toggle('on',on);fn(on)}}

@@ -115,7 +115,7 @@ class Songpress_ReleaseCheck {
 	}
 
 	/** True when this version is out: its release date has come, or its status says Released. An ISRC alone, or a date still ahead, is not out yet. */
-	private static function is_out( $song ) {
+	public static function is_out( $song ) {
 		return 'released' === Songpress_Registrations::release_state( $song ) || ( '' === trim( (string) ( $song->release_date ?? '' ) ) && 'released' === strtolower( trim( (string) Songpress_Songs::effective_status( $song ) ) ) );
 	}
 

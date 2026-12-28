@@ -3252,3 +3252,46 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .spx-edit .spe-dwrap{display:inline-block;width:150px}
 .sp-app.sp-app .spx-tabs .on{background:none;color:var(--sp-accent)}
 .spx-field p{display:flex;flex-wrap:wrap;gap:6px;align-items:center;min-height:40px;margin:0}
+
+/* The release kit (class-release-kit.php), its button on each row of the Works list, and the link in the editor's Release section */
+.songpress-rel{flex:0 0 76px;box-sizing:border-box}
+.sp-app a.songpress-rel{display:flex;align-items:center;justify-content:center;height:31px;margin-right:0;padding:.08em 0 0;background:var(--sp-btn,#232B4D);border:1px solid #56618F;color:#F4F6FF;font:400 17px/1 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase;text-decoration:none}
+.sp-app a.songpress-rel:is(:hover,:focus-visible){border-color:var(--sp-accent);color:var(--sp-accent)}
+.songpress-colhead .songpress-rel{height:0}
+@container (max-width:619px){.songpress-row span.songpress-rel{display:none}}
+.sp-editor .spe-kit{margin:14px 0 0}
+.sp-kit .songpress-serial{color:#B4BCD8;font-weight:400}
+.sp-kit .kit-part{margin:0 0 30px}
+.sp-kit .kit-part h3{margin:0 0 8px}
+.sp-kit .kit-need{list-style:none;margin:0 0 8px;padding:0}
+.sp-kit .kit-need:empty{display:none}
+.sp-kit .kit-need li{margin:0 0 4px;padding:10px 14px;background:var(--sp-card,#1A2140);border-left:4px solid #FFE07A;color:#F4F6FF}
+.sp-kit .kit-need a,.sp-kit .spe-help a{margin-left:6px;color:var(--sp-accent);text-decoration:underline!important}
+.sp-kit .kit-ok{margin:0 0 8px;color:#5FE3A1;font-weight:600}
+.sp-kit .kit-line{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 4px;padding:10px 14px;background:var(--sp-card,#1A2140);color:#F4F6FF}
+.sp-kit .kit-line[hidden]{display:none}
+.sp-kit #kit-files.over .kit-line{background:var(--sp-field,#222A49)}
+.sp-kit .kit-what{display:block;flex:1 1 220px;min-width:0;overflow-wrap:anywhere}
+.sp-kit .kit-what b{display:block;font-weight:600}
+.sp-kit .kit-what small,.sp-kit .kit-a small{display:block;color:#B4BCD8;font-size:14px}
+.sp-kit .kit-cover img{width:64px;height:64px;object-fit:cover}
+.sp-kit .kit-lead{flex:1 0 100%;font-weight:600}
+.sp-kit .kit-wavrow{display:flex;align-items:center;gap:12px;flex:1 0 100%;cursor:pointer}
+.sp-kit .kit-wavrow input{flex:none;width:20px;height:20px;margin:0;accent-color:var(--sp-accent)}
+.sp-kit .kit-drop{position:relative;cursor:pointer}
+.sp-kit .kit-file{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.sp-kit .kit-do{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:12px 0 0}
+.sp-kit .kit-do [hidden]{display:none}
+.sp-kit .kit-do button[disabled]{opacity:.45;cursor:default}
+.sp-kit #kit-msg.bad{color:#FFA48F}
+.sp-app .kit-row{align-items:flex-start}
+.sp-app .kit-row[hidden]{display:none}
+.sp-app .kit-row:hover{background:var(--sp-card,#1A2140)}
+.sp-kit .kit-q{flex:0 1 230px;color:#B4BCD8}
+.sp-kit .kit-a{flex:1 1 300px;min-width:0}
+.sp-kit .kit-v{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:31px;margin:0 0 2px}
+.sp-kit .kit-v b{font-weight:600;overflow-wrap:anywhere}
+.sp-kit .kit-copy{flex:none;min-width:84px}
+.sp-kit .kit-copy.on{border-color:#5FE3A1;color:#5FE3A1}
+.sp-kit .kit-row.yours{border-left:4px solid #FFE07A;padding-left:10px}
+.sp-kit .kit-row.yours em{font-style:normal;color:#FFE07A;font-weight:600}

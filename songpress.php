@@ -73,6 +73,7 @@ require_once SONGPRESS_DIR . 'includes/class-soundex-catalog.php';
 require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-release-check.php';
 require_once SONGPRESS_DIR . 'includes/class-archive-names.php'; // how folders and files are named in the Songwriting Archive
+require_once SONGPRESS_DIR . 'includes/class-release-kit.php';
 require_once SONGPRESS_DIR . 'includes/class-unique-off.php';
 require_once SONGPRESS_DIR . 'includes/class-put-back.php';
 require_once SONGPRESS_DIR . 'includes/class-take-original.php';

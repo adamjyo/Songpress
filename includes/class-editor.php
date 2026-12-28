@@ -333,6 +333,7 @@ class Songpress_Editor {
 			}
 			$rel .= '</datalist>';
 			$rel .= self::key_tempo_time( $song, 'spe-own' ) . self::input( 'format', __( 'Format', 'songpress' ), $song ) . self::input( 'production_date', __( 'Produced on', 'songpress' ), $song, 'placeholder="YYYY-MM-DD"' ) . self::isrc_fields( $song ? Songpress_Songs::identifiers( $id ) : array() ) . self::lock_note( array( 'release_date', 'album', 'artist', 'genre', 'musical_key', 'tempo', 'time_signature', 'format', 'production_date' ) ) . '</div>' . self::deal_box( $song );
+			$rel .= Songpress_ReleaseKit::editor_link( $song );
 		} else {
 			$rel .= self::held_release_box( $song ) . self::released_list( $song );
 		}
@@ -1296,19 +1297,12 @@ root.addEventListener("change",function(e){var i=e.target;if(i.classList.contain
 function say(t){out.textContent=t;}
 function reset(){dls.forEach(function(b){b.hidden=true;});Object.keys(made).forEach(function(k){if(made[k].blob)URL.revokeObjectURL(made[k].url);});made={};}
 function pick(f){if(!f)return;if(!/\.wav$/i.test(f.name)&&!/wav/.test(f.type)){say("That is not a WAV file.");return;}file=f;reset();lab.querySelector("span").textContent=f.name;lab.classList.add("has");up.disabled=false;say("");}
-function chunk(id,bytes){var pad=bytes.length&1,b=new Uint8Array(8+bytes.length+pad),v=new DataView(b.buffer);for(var i=0;i<4;i++)b[i]=id.charCodeAt(i);v.setUint32(4,bytes.length,true);b.set(bytes,8);return b;}
-function info(o){var enc=new TextEncoder(),parts=[],n=4;Object.keys(o).forEach(function(k){var c=chunk(k,enc.encode(o[k]+"\u0000"));parts.push(c);n+=c.length;});var b=new Uint8Array(n);b.set([73,78,70,79],0);var p=4;parts.forEach(function(c){b.set(c,p);p+=c.length;});return chunk("LIST",b);}
-function update(){if(!file)return;var sid=(root.querySelector("input[name=song_id]")||{}).value;up.disabled=true;reset();say("Adding this version's details...");
+function update(){if(!file)return;var f=file,sid=(root.querySelector("input[name=song_id]")||{}).value;up.disabled=true;reset();say("Adding this version's details...");
 var fd=new FormData();fd.append("action","songpress_wav_tag");fd.append("nonce",CFG.nonce);fd.append("id",sid);
-Promise.all([fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}),file.arrayBuffer()]).then(function(a){var j=a[0],buf=a[1];if(!j||!j.success)throw new Error((j&&j.data&&j.data.message)||"The details could not be read.");
-var u=new Uint8Array(buf),v=new DataView(buf);function id(p){return String.fromCharCode(u[p],u[p+1],u[p+2],u[p+3]);}
-if(u.length<12||id(0)!=="RIFF"||id(8)!=="WAVE")throw new Error("That WAV could not be read (it is not a RIFF WAVE file).");
-var keep=[],p=12,total=4;while(p+8<=u.length){var cid=id(p),len=v.getUint32(p+4,true),end=Math.min(u.length,p+8+len+(len&1));var drop=cid==="id3 "||cid==="ID3 "||(cid==="LIST"&&p+12<=u.length&&id(p+8)==="INFO");if(!drop){keep.push(u.subarray(p,end));total+=end-p;}p=end;}
-var raw=atob(j.data.tag),tag=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)tag[i]=raw.charCodeAt(i);
-var add=[info(j.data.info),chunk("id3 ",tag)];add.forEach(function(c){total+=c.length;});
-var head=new Uint8Array(12),hv=new DataView(head.buffer);head.set([82,73,70,70],0);hv.setUint32(4,total,true);head.set([87,65,86,69],8);
-var base=file.name.replace(/\.wav$/i,"");made.wav={url:URL.createObjectURL(new Blob([head].concat(keep,add),{type:"audio/wav"})),name:base+".wav",blob:1};dls[0].hidden=false;
-if(j.data.mp3){made.mp3={url:j.data.mp3+(j.data.mp3.indexOf("?")<0?"?":"&")+"t="+Date.now(),name:j.data.mp3name};dls[1].hidden=false;}say(j.data.mp3?"":"This version has no MP3 in Art and audio.");}).catch(function(e){say(e.message||"That did not work.");}).then(function(){up.disabled=false;});}
+fetch(CFG.url,{method:"POST",body:fd,credentials:"same-origin"}).then(function(r){return r.json();}).then(function(j){if(!j||!j.success)throw new Error((j&&j.data&&j.data.message)||"The details could not be read.");
+return SPWav.tag(SPWav.file(f),j.data).then(function(p){if(f!==file)return;
+made.wav={url:URL.createObjectURL(SPWav.blob(f,p)),name:f.name.replace(/\.wav$/i,"")+".wav",blob:1};dls[0].hidden=false;
+if(j.data.mp3){made.mp3={url:j.data.mp3+(j.data.mp3.indexOf("?")<0?"?":"&")+"t="+Date.now(),name:j.data.mp3name};dls[1].hidden=false;}say(j.data.mp3?"":"This version has no MP3 in Art and audio.");});}).catch(function(e){say(e.message||"That did not work.");}).then(function(){up.disabled=false;});}
 dls.forEach(function(b){b.addEventListener("click",function(){var m=made[b.getAttribute("data-kind")];if(!m)return;var a=document.createElement("a");a.href=m.url;a.download=m.name;document.body.appendChild(a);a.click();a.remove();});});
 up.addEventListener("click",update);
 lab.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();inp.click();}});
@@ -1323,6 +1317,7 @@ root.addEventListener("drop",function(e){if(!files(e))return;e.preventDefault();
 total();
 })();
 JS;
-		return '<script>var CFG=' . $cfg . ';' . $js . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput -- JSON from wp_json_encode and a fixed script.
+		$wav = SONGPRESS_DIR . 'assets/wav-tag.js'; // SPWav: puts the version's details in the release WAV
+		return '<script>' . ( is_readable( $wav ) ? file_get_contents( $wav ) : '' ) . '</script><script>var CFG=' . $cfg . ';' . $js . '</script>'; // phpcs:ignore WordPress.Security.EscapeOutput,WordPress.WP.AlternativeFunctions -- JSON from wp_json_encode and fixed scripts.
 	}
 }
