@@ -66,6 +66,7 @@ class Songpress_Fields {
 		'version_pubs'    => array( 0, 1, 1, self::NOTHING ),
 		'rec_owner'       => array( 0, 1, 1, self::NOTHING ),
 		'license_info'    => array( 0, 1, 1, self::NOTHING ),
+		'license_end'     => array( 0, 1, 1, self::NOTHING ),
 		// Notation
 		'lyrics'          => array( 1, 1, 1, self::SHARED ),
 		'chords_lyrics'   => array( 1, 1, 1, self::SHARED ),
