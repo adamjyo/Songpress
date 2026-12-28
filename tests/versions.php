@@ -140,6 +140,7 @@ require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-unique-off.php';
+require __DIR__ . '/../includes/class-put-back.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
@@ -2402,6 +2403,7 @@ check( 'one isrc, the button: a second press says nothing changed', false !== st
 $_POST = array();
 
 require __DIR__ . '/unique-off.php'; // Unique turned off on every version, once
+require __DIR__ . '/put-back.php'; // and what that replaced in a version's own fields, put back once
 require __DIR__ . '/field-levels.php'; // where each field can be edited, and what goes down to versions
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );

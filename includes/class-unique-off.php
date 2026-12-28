@@ -296,20 +296,28 @@ class Songpress_UniqueOff {
 		return $back && $back['data'] === $want;
 	}
 
-	/** The newest whole record for a version: array( at, data ), or null. */
+	/** The newest whole record for a version: array( id, at, data ), or null. */
 	public static function held( $song_id ) {
+		$all = self::records( $song_id );
+		return $all ? end( $all ) : null;
+	}
+
+	/** Every whole record for a version, oldest first. The id is that of its last history row. */
+	public static function records( $song_id ) {
 		global $wpdb;
 		$t    = Songpress_Install::table( 'history' );
 		$sets = array();
-		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT detail, created_at FROM {$t} WHERE song_id = %d AND action = %s ORDER BY id", (int) $song_id, self::HELD ) ) as $r ) { // phpcs:ignore WordPress.DB
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, detail, created_at FROM {$t} WHERE song_id = %d AND action = %s ORDER BY id", (int) $song_id, self::HELD ) ) as $r ) { // phpcs:ignore WordPress.DB
 			$d = json_decode( (string) $r->detail, true );
 			if ( is_array( $d ) && isset( $d['set'], $d['part'], $d['of'], $d['d'] ) ) {
 				$sets[ $d['set'] ]['of']                    = (int) $d['of'];
+				$sets[ $d['set'] ]['id']                    = (int) $r->id;
 				$sets[ $d['set'] ]['at']                    = (string) $r->created_at;
 				$sets[ $d['set'] ]['parts'][ (int) $d['part'] ] = (array) $d['d'];
 			}
 		}
-		foreach ( array_reverse( $sets ) as $s ) {
+		$out = array();
+		foreach ( $sets as $s ) {
 			if ( count( $s['parts'] ) !== $s['of'] ) {
 				continue;
 			}
@@ -322,9 +330,9 @@ class Songpress_UniqueOff {
 			if ( isset( $data['people'] ) ) {
 				$data['people'] = (array) json_decode( $data['people'], true );
 			}
-			return array( 'at' => $s['at'], 'data' => $data );
+			$out[] = array( 'id' => $s['id'], 'at' => $s['at'], 'data' => $data );
 		}
-		return null;
+		return $out;
 	}
 
 	/** The short line for the version's history and the list in Health. */
@@ -382,11 +390,12 @@ class Songpress_UniqueOff {
 	/** On the version's own screen: everything it held before, whole. */
 	public static function box( $song_id ) {
 		$h = self::held( $song_id );
-		if ( ! $h ) {
+		$data = $h ? array_diff_key( $h['data'], Songpress_PutBack::fields( $song_id ) ) : array(); // what went back on it is its own again
+		if ( ! $data ) {
 			return '';
 		}
 		$o = '<details class="spe-histbox" id="unique-before"><summary>' . esc_html__( 'What this version held before Unique was turned off', 'songpress' ) . '</summary>';
-		foreach ( $h['data'] as $k => $x ) {
+		foreach ( $data as $k => $x ) {
 			if ( 'people' !== $k ) {
 				$o .= '<h4>' . esc_html( self::label( $k ) ) . '</h4>' . ( in_array( $k, Songpress_History::LONG_FIELDS, true ) ? '<pre class="spu-text">' . esc_html( $x ) . '</pre>' : '<p>' . esc_html( $x ) . '</p>' );
 				continue;
@@ -412,22 +421,28 @@ class Songpress_UniqueOff {
 		$h    = Songpress_Install::table( 'history' );
 		$t    = Songpress_Install::table( 'songs' );
 		$rows = (array) $wpdb->get_results( "SELECT s.id, s.serial, s.title, h.detail FROM {$h} h JOIN {$t} s ON s.id = h.song_id WHERE h.action = 'unique_cleared' ORDER BY s.serial" ); // phpcs:ignore WordPress.DB
+		$list = '';
+		$n    = 0;
+		foreach ( $rows as $r ) {
+			$d   = json_decode( (string) $r->detail, true );
+			$was = array_diff_key( (array) ( $d['was'] ?? array() ), Songpress_PutBack::fields( (int) $r->id ) );
+			if ( $was ) {
+				++$n;
+				$list .= '<li><a href="' . esc_url( Songpress_Editor::edit_url( (int) $r->id ) ) . '#unique-before">' . esc_html( $r->serial . ' ' . $r->title ) . '</a><small>' . esc_html( self::was_line( $was ) ) . '</small></li>';
+			}
+		}
 		$o    = '<div id="unique-off"><h3>' . esc_html__( 'Unique turned off', 'songpress' ) . '</h3><p class="spe-help">'
 			. esc_html( empty( $st['done'] ) ? __( 'Still working through Works.', 'songpress' ) . ' ' : '' )
-			. esc_html( sprintf( /* translators: 1: versions, 2: versions, 3: file name */ __( 'Versions that were marked Unique and no longer are: %1$d. Versions that held something other than their original work and now follow it: %2$d. Backup taken first: %3$s.', 'songpress' ), (int) $st['off'], count( $rows ), (string) $st['backup'] ) ) . '</p>';
+			. esc_html( sprintf( /* translators: 1: versions, 2: versions, 3: file name */ __( 'Versions that were marked Unique and no longer are: %1$d. Versions that held something other than their original work and now follow it: %2$d. Backup taken first: %3$s.', 'songpress' ), (int) $st['off'], $n, (string) $st['backup'] ) ) . '</p>';
 		if ( ! empty( $st['left'] ) ) {
 			$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %d: versions */ __( 'Left as they were because they have no original work: %d.', 'songpress' ), (int) $st['left'] ) ) . '</p>';
 		}
 		if ( ! empty( $st['kept'] ) ) {
 			$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: %d: versions */ __( 'Still Unique because what they held could not be saved first: %d.', 'songpress' ), (int) $st['kept'] ) ) . '</p>';
 		}
-		if ( $rows ) {
-			$o .= '<details><summary>' . esc_html__( 'What each one held before', 'songpress' ) . '</summary><ul class="spa-list">';
-			foreach ( $rows as $r ) {
-				$d  = json_decode( (string) $r->detail, true );
-				$o .= '<li><a href="' . esc_url( Songpress_Editor::edit_url( (int) $r->id ) ) . '#unique-before">' . esc_html( $r->serial . ' ' . $r->title ) . '</a><small>' . esc_html( self::was_line( $d['was'] ?? array() ) ) . '</small></li>';
-			}
-			$o .= '</ul></details>';
+		$o .= Songpress_PutBack::report_line();
+		if ( $list ) {
+			$o .= '<details><summary>' . esc_html__( 'What each one held before', 'songpress' ) . '</summary><ul class="spa-list">' . $list . '</ul></details>';
 		}
 		return $o . '</div>';
 	}

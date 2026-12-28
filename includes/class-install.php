@@ -175,6 +175,12 @@ class Songpress_Install {
 			Songpress_UniqueOff::batch( 50 );
 			delete_transient( 'songpress_roots_out_lock' );
 		}
+		// Once, after that: what it replaced in the fields that are now a version's own goes back on the version.
+		if ( Songpress_UniqueOff::done() && ! Songpress_PutBack::done() && ! get_transient( Songpress_PutBack::WAIT ) && ! get_transient( 'songpress_roots_out_lock' ) ) {
+			set_transient( 'songpress_roots_out_lock', 1, 300 );
+			Songpress_PutBack::batch( 50 );
+			delete_transient( 'songpress_roots_out_lock' );
+		}
 		if ( ! get_option( 'songpress_pages_done' ) || '1' !== get_option( 'songpress_pages_v2' ) ) {
 			self::create_pages();
 			update_option( 'songpress_pages_v2', '1' );
