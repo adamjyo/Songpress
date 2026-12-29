@@ -101,6 +101,19 @@ home folder, one folder per site, readable only by you.
 - A backup holds people's details and earnings, so keep the folder to yourself. It does not hold audio or pictures from
   the Media Library.
 
+## Your Songwriting Archive
+
+From 0.10.0 a page of your site can ask for your Songwriting Archive, the folder on your Mac that holds a folder for each
+song. The app asks you to choose it once and remembers it. A release's kit uses it to find the song's WAV and to save
+the finished files in the version's own folder.
+
+- A song's folder is found by the number its name starts with, in the archive or one folder down.
+- Pages can read WAVs in the archive and add WAV, JPG and TXT files. They can't reach anything outside it.
+- What was there before is never written over, renamed, moved or deleted. When a name is taken, the new file gets a number
+  after its name. Only a file the app put there itself, and nobody changed since, is replaced; the older one goes to the
+  Trash.
+- How folders and files are named is kept in one place in the plugin, `includes/class-archive-names.php`.
+
 ## Offline
 
 Every SongPress page that finishes loading in the app is kept on the Mac (the newest 120, in
@@ -128,11 +141,12 @@ free personal team, and those installs stop opening after 7 days until you insta
   dialogs. Links to other sites open in your browser.
 - `Sources/macOS/PageWindow.swift`: one page on screen (the window or a tab) and its Find bar.
 - `Sources/macOS/Backups.swift`: copies of the site's backups. The site's half is `includes/class-backup-copies.php`.
+- `Sources/macOS/SongArchive.swift`: your Songwriting Archive folder: finding a song in it, and adding a release's files.
 - `Sources/macOS/Leaving.swift`: the Leave or Stay question on closing and quitting.
 - `Tests` and `test-mac.sh`: run the app itself against a pretend site; GitHub does this on every pull request that
   touches `apps/native`.
 - `Sources/Shared/Bridge.swift`: gives the site's pages `window.SongPressNative`. Only pages from the site you set up
-  get answers. Commands: `devices`, `open`, `record`, `stop`, `read`, `discard`, `close`, `print`, `backups`.
+  get answers. Commands: `devices`, `open`, `record`, `stop`, `read`, `discard`, `close`, `print`, `backups`, `archive`.
 - `Sources/Shared/Recorder.swift`: AVAudioEngine on the chosen interface (CoreAudio), levels for the meters, and one
   raw 32-bit float file per recorded input in a temporary folder, removed after upload and when the app quits.
 - `assets/session-daw.js` (plugin): uses the bridge when it is there; the browser path is unchanged.

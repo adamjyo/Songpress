@@ -17,6 +17,12 @@
 	<key>NSPrincipalClass</key><string>NSApplication</string>
 	<key>NSMicrophoneUsageDescription</key><string>SongPress records your audio interface's inputs into Sessions.</string>
 	<key>NSCameraUsageDescription</key><string>SongPress pages can use the camera for profile pictures.</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>SongPress looks for a song's WAV in your Songwriting Archive and saves release files there.</string>
+	<key>NSDesktopFolderUsageDescription</key><string>SongPress looks for a song's WAV in your Songwriting Archive and saves release files there.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>SongPress looks for a song's WAV in your Songwriting Archive and saves release files there.</string>
+	<key>NSRemovableVolumesUsageDescription</key><string>SongPress looks for a song's WAV in your Songwriting Archive and saves release files there.</string>
+	<key>NSNetworkVolumesUsageDescription</key><string>SongPress looks for a song's WAV in your Songwriting Archive and saves release files there.</string>
+	<key>NSFileProviderDomainUsageDescription</key><string>SongPress looks for a song's WAV in your Songwriting Archive and saves release files there.</string>
 	<key>NSAppTransportSecurity</key>
 	<dict>
 		<key>NSAllowsArbitraryLoadsInWebContent</key><true/>

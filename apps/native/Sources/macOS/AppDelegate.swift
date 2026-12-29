@@ -11,6 +11,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigati
     let printer = Printer()
     var signIn: SignIn!
     var backups: Backups!
+    let archive = SongArchive()
     let siteKey = "siteURL", lastKey = "lastURL", zoomKey = "pageZoom"
 
     /// The page the menus act on: the one in front.
@@ -53,6 +54,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, WKNavigati
         signIn.webView = webView
         backups = Backups(siteURL: { [weak self] in self?.siteURL }, page: { [weak self] in self?.webView })
         bridge.onBackups = { [weak self] args, done in self?.backups.request(args, done: done) }
+        bridge.onArchive = { [weak self] args, page, done in self?.archive.request(args, over: page?.window ?? self?.window, done: done) }
 
         window.setFrameAutosaveName("SongPressMain")
         if !window.setFrameUsingName("SongPressMain") { window.center() }

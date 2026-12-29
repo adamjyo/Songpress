@@ -62,7 +62,7 @@ Songpress_Guide::set_society( 'Ann Lee', 'ASCAP' );
 check( 'guide: and her songs then go to hers, not to the co-writer\'s', $g_steps( $s )['pro'][1], 'Register it with ASCAP' );
 check( 'guide: naming her society made her profile and changed nobody else', array( Songpress_Profiles::find( 'Ann Lee' )->pro, Songpress_Profiles::find( 'Bo Diaz' )->pro ), array( 'ASCAP', 'BMI' ) );
 Songpress_Registrations::set_progress( $s->fam, 'ascap', true );
-check( 'guide: sent to ASCAP, the next one is the ISRC', array( $g_st( $s, 'pro' ), $g_next( $s ) ), array( 'wait', 'isrc' ) );
+check( 'guide: sent to ASCAP, the next one is the ISRC, since it is released', array( $g_st( $s, 'pro' ), $g_st( $s, 'release' ), $g_next( $s ) ), array( 'wait', 'done', 'isrc' ) );
 $g_code( $s, 'ascap' );
 check( 'guide: with its number it is registered', $g_st( $s, 'pro' ), 'done' );
 $v = (int) $wpdb->get_var( "SELECT id FROM wp_songpress_songs WHERE family_id = {$s->fam} AND version_no = 1" );
@@ -73,7 +73,7 @@ check( 'guide: then SoundExchange', $g_next( $s ), 'soundex' );
 Songpress_SoundExchange::set( 'QZGDE2600001', 'progress' );
 check( 'guide: a filing there that waits', $g_next( $s ), 'wait' );
 Songpress_SoundExchange::set( 'QZGDE2600001', 'filed' );
-check( 'guide: and at the end nothing is left, with no word of copyright', array( $g_next( $s ), array_keys( $g_steps( $s ) ) ), array( 'done', array( 'writers', 'shares', 'split', 'society', 'pro', 'isrc', 'mlc', 'soundex' ) ) );
+check( 'guide: and at the end nothing is left, with no word of copyright', array( $g_next( $s ), array_keys( $g_steps( $s ) ) ), array( 'done', array( 'writers', 'shares', 'split', 'society', 'pro', 'release', 'isrc', 'mlc', 'soundex' ) ) );
 
 /* a song that is not out yet, and those left out */
 $two = array( array( 'Ann Lee', 50 ), array( 'Bo Diaz', 50 ) );
@@ -127,7 +127,7 @@ $cov = $g_song( 'Covered', $two, array( array( '', $out + array( 'version_deal' 
 check( 'guide: an outside artist\'s cover: the ISRC and SoundExchange are theirs, The MLC is yours', array( $g_st( $cov, 'isrc' ), $g_st( $cov, 'soundex' ), $g_st( $cov, 'mlc' ) ), array( 'skip', 'skip', 'todo' ) );
 $old = $g_song( 'Old Standard', array( array( 'Some Body', 100 ) ), array( array( 'QZGDE2600003', $out ) ) );
 $g_do( 'theirs', array( 'family_id' => $old->fam, 'on' => '1', 'work' => $old->id ) );
-check( 'guide: a song somebody else wrote has only a license and the recording', array( array_keys( $g_steps( $old ) ), $g_next( $old ) ), array( array( 'license', 'isrc', 'soundex' ), 'license' ) );
+check( 'guide: a song somebody else wrote has only a license and the recording', array( array_keys( $g_steps( $old ) ), $g_next( $old ) ), array( array( 'license', 'release', 'isrc', 'soundex' ), 'license' ) );
 $g_do( 'theirs', array( 'family_id' => $old->fam ) );
 check( 'guide: and it can be undone', isset( $g_steps( $old )['writers'] ), true );
 
@@ -205,7 +205,14 @@ check( 'guide: the list and the song itself say the same, a SoundExchange filing
 
 $r2 = $g_song( 'Early', array( array( 'Ann Lee', 100 ) ), array(), array( 'stage' => 'Finished' ) );
 $g_code( $r2, 'ascap', '772' );
-check( 'guide: a finished song that is registered waits for its release, and is not called done', array( $g_next( $r2 ), strip_tags( Songpress_Guide::line( Songpress_Songs::get( $r2->id ) ) ) ), array( 'later', 'Nothing to do now. The rest waits for the release All steps' ) );
+$g_says = function ( $s ) { return strip_tags( Songpress_Guide::line( Songpress_Songs::get( $s->id ) ) ); };
+check( 'guide: a finished song that is registered is next to be released', array( $g_next( $r2 ), $g_says( $r2 ) ), array( 'release', 'Next: Release it All steps' ) );
+$r4 = $g_song( 'On Its Way', array( array( 'Ann Lee', 100 ) ), array( array( 'QZ-GDE-26-00074', array( 'release_date' => '2099-01-01' ) ) ) );
+$g_code( $r4, 'ascap', '774' );
+check( 'guide: a planned release with its ISRC waits, and is not called done', array( $g_st( $r4, 'release' ), $g_next( $r4 ), $g_says( $r4 ) ), array( 'done', 'later', 'Nothing to do now. The rest waits for the release All steps' ) );
+$r5 = $g_song( 'No Date', array( array( 'Ann Lee', 100 ) ), array( array( '', array() ), array( 'QZ-GDE-26-00075', array() ) ), array( 'stage' => 'Finished' ) );
+$g_code( $r5, 'ascap', '775' );
+check( 'guide: one with an ISRC and no date only lacks its date', $g_steps( $r5 )['release'], array( 'todo', 'Add its release date' ) );
 $r3 = $g_song( 'No Society', array( array( 'Zed One', 100 ) ), array( array( 'QZ-GDE-26-00073', $out ) ) );
 $g_code( $r3, 'mlc', 'MM773' );
 Songpress_SoundExchange::set( 'QZGDE2600073', 'filed' );
@@ -213,6 +220,8 @@ Songpress_Guide::set_society( 'Zed One', Songpress_Guide::NONE );
 check( 'guide: a song whose writer is with nobody says so', array( $g_next( $r3 ), strip_tags( Songpress_Guide::line( Songpress_Songs::get( $r3->id ) ) ) ), array( 'later', 'Nothing to do now. No writer is with a society yet All steps' ) );
 $see = function ( $get ) { $_GET = $get; $o = Songpress_Guide::render(); $_GET = array(); return $o; };
 check( 'guide, screen: those songs have a group of their own', array( false !== strpos( $x = $see( array( 'step' => 'later' ) ), 'Nothing to do now' ), false !== strpos( $x, 'The rest waits for the release' ) ), array( true, true ) );
+$g_no2 = (int) $wpdb->get_var( "SELECT id FROM wp_songpress_songs WHERE family_id = {$r5->fam} AND version_no = 2" );
+check( 'guide, screen: "Release it" opens the release kit, and the version when only its date is missing', array( false !== strpos( $see( array( 'work' => (string) $r2->id ) ), 'href="' . esc_url( Songpress_ReleaseKit::url( $r2->id ) ) . '">Open the release kit' ), false !== strpos( $see( array( 'work' => (string) $r5->id ) ), 'edit/' . $g_no2 . '">Open the version' ), substr_count( $see( array( 'step' => 'release' ) ), 'its release kit' ) ), array( true, true, 1 ) );
 Songpress_Guide::set_society( 'Ann Lee', Songpress_Guide::UNKNOWN );
 check( 'guide: "I don\'t know" about yourself is still a question', $g_next( $g_song( 'Unsure', array( array( 'Ann Lee', 100 ) ), array( array( '', $out ) ) ) ), 'society' );
 

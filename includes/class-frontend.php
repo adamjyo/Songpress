@@ -473,7 +473,7 @@ class Songpress_Frontend {
 				$next = ( $on && 'asc' === $dir ) ? 'desc' : 'asc';
 				$out .= '<a class="songpress-ch-' . esc_attr( $k ) . ( $on ? ' on' : '' ) . '" href="' . esc_url( add_query_arg( ( $on && 'desc' === $dir ) ? array( 'sp_sort' => '', 'sp_dir' => '', 'sp_pg' => '' ) : array( 'sp_sort' => $k, 'sp_dir' => $next, 'sp_pg' => '' ) ) ) . '"' . ( $on ? ' aria-sort="' . ( 'asc' === $dir ? 'ascending' : 'descending' ) . '"' : '' ) . '>' . esc_html( $label ) . ( $on ? ( 'asc' === $dir ? ' &#9650;' : ' &#9660;' ) : '' ) . '</a>';
 			}
-			$out .= '</span></div>';
+			$out .= '</span><span class="songpress-rel"></span></div>'; // the Release buttons need no name over them
 		}
 		$rx = $desktop ? array() : Songpress_Reactions::bulk( wp_list_pluck( $res['rows'], 'id' ) );
 		$isrc = array(); // songs on this page that have an ISRC: the desktop list tags them Released
@@ -540,7 +540,7 @@ class Songpress_Frontend {
 				. '<span class="songpress-icons songpress-writers">' . $faces . '</span>'
 				. '<span class="songpress-icons">' . $band . '</span>'
 				. ( $desktop ? '<span class="songpress-regs' . ( $regs ? ' spr-m' : '' ) . '">' . ( $regs ? Songpress_Registrations::meter( $s ) : Songpress_Registrations::strip( $s, false ) ) . '</span>' : '<span class="songpress-icons songpress-labels">' . $lfaces . '</span>' )
-				. '</a></li>';
+				. '</a>' . Songpress_ReleaseKit::list_button( $s, isset( $isrc[ (int) $s->id ] ) ) . '</li>';
 		}
 		if ( ! $res['rows'] ) {
 			$out .= '<li class="songpress-empty">' . esc_html__( 'No songs found.', 'songpress' ) . '</li>';

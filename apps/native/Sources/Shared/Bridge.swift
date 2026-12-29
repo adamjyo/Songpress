@@ -61,6 +61,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
     /// Set by the Mac app: copies of the site's backups (Backups.swift). Asked by a page of the site, never by a frame in it.
     var onBackups: ((_ args: [String: Any], _ done: @escaping (Any?, String?) -> Void) -> Void)?
 
+    /// Set by the Mac app: your Songwriting Archive (SongArchive.swift). Asked by a page of the site, never by a frame in it.
+    var onArchive: ((_ args: [String: Any], _ page: WKWebView?, _ done: @escaping (Any?, String?) -> Void) -> Void)?
+
     init(siteHost: @escaping () -> String?) {
         self.siteHost = siteHost
         super.init()
@@ -141,6 +144,9 @@ final class Bridge: NSObject, WKScriptMessageHandlerWithReply {
         case "backups":
             guard let b = onBackups else { replyHandler(nil, "Backups are not copied here."); return }
             b(args, replyHandler)
+        case "archive":
+            guard let a = onArchive else { replyHandler(nil, "There is no Songwriting Archive here."); return }
+            a(args, message.webView, replyHandler)
         case "version":
             replyHandler(Self.appVersion, nil)
         default:

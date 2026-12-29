@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.370
+Stable tag: 0.72.371
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,14 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.371 =
+* New: a release kit for DistroKid. Every song that isn't out yet has a Release button in the Works list. It asks which version when there is more than one, checks that nothing DistroKid asks for is missing, and lists every answer in the order of DistroKid's form, each with a Copy button.
+* You sign in to DistroKid, drop in the files, paste the answers and submit. SongPress does nothing on DistroKid's site. What is yours to decide, such as language, explicit words, AI and its terms, is listed but never answered for you.
+* From version 0.10.0 the SongPress app for Mac saves the kit in your Songwriting Archive. It asks for that folder once, finds the song by its number and the version's own folder in it, and offers the WAV that is there. The cover at 3000 x 3000 and the answers are saved beside it, and Show in Finder opens the folder with the files selected. Choose SongPress > Check for Updates… to get that version.
+* When the version's folder has no WAV, you pick one from the song's folder or add one. A copy with the version's details in it goes in the version's folder. Nothing that is already in your archive is changed, renamed or moved.
+* Publishing guide: a Release it step, between registering with your society and adding the ISRC, opens the kit. The Release section in the editor links to it too.
+* Album art: covers are now saved at 3000 x 3000.
 
 = 0.72.370 =
 * New: the Publishing guide, in the menu beside Registrations. It asks eight short questions, then shows for every finished or released song the one thing to do next, so songs get registered and paid. The free steps come first.
@@ -112,12 +120,6 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Works: an original work keeps the UPC and DistroKid numbers it holds when you save it. A version that became the original (0.72.345) had kept them, but the next save of its page took them off. They have no box of their own there: the page lists them under Release information on this work, and only Remove release info takes them off.
 * New release numbers still go on a version, not on the original. An original that was copied from a version with an ISRC has none, as before.
 * Once, after the update: numbers that a save had already taken off are put back. SongPress reads them from the backup it made before the originals, or from the work's history, and makes a new backup first. It changes nothing if that backup can't be made. A number you have since typed on a version of the same song stays there. Settings, Health, UPC and DistroKid numbers put back lists every work that got one, and names any it could not check.
-
-= 0.72.351 =
-* Works: when a version is released under another title, that title is added to its original work's Other titles, on a line of its own. Capitals and extra spaces make no difference: a title that is already the work's title or in Other titles is not added again. Nothing is ever taken out of Other titles, and what you typed there stays as it is.
-* A title goes in about a minute after you stop typing it, or right away when you open the original. While the original's page is open it waits up to half an hour, so that page can still save. A title you take out of Other titles stays out, unless a version's release title changes.
-* Once, after the update: the same for every version already in Works. SongPress makes a backup first, and changes nothing if the backup can't be made. Settings, Health, Release titles added to Other titles lists every work that got one, and marks a title another work has too.
-* Search in Works finds the original by these titles, and a royalty statement line with no ISRC that uses one now finds the work. A work with that very title still comes first.
 
 = 0.72.350 =
 * Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. It waits until every version that can have an original work has one, and leaves any that still have none as they are.

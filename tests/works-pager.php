@@ -3,6 +3,7 @@
 // reached. The list is the real one (Songpress_Frontend::catalog()); the works in it are made up and WordPress is a stand-in.
 // Run: php tests/works-pager.php
 //      php tests/works-pager.php '?sp_pg=5&sp_sort=title' prints that whole page instead, to look at in a browser.
+//      With SP_BODY=<file> it prints the app around that file's screen (tests/kit-pages.sh).
 error_reporting( E_ALL & ~E_DEPRECATED );
 define( 'ABSPATH', '/' );
 define( 'SONGPRESS_DIR', dirname( __DIR__ ) . '/' );
@@ -42,7 +43,7 @@ function get_option( $k, $d = false ) { return $d; }
 function wp_is_mobile() { return $GLOBALS['sp_phone']; }
 function wp_list_pluck( $l, $f ) { return array_map( function ( $r ) use ( $f ) { return $r->$f; }, $l ); }
 function songpress_public_donate_link() { return ''; }
-function do_shortcode( $s ) { return Songpress_Frontend::catalog(); }
+function do_shortcode( $s ) { return getenv( 'SP_BODY' ) ? file_get_contents( getenv( 'SP_BODY' ) ) : Songpress_Frontend::catalog(); }
 /** As WordPress does it: false takes a parameter away, the rest of the address stays as it is, values are put in unencoded. */
 function add_query_arg( ...$a ) {
 	$set = is_array( $a[0] ) ? $a[0] : array( $a[0] => $a[1] );
@@ -85,6 +86,7 @@ class Songpress_Songs {
 		return array( 'rows' => $rows, 'total' => $GLOBALS['sp_total'] );
 	}
 	public static function list_title( $s ) { return $s->title; }
+	public static function display_title( $s ) { return $s->title; }
 	public static function genre_color( $g ) { return array( 'Folk' => '#4CC9BE', 'Worship' => '#BCA2FF', 'Americana' => '#FF9CCB', 'Country' => '#9BD975', 'Pop' => '#FFE07A', 'Rock' => '#FFA48F', 'Gospel' => '#F5C46B' )[ $g ]; }
 	public static function credits( $id ) { return array( (object) array( 'name' => 'Sam Example', 'role' => 'writer' ) ); }
 	public static function __callStatic( $f, $a ) { return array(); }
@@ -107,11 +109,13 @@ class Songpress_Licenses { public static function menu() { return $GLOBALS['sp_l
 class Songpress_SplitCheck { public static function count() { return $GLOBALS['sp_old'] ?? 0; } }
 class Songpress_Push { public static function unread( $u ) { return 0; } public static function __callStatic( $f, $a ) { return ''; } }
 class Songpress_Access { public static function asks() { return array(); } }
+class Songpress_Screens { public static function url( $slug, $a = array() ) { return add_query_arg( array( 'sp_page' => $slug ) + $a, '/songpress/' ); } public static function __callStatic( $f, $a ) { return ''; } }
 spl_autoload_register( function ( $c ) { // anything else the list asks for answers with nothing
 	if ( 0 === strpos( $c, 'Songpress_' ) ) { eval( "class $c { public static function __callStatic( \$f, \$a ) { return ''; } }" ); } // phpcs:ignore
 } );
 require SONGPRESS_DIR . 'includes/class-steps.php';
 require SONGPRESS_DIR . 'includes/class-filters.php';
+require SONGPRESS_DIR . 'includes/class-release-kit.php';
 require SONGPRESS_DIR . 'includes/class-frontend.php';
 
 function sp_open( $qs ) {
@@ -225,6 +229,13 @@ ok( 'the message a finished delete or bulk edit left is not shown again on the n
 $p = sp_pager( '?sp_pg=99' );
 ok( 'an address past the end marks the last page', array( 37 ) === $p['on'], $p['on'] );
 ok( 'each number has a name to read aloud', 'Page 1' === $p['names'][0], $p['names'] );
+sp_open( '' );
+$GLOBALS['sp_total'] = 3605;
+$d = new DOMDocument();
+$d->loadHTML( '<?xml encoding="utf-8">' . Songpress_Frontend::catalog() );
+$rel = array();
+foreach ( ( new DOMXPath( $d ) )->query( '//li/a[@class="songpress-rel"]' ) as $a ) { $rel[] = array( $a->getAttribute( 'href' ), $a->getAttribute( 'aria-label' ), $a->textContent ); }
+ok( 'each work has a Release button that opens its own kit', 100 === count( $rel ) && array( '/songpress/?sp_page=release&song=3605', 'Release 3605 Winter Garden', 'Release' ) === $rel[0], array( count( $rel ), $rel[0] ?? null ) );
 foreach ( array( 0, 1, 100 ) as $n ) {
 	$p = sp_pager( '', $n );
 	ok( "a list of $n that fits on one page has no numbers, the counter stays", 1 === $p['nav'] && ! $p['show'], $p );

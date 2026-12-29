@@ -361,7 +361,8 @@ class Songpress_Guide {
 				$o['pro'] = array( 'todo', 'yes' === $a['collects'] ? __( 'Ask your publisher to register it', 'songpress' ) : sprintf( /* translators: %s: a society */ __( 'Register it with %s', 'songpress' ), $name ) );
 			}
 		}
-		$no_isrc   = array_filter( $own, function ( $v ) {
+		$o['release'] = self::release_step( $w, $rel );
+		$no_isrc      = array_filter( $own, function ( $v ) {
 			return ! $v->isrc;
 		} );
 		$o['isrc'] = ! $w->out ? array( 'later', __( 'Give the recording an ISRC', 'songpress' ) ) : ( ! $own ? array( 'skip', __( 'The recording is another artist\'s, so its ISRC is theirs', 'songpress' ) ) : ( $no_isrc ? array( 'todo', __( 'Add the recording\'s ISRC', 'songpress' ) ) : array( 'done', __( 'Every recording has its ISRC', 'songpress' ) ) ) );
@@ -392,6 +393,31 @@ class Songpress_Guide {
 			$o['soundex'] = array( $sx ? 'todo' : 'later', __( 'Add the recording at SoundExchange', 'songpress' ) );
 		}
 		return $o;
+	}
+
+	/** Out, planned, or time to release it with the release kit (class-release-kit.php). */
+	private static function release_step( $w, $rel ) {
+		if ( $rel ) {
+			return array( 'done', __( 'Released', 'songpress' ) );
+		}
+		$coded = array_filter( $w->vers, function ( $v ) { // an ISRC comes from a distributor, so it was sent in
+			return (int) $v->version_no && $v->isrc && ! Songpress_Songs::is_taken_down( $v );
+		} );
+		if ( $coded ) {
+			return $w->out ? array( 'done', __( 'Its release is planned', 'songpress' ) ) : array( 'todo', __( 'Add its release date', 'songpress' ) );
+		}
+		return array( 'todo', __( 'Release it', 'songpress' ) );
+	}
+
+	/** Where the release step leads: the version that only lacks its date, else the kit, which asks which version when there are more. */
+	private static function release_url( $w ) {
+		$plan = array_keys( self::own( $w ) );
+		foreach ( $w->vers as $id => $v ) {
+			if ( ! $w->out && (int) $v->version_no && $v->isrc ) {
+				return Songpress_Editor::edit_url( (int) $id );
+			}
+		}
+		return Songpress_ReleaseKit::url( 1 === count( $plan ) ? $plan[0] : (int) $w->id );
 	}
 
 	/** The recordings that are yours: an outside artist's cover of your song has its own ISRC and SoundExchange account. */
@@ -1059,7 +1085,7 @@ class Songpress_Guide {
 			$w->soc   = 'pro' === $k ? self::target( $w, $ctx )[0] : '';
 			$o[ 'pro' === $k ? 'pro_' . $w->soc : $k ][] = $w;
 		}
-		$rank = array( 'writers', 'shares', 'society', 'split', 'pro', 'isrc', 'mlc', 'soundex', 'license', 'wait', 'later', 'done' );
+		$rank = array( 'writers', 'shares', 'society', 'split', 'pro', 'release', 'isrc', 'mlc', 'soundex', 'license', 'wait', 'later', 'done' );
 		uksort( $o, function ( $a, $b ) use ( $rank ) {
 			$i = function ( $k ) use ( $rank ) {
 				return array_search( strtok( $k, '_' ), $rank, true );
@@ -1084,6 +1110,7 @@ class Songpress_Guide {
 			'shares'  => __( 'Fix the shares', 'songpress' ),
 			'society' => __( 'Choose a society', 'songpress' ),
 			'split'   => __( 'Get the split sheet signed', 'songpress' ),
+			'release' => __( 'Release it', 'songpress' ),
 			'isrc'    => __( 'Add the ISRC', 'songpress' ),
 			'mlc'     => __( 'Register with The MLC', 'songpress' ),
 			'soundex' => __( 'Add at SoundExchange', 'songpress' ),
@@ -1137,6 +1164,7 @@ class Songpress_Guide {
 			'shares'  => __( 'Open the song and give each writer a share. Together they have to be 100%.', 'songpress' ),
 			'society' => __( 'Nobody on these songs is with a society yet, so there is nowhere to register them.', 'songpress' ),
 			'split'   => __( 'Every writer signs the shares before the song goes out, so nobody disagrees later.', 'songpress' ),
+			'release' => __( 'Open a song for its release kit. It gathers the files and every answer DistroKid asks for.', 'songpress' ),
 			'isrc'    => __( 'Your distributor gives each recording an ISRC. Copy it to the version.', 'songpress' ),
 			'license' => __( 'Somebody else wrote these. Ask your distributor which license each one needs.', 'songpress' ),
 			'wait'    => __( 'When the number comes, add it to the song under Publishing.', 'songpress' ),
@@ -1192,6 +1220,9 @@ class Songpress_Guide {
 					$btn = Songpress_Caps::can( 'agreements' ) ? $link( Songpress_Screens::url( 'agreements', array( 'song' => (int) $w->id ) ), __( 'Open Agreements', 'songpress' ), $is ) : '';
 				} elseif ( 'society' === $k ) {
 					$btn = $link( self::url( array( 'g' => 'writers' ) ), __( 'Choose', 'songpress' ), $is );
+				} elseif ( 'release' === $k ) {
+					$to  = self::release_url( $w );
+					$btn = $link( $to, false !== strpos( $to, 'sp_page=release' ) ? __( 'Open the release kit', 'songpress' ) : __( 'Open the version', 'songpress' ), $is );
 				} elseif ( 'isrc' === $k || 'license' === $k ) {
 					$btn = $link( $first ? Songpress_Editor::edit_url( (int) $first->id ) : $edit, __( 'Open the version', 'songpress' ), $is );
 				} elseif ( 'soundex' === $k ) {

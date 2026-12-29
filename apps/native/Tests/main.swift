@@ -116,6 +116,94 @@ func copyNow() -> (text: String, line: String) {
     return (r?.first ?? "no answer", r?.last ?? "")
 }
 
+/// What a page gets from the "archive" request: the answer, or the words of what went wrong.
+func archive(_ args: String) -> Any? {
+    jsAsync("try{return await SongPressNative.call('archive',\(args))}catch(e){return 'error: '+(e&&e.message||e)}")
+}
+
+/// The Songwriting Archive (SongArchive.swift): choosing it, finding a song in it, reading a WAV, and adding files without touching others.
+func archiveTests() {
+    let a = delegate.archive, fm = FileManager.default
+    let top = folder.appendingPathComponent("Songwriting Archive")
+    func put(_ path: String, _ d: Data) {
+        let u = top.appendingPathComponent(path)
+        try! fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try! d.write(to: u)
+    }
+    func held(_ path: String) -> Data? { try? Data(contentsOf: top.appendingPathComponent(path)) }
+    func all() -> [String: Data] {
+        var out: [String: Data] = [:]
+        for case let u as URL in fm.enumerator(at: top, includingPropertiesForKeys: nil)! where !u.hasDirectoryPath { out[SongArchive.relative(u, to: top)] = try? Data(contentsOf: u) }
+        return out
+    }
+    func text(_ v: Any?) -> String { v as? String ?? "\(v ?? "nil")" }
+    let wav = Data((0..<70_000).map { UInt8($0 % 251) })
+    put("2546 Rest Awhile [2026]/2546-01 Rest Awhile [2026] Suno | 130bpm | G (Intimate).wav", wav)
+    put("2546 Rest Awhile [2026]/2546-01 Rest Awhile [2026] Suno | 130bpm | G (Intimate).mp3", Data("mp3".utf8))
+    put("Band Catalog/2546-02 Rest Awhile/mix/final.WAV", wav)
+    put("25460 Another/one.wav", wav)
+    put("2473/2473.wav", wav)
+    put("secret.txt", Data("secret".utf8))
+    try! Data("outside".utf8).write(to: folder.appendingPathComponent("outside.wav"))
+    try! fm.createSymbolicLink(at: top.appendingPathComponent("link"), withDestinationURL: folder)
+    let before = all()
+    var asked = 0, answer: URL?, shown: [String] = [], trashed: [Data] = []
+    a.ask = { _, _, done in asked += 1; done(answer) }
+    a.reveal = { shown = $0.map { $0.lastPathComponent } }
+    a.trash = { trashed.append(try Data(contentsOf: $0)); try fm.removeItem(at: $0) }
+
+    go("other")
+    var r = archive("{op:'where'}") as? [String: Any]
+    check("archive: at first none is chosen", r?["name"] as? String == "" && r?["there"] as? Bool == false, "\(r ?? [:])")
+    check("archive: and looking for a song says to choose it", text(archive("{op:'find',number:2546}")).contains("Choose your Songwriting Archive"))
+    r = archive("{op:'choose'}") as? [String: Any]
+    check("archive: closing the window without choosing changes nothing", asked == 1 && r?["there"] as? Bool == false)
+    answer = top
+    r = archive("{op:'choose'}") as? [String: Any]
+    check("archive: the folder you choose is remembered", r?["name"] as? String == "Songwriting Archive" && r?["there"] as? Bool == true && SongArchive().root?.path == top.path, "\(r ?? [:])")
+
+    let f = (archive("{op:'find',number:2546}") as? [String: Any])?["folders"] as? [[String: Any]] ?? []
+    check("archive: a song's folders are found by number, also one level down", f.compactMap { $0["path"] as? String }.sorted() == ["2546 Rest Awhile [2026]", "Band Catalog/2546-02 Rest Awhile"], "\(f)")
+    let w = f.flatMap { $0["wavs"] as? [[String: Any]] ?? [] }
+    check("archive: with their WAVs, and how large each is", w.compactMap { $0["path"] as? String }.sorted() == ["2546 Rest Awhile [2026]/2546-01 Rest Awhile [2026] Suno | 130bpm | G (Intimate).wav", "Band Catalog/2546-02 Rest Awhile/mix/final.WAV"] && w.allSatisfy { ($0["size"] as? NSNumber)?.intValue == 70_000 }, "\(w)")
+    check("archive: a song with no folder has none", ((archive("{op:'find',number:9999}") as? [String: Any])?["folders"] as? [Any])?.isEmpty == true)
+    check("archive: numbers are told apart", SongArchive.isFor(12, "0012 A") && SongArchive.isFor(12, "12-01") && !SongArchive.isFor(12, "0123 A") && !SongArchive.isFor(12, "A 12") && !SongArchive.isFor(0, "0000"))
+
+    let some = archive("{op:'read',path:'2473/2473.wav',from:100,count:50}")
+    check("archive: a piece of a WAV can be read", Data(base64Encoded: text(some)) == wav[100..<150], text(some))
+    for (bad, what) in [("../outside.wav", "up"), ("link/outside.wav", "through a link"), ("/etc/hosts", "from the top"), (".hidden/a.wav", "in hidden folders")] {
+        check("archive: nothing is read \(what)", text(archive("{op:'read',path:'\(bad)',from:0,count:9}")).contains("not in your Songwriting Archive"), text(archive("{op:'read',path:'\(bad)',from:0,count:9}")))
+    }
+    check("archive: only WAVs can be read", text(archive("{op:'read',path:'secret.txt',from:0,count:9}")).contains("Only WAV"))
+
+    func save(_ into: String, _ name: String, _ what: String) -> Any? {
+        jsAsync("""
+        const c=(a)=>SongPressNative.call('archive',a);
+        try{ const id=await c({op:'begin',into:'\(into)'});
+          await c({op:'put',id:id,name:'\(name)',data:btoa('\(what)')}); await c({op:'copy',id:id,name:'\(name)',path:'2473/2473.wav',from:10,count:20}); await c({op:'put',id:id,name:'\(name)',data:btoa('!')});
+          return (await c({op:'end',id:id})).names['\(name)'] }catch(e){ return 'error: '+(e&&e.message||e) }
+        """)
+    }
+    let into = "2546 Rest Awhile [2026]/2546-01 Rest Awhile", name = "2546-01 Rest Awhile.wav"
+    func made(_ s: String) -> Data { Data(s.utf8) + wav[10..<30] + Data("!".utf8) }
+    check("archive: a file is put together from what the page sends and a WAV's own sound", text(save(into, name, "one")) == name && held(into + "/" + name) == made("one"))
+    check("archive: the same file again stays as it is", text(save(into, name, "one")) == name && trashed.isEmpty)
+    check("archive: a newer one replaces the app's own, which goes to the Trash", text(save(into, name, "two")) == name && held(into + "/" + name) == made("two") && trashed == [made("one")])
+    put(into + "/" + name, Data("mine".utf8))
+    check("archive: one you changed since is left alone", text(save(into, name, "three")) == "2546-01 Rest Awhile 2.wav" && held(into + "/" + name) == Data("mine".utf8) && held(into + "/2546-01 Rest Awhile 2.wav") == made("three") && trashed.count == 1)
+    check("archive: so is one that was there before", text(save("2473", "2473.wav", "x")) == "2473 2.wav" && held("2473/2473.wav") == wav)
+    check("archive: only a release's kinds of file are saved", text(save(into, "run.command", "x")).contains("can't be used") && text(save(into, "../a.wav", "x")).contains("can't be used"))
+    check("archive: and only inside the archive", text(save("link/new", "a.wav", "x")).contains("not in your Songwriting Archive") && !fm.fileExists(atPath: folder.appendingPathComponent("new").path))
+    archive("{op:'begin',into:'2473'}")
+    archive("{op:'begin',into:'2473/deep'}")
+    let after = all()
+    check("archive: everything that was there is as it was", before.allSatisfy { after[$0.key] == $0.value }, "\(before.filter { after[$0.key] != $0.value }.keys)")
+    check("archive: Show in Finder picks the files", text(archive("{op:'show',path:'\(into)',names:['\(name)','gone.jpg']}")) == "1" && { spin(1) { !shown.isEmpty }; return shown == [name] }(), "\(shown)")
+    try! fm.moveItem(at: top, to: folder.appendingPathComponent("Moved"))
+    r = archive("{op:'where'}") as? [String: Any]
+    check("archive: a folder that is gone is said to be gone", r?["there"] as? Bool == false && r?["name"] as? String == "Songwriting Archive" && text(archive("{op:'find',number:2546}")).contains("not where it was"), "\(r ?? [:])")
+}
+
 func backupTests() {
     let b = delegate.backups!, fm = FileManager.default
     b.root = folder.appendingPathComponent("SongPress Backups")
@@ -197,6 +285,104 @@ func backupTests() {
     check("backups: only the cookies a browser would send", [cookie("site.example"), cookie(".site.example"), cookie("other.example"), cookie("te.example"), cookie("site.example", "/wp-admin"), cookie("site.example", secure: true)].map { Backups.goes($0, to: home) } == [true, true, false, false, false, false])
 }
 
+/// The release kit's own page (printed by tests/kit-pages.sh), from choosing the archive to files in the Finder, and pictures of its screens.
+func kitTests() {
+    guard let pages = ProcessInfo.processInfo.environment["KIT_PAGES"], !pages.isEmpty else { print("fact  the release kit's pages: not here, skipped"); return }
+    let a = delegate.archive, fm = FileManager.default, wv = delegate.webView!
+    let shots = ProcessInfo.processInfo.environment["KIT_SHOTS"].map { URL(fileURLWithPath: $0) }
+    if let s = shots { try? fm.createDirectory(at: s, withIntermediateDirectories: true) }
+    func shot(_ name: String, at id: String = "") {
+        js(id.isEmpty ? "scrollTo(0,0)" : "document.getElementById('\(id)').scrollIntoView()"); spin(0.6)
+        var done = false
+        wv.takeSnapshot(with: nil) { i, _ in
+            if let s = shots, let t = i?.tiffRepresentation, let p = NSBitmapImageRep(data: t)?.representation(using: .png, properties: [:]) { try? p.write(to: s.appendingPathComponent(name + ".png")) }
+            done = true
+        }
+        spin(10) { done }
+    }
+    func text(_ q: String) -> String { js("(function(){var e=document.querySelector('\(q)');return e?e.innerText:''})()") as? String ?? "" }
+    func shows(_ q: String) -> Bool { js("(function(){var e=document.querySelector('\(q)');return !!e&&e.offsetParent!==null&&!e.disabled})()") as? Bool == true }
+    func press(_ q: String) { js("document.querySelector('\(q)').click()") }
+    /// A made-up recording: 24 bit, 44.1 kHz stereo.
+    func wav(_ seconds: Double, _ seed: UInt8) -> Data {
+        let n = Int(seconds * 44_100) * 6
+        var d = Data()
+        func u32(_ v: Int) { withUnsafeBytes(of: UInt32(v).littleEndian) { d.append(contentsOf: $0) } }
+        func u16(_ v: Int) { withUnsafeBytes(of: UInt16(v).littleEndian) { d.append(contentsOf: $0) } }
+        d.append(Data("RIFF".utf8)); u32(n + 36); d.append(Data("WAVEfmt ".utf8)); u32(16); u16(1); u16(2); u32(44_100); u32(264_600); u16(6); u16(24); d.append(Data("data".utf8)); u32(n)
+        d.append(Data((0..<251).map { UInt8($0) ^ seed }.cycled(n)))
+        return d
+    }
+    let top = folder.appendingPathComponent("kit/Songwriting Archive")
+    func put(_ path: String, _ d: Data) { let u = top.appendingPathComponent(path); try! fm.createDirectory(at: u.deletingLastPathComponent(), withIntermediateDirectories: true); try! d.write(to: u) }
+    var shown: [String] = []
+    a.root = nil
+    a.ask = { _, _, done in done(top) }
+    a.reveal = { shown = $0.map { $0.lastPathComponent } }
+
+    go("kit/ready")
+    let no = String(format: "%04d", js("JSON.parse(document.getElementById('kit-cfg').textContent).number") as? Int ?? 0)
+    // as the archive is laid out: a folder per song, and one per version in it
+    let dir = "\(no) Rest Awhile [2026]", mine = "\(no)-01 Rest Awhile", place = "\(dir)/\(mine)", sound = wav(61.5, 3)
+    let out = top.appendingPathComponent(place), song = top.appendingPathComponent(dir)
+    func inside(_ u: URL) -> [String] { ((try? fm.contentsOfDirectory(atPath: u.path)) ?? []).sorted() }
+    func picked() -> String { js("(function(){var e=document.querySelector('#kit-wav input:checked');return e?e.parentNode.querySelector('b').innerText:''})()") as? String ?? "" }
+    func save() { press("#kit-save"); spin(30) { text("#kit-msg").hasPrefix("Saved") || js("document.getElementById('kit-msg').className.indexOf('bad')>0") as? Bool == true } }
+    put("\(place)/\(mine).wav", sound)
+    put("\(place)/\(mine) cover.jpg", Data("their cover".utf8))
+    put("\(place)/\(mine) stems/\(mine) drums.wav", wav(61.5, 7))
+    put("\(dir)/\(no)-02 Rest Awhile/\(no)-02 Rest Awhile.wav", wav(70, 9))
+    put("\(dir)/\(no) Rest Awhile.mp3", Data("mp3".utf8))
+    check("kit: it asks for the archive once", text("#kit-archive").contains("Where is your Songwriting Archive?") && !shows("#kit-save"), text("#kit-archive"))
+    shot("1 choose the archive")
+    press("#kit-archive button")
+    spin(15) { shows("#kit-save") }
+    check("kit: then finds the version's folder and offers the WAV in it, never a stem", shows("#kit-save") && picked() == "\(mine).wav" && !text("#kit-wav").contains("drums"), text("#kit-wav"))
+    check("kit: says how it compares with the MP3, and that nothing is missing", text("#kit-wav").contains("as long as this version's MP3") && shows("#kit-ok") && text(".kit-need").isEmpty, text("#kit-check"))
+    shot("2 ready to save")
+    save()
+    check("kit: the cover and the answers join the WAV in the version's folder", inside(out) == ["\(mine) DistroKid cover.jpg", "\(mine) DistroKid.txt", "\(mine) cover.jpg", "\(mine) stems", "\(mine).wav"], "\(inside(out)) \(text("#kit-msg"))")
+    let art = (try? Data(contentsOf: out.appendingPathComponent("\(mine) DistroKid cover.jpg"))).flatMap { NSBitmapImageRep(data: $0) }
+    check("kit: the cover is a 3000 x 3000 picture", art?.pixelsWide == 3000 && art?.pixelsHigh == 3000, "\(art?.pixelsWide ?? 0)")
+    check("kit: the answers are in the text file", ((try? String(contentsOf: out.appendingPathComponent("\(mine) DistroKid.txt"), encoding: .utf8)) ?? "").contains("Song title: Rest Awhile\n"))
+    check("kit: what was there is as it was", (try? Data(contentsOf: out.appendingPathComponent("\(mine).wav"))) == sound && (try? Data(contentsOf: out.appendingPathComponent("\(mine) cover.jpg"))) == Data("their cover".utf8) && inside(song).count == 3, "\(inside(song))")
+    shown = []
+    if shows("#kit-show") { press("#kit-show"); spin(4) { !shown.isEmpty } }
+    check("kit: Show in Finder picks the WAV and the cover", shown == ["\(mine).wav", "\(mine) DistroKid cover.jpg"], "\(shown)")
+    shot("3 saved")
+    press(".kit-copy"); spin(2) { text(".kit-copy").lowercased() == "copied" }
+    check("kit: Copy puts the answer on the clipboard", NSPasteboard.general.string(forType: .string) == "The Lanterns", NSPasteboard.general.string(forType: .string) ?? "nothing")
+    shot("4 the answers", at: "kit-answers")
+    go("kit/ready"); spin(15) { shows("#kit-show") }
+    check("kit: opened again, it knows what it saved", shows("#kit-show") && picked() == "\(mine).wav", text("#kit-wav"))
+
+    // the version's folder has no WAV: one lies loose in the song's folder, with no version in its name
+    try? fm.removeItem(at: out.appendingPathComponent("\(mine).wav"))
+    put("\(dir)/Rest Awhile mix.wav", sound)
+    go("kit/ready"); spin(15) { text("#kit-wav").contains("Which WAV") }
+    check("kit: with no WAV in the version's folder, you pick one from the song's", picked().isEmpty && text("#kit-wav").contains("Rest Awhile mix.wav") && !shows("#kit-save"), text("#kit-wav"))
+    press("#kit-wav input"); spin(5) { shows("#kit-save") }
+    save()
+    let made = (try? Data(contentsOf: out.appendingPathComponent("\(mine).wav"))) ?? Data()
+    check("kit: a copy goes in the version's folder, the same sound with the version's details after it", made.count > sound.count && made.dropFirst(12).prefix(sound.count - 12) == sound.dropFirst(12) && made.suffix(400).range(of: Data("The Lanterns".utf8)) != nil, "\(made.count) \(sound.count) \(text("#kit-msg"))")
+    check("kit: and the one you picked is as it was", (try? Data(contentsOf: song.appendingPathComponent("Rest Awhile mix.wav"))) == sound)
+
+    go("kit/missing")
+    let two = String(format: "%04d", js("JSON.parse(document.getElementById('kit-cfg').textContent).number") as? Int ?? 0)
+    put("\(two) Slow River Home [2025]/\(two) Slow River Home.wav", wav(61.5, 5))
+    put("\(two) Slow River Home [2025]/Take 3.wav", wav(58, 6))
+    go("kit/missing"); spin(15) { text("#kit-wav").contains("Which WAV") }
+    check("kit: when no name says which WAV it is, you pick", text("#kit-wav").contains("Which WAV is this version?") && js("!document.querySelector('#kit-wav input:checked')") as? Bool == true && text(".kit-need").contains("Pick the WAV of this version below."), text("#kit-wav"))
+    check("kit: what is missing is listed, and it says it is not ready", text(".kit-need").contains("There is no cover art.") && !shows("#kit-ok") && !shows("#kit-save"), text("#kit-check"))
+    shot("5 something is missing")
+    press("#kit-wav input")
+    check("kit: picking one settles it", !text(".kit-need").contains("WAV"), text(".kit-need"))
+    for (page, name) in [("choose", "6 which version"), ("works", "7 the Works list"), ("guide", "8 the publishing guide")] { go("kit/" + page); shot(name) }
+}
+extension Array where Element == UInt8 {
+    func cycled(_ n: Int) -> [UInt8] { var o = [UInt8](); o.reserveCapacity(n + count); while o.count < n { o.append(contentsOf: self) }; o.removeLast(o.count - n); return o }
+}
+
 func tests() {
     spin(20) { delegate.webView?.url != nil && !delegate.webView.isLoading }
     spin(1)
@@ -273,6 +459,8 @@ func tests() {
     check("a page changed in place is the one opened next time", UserDefaults.standard.string(forKey: "lastURL")?.hasSuffix("/swapped") == true, UserDefaults.standard.string(forKey: "lastURL") ?? "")
 
     backupTests()
+    archiveTests()
+    kitTests()
 
     // ---------- unsaved work ----------
     go("dirty")
@@ -309,6 +497,6 @@ let start = Timer(timeInterval: 0.5, repeats: true) { t in
     guard !dialogs.isEmpty, NSApp.modalWindow == nil else { return }
     t.invalidate(); tests()
 }
-DispatchQueue.global().asyncAfter(deadline: .now() + 240) { print("FAIL  took too long"); exit(1) }
+DispatchQueue.global().asyncAfter(deadline: .now() + 300) { print("FAIL  took too long"); exit(1) }
 RunLoop.main.add(start, forMode: .default)
 app.run()

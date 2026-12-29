@@ -116,7 +116,7 @@ if ( ! function_exists( 'wp_normalize_path' ) ) { function wp_normalize_path( $p
 if ( ! function_exists( 'wp_strip_all_tags' ) ) { function wp_strip_all_tags( $s ) { return strip_tags( (string) $s ); } }
 require_once __DIR__ . '/../includes/class-import.php';
 if ( ! function_exists( 'remove_accents' ) ) { function remove_accents( $s ) { return strtr( (string) $s, array( 'é' => 'e', 'è' => 'e', 'á' => 'a', 'ñ' => 'n', 'ç' => 'c', 'ü' => 'u', 'ö' => 'o' ) ); } }
-if ( ! class_exists( 'Songpress_Editor', false ) ) { class Songpress_Editor { public static function date_js() { return ''; } public static function list_url() { return 'https://site.test/app/'; } public static function edit_url( $id ) { return 'https://site.test/edit/' . (int) $id; } } }
+if ( ! class_exists( 'Songpress_Editor', false ) ) { class Songpress_Editor { public static function date_js() { return ''; } public static function list_url() { return 'https://site.test/app/'; } public static function edit_url( $id ) { return 'https://site.test/edit/' . (int) $id; } public static function art_url( $id ) { return 'https://site.test/art/' . (int) $id; } } }
 require __DIR__ . '/../includes/class-names.php';
 require __DIR__ . '/../includes/class-not-people.php';
 require __DIR__ . '/../includes/class-backup.php';
@@ -150,6 +150,7 @@ require __DIR__ . '/../includes/class-soundexchange.php';
 require __DIR__ . '/../includes/class-soundex-catalog.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-release-check.php';
+require __DIR__ . '/../includes/class-release-kit.php';
 require __DIR__ . '/../includes/class-guide-apply.php';
 require __DIR__ . '/../includes/class-guide.php';
 require __DIR__ . '/../includes/class-unique-off.php';
@@ -2430,6 +2431,8 @@ require __DIR__ . '/shared-save.php'; // and saving from the pages: the editor, 
 require __DIR__ . '/shared-safe.php'; // and what that must never lose or overwrite
 require __DIR__ . '/other-titles.php'; // versions' release titles in their original's Other titles
 require __DIR__ . '/release-check.php'; // what a version still lacks before release
+require __DIR__ . '/archive-names.php'; // how folders and files are named in the Songwriting Archive
+require __DIR__ . '/release-kit.php'; // the release kit for DistroKid
 array_map( 'unlink', array_filter( glob( Songpress_Backup::dir() . '/*' ), 'is_file' ) ); // so many were taken above in one second that the next one could be the one cleared away
 require __DIR__ . '/root-codes.php'; // a new original keeps its UPC and DistroKid numbers
 require __DIR__ . '/no-suno.php'; // a tool is no performer, writer or publisher
@@ -2440,6 +2443,7 @@ require __DIR__ . '/recording-filings.php'; // where each recording stands at So
 require __DIR__ . '/soundex-catalog.php'; // SoundExchange's catalog file loaded into that list
 require __DIR__ . '/split-check.php'; // signed agreements whose song has other writers or shares now
 require __DIR__ . '/guide.php'; // the publishing guide: each song's next step, the societies and the walk-throughs
+if ( getenv( 'SP_KIT_PAGES' ) ) { require __DIR__ . '/kit-pages.php'; } // the release kit's screens as files, for tests/kit-pages.sh
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

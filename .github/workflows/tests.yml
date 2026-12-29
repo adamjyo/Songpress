@@ -63,6 +63,8 @@ jobs:
           node tests/art-apply.js
           node tests/art-save.js
           node tests/art-target.js
+          node tests/wav-tag.js
+          node tests/release-kit.js
           node tests/radio-borrow.js
           node tests/photochart.js
           node tests/section-palette.js
