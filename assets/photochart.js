@@ -1,5 +1,5 @@
 /* SongPress: Photo to ChordPro. Two buttons in the ChordPro tool: choose photos or a document, or (on a phone) take a photo
-   with the camera. Photos are shrunk to JPEGs here. PDF pages are drawn as pictures here with PDF.js (assets/vendor/pdfjs,
+   with the camera. On a computer there is a drop spot over the chart as well, and a file let go anywhere in the tool is read. Photos are shrunk to JPEGs here. PDF pages are drawn as pictures here with PDF.js (assets/vendor/pdfjs,
    loaded only when a PDF is chosen). A Pages file gives its own preview: the whole document when it carries a PDF preview,
    otherwise a picture of its first page. A Word file (.docx) gives its text. Then it all goes to the site
    (includes/class-photochart.php) and the ChordPro that comes back is put in the editor to be checked. Nothing is saved until
@@ -103,10 +103,10 @@
   var ed = doc.getElementById('ct-text'), msg = doc.getElementById('ct-photomsg');
   var ins = [doc.getElementById('ct-photo'), doc.getElementById('ct-camera')].filter(Boolean);
   if (!C || !ed || !ins.length) return;
-  var COUNT = C.count || 3;
+  var COUNT = C.count || 3, reading = false, spot = doc.getElementById('ct-drop');
 
   function say(t, bad) { if (msg) { msg.textContent = t; msg.classList.toggle('ct-bad', !!bad); } }
-  function busy(on) { ins.forEach(function (i) { i.disabled = on; var l = i.closest('label'); if (l) l.classList.toggle('ct-busy', on); }); }
+  function busy(on) { reading = on; if (spot) spot.classList.toggle('ct-busy', on); ins.forEach(function (i) { i.disabled = on; var l = i.closest('label'); if (l) l.classList.toggle('ct-busy', on); }); }
   function fail(code) { throw new Error(code); }
   function bytes(file) { return file.arrayBuffer ? file.arrayBuffer() : new Response(file).arrayBuffer(); }
 
@@ -163,7 +163,7 @@
         blobs.push.apply(blobs, r.blobs);
         if (r.pages > r.blobs.length) notes.push('The PDF has ' + r.pages + ' pages, and the first ' + r.blobs.length + ' were read.');
       });
-      else step = bytes(it.file).then(function (d) { /* Pages: its PDF preview (the whole document) when it has one, else its first-page picture */
+      else step = bytes(it.file).catch(function () { fail('pages'); }).then(function (d) { /* (an old Pages file can be a folder, which cannot be read) Pages: its PDF preview (the whole document) when it has one, else its first-page picture */
         return unzip(d, 'QuickLook/Preview.pdf').then(function (pdf) {
           if (pdf) return pdfPages(pdf.buffer, left).then(function (r) { blobs.push.apply(blobs, r.blobs); if (r.pages > r.blobs.length) notes.push('The Pages file has ' + r.pages + ' pages, and the first ' + r.blobs.length + ' were read.'); });
           return unzip(d, 'preview.jpg').then(function (j) { return j || unzip(d, 'QuickLook/Thumbnail.jpg'); }).then(function (j) {
@@ -247,4 +247,21 @@
   ins.forEach(function (i) {
     i.addEventListener('change', function () { var l = this.files; if (l && l.length) send(l); this.value = ''; });
   });
+
+  /* Dropped files. chordtool.js keeps the page open whatever is dropped and wherever; the sheet preview, a page of its
+     own, hands its files here too. */
+  if (spot) {
+    var over = 0, lit = function (n) { over = Math.max(0, n); spot.classList.toggle('over', over > 0); };
+    var has = function (e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], 'Files') > -1; };
+    core.drop = function (list) {
+      lit(0);
+      if (!list || !list.length) return;
+      if (reading) { say('Still reading the last one. Drop this when it is done.'); return; }
+      send(list);
+    };
+    doc.addEventListener('dragenter', function (e) { if (has(e)) lit(over + 1); });
+    doc.addEventListener('dragleave', function (e) { if (has(e)) lit(over - 1); });
+    doc.addEventListener('dragover', function (e) { if (has(e)) { e.preventDefault(); e.dataTransfer.dropEffect = reading ? 'none' : 'copy'; } });
+    doc.addEventListener('drop', function (e) { if (has(e)) { e.preventDefault(); core.drop(e.dataTransfer.files); } });
+  }
 })(typeof window !== 'undefined' ? window : this);

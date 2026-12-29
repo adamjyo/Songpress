@@ -73,8 +73,10 @@ function page(opts) {
       addEventListener: function (t, fn) { listeners[id + ':' + t] = fn; },
       dispatchEvent: function (e) { this.events.push(e.type); } };
   }
+  var pageOn = {}, spot = { on: {}, classList: { toggle: function (c, v) { spot.on[c] = !!v; } } };
   var els = { 'ct-text': el('ct-text'), 'ct-photomsg': el('ct-photomsg'), 'ct-photo': el('ct-photo'), 'ct-camera': el('ct-camera') };
   els['ct-text'].value = opts.editor || '';
+  if (opts.spot !== false) els['ct-drop'] = spot;
   var win = {
     SP_PHOTO: opts.cfg === undefined ? { ajax: '/wp-admin/admin-ajax.php', nonce: 'N1', hasKey: true, max: 4000000, count: 3 } : opts.cfg,
     SPChordTool: { SAMPLE: '{title: Example}', convert: function (t) { return 'CONVERTED:' + t; } },
@@ -87,12 +89,16 @@ function page(opts) {
     Promise: Promise, setTimeout: setTimeout, TextDecoder: TextDecoder, Blob: Blob, Response: Response, DecompressionStream: DecompressionStream, Uint8Array: Uint8Array, DataView: DataView
   };
   win.document = {
+    addEventListener: function (t, fn) { pageOn[t] = fn; },
     getElementById: function (id) { return els[id] || null; },
     createElement: function () { return { width: 0, height: 0, getContext: function () { return { fillRect: function () {}, drawImage: function () {} }; }, toBlob: function (cb) { cb({ size: opts.blobSize || 300000 }); } }; }
   };
   win.window = win;
   vm.runInNewContext(fs.readFileSync(path.join(__dirname, '../assets/photochart.js'), 'utf8'), win); /* the page's globals are the window's, as in a browser */
+  var settle = function () { return new Promise(function (r) { var end = Date.now() + 5000; (function look() { setTimeout(function () { els['ct-photo'].disabled && Date.now() < end ? look() : r(); }, 20); })(); }); };
   return {
+    spot: spot, win: win, on: pageOn, settle: settle,
+    drag: function (t, files, types) { var e = { stopped: 0, preventDefault: function () { this.stopped++; }, dataTransfer: { types: types || ['Files'], files: files || [], dropEffect: '' } }; pageOn[t](e); return e; },
     els: els, posted: posted, asked: asked, has: function (k) { return !!listeners[k]; },
     pick: function (files, which) { var i = els[which || 'ct-photo']; i.files = files; listeners[i.id + ':change'].call(i);
       /* 20 ms at least, then until the buttons work again: a busy machine takes longer. 5 s at most, so buttons left off still fail their check. */
@@ -200,6 +206,39 @@ runs.push((function () {
 runs.push((function () {
   var p = page({ answer: good, cfg: null });
   check('logged out (no config): no buttons wired', p.has('ct-photo:change'), false);
+  return Promise.resolve();
+})());
+
+/* dropped files */
+runs.push((function () {
+  var p = page({ answer: good });
+  p.drag('dragenter'); check('the spot lights up while a file is over the tool', p.spot.on.over, true);
+  p.drag('dragenter'); p.drag('dragleave'); check('and stays lit over what is inside it', p.spot.on.over, true);
+  p.drag('dragleave'); check('and goes out when the file leaves', p.spot.on.over, false);
+  var o = p.drag('dragover'); check('a file may be let go', [o.stopped, o.dataTransfer.dropEffect], [1, 'copy']);
+  check('dragged words and section chips are left alone', [p.drag('dragover', [], ['text/plain']).stopped, p.drag('drop', [], ['text/plain']).stopped], [0, 0]);
+  var d = p.drag('drop', [jpg, jpg]);
+  check('a drop never opens the file', d.stopped, 1);
+  check('the spot is busy while it reads', p.spot.on['ct-busy'], true);
+  p.drag('drop', [jpg]); check('a second drop waits its turn', /Still reading/.test(p.els['ct-photomsg'].textContent), true);
+  return p.settle().then(function () {
+    check('dropped pictures go to the same reader, once', p.posted.map(function (x) { return x.body; }), [[['action', 'songpress_photo_chart'], ['n', 'N1'], ['photo[]', 'blob:page1.jpg'], ['photo[]', 'blob:page2.jpg']]]);
+    check('and fill the chart', [p.els['ct-text'].value, p.spot.on['ct-busy'], p.spot.on.over], ['{title: Harbor}\n[G]Walking down\n', false, false]);
+  });
+})());
+runs.push((function () {
+  var p = page({ answer: good, editor: '{title: Mine}', yes: false });
+  p.win.SPPhotoChart.drop([file('song.pages', zip([['preview.jpg', 'JPEGDATA', false]]))]); /* as the sheet preview hands it over */
+  return p.settle().then(function () { check('a dropped Pages file is read, and asks before replacing a chart', [p.posted.length, p.asked.length, p.els['ct-text'].value], [1, 1, '{title: Mine}']); });
+})());
+runs.push((function () {
+  var p = page({ answer: good });
+  p.drag('drop', [{ name: 'old.pages', type: '', arrayBuffer: function () { return Promise.reject(new Error('a folder')); } }]);
+  return p.settle().then(function () { check('a Pages file that is a folder: nothing sent, says to export', [p.posted.length, /export it as a PDF/.test(p.els['ct-photomsg'].textContent)], [0, true]); });
+})());
+runs.push((function () {
+  var p = page({ answer: good, spot: false });
+  check('no drop spot (the Transcriber): nothing listens for files', Object.keys(p.on), []);
   return Promise.resolve();
 })());
 

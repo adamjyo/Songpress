@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.375
+* The ChordPro tool has a drop spot above the chart, in the works editor and on its own page. Drag in up to 3 pictures or a Pages file, and they are read into the chart just as with the Photo or file button. PDF and Word files work too.
+* A file let go anywhere else in the tool is read the same way, and never closes the page or becomes the song's cover by accident.
+* A page can no longer keep an old copy of SongPress's stylesheet, or of the ChordPro tool's own files, after an update.
+
 ## 0.72.374
 * The works editor has two download icons: one on the cover saves the album art at full size, and one beside the play button saves the MP3. Files are named after the work, like 2546-01 Rest Awhile.mp3 and 2546-01 Rest Awhile cover.jpg.
 * Each icon is there only while the work has that file. A file that is a link to another site opens in your browser instead.

@@ -605,6 +605,16 @@
   $('ct-flats').addEventListener('change', function () { useFlats = this.checked; });
   $('ct-showdiag').addEventListener('change', update);
   ed.addEventListener('input', update);
+  /* a file let go anywhere in the tool never takes the page, and the chart in it, away. The photo reader takes it, here or
+     from the sheet preview, which is a page of its own inside the tool (assets/photochart.js). */
+  ['dragover', 'drop'].forEach(function (n) {
+    document.addEventListener(n, function (e) {
+      var d = e.dataTransfer; if (!d || Array.prototype.indexOf.call(d.types || [], 'Files') < 0) return;
+      e.preventDefault();
+      var up = null; try { up = n === 'drop' && window.parent !== window && !document.getElementById('ct-drop') && window.parent.SPPhotoChart; } catch (x) {}
+      if (up && up.drop) up.drop(d.files);
+    });
+  });
 
   var SAMPLE = '{title: Harbor Lights}\n{artist: Example}\n{key: G}\n\n{start_of_verse}\n[G]Walking down to the [D]water at night\n[Em]Every window [C]glowing gold\n{end_of_verse}\n\n{start_of_chorus}\n[C]Harbor lights, [G]take me home\n[D]Harbor lights, [G]I am not alone\n{end_of_chorus}\n';
   window.SPChordTool = { convert: convert, SAMPLE: SAMPLE, sheet: buildSheet, plain: toPlain, transpose: transText, columns: planColumns, page: pageOf }; /* for the photo reader (photochart.js) and the tests */
