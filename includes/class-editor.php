@@ -468,6 +468,7 @@ class Songpress_Editor {
 			. 'else if(d.type==="ct-save"){ed.value=String(d.text||"");ed.dispatchEvent(new Event("input",{bubbles:true}));close();}'
 			. 'else if(d.type==="ct-cancel"){close();}'
 			. 'else if(d.type==="ct-direct"){direct=true;box.hidden=true;ed.focus();}});'
+			. '["dragenter","dragover","dragleave","drop"].forEach(function(n){box.addEventListener(n,function(e){if(e.dataTransfer&&[].indexOf.call(e.dataTransfer.types||[],"Files")>-1){e.preventDefault();e.stopPropagation();}});});' // a file let go just outside the tool is not taken as the song's cover or audio, and never leaves the page
 			. 'document.addEventListener("keydown",function(e){if(e.key==="Escape"&&!box.hidden)close();});})();</script>';
 		return $o;
 	}

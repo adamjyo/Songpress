@@ -108,8 +108,12 @@ check( 'logged in: says the photo or document goes to Groq', has( $in, 'sends th
 
 $em = page( true, false, array( 'embed' => '1' ) );
 check( 'work editor tool: photo button', has( $em, 'id="ct-photo"' ), true );
+check( 'work editor tool: a drop spot over the chart, for the same reader', strpos( $em, '<label class="ct-drop" id="ct-drop" for="ct-photo">' ) < strpos( $em, '<textarea id="ct-text"' ) && has( $em, 'id="ct-drop"' ), true );
+check( 'logged out: no drop spot', has( $out, 'id="ct-drop"' ), false );
+check( "the reader's address has the file's own change time", has( $em, 'photochart.js?v=9.9.9-' . filemtime( dirname( __DIR__ ) . '/assets/photochart.js' ) . '"' ), true );
 
 $tr = page( true, true );
+check( 'Transcriber: no drop spot', has( $tr, 'id="ct-drop"' ), false );
 check( 'transcriber: photo icon button', has( $tr, 'class="ct-b ct-ib ct-photo"' ), true );
 check( 'transcriber: camera icon button', has( $tr, 'class="ct-b ct-ib ct-cam"' ), true );
 check( 'transcriber: photo script', has( $tr, 'photochart.js' ), true );

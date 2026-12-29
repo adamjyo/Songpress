@@ -1,5 +1,6 @@
 <?php
 defined( 'ABSPATH' ) || exit;
+require_once __DIR__ . '/asset-version.php';
 
 /**
  * Front-end screens for logged-in users, meant for phones:
@@ -19,7 +20,7 @@ class Songpress_Frontend {
 	}
 
 	public static function assets() {
-		wp_register_style( 'songpress', SONGPRESS_URL . 'assets/songpress.css', array(), SONGPRESS_VERSION );
+		wp_register_style( 'songpress', SONGPRESS_URL . 'assets/songpress.css', array(), songpress_asset_ver( 'songpress.css' ) );
 	}
 
 	/** The page that holds a SongPress screen. The works app is always its own page at /songpress; for the others, the page the app was last opened on wins. */
@@ -118,7 +119,7 @@ class Songpress_Frontend {
 		header( 'X-Robots-Tag: noindex, nofollow' );
 		header( 'Content-Type: text/html; charset=utf-8' );
 		header( 'X-SP-User: ' . get_current_user_id() ); // the offline worker keeps app pages per person
-		$css  = esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . SONGPRESS_VERSION );
+		$css  = esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . songpress_asset_ver( 'songpress.css' ) );
 		$here = $post ? get_permalink( $post ) : $legacy;
 		echo '<!doctype html><html lang="' . esc_attr( get_bloginfo( 'language' ) ) . '"' . Songpress_Textsize::html_attr() . '><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>' . esc_html( 'SongPress' ) . '</title><link rel="icon" href="' . esc_url( SONGPRESS_URL . 'assets/icon.svg' ) . '" type="image/svg+xml"><link rel="stylesheet" href="' . $css . '">' . Songpress_Push::head() . '</head><body class="sp-body">' . '<script>(function(){/* Search boxes search as you type: a pause in typing sends the search, no button and no Return. Lists that update in place (Works) have their own script; other search forms reload and put you back in the box where you were. */var t=0,K="sp_refocus";try{var r=JSON.parse(sessionStorage.getItem(K)||"null");sessionStorage.removeItem(K);if(r)document.addEventListener("DOMContentLoaded",function(){var i=document.querySelector("form[method=get] input[name=\""+r.n+"\"]");if(i){i.focus();var l=i.value.length;try{i.setSelectionRange(l,l)}catch(e){}}})}catch(e){}function live(i){var f=i&&i.form;return f&&i.type==="search"&&(f.getAttribute("method")||"").toLowerCase()==="get"&&!f.classList.contains("songpress-search")}document.addEventListener("input",function(e){var i=e.target;if(!live(i))return;clearTimeout(t);t=setTimeout(function(){try{sessionStorage.setItem(K,JSON.stringify({n:i.name}))}catch(x){}i.form.submit()},650)});document.addEventListener("search",function(e){var i=e.target;if(live(i)&&i.value===""){clearTimeout(t);i.form.submit()}},true)})();</script>'; // phpcs:ignore WordPress.Security.EscapeOutput
 		if ( ! is_user_logged_in() && isset( $_GET['join'] ) && '' !== ( $join = Songpress_Sessions::join_screen( sanitize_key( wp_unslash( $_GET['join'] ) ) ) ) ) { // phpcs:ignore WordPress.Security.NonceVerification -- the token is checked inside.
@@ -910,7 +911,7 @@ class Songpress_Frontend {
 		}
 		// SongPress's own small icon, or a messaging app takes the site's, which is WordPress's logo when the site has none.
 		echo '<link rel="icon" type="image/png" sizes="192x192" href="' . esc_url( SONGPRESS_URL . 'assets/icon-192.png' ) . '"><link rel="apple-touch-icon" href="' . esc_url( SONGPRESS_URL . 'assets/icon-180.png' ) . '">';
-		echo '<link rel="stylesheet" href="' . esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . SONGPRESS_VERSION ) . '">';
+		echo '<link rel="stylesheet" href="' . esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . songpress_asset_ver( 'songpress.css' ) ) . '">';
 		echo '<style>body{margin:0;background:#12172B;color:#F4F6FF}.songpress-share{max-width:560px;margin:0 auto;padding:16px}.songpress-share .sp-app{border-radius:0;padding:0 16px 8px}.songpress-sharelogo{display:block;width:44px;height:44px;margin:4px 0 12px}</style></head><body><main class="songpress-share">';
 		echo '<img class="songpress-sharelogo" src="' . esc_url( SONGPRESS_URL . 'assets/seal-amber.svg' ) . '" alt="SongPress">';
 		if ( $s ) {
