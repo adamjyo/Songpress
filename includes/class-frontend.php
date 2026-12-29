@@ -908,6 +908,8 @@ class Songpress_Frontend {
 		if ( $s ) {
 			echo self::share_meta( $s ); // phpcs:ignore WordPress.Security.EscapeOutput -- every value is escaped inside.
 		}
+		// SongPress's own small icon, or a messaging app takes the site's, which is WordPress's logo when the site has none.
+		echo '<link rel="icon" type="image/png" sizes="192x192" href="' . esc_url( SONGPRESS_URL . 'assets/icon-192.png' ) . '"><link rel="apple-touch-icon" href="' . esc_url( SONGPRESS_URL . 'assets/icon-180.png' ) . '">';
 		echo '<link rel="stylesheet" href="' . esc_url( SONGPRESS_URL . 'assets/songpress.css?ver=' . SONGPRESS_VERSION ) . '">';
 		echo '<style>body{margin:0;background:#12172B;color:#F4F6FF}.songpress-share{max-width:560px;margin:0 auto;padding:16px}.songpress-share .sp-app{border-radius:0;padding:0 16px 8px}.songpress-sharelogo{display:block;width:44px;height:44px;margin:4px 0 12px}</style></head><body><main class="songpress-share">';
 		echo '<img class="songpress-sharelogo" src="' . esc_url( SONGPRESS_URL . 'assets/seal-amber.svg' ) . '" alt="SongPress">';
@@ -920,7 +922,7 @@ class Songpress_Frontend {
 		exit;
 	}
 
-	/** What a messaging app shows when the link is pasted: the cover art and the song's name (Open Graph and Twitter card tags). */
+	/** What a messaging app shows when the link is pasted: the cover art, or the SongPress logo when there is none, and the song's name (Open Graph and Twitter card tags). */
 	private static function share_meta( $s ) {
 		$img = Songpress_Media::art_url( $s, 'large' );
 		$by   = Songpress_Songs::authors_line( (int) $s->id, 0 );
@@ -939,7 +941,9 @@ class Songpress_Frontend {
 			$tags['og:image:alt']    = $s->title;
 			$tags['twitter:card']    = 'summary_large_image';
 		} else {
-			$tags['twitter:card'] = 'summary';
+			$tags['og:image']     = SONGPRESS_URL . 'assets/icon-512.png';
+			$tags['og:image:alt'] = 'SongPress';
+			$tags['twitter:card'] = 'summary'; // a small square picture suits a logo
 		}
 		$tags['twitter:title'] = $s->title;
 		$out = '';
