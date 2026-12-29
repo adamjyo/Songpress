@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.372
+* New on Upload / Download: Registration files. SongPress fills in The MLC's and SoundExchange's own forms with your released songs, for you to upload yourself.
+* It shows what each song is missing first, such as an IPI number or an ISRC, with a link to add it.
+* For ASCAP, which has no file upload for a writer that we could find, each song gets a sheet to copy from, in the order of its form.
+* Once a file is uploaded, one press marks its songs In progress. The Publishing guide links to all three.
+
 ## 0.72.371
 * New: a release kit for DistroKid. Every song that isn't out yet has a Release button in the Works list. It asks which version when there is more than one, checks that nothing DistroKid asks for is missing, and lists every answer in the order of DistroKid's form, each with a Copy button.
 * You sign in to DistroKid, drop in the files, paste the answers and submit. SongPress does nothing on DistroKid's site. What is yours to decide, such as language, explicit words, AI and its terms, is listed but never answered for you.

@@ -3328,6 +3328,14 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .sp-guide .sps-pick small{display:block;color:#B4BCD8;font-size:14px}.sp-guide .sps-go{flex-wrap:wrap}.sp-guide .sps-go .spe-btn{margin:0}
 .sp-guide .spg-other[hidden],.sp-setup #sps-other[hidden]{display:none}
 .sp-guide .spg-pick{flex:0 1 230px}.sp-guide .spg-pick select{width:100%}.sp-guide .spg-writers .spg-ipi{flex:0 0 170px}
+/* Registration files (class-reg-files.php), on the Upload / Download page. */
+.spf .spf-lead{max-width:720px;margin:10px 0}.spf h3{margin-top:28px;display:flex;align-items:center;gap:10px}
+.spf .spf-no{display:inline-flex;align-items:center;justify-content:center;flex:none;width:28px;height:28px;border-radius:50%;background:var(--sp-accent);color:#14182B;font-size:16px;line-height:1}
+.spf .spf-tick{display:flex;align-items:center;gap:12px;cursor:pointer}.spf .spf-tick input{flex:none;margin:0;width:20px;height:20px}
+.spf .spf-two{display:flex;gap:14px;flex-wrap:wrap}.spf .spf-two>label{flex:1 1 220px;min-width:0}.spf .spf-two input{width:100%;box-sizing:border-box}.spf .spf-pick{margin:10px 0}
+.spf .spf-gaps>li{box-shadow:inset 3px 0 0 #FFE07A}.spf .spf-gaps summary{cursor:pointer}.spf .spf-gaps summary b{display:inline}.spf .spf-gaps summary small{display:inline;margin-left:6px}
+.spf .spf-gaps details p{max-height:260px;overflow:auto;margin:8px 0 0}.spf .spf-gaps details p a{display:block;padding:3px 0;color:inherit}
+.spf .spf-ready{max-height:420px;overflow:auto}.spf .spf-last{margin:12px 0}.spf .spf-last[hidden]{display:none}
 .sp-guide .spg-ipi{color:#B4BCD8;font-size:14px}.sp-guide .spg-ipi summary{cursor:pointer}.sp-guide .spg-ipi input{width:100%;box-sizing:border-box;margin:6px 0 0}
 .sp-guide .spg-pager{display:flex;align-items:center;gap:10px}
 .sp-guide p:not(.spr-tabs):not(.spg-links):not(.sps-go) a:not(.spe-btn),.spe-relcheck a{text-decoration:underline!important}

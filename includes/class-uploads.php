@@ -1086,6 +1086,9 @@ class Songpress_Uploads {
 		if ( ! Songpress_Caps::can( 'import' ) ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can open this screen.', 'songpress' ) . '</p></div>';
 		}
+		if ( isset( $_GET['reg'] ) && is_string( $_GET['reg'] ) && Songpress_RegFiles::allowed() ) { // phpcs:ignore WordPress.Security.NonceVerification -- only opens a part of this page
+			return Songpress_RegFiles::render( sanitize_key( wp_unslash( $_GET['reg'] ) ) ); // phpcs:ignore WordPress.Security.NonceVerification
+		}
 		$types = self::types();
 		if ( '' === $type && isset( $_GET['type'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
 			$type = sanitize_key( wp_unslash( $_GET['type'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
@@ -1150,7 +1153,7 @@ class Songpress_Uploads {
 			}
 		}
 
-		$o .= '<h3>' . esc_html__( 'Download', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose a table and save it as a CSV for a spreadsheet.', 'songpress' ) . '</p>';
+		$o .= Songpress_RegFiles::box() . '<h3>' . esc_html__( 'Download', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose a table and save it as a CSV for a spreadsheet.', 'songpress' ) . '</p>';
 		if ( Songpress_Caps::can( 'export' ) ) { // the old Export CSV tab: the whole catalog in one click
 			$o .= '<p><a class="spe-btn" href="' . esc_url( wp_nonce_url( admin_url( 'admin-post.php?action=songpress_export' ), 'songpress_export' ) ) . '">' . esc_html__( 'Export the whole catalog as CSV', 'songpress' ) . '</a></p>';
 		}

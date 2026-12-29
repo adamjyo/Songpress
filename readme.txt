@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.371
+Stable tag: 0.72.372
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.372 =
+* New on Upload / Download: Registration files. SongPress fills in The MLC's and SoundExchange's own forms with your released songs, for you to upload yourself.
+* It shows what each song is missing first, such as an IPI number or an ISRC, with a link to add it.
+* For ASCAP, which has no file upload for a writer that we could find, each song gets a sheet to copy from, in the order of its form.
+* Once a file is uploaded, one press marks its songs In progress. The Publishing guide links to all three.
 
 = 0.72.371 =
 * New: a release kit for DistroKid. Every song that isn't out yet has a Release button in the Works list. It asks which version when there is more than one, checks that nothing DistroKid asks for is missing, and lists every answer in the order of DistroKid's form, each with a Copy button.
@@ -148,6 +154,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Works: every version now has an original work. Once, after this update, SongPress takes a backup and then goes through the works that have versions but no original. A version without an ISRC becomes the original itself and keeps its audio, cover and release details. When every version has an ISRC, the lowest-numbered one is copied to make the original, without the release details, and the version stays as it is. If the backup cannot be written, nothing is changed and Health says so.
 * Health: a list of every work this changed, with the number each version had before and the name of the backup.
 
-= 0.72.344 =
-* Art studio: it opens on the work you came from. After making art for one work, the next work's art tool could still show the last work's serial.
-* Art studio: from a work, any project you open is for that work. Another work's project opens as a copy, without the question that used to come first, so that work keeps its own project and cover. To change that work's own art, open the art tool from it.
