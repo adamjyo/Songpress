@@ -15,6 +15,7 @@ function str(name, attr) { return { get: function () { return this.attrs[attr] |
 El.prototype = {
   getAttribute: function (a) { return a in this.attrs ? this.attrs[a] : null; },
   setAttribute: function (a, v) { this.attrs[a] = String(v); },
+  removeAttribute: function (a) { delete this.attrs[a]; },
   hasAttribute: function (a) { return a in this.attrs; },
   insertBefore: function (n, ref) { if (n.parentNode) n.parentNode.removeChild(n); n.parentNode = this; var i = ref ? this.kids.indexOf(ref) : -1; if (i < 0) this.kids.push(n); else this.kids.splice(i, 0, n); return n; },
   appendChild: function (n) { return this.insertBefore(n, null); },

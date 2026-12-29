@@ -61,6 +61,7 @@ jobs:
           node tests/editor-relcheck.js
           node tests/editor-notation.js
           node tests/editor-cover.js
+          node tests/editor-download.js
           node tests/art-apply.js
           node tests/art-save.js
           node tests/art-target.js

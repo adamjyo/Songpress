@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.374
+* The works editor has two download icons: one on the cover saves the album art at full size, and one beside the play button saves the MP3. Files are named after the work, like 2546-01 Rest Awhile.mp3 and 2546-01 Rest Awhile cover.jpg.
+* Each icon is there only while the work has that file. A file that is a link to another site opens in your browser instead.
+
 ## 0.72.373
 * Sharing a song: the link shows the song's cover, and the SongPress logo when the song has no cover. Until now a song without one could show the WordPress logo.
 * The shared page has SongPress's own small icon too, in the browser tab and when it is saved to a phone's Home Screen.

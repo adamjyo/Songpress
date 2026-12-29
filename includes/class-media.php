@@ -29,6 +29,12 @@ class Songpress_Media {
 		return self::own_art( $s, $size ); // only the work's own cover: nothing is borrowed from another version or the Art studio (Adam: only releases have covers)
 	}
 
+	/** A picture as it was uploaded: WordPress keeps a smaller copy of a large one and shows that. */
+	public static function full_art( $id ) {
+		$u = function_exists( 'wp_get_original_image_url' ) ? (string) wp_get_original_image_url( (int) $id ) : '';
+		return '' !== $u ? $u : (string) wp_get_attachment_url( (int) $id );
+	}
+
 	/** The cover set on this very work: its Media Library picture, or the link it carries. */
 	private static function own_art( $s, $size ) {
 		if ( ! empty( $s->art_id ) ) {
@@ -151,6 +157,7 @@ class Songpress_Media {
 			'id'    => (int) $id,
 			'thumb' => 'art' === $field ? (string) wp_get_attachment_image_url( $id, 'thumbnail' ) : '',
 			'url'   => (string) wp_get_attachment_url( $id ),
+			'full'  => 'art' === $field ? self::full_art( (int) $id ) : '',
 			'name'  => wp_basename( (string) wp_get_attachment_url( $id ) ),
 			'info'  => 'audio' === $field ? self::audio_info_for( (int) $id ) : null,
 		) );

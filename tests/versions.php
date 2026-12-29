@@ -101,6 +101,7 @@ class FakeWpdb {
 }
 $wpdb = new FakeWpdb();
 require __DIR__ . '/../includes/class-serial.php';
+require_once __DIR__ . '/../includes/class-archive-names.php';
 require __DIR__ . '/../includes/class-versioninfo.php';
 require __DIR__ . '/../includes/class-install.php';
 require __DIR__ . '/../includes/class-history.php';

@@ -2890,9 +2890,15 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .sp-editor .spe-histbox .spe-history{max-height:320px;overflow:auto;margin-top:6px;font-size:14px}
 
 /* Cover art: make one at the left, remove it at the right */
-.sp-app .spe-mrow.art>:is(.spe-toolico,.spe-rm){position:absolute;top:8px;z-index:2;width:36px;height:36px;box-sizing:border-box;background:rgba(10,14,28,.82);border:1px solid #56618F}
+/* Download comes after make one; on the audio row it is at the left of the play button */
+.sp-app .spe-mrow.art>:is(.spe-toolico,.spe-dl,.spe-rm){position:absolute;top:8px;z-index:2;width:36px;height:36px;box-sizing:border-box;background:rgba(10,14,28,.82);border:1px solid #56618F}
 .sp-app .spe-mrow.art>.spe-toolico{left:8px;color:var(--sp-accent)}
 .sp-app .spe-mrow.art>.spe-rm{right:8px;left:auto;color:#FF9D8C}
+.sp-app .spe-mrow>.spe-dl{color:var(--sp-accent)}
+.sp-app .spe-mrow.art>.spe-dl{left:8px;padding:0}
+.sp-app .spe-mrow.art>.spe-toolico+.spe-dl{left:52px}
+.sp-app .spe-mrow.audio:has(.spe-ap)>.spe-dl{position:absolute;left:0;top:50%;transform:translateY(-50%)}
+.sp-app .spe-mrow>.spe-dl[hidden]{display:none}
 
 /* Buttons and small tools: Bebas on dark blue */
 .sp-app.sp-app :is(.spe-btn,.spe-save,.spe-add,.spe-wavbtn,.spe-wavup,.spe-wavdl,.spe-exportbtn),.sp-main .spe-top :is(.spe-btn,.spe-back){font-family:var(--sp-disp)!important;font-weight:400;font-size:18px;letter-spacing:.04em;text-transform:uppercase;line-height:1}
@@ -3179,8 +3185,8 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .sp-app .songpress-tabs.songpress-tabs-fixed a.on{color:var(--sp-accent,#f5a524)}
 /* Tools that wait for the mouse, only where there is one: a tablet or a phone always shows them */
 @media (hover:hover) and (pointer:fine){
- .sp-app .spe-mrow.art>:is(.spe-toolico,.spe-rm),.sp-app .spe-mrow.audio>.spe-rm{opacity:0;transition:opacity .12s}
- .sp-app .spe-mrow:is(:hover,:focus-within)>:is(.spe-toolico,.spe-rm){opacity:1}
+ .sp-app .spe-mrow.art>:is(.spe-toolico,.spe-dl,.spe-rm),.sp-app .spe-mrow.audio>:is(.spe-dl,.spe-rm){opacity:0;transition:opacity .12s}
+ .sp-app .spe-mrow:is(:hover,:focus-within)>:is(.spe-toolico,.spe-dl,.spe-rm){opacity:1}
  .sp-app .spe-credit .spe-x{opacity:0;transition:opacity .12s}
  .sp-app .spe-credit:is(:hover,:focus-within) .spe-x{opacity:1}
  .sp-app button.spm-pdel{opacity:0;transition:opacity .12s}
