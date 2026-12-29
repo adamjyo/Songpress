@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.373
+* Sharing a song: the link shows the song's cover, and the SongPress logo when the song has no cover. Until now a song without one could show the WordPress logo.
+* The shared page has SongPress's own small icon too, in the browser tab and when it is saved to a phone's Home Screen.
+
 ## 0.72.372
 * New on Upload / Download: Registration files. SongPress fills in The MLC's and SoundExchange's own forms with your released songs, for you to upload yourself.
 * It shows what each song is missing first, such as an IPI number or an ISRC, with a link to add it.

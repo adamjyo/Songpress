@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.372
+Stable tag: 0.72.373
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.373 =
+* Sharing a song: the link shows the song's cover, and the SongPress logo when the song has no cover. Until now a song without one could show the WordPress logo.
+* The shared page has SongPress's own small icon too, in the browser tab and when it is saved to a phone's Home Screen.
 
 = 0.72.372 =
 * New on Upload / Download: Registration files. SongPress fills in The MLC's and SoundExchange's own forms with your released songs, for you to upload yourself.
@@ -149,8 +153,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Works: the same goes for Corrections and for bringing one work back from a backup: a taken number is left out, and the message says which work has it.
 * Health: ISRCs on more than one work are listed as they are right now, with each work's sales. Press Keep it here on the right one: the number comes off the others, and its DistroKid sales and money go to that work. A backup is taken first.
 * Once, after a backup: an ISRC typed twice on one work is kept once, and an original that shares its own version's ISRC gives it up to that version, with that number's sales. Health lists what changed. Every other repeat waits for you.
-
-= 0.72.345 =
-* Works: every version now has an original work. Once, after this update, SongPress takes a backup and then goes through the works that have versions but no original. A version without an ISRC becomes the original itself and keeps its audio, cover and release details. When every version has an ISRC, the lowest-numbered one is copied to make the original, without the release details, and the version stays as it is. If the backup cannot be written, nothing is changed and Health says so.
-* Health: a list of every work this changed, with the number each version had before and the name of the backup.
-
