@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.373
+Stable tag: 0.72.374
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,10 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.374 =
+* The works editor has two download icons: one on the cover saves the album art at full size, and one beside the play button saves the MP3. Files are named after the work, like 2546-01 Rest Awhile.mp3 and 2546-01 Rest Awhile cover.jpg.
+* Each icon is there only while the work has that file. A file that is a link to another site opens in your browser instead.
 
 = 0.72.373 =
 * Sharing a song: the link shows the song's cover, and the SongPress logo when the song has no cover. Until now a song without one could show the WordPress logo.
@@ -147,9 +151,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Work editor: the Unique tick on a version now shows as a real checkbox beside Release, in the dark and light looks. A style meant for the text boxes had squeezed it to no width. It saves the moment you click it, and music keeps playing.
 * A version is Unique only when you tick it. Saving, copying a version, a writing session, the phone editor, a transcribed chart and the one-time catch-up of 0.72.320 no longer tick it for you. Versions already ticked are not changed by this update.
 * A version that is not Unique has its original work's key, tempo, time signature, words, charts, writers and publishers. The phone editor shows those words read-only there, and a session or a transcribed chart says to tick Unique first. Nothing typed is lost: a version's own words are kept under Earlier versions, and a blank on the original never wipes what a version has.
-
-= 0.72.347 =
-* Works: one ISRC, one work. If you type an ISRC another work already has, that number is not saved, and a note under the box names the work that has it, with a link. Everything else you typed is saved, and the work keeps its own number. Hyphens, spaces and small letters make no difference.
-* Works: the same goes for Corrections and for bringing one work back from a backup: a taken number is left out, and the message says which work has it.
-* Health: ISRCs on more than one work are listed as they are right now, with each work's sales. Press Keep it here on the right one: the number comes off the others, and its DistroKid sales and money go to that work. A backup is taken first.
-* Once, after a backup: an ISRC typed twice on one work is kept once, and an original that shares its own version's ISRC gives it up to that version, with that number's sales. Health lists what changed. Every other repeat waits for you.

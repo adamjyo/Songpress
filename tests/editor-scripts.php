@@ -1,7 +1,7 @@
 <?php
 // Prints the editor's inline scripts (autosave, the editor's own script, the one-page sections script) and the
 // Previous / Next guard script as JSON, for tests/step-guard.js and tests/editor-sections.js, and the cover art boxes for
-// tests/editor-cover.js, and the audio boxes for tests/editor-player.js.
+// tests/editor-cover.js, and the audio boxes for tests/editor-player.js and tests/editor-download.js.
 // Run by those tests: php tests/editor-scripts.php
 define( 'ABSPATH', '/' );
 define( 'SONGPRESS_DIR', dirname( __DIR__ ) . '/' );
@@ -15,9 +15,13 @@ function esc_html( $s ) { return esc_attr( $s ); }
 function esc_html__( $s ) { return esc_attr( $s ); }
 function esc_url( $s ) { return esc_attr( $s ); }
 function wp_get_attachment_image_url( $id ) { return 'https://site.test/art-' . (int) $id . '.jpg'; }
+function wp_get_original_image_url( $id ) { return 'https://site.test/up/art-' . (int) $id . '-original.png'; }
 function wp_basename( $p ) { return basename( $p ); }
 function wp_parse_url( $u, $c = -1 ) { return parse_url( $u, $c ); }
 class Songpress_Caps { public static function can( $c ) { return false; } }
+require SONGPRESS_DIR . 'includes/class-serial.php';
+require SONGPRESS_DIR . 'includes/class-songs.php';
+require SONGPRESS_DIR . 'includes/class-archive-names.php';
 require SONGPRESS_DIR . 'includes/class-media.php';
 require SONGPRESS_DIR . 'includes/class-editor.php';
 require SONGPRESS_DIR . 'includes/class-filters.php';
@@ -39,7 +43,7 @@ foreach ( array(
 	'version_removed'  => array( 'version_no' => 1, 'rollup' => 0, 'art_id' => null ),
 	'version_cover' => array( 'version_no' => 1, 'rollup' => 0, 'art_id' => 7 ),
 ) as $k => $row ) {
-	$covers[ $k ] = $c->invoke( null, (object) ( $row + array( 'id' => 5, 'art_url' => '' ) ) );
+	$covers[ $k ] = $c->invoke( null, (object) ( $row + array( 'id' => 5, 'art_url' => '', 'serial' => '2546-01', 'title' => 'Rest Awhile' ) ) );
 }
 $covers['new_work'] = $c->invoke( null, null );
 $a = new ReflectionMethod( 'Songpress_Editor', 'media_box' );
