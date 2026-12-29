@@ -206,7 +206,7 @@ class Songpress_Guide {
 	}
 
 	/** Really out today, not only planned. */
-	private static function is_released( $v ) {
+	public static function is_released( $v ) {
 		$st = Songpress_Registrations::release_state( $v );
 		return 'released' === $st || ( '' === $st && self::is_out( $v ) );
 	}
@@ -422,9 +422,11 @@ class Songpress_Guide {
 
 	/** The recordings that are yours: an outside artist's cover of your song has its own ISRC and SoundExchange account. */
 	private static function own( $w ) {
-		return array_filter( $w->out, function ( $v ) {
-			return ! in_array( 'cover', Songpress_VersionInfo::kinds( $v ), true );
-		} );
+		return array_filter( $w->out, array( __CLASS__, 'is_own' ) );
+	}
+
+	public static function is_own( $v ) {
+		return ! in_array( 'cover', Songpress_VersionInfo::kinds( $v ), true );
 	}
 
 	private static function waiting( $name, $days ) {
@@ -1176,7 +1178,7 @@ class Songpress_Guide {
 			$o .= '<p><a class="spe-btn on" href="' . esc_url( self::url( array( 'g' => 'writers' ) ) ) . '">' . esc_html__( 'Choose societies', 'songpress' ) . '</a> <a class="spe-btn" href="' . esc_url( self::url( array( 'g' => 'join' ) ) ) . '">' . esc_html__( 'How to join one', 'songpress' ) . '</a></p>';
 		} elseif ( $t ) {
 			$a  = 'mlc' === $k || 'soundex' === $k ? $k : $soc;
-			$o .= '<p><a class="spe-btn" href="' . esc_url( self::url( array( 'g' => 'join', 'a' => $a ) ) ) . '">' . esc_html( sprintf( /* translators: %s: a society */ __( 'About %s', 'songpress' ), $t['name'] ) ) . '</a></p>';
+			$o .= '<p>' . ( in_array( $a, array( 'mlc', 'soundex', 'ascap' ), true ) && Songpress_RegFiles::allowed() ? '<a class="spe-btn on" href="' . esc_url( Songpress_RegFiles::url( $a ) ) . '">' . esc_html( 'ascap' === $a ? __( 'Song sheets for ASCAP\'s form', 'songpress' ) : __( 'Make the file for all of them', 'songpress' ) ) . '</a> ' : '' ) . '<a class="spe-btn" href="' . esc_url( self::url( array( 'g' => 'join', 'a' => $a ) ) ) . '">' . esc_html( sprintf( /* translators: %s: a society */ __( 'About %s', 'songpress' ), $t['name'] ) ) . '</a></p>';
 		}
 		return $o;
 	}
@@ -1236,7 +1238,7 @@ class Songpress_Guide {
 					$back = array( 'work' => (int) $w->id );
 					if ( 'todo' === $s[0] ) {
 						$how = Songpress_GuideApply::get( $key ) ? $key : 'abroad';
-						$btn = ( ! ( 'pro' === $k && 'yes' === $ctx['a']['collects'] ) ? $link( self::url( array( 'g' => 'join', 'a' => $how ) ), __( 'How', 'songpress' ), $is ) : '' ) . self::sent_button( $w, $key, 'sent', $back );
+						$btn = ( 'pro' === $k && 'ascap' === $key && 'yes' !== $ctx['a']['collects'] && Songpress_RegFiles::allowed() ? $link( Songpress_RegFiles::url( 'ascap', array( 'song' => (int) $w->family_id ) ), __( 'Its sheet', 'songpress' ), $is ) : '' ) . ( ! ( 'pro' === $k && 'yes' === $ctx['a']['collects'] ) ? $link( self::url( array( 'g' => 'join', 'a' => $how ) ), __( 'How', 'songpress' ), $is ) : '' ) . self::sent_button( $w, $key, 'sent', $back );
 					} else {
 						$btn = ( isset( Songpress_Registrations::SOCIETIES[ $key ] ) ? $link( $edit, __( 'Add its number', 'songpress' ), 'wait' === $next ) : self::sent_button( $w, $key, 'done', $back ) ) . self::sent_button( $w, $key, 'back', $back );
 					}
@@ -1290,7 +1292,7 @@ class Songpress_Guide {
 	}
 
 	/** Copy buttons, and the box for a society that is not in the list. */
-	private static function js() {
+	public static function js() {
 		return '<script>(function(){var R=document.querySelector(".sp-guide");if(!R)return;'
 			. 'function other(s,go){var b=(s.closest(".spg-pick")||s.closest("form")).querySelector(".spg-other");if(!b)return;var on=s.value==="+",i=b.querySelector("input");b.hidden=!on;i.required=on;if(on&&go)i.focus()}'
 			. 'R.addEventListener("change",function(e){if(e.target.matches("select[data-other]"))other(e.target,1)});'
