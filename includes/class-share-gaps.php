@@ -201,7 +201,7 @@ class Songpress_ShareGaps {
 	/* ---------- screen ---------- */
 
 	public static function url() {
-		return add_query_arg( 'sp_page', 'share-gaps', Songpress_Editor::list_url() );
+		return add_query_arg( array( 'sp_page' => 'share-gaps' ), Songpress_Editor::list_url() );
 	}
 
 	public static function render() {
