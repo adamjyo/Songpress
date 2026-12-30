@@ -72,6 +72,8 @@ require_once SONGPRESS_DIR . 'includes/class-share-gaps.php';
 require_once SONGPRESS_DIR . 'includes/class-licenses.php';
 require_once SONGPRESS_DIR . 'includes/class-soundexchange.php';
 require_once SONGPRESS_DIR . 'includes/class-soundex-catalog.php';
+require_once SONGPRESS_DIR . 'includes/class-ccli-statement.php';
+require_once SONGPRESS_DIR . 'includes/class-unread.php';
 require_once SONGPRESS_DIR . 'includes/class-uploads.php';
 require_once SONGPRESS_DIR . 'includes/class-xlsx.php';
 require_once SONGPRESS_DIR . 'includes/class-reg-files.php';
@@ -145,6 +147,7 @@ add_action( 'plugins_loaded', function () {
 		Songpress_DbExport::init();
 		Songpress_Reconcile::init();
 		Songpress_Reconcile_Job::init();
+		Songpress_Unread::init();
 		Songpress_Corrections::init();
 		Songpress_Persons::init();
 		Songpress_Profiles::init_mine();

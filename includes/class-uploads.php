@@ -12,8 +12,8 @@ class Songpress_Uploads {
 	const STATEMENTS = array(
 		'distrokid' => array( 'DistroKid sales', '.csv,.tsv,.txt', 'The sales report from DistroKid (CSV or TSV): sale month, store, title, ISRC, quantity, earnings.' ),
 		'mlc'       => array( 'MLC', '.csv,.tsv,.txt', 'A royalty detail export from The MLC (TSV or CSV). The quarter comes from the distribution date unless you choose one.' ),
-		'ascap'     => array( 'ASCAP', '.csv,.tsv,.txt', 'An ASCAP royalty export (CSV). Needs a work title and dollars; the quarter comes from the file or the one you choose.' ),
-		'ccli'      => array( 'CCLI', '.csv,.tsv,.txt,.pdf', 'A CCLI statement as CSV, or the PDF owner statement (the server must have pdftotext). Choose the quarter it covers.' ),
+		'ascap'     => array( 'ASCAP', '.csv,.tsv,.txt', 'ASCAP\'s statements as CSV: domestic and international, writer and publisher. The quarter comes from the file.' ),
+		'ccli'      => array( 'CCLI', '.csv,.tsv,.txt,.pdf', 'The Owner Statement PDFs from CCLI\'s payout packages, or a CCLI statement as CSV. The quarter comes from the statement. Money in other currencies is listed on Reconcile and not counted.' ),
 	);
 
 	const COLS = array(
@@ -163,7 +163,7 @@ class Songpress_Uploads {
 		return '';
 	}
 
-	/** Text of a CCLI PDF (from pdftotext -layout) into lines of title and amount. */
+	/** Text of a CCLI PDF that is not an Owner Statement (laid out like pdftotext -layout) into lines of title and amount. */
 	public static function pdf_lines( $text ) {
 		$out = array();
 		foreach ( explode( "\n", (string) $text ) as $line ) {
@@ -179,17 +179,29 @@ class Songpress_Uploads {
 	 * $quarter ("2026-Q2" or '') overrides what the file says. Returns array( lines, error ).
 	 */
 	public static function statement( $src, array $rows, $quarter = '' ) {
-		$amt = self::COLS['amount'][ $src ] ?? array( 'amount' );
-		$out = array();
+		$amt     = self::COLS['amount'][ $src ] ?? array( 'amount' );
+		$ascap   = 'ascap' === $src;
+		$store   = $ascap ? array_merge( self::COLS['store'], array( 'music_user', 'licensor' ) ) : self::COLS['store'];
+		$units   = $ascap ? array_merge( self::COLS['units'], array( 'number_of_plays' ) ) : self::COLS['units'];
+		$codes   = self::SONG_CODES[ $src ] ?? self::COLS['code'];
+		$out     = array();
+		$premium = 0.0;
 		foreach ( $rows as $r ) {
 			$title = self::pick( $r, self::COLS['title'] );
+			$own   = $ascap ? self::ascap_when( $r ) : '';
+			if ( $ascap ) {
+				$premium += self::amount( $r['premium_dollars'] ?? '' );
+				if ( '' === $title && 0.0 !== self::amount( self::pick( $r, $amt ) ) ) {
+					$title = __( 'No title on the statement', 'songpress' ); // an adjustment is money too
+				}
+			}
 			$isrc  = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', self::pick( $r, self::COLS['isrc'] ) ) );
 			$val   = self::pick( $r, $amt );
 			if ( '' === $val || ( '' === $title && '' === $isrc ) ) {
 				continue;
 			}
-			$when = '';
-			foreach ( self::COLS['when'] as $c ) {
+			$when = $own;
+			foreach ( '' === $own ? self::COLS['when'] : array() as $c ) {
 				if ( ! empty( $r[ $c ] ) && '' !== self::quarter_of( $r[ $c ] ) ) {
 					$when = $r[ $c ];
 					break;
@@ -198,18 +210,50 @@ class Songpress_Uploads {
 			if ( '' === $when && ! empty( $r['year'] ) && ! empty( $r['q'] ) ) {
 				$when = (int) $r['year'] . ' Q' . (int) preg_replace( '/\D/', '', $r['q'] );
 			}
-			$q = '' !== $quarter ? $quarter : self::quarter_of( $when );
+			$q = '' !== $quarter && '' === $own ? $quarter : self::quarter_of( $when ); // ASCAP's own files say their quarter
 			if ( '' === $q ) {
 				continue;
 			}
 			$out[] = array(
 				'title' => $title, 'isrc' => $isrc, 'amount' => self::amount( $val ), 'quarter' => $q,
-				'month' => self::month_of( $when ), 'store' => self::pick( $r, self::COLS['store'] ), 'units' => (int) self::amount( self::pick( $r, self::COLS['units'] ) ),
+				'month' => self::month_of( $when ), 'store' => self::pick( $r, $store ), 'units' => (int) self::amount( self::pick( $r, $units ) ),
 				'raw' => $r,
-				'iswc' => strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', self::pick( $r, self::COLS['iswc'] ) ) ), 'code' => strtoupper( trim( self::pick( $r, self::COLS['code'] ) ) ),
+				'iswc' => strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', self::pick( $r, self::COLS['iswc'] ) ) ), 'code' => strtoupper( trim( self::pick( $r, $codes ) ) ),
 			);
 		}
+		if ( abs( $premium ) >= 0.005 ) {
+			/* translators: %s: money */
+			self::$note = sprintf( __( 'its Premium Dollars column holds %s, which is not counted', 'songpress' ), Songpress_Money::money( $premium ) );
+		}
 		return $out;
+	}
+
+	/** The columns holding the number a society gives a song. The other sources use COLS. */
+	const SONG_CODES = array(
+		'ascap' => array( 'work_id', 'ascap_work_id' ),
+		'ccli'  => array( 'ccli_song_number', 'ccli_song', 'ccli_number', 'song_number', 'song_id' ),
+	);
+
+	/** Something about the file just read that is worth a look, though its lines were read. */
+	public static $note = '';
+
+	/** What the file just read turned out to be, in a few words. */
+	public static $said = '';
+
+	/** Whether the file just read gave no lines because there was nothing to load, not because something is wrong. */
+	public static $fine = false;
+
+	/** When an ASCAP line was paid: the domestic file has a year and a quarter, the international one a date written MM-DD-YYYY. '' for other files. */
+	private static function ascap_when( array $r ) {
+		$y = (int) ( $r['distributionyear'] ?? ( $r['distribution_year'] ?? 0 ) );
+		$q = (int) preg_replace( '/\D/', '', (string) ( $r['distribution_quarter'] ?? '' ) );
+		if ( $y > 1900 && $q >= 1 && $q <= 4 ) {
+			return $y . ' Q' . $q;
+		}
+		if ( preg_match( '/^(\d{1,2})-(\d{1,2})-(\d{4})$/', trim( (string) ( $r['distribution_date'] ?? '' ) ), $m ) && (int) $m[1] >= 1 && (int) $m[1] <= 12 ) {
+			return sprintf( '%d-%02d-%02d', $m[3], $m[1], $m[2] );
+		}
+		return '';
 	}
 
 	/* ---------- writing ---------- */
@@ -222,12 +266,17 @@ class Songpress_Uploads {
 		global $wpdb;
 		$res = array( 'lines' => count( $lines ), 'songs' => 0, 'quarters' => array(), 'unmatched' => 0, 'unmatched_amount' => 0.0, 'people' => 0, 'misc' => 0.0 );
 		list( $isr, $tit ) = Songpress_Money::lookups();
+		$cod  = Songpress_Money::by_code( $src ); // the ASCAP work ID or CCLI song number decides first
 		$sum  = array();
 		$stat = array();
 		$miss = array();
 		$byt  = array();
 		foreach ( $lines as $l ) {
-			$id = ( '' !== $l['isrc'] && isset( $isr[ $l['isrc'] ] ) ) ? $isr[ $l['isrc'] ] : ( $tit[ Songpress_Money::norm_title( $l['title'] ) ] ?? 0 );
+			$by = $cod[ Songpress_Money::code( $l['code'] ?? '' ) ] ?? 0;
+			$id = $by ? $by : ( ( '' !== $l['isrc'] && isset( $isr[ $l['isrc'] ] ) ) ? $isr[ $l['isrc'] ] : ( $tit[ Songpress_Money::norm_title( $l['title'] ) ] ?? 0 ) );
+			if ( $by && ! Songpress_Money::title_fits( Songpress_Songs::get( (int) $id ), $l['title'] ) ) {
+				$l['title'] = (string) Songpress_Songs::get( (int) $id )->title; // the society's own number says it is this work, however the statement spells it
+			}
 			if ( $id && 'distrokid' !== $src && ! Songpress_Money::title_fits( Songpress_Songs::get( (int) $id ), $l['title'] ) ) {
 				// Adam: songwriter money for another song's title is not this work's. It is kept as Misc income (no work).
 				$k         = '0|' . $l['quarter'];
@@ -517,7 +566,7 @@ class Songpress_Uploads {
 		$nms   = isset( $fin['name'] ) ? (array) $fin['name'] : array();
 		foreach ( $tmps as $i => $tmp ) {
 			if ( '' !== (string) $tmp && is_uploaded_file( $tmp ) ) {
-				$files[] = array( 'name' => sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) ), 'path' => $tmp );
+				$files[] = array( 'i' => $i, 'name' => sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) ), 'path' => $tmp );
 			}
 		}
 		if ( ! $files ) {
@@ -525,50 +574,65 @@ class Songpress_Uploads {
 		}
 		$lines = array();
 		$skip  = array();
+		$look  = array();
+		$rows  = array();
+		$seen  = array();
+		$texts = self::posted_texts();
 		foreach ( $files as $f ) {
-			$got = self::statement_file( $src, $f['name'], $f['path'], $q );
-			if ( is_string( $got ) ) {
-				if ( 1 === count( $files ) ) {
+			$got = self::statement_file( $src, $f['name'], $f['path'], $q, $texts[ $f['i'] ] ?? '' );
+			$got = is_array( $got ) && $got ? Songpress_Statements::from_file( $src, $got, $f['name'], $seen ) : $got;
+			if ( '' !== self::$note ) {
+				$look[] = $f['name'] . ': ' . self::$note;
+			}
+			if ( is_string( $got ) || ! $got ) {
+				$skip[] = Songpress_Unread::skipped( $rows, $src, $f['name'], $f['path'], $got );
+				if ( is_string( $got ) && 1 === count( $files ) ) {
+					Songpress_Unread::note( $rows );
 					self::back( $args + array( 'm_err' => $got ) );
 				}
-				$skip[] = $f['name'] . ': ' . $got;
 				continue;
 			}
-			if ( ! $got ) {
-				$skip[] = $f['name'] . ': ' . __( 'no statement lines found', 'songpress' );
-				continue;
-			}
-			foreach ( $got as $i => $g ) {
-				$got[ $i ]['file'] = $f['name'];
-				$got[ $i ]['line'] = $i + 1;
-			}
+			$rows[] = array( $f['name'], $src, '' );
 			$lines = array_merge( $lines, $got );
 			if ( class_exists( 'Songpress_Statements' ) ) {
 				Songpress_Statements::keep_file( $src, $f['name'], $f['path'] );
 			}
 		}
 		if ( ! $lines ) {
+			Songpress_Unread::note( $rows );
 			self::back( $args + array( 'm_err' => __( 'No statement lines were found. The file needs a song title (or ISRC), an amount, and a date or a chosen quarter.', 'songpress' ) . ( $skip ? ' ' . implode( '; ', $skip ) : '' ) ) );
 		}
 		if ( 'mlc' === $src && class_exists( 'Songpress_Reconcile' ) ) {
 			Songpress_Reconcile::keep_mlc( $lines ); // MLC song codes and ISWCs, for the duplicate check on Reconcile
 		}
 		try {
-			$r = self::apply( $src, $lines );
-			if ( class_exists( 'Songpress_Statements' ) ) {
-				Songpress_Statements::keep( $src, $lines ); // every line, whole, so the money can be rebuilt without the files
-			}
+			$r = Songpress_Statements::load( $src, $lines ); // every line is kept whole too, so the money can be rebuilt without the files
 		} catch ( \Throwable $e ) {
 			update_option( 'songpress_last_fatal', array( 'what' => 'statement upload', 'when' => gmdate( 'Y-m-d H:i:s' ), 'msg' => mb_substr( $e->getMessage(), 0, 400 ), 'file' => basename( $e->getFile() ), 'line' => (int) $e->getLine(), 'mem' => ini_get( 'memory_limit' ), 'time' => ini_get( 'max_execution_time' ), 'post' => ini_get( 'post_max_size' ), 'upload' => ini_get( 'upload_max_filesize' ) ), false );
 			self::back( $args + array( 'm_err' => sprintf( /* translators: 1: error text, 2: file and line */ __( 'The statement could not be saved: %1$s (%2$s)', 'songpress' ), $e->getMessage(), basename( $e->getFile() ) . ':' . $e->getLine() ) ) );
 		}
+		Songpress_Unread::note( $rows );
 		self::back( $args + array( 'm_ok' => sprintf(
 			/* translators: 1: lines read, 2: songs saved, 3: quarters, 4: lines with no matching song, 5: their total */
 			__( 'Read %1$d lines. Saved %2$d songs for %3$s. %4$d lines had no matching song (%5$s) and were left out.', 'songpress' ),
 			$r['lines'], $r['songs'], implode( ', ', $r['quarters'] ), $r['unmatched'], Songpress_Money::money( $r['unmatched_amount'] )
 		) . ( $r['misc'] > 0 ? ' ' . sprintf( /* translators: %s: money */ __( '%s was for a song title that is not the work its ISRC points to, and went to Misc income.', 'songpress' ), Songpress_Money::money( $r['misc'] ) ) : '' )
+		. Songpress_Statements::load_note( $r['other'] ?? array(), $r['joined'] ?? array() )
 		. ( count( $files ) > 1 ? ' ' . sprintf( /* translators: %d: number of files */ __( 'From %d files.', 'songpress' ), count( $files ) - count( $skip ) ) : '' )
-		. ( $skip ? ' ' . __( 'Skipped:', 'songpress' ) . ' ' . implode( '; ', $skip ) : '' ) ) );
+		. ( $skip ? ' ' . __( 'Skipped:', 'songpress' ) . ' ' . implode( '; ', $skip ) : '' )
+		. ( $look ? ' ' . implode( '; ', $look ) . '.' : '' ) ) );
+	}
+
+	/** The words of the PDFs in this upload, which the page read (assets/statement-pdf.js): place in the upload => text. */
+	public static function posted_texts() {
+		$t = isset( $_POST['texts'] ) ? json_decode( wp_unslash( (string) $_POST['texts'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- checked by the handler; only parsed
+		return is_array( $t ) ? array_map( 'strval', array_filter( $t, 'is_scalar' ) ) : array();
+	}
+
+	/** The words of a PDF, read with pdftotext when this server has it. '' otherwise. */
+	public static function pdf_text( $path ) {
+		$bin = function_exists( 'shell_exec' ) && ! in_array( 'shell_exec', array_map( 'trim', explode( ',', (string) ini_get( 'disable_functions' ) ) ), true ) ? trim( (string) shell_exec( 'command -v pdftotext 2>/dev/null' ) ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
+		return '' === $bin ? '' : (string) shell_exec( escapeshellarg( $bin ) . ' -layout ' . escapeshellarg( $path ) . ' - 2>/dev/null' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 	}
 
 	/**
@@ -577,19 +641,39 @@ class Songpress_Uploads {
 	 * @param string $src  Statement source.
 	 * @param string $name File name.
 	 * @param string $path Uploaded temp path.
-	 * @param string $q    Chosen quarter, or ''.
+	 * @param string $q    Chosen quarter, or ''. An Owner Statement and ASCAP's files say their own, which wins.
+	 * @param string $text A PDF's words, when the page has read them.
 	 * @return array|string
 	 */
-	public static function statement_file( $src, $name, $path, $q ) {
+	public static function statement_file( $src, $name, $path, $q, $text = '' ) {
+		self::$note = '';
+		self::$said = '';
+		self::$fine = false;
 		if ( preg_match( '/\.pdf$/i', $name ) ) {
+			$text = '' !== trim( (string) $text ) ? (string) $text : self::pdf_text( $path );
+			if ( '' !== Songpress_Ccli_Statement::not_needed( $name, $text ) ) {
+				self::$fine = true;
+				return self::not_needed_text();
+			}
+			if ( '' === trim( $text ) ) {
+				return __( 'the words in this PDF could not be read', 'songpress' );
+			}
+			if ( 'ccli' === $src && Songpress_Ccli_Statement::is( $text ) ) {
+				$r = Songpress_Ccli_Statement::read( $text, $q );
+				if ( is_string( $r ) ) {
+					return $r;
+				}
+				/* translators: 1: programme and territory, 2: money with its currency */
+				self::$said = sprintf( __( '%1$s, adds up to its total of %2$s', 'songpress' ), $r['label'], number_format( $r['total'], 2 ) . ' ' . $r['currency'] );
+				if ( 'USD' !== $r['currency'] ) {
+					self::$said .= ', ' . __( 'kept apart and not counted', 'songpress' );
+				}
+				self::$fine = ! $r['lines'];
+				return $r['lines'];
+			}
 			if ( '' === $q ) {
-				return __( 'Choose the quarter this statement covers.', 'songpress' );
+				return __( 'It does not say which quarter it covers. Load it by itself and choose the quarter.', 'songpress' );
 			}
-			$bin = function_exists( 'shell_exec' ) && ! in_array( 'shell_exec', array_map( 'trim', explode( ',', (string) ini_get( 'disable_functions' ) ) ), true ) ? trim( (string) shell_exec( 'command -v pdftotext 2>/dev/null' ) ) : ''; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
-			if ( '' === $bin ) {
-				return __( 'This server cannot read PDFs (no pdftotext). Save the statement as a CSV and upload that.', 'songpress' );
-			}
-			$text  = (string) shell_exec( escapeshellarg( $bin ) . ' -layout ' . escapeshellarg( $path ) . ' - 2>/dev/null' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions
 			$lines = array();
 			foreach ( self::pdf_lines( $text ) as $l ) {
 				$lines[] = array( 'title' => $l['title'], 'isrc' => '', 'amount' => $l['amount'], 'quarter' => $q, 'month' => '', 'store' => '', 'units' => 0, 'raw' => $l );
@@ -598,6 +682,16 @@ class Songpress_Uploads {
 		}
 		$text = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- an uploaded temp file.
 		return self::statement( $src, self::table( $text ), $q );
+	}
+
+	/** The script that reads the words of a statement PDF on the page, so the server needs no PDF tool. */
+	public static function pdf_script() {
+		return '<script src="' . esc_url( SONGPRESS_URL . 'assets/statement-pdf.js?ver=' . SONGPRESS_VERSION ) . '" data-pdfjs="' . esc_url( SONGPRESS_URL . 'assets/vendor/pdfjs/' ) . '"></script>';
+	}
+
+	/** What the folder report says of the package files that repeat totals. */
+	public static function not_needed_text() {
+		return __( 'not needed: it lists no songs, so nothing was loaded or kept from it', 'songpress' );
 	}
 
 	public static function handle_download() {
@@ -1097,7 +1191,7 @@ class Songpress_Uploads {
 			$type = '';
 		}
 		$ret = esc_attr( Songpress_Editor::list_url() );
-		$o   = '<div class="songpress sp-app sp-editor sp-money spu"><div class="spe-top"><h2>' . esc_html__( 'Upload / Download', 'songpress' ) . '</h2></div>' . Songpress_Money::notes();
+		$o   = '<div class="songpress sp-app sp-editor sp-money spu"><div class="spe-top"><h2>' . esc_html__( 'Upload / Download', 'songpress' ) . '</h2></div>' . Songpress_Unread::html( 'uploads' ) . Songpress_Money::notes();
 		$lf0 = get_option( 'songpress_last_fatal' );
 		if ( is_array( $lf0 ) && ! empty( $lf0['msg'] ) && false === strpos( (string) $lf0['what'], 'notes' ) && current_user_can( 'manage_options' ) || ( is_array( $lf0 ) && ! empty( $lf0['msg'] ) && false === strpos( (string) $lf0['what'], 'notes' ) && Songpress_Caps::can( 'money' ) ) ) {
 			$o .= '<div class="notice notice-error"><p><strong>' . esc_html( sprintf( /* translators: 1: what was running, 2: when */ __( 'The last %1$s stopped at %2$s UTC with:', 'songpress' ), $lf0['what'], $lf0['when'] ) ) . '</strong> ' . esc_html( $lf0['msg'] . ' (' . $lf0['file'] . ':' . $lf0['line'] . ')' ) . '</p></div>';
@@ -1149,8 +1243,11 @@ class Songpress_Uploads {
 			$o .= $panel( 'payments_csv', '<p class="spe-help">' . esc_html__( 'A CSV with the columns person, quarter (like 2025 Q3), amount, and optionally paid_on (2025-10-15), notes and add (yes: add the amount to what is already paid that quarter, once; the notes tell a line already added). Payments that are already recorded are kept. Missing ones are added as paid. Any that differ from the system are listed and left alone.', 'songpress' ) . '</p><form method="post" enctype="multipart/form-data" action="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '">' . wp_nonce_field( 'songpress_money_pay_csv', '_wpnonce', true, false ) . '<input type="hidden" name="action" value="songpress_money_pay_csv"><input type="hidden" name="sp_return" value="' . $ret . '"><input type="file" name="paycsv" accept=".csv,text/csv" required> <button class="spe-save" type="submit">' . esc_html__( 'Add the payments', 'songpress' ) . '</button></form>' );
 			foreach ( self::STATEMENTS as $k => $s ) {
 				$extra = '<input type="hidden" name="src" value="' . esc_attr( $k ) . '"><label class="spu-q">' . esc_html__( 'Quarter (optional, like 2026 Q2)', 'songpress' ) . ' <input type="text" name="quarter" placeholder="2026 Q2" size="9"></label> ';
-				$o    .= $panel( $k, '<p class="spe-help">' . esc_html( $s[2] ) . ' ' . esc_html__( 'Lines are matched to your songs by ISRC, then by title. For each quarter in the file, this replaces what this source held for that quarter. Writers share ASCAP, MLC and CCLI by their credit splits; DistroKid goes to the performers.', 'songpress' ) . ' ' . esc_html__( 'You can choose several files at once (hold Shift or Command): their lines are loaded together, so files for the same quarter add up instead of replacing each other.', 'songpress' ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>' . $form( 'songpress_statement', 'songpress_statement', 'file', $s[1], __( 'Load statements', 'songpress' ), $extra, true ) );
+				$o    .= $panel( $k, '<p class="spe-help">' . esc_html( $s[2] ) . ' ' . ( in_array( $k, Songpress_Statements::ADD, true )
+					? esc_html__( 'Lines are matched to your songs by ASCAP work ID or CCLI song number, then by title. The files for one quarter add up, whether you load them together or one at a time, and a copy of a statement counts once. The first file loaded for a quarter replaces a total carried over from an older catalog, so load all of that quarter\'s files. Writers share the money by their credit splits.', 'songpress' )
+					: esc_html__( 'Lines are matched to your songs by ISRC, then by title. For each quarter in the file, this replaces what this source held for that quarter. Writers share ASCAP, MLC and CCLI by their credit splits; DistroKid goes to the performers.', 'songpress' ) . ' ' . esc_html__( 'You can choose several files at once (hold Shift or Command): their lines are loaded together, so files for the same quarter add up instead of replacing each other.', 'songpress' ) ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>' . $form( 'songpress_statement', 'songpress_statement', 'file', $s[1], __( 'Load statements', 'songpress' ), $extra, true ) );
 			}
+			$o .= self::pdf_script();
 		}
 
 		$o .= Songpress_RegFiles::box() . '<h3>' . esc_html__( 'Download', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose a table and save it as a CSV for a spreadsheet.', 'songpress' ) . '</p>';

@@ -162,6 +162,38 @@ class Songpress_Money {
 
 
 	/**
+	 * The songs holding each ASCAP work ID or CCLI song number: code => song id. The original wins over its versions.
+	 * A code that two different works hold decides nothing. Empty for the other sources.
+	 */
+	public static function by_code( $src ) {
+		if ( ! in_array( $src, array( 'ascap', 'ccli' ), true ) ) {
+			return array();
+		}
+		global $wpdb;
+		$i   = Songpress_Install::table( 'identifiers' );
+		$s   = Songpress_Install::table( 'songs' );
+		$out = array();
+		$fam = array();
+		foreach ( (array) $wpdb->get_results( $wpdb->prepare( "SELECT i.value, i.song_id, s.family_id FROM {$i} i JOIN {$s} s ON s.id = i.song_id WHERE i.kind = %s AND TRIM(i.value) <> '' ORDER BY s.version_no, s.id", $src ) ) as $r ) { // phpcs:ignore WordPress.DB
+			$c = self::code( $r->value );
+			$fam[ $c ][ (int) $r->family_id ] = 1;
+			$out[ $c ] = $out[ $c ] ?? (int) $r->song_id;
+		}
+		foreach ( $fam as $c => $f ) {
+			if ( count( $f ) > 1 ) {
+				unset( $out[ $c ] );
+			}
+		}
+		unset( $out[''] );
+		return $out;
+	}
+
+	/** An ASCAP work ID or CCLI song number as both sides are compared: digits and letters, without leading zeros. */
+	public static function code( $v ) {
+		return ltrim( strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $v ) ), '0' );
+	}
+
+	/**
 	 * Read the stats page saved from DistroKid. The page carries its numbers as JSON in a script tag
 	 * (id="combinedStatsData"): a list of services and a daily series. Returns rows of day, service, streams,
 	 * or a string describing what is wrong with the file. Pure.
@@ -1560,7 +1592,7 @@ class Songpress_Money {
 		$spent  = self::expense_total();
 		$people = self::people_totals(); // paid and owed as the Income and accounting blocks count them
 		$cards = '<ul class="songpress-stats spm-cards"><li>' . esc_html__( 'Income, all time', 'songpress' ) . '<strong>' . esc_html( self::money( $earned ) ) . '</strong></li><li>' . esc_html__( 'Paid to people', 'songpress' ) . '<strong>' . esc_html( self::money( $people['paid'] ) ) . '</strong></li><li>' . esc_html__( 'Still owed', 'songpress' ) . '<strong>' . esc_html( self::money( $people['owed'] ) ) . '</strong></li><li>' . esc_html__( 'Expenses', 'songpress' ) . '<strong>' . esc_html( self::money( $spent ) ) . '</strong></li></ul>';
-		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top spm-topcards"><h2>' . esc_html__( 'Money', 'songpress' ) . '</h2><span class="spm-sub">' . esc_html__( 'Money in and out by quarter', 'songpress' ) . '</span>' . $cards . '</div>' . self::notes();
+		$o      = '<div class="songpress sp-app sp-editor sp-money"><div class="spe-top spm-topcards"><h2>' . esc_html__( 'Money', 'songpress' ) . '</h2><span class="spm-sub">' . esc_html__( 'Money in and out by quarter', 'songpress' ) . '</span>' . $cards . '</div>' . Songpress_Unread::html( 'money' ) . self::notes();
 		if ( ! $qs ) {
 			$o .= '<p class="spe-help">' . esc_html__( 'No earnings loaded yet. Load your old catalog file at the bottom of this page.', 'songpress' ) . '</p>';
 		}
