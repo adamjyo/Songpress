@@ -441,12 +441,18 @@ class Songpress_Money {
 		return $out;
 	}
 
-	private static function band_detail_fresh() {
+	/**
+	 * Every band by its key (array( name, payee, rows )), and which band each name or alias stands for.
+	 * With them, each song's DistroKid money for its band by quarter: objects of band, name, payee, song_id, quarter, gross and performers (their part of it).
+	 * $song_id: only that song's.
+	 */
+	public static function band_lines( $song_id = 0 ) {
 		global $wpdb;
 		self::$cuts = array();
 		$pt   = self::t( 'profiles' );
 		$map  = array();
 		$info = array();
+		$lines = array();
 		foreach ( (array) $wpdb->get_results( "SELECT name, name_key, aliases, payee FROM {$pt} WHERE kind = 'band'" ) as $b ) { // phpcs:ignore WordPress.DB
 			$info[ $b->name_key ] = array( 'name' => $b->name, 'payee' => trim( (string) $b->payee ), 'rows' => array() );
 			$map[ $b->name_key ]  = $b->name_key;
@@ -459,19 +465,26 @@ class Songpress_Money {
 		}
 		$e = self::t( 'earnings' );
 		$s = self::t( 'songs' );
-		foreach ( (array) $wpdb->get_results( "SELECT e.song_id AS song_id, s.artist AS artist, e.quarter AS quarter, SUM(e.amount) AS total FROM {$e} e JOIN {$s} s ON s.id = e.song_id WHERE e.src = 'distrokid' AND s.artist <> '' GROUP BY e.song_id, s.artist, e.quarter" ) as $r ) { // phpcs:ignore WordPress.DB
+		foreach ( (array) $wpdb->get_results( "SELECT e.song_id AS song_id, s.artist AS artist, e.quarter AS quarter, SUM(e.amount) AS total FROM {$e} e JOIN {$s} s ON s.id = e.song_id WHERE e.src = 'distrokid' AND s.artist <> ''" . ( $song_id ? ' AND e.song_id = ' . (int) $song_id : '' ) . ' GROUP BY e.song_id, s.artist, e.quarter' ) as $r ) { // phpcs:ignore WordPress.DB
 			$ak = Songpress_Profiles::key( $r->artist );
 			$k  = $map[ $ak ] ?? $ak;
 			if ( ! isset( $info[ $k ] ) ) {
 				$info[ $k ] = array( 'name' => trim( $r->artist ), 'payee' => '', 'rows' => array() );
 			}
-			$gross = (float) $r->total;
-			$perf  = round( $gross * self::performer_cut( $r->song_id ), 6 );
-			$cell  = $info[ $k ]['rows'][ $r->quarter ] ?? array( 'gross' => 0.0, 'performers' => 0.0, 'net' => 0.0 );
-			$cell['gross']      += $gross;
-			$cell['performers'] += $perf;
-			$cell['net']        += $gross - $perf;
-			$info[ $k ]['rows'][ $r->quarter ] = $cell;
+			$gross   = (float) $r->total;
+			$lines[] = (object) array( 'band' => $k, 'name' => $info[ $k ]['name'], 'payee' => $info[ $k ]['payee'], 'song_id' => (int) $r->song_id, 'quarter' => $r->quarter, 'gross' => $gross, 'performers' => round( $gross * self::performer_cut( $r->song_id ), 6 ) );
+		}
+		return array( $info, $lines );
+	}
+
+	private static function band_detail_fresh() {
+		list( $info, $lines ) = self::band_lines();
+		foreach ( $lines as $l ) {
+			$cell  = $info[ $l->band ]['rows'][ $l->quarter ] ?? array( 'gross' => 0.0, 'performers' => 0.0, 'net' => 0.0 );
+			$cell['gross']      += $l->gross;
+			$cell['performers'] += $l->performers;
+			$cell['net']        += $l->gross - $l->performers;
+			$info[ $l->band ]['rows'][ $l->quarter ] = $cell;
 		}
 		foreach ( $info as $k => $v ) {
 			if ( ! $v['rows'] ) {
@@ -1156,7 +1169,7 @@ class Songpress_Money {
 			foreach ( $gaps as $src => $g ) {
 				$bits[] = sprintf( /* translators: 1: income stream, 2: people's shares, 3: statement income */ __( '%1$s: people\'s shares %2$s, statements %3$s', 'songpress' ), ( self::STREAMS[ $src ] ?? ( '' === $src ? __( 'Unknown', 'songpress' ) : $src ) ), self::money( $g[1] ), self::money( $g[0] ) );
 			}
-			$o .= '<p class="spe-note bad">' . esc_html( __( 'People\'s shares add up to more than your statements brought in, so some money is counted twice. Check the shares or old catalog lines for:', 'songpress' ) . ' ' . implode( '; ', $bits ) . '.' ) . '</p>';
+			$o .= '<p class="spe-note bad">' . esc_html( __( 'People\'s shares add up to more than your statements brought in, so some money is counted twice. Check the shares or old catalog lines for:', 'songpress' ) . ' ' . implode( '; ', $bits ) . '.' ) . ' <a href="' . esc_url( Songpress_ShareGaps::url() ) . '">' . esc_html__( 'See the songs behind this', 'songpress' ) . '</a></p>';
 		}
 		$o   .= '<div class="spm-blocks">';
 		$dlgq = array();

@@ -3346,3 +3346,5 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .sp-guide .spg-pager{display:flex;align-items:center;gap:10px}
 .sp-guide p:not(.spr-tabs):not(.spg-links):not(.sps-go) a:not(.spe-btn),.spe-relcheck a{text-decoration:underline!important}
 .sp-editor .spe-relcheck .ok{color:#7ee2a0}
+/* Songs behind the difference (Money): one line per song, the figures in their own columns, quarters and people folded under the song */
+.spsg h3{margin:22px 0 4px}.spsg-t td{vertical-align:top;padding:10px 8px}.spsg-t>tbody>tr>td.r{white-space:nowrap;width:110px}.spsg-t small{display:block;margin:4px 0;color:var(--sp-mute);font-size:13px}.spsg-t details{margin:4px 0 0;font-size:13px}.spsg-t summary{cursor:pointer;color:var(--sp-mute)}.spsg-t details table{max-width:420px}.spe-note.bad a{color:inherit;text-decoration:underline!important}

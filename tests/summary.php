@@ -71,7 +71,7 @@ class Db {
 	function get_col( $q ) { return $this->pdo->query( $q )->fetchAll( PDO::FETCH_COLUMN ); }
 	function add( $t, array $r ) { $this->pdo->prepare( "INSERT INTO $t (" . implode( ',', array_keys( $r ) ) . ') VALUES (' . implode( ',', array_fill( 0, count( $r ), '?' ) ) . ')' )->execute( array_values( $r ) ); }
 }
-foreach ( array( 'people', 'money', 'persons', 'export', 'summary' ) as $c ) {
+foreach ( array( 'people', 'money', 'share-gaps', 'persons', 'export', 'summary' ) as $c ) {
 	require SONGPRESS_DIR . 'includes/class-' . $c . '.php';
 }
 
