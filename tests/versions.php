@@ -146,6 +146,7 @@ require __DIR__ . '/../includes/class-agreements.php';
 require __DIR__ . '/../includes/class-split-check.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-not-paid.php';
+require __DIR__ . '/../includes/class-share-gaps.php';
 require __DIR__ . '/../includes/class-licenses.php';
 require __DIR__ . '/../includes/class-soundexchange.php';
 require __DIR__ . '/../includes/class-soundex-catalog.php';
@@ -2448,6 +2449,7 @@ require __DIR__ . '/split-check.php'; // signed agreements whose song has other 
 require __DIR__ . '/guide.php'; // the publishing guide: each song's next step, the societies and the walk-throughs
 if ( getenv( 'SP_KIT_PAGES' ) ) { require __DIR__ . '/kit-pages.php'; } // the release kit's screens as files, for tests/kit-pages.sh
 require __DIR__ . '/reg-files.php'; // the files for The MLC and SoundExchange, and ASCAP's sheets
+require __DIR__ . '/share-gaps.php'; // people's shares against statement income: deleting, bringing back, and the list of songs
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

@@ -419,12 +419,13 @@ class Songpress_Backup {
 	}
 
 	/** Tables whose rows belong to one song (by song_id) and come back with it. */
-	const SONG_TABLES = array( 'credits', 'identifiers', 'links', 'ratings', 'favorites', 'playlist_songs', 'earnings', 'pitch_kits' );
+	const SONG_TABLES = array( 'credits', 'identifiers', 'links', 'ratings', 'favorites', 'playlist_songs', 'earnings', 'person_earnings', 'pitch_kits' );
 
 	/**
 	 * Bring back one work, with all of its versions that are missing now, from a backup, and touch nothing else.
 	 * The serial may be the original (0012) or any version (0012-03); the whole family is looked up. Songs that exist now are left alone.
 	 * Song history is not in backups, so it does not come back.
+	 * Its money comes back on both sides, statement income and people's shares.
 	 * @return array [ bool ok, string message ]
 	 */
 	public static function restore_work( $file, $serial ) {
@@ -502,8 +503,15 @@ class Songpress_Backup {
 				$si = array_search( 'song_id', $cols, true );
 				$ki = 'identifiers' === $t ? array_search( 'kind', $cols, true ) : false;
 				$vi = array_search( 'value', $cols, true );
+				$mi = in_array( $t, array( 'earnings', 'person_earnings' ), true ) ? array_search( 'id', $cols, true ) : false;
 				foreach ( $o['rows'] as $r ) {
 					if ( false !== $si && in_array( (int) $r[ $si ], $ids, true ) ) {
+						if ( 'person_earnings' === $t && self::link_left_line( array_combine( $cols, $r ) ) ) {
+							continue;
+						}
+						if ( false !== $mi ) {
+							$r[ $mi ] = null; // a new row: its old number may be another line's now
+						}
 						if ( false !== $ki && false !== $vi && 'isrc' === $r[ $ki ] ) { // one ISRC, one work
 							$code = Songpress_Isrc::norm( $r[ $vi ] );
 							$has  = $codes[ $code ] ?? Songpress_Isrc::other_holder( $code, (int) $r[ $si ] );
@@ -547,6 +555,20 @@ class Songpress_Backup {
 		Songpress_Songs::reset_lists();
 		Songpress_Audit::log( 'songs', 'Brought a work back from a backup', Songpress_Serial::format( $p['family'], 0 ) . ' ' . $file, array( 'songs' => $songs, 'rows' => $other, 'saved_first' => $safe ) + ( $left ? array( 'isrcs left out' => implode( '; ', $left ) ) : array() ) );
 		return array( true, sprintf( /* translators: 1: songs, 2: serial number */ _n( 'Brought back %1$d song of %2$s.', 'Brought back %1$d songs of %2$s.', $songs, 'songpress' ), $songs, Songpress_Serial::format( $p['family'], 0 ) ) . ( $left ? ' ' . __( 'Left out:', 'songpress' ) . ' ' . implode( '; ', $left ) . '.' : '' ) );
+	}
+
+	/**
+	 * An older SongPress left people's lines behind, unlinked, when it deleted a work. When this line from the backup is still there it is linked
+	 * to its song again, so it does not count twice. $row: song_id, person_key, work_title, quarter, src, amount. False when there is none.
+	 */
+	private static function link_left_line( array $row ) {
+		global $wpdb;
+		$p  = Songpress_Install::table( 'person_earnings' );
+		$id = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$p} WHERE song_id = 0 AND person_key = %s AND work_title = %s AND quarter = %s AND src = %s AND ABS(amount - %f) < 0.0051 ORDER BY id LIMIT 1", $row['person_key'], $row['work_title'], $row['quarter'], $row['src'], (float) $row['amount'] ) ); // phpcs:ignore WordPress.DB
+		if ( $id ) {
+			$wpdb->update( $p, array( 'song_id' => (int) $row['song_id'] ), array( 'id' => $id ) );
+		}
+		return (bool) $id;
 	}
 
 	private static function song_exists( $id ) {

@@ -917,7 +917,9 @@ class Songpress_Songs {
 
 	/**
 	 * Delete one work for good. Its versions stay (an original's versions keep their serial numbers).
-	 * Its credits, codes, links, history, ratings and earnings go too. Money already paid out stays on the books, unlinked.
+	 * Its credits, codes, links, history and ratings go too, and its money on both sides: what the statements brought in and people's shares of
+	 * it. A deleted song is one put in by mistake. One that was released and then taken down keeps its income, so it is marked Taken Down, not deleted.
+	 * Payments already recorded stay.
 	 * @return int how many songs were deleted
 	 */
 	public static function delete( $id ) {
@@ -929,10 +931,10 @@ class Songpress_Songs {
 		$song   = self::get( (int) $id );
 		$family = (int) $song->family_id;
 		$in     = implode( ',', array_map( 'intval', $ids ) );
-		foreach ( array( 'credits', 'identifiers', 'links', 'history', 'ratings', 'favorites', 'playlist_songs', 'earnings', 'pitch_kits' ) as $name ) {
+		foreach ( array( 'credits', 'identifiers', 'links', 'history', 'ratings', 'favorites', 'playlist_songs', 'earnings', 'person_earnings', 'pitch_kits' ) as $name ) {
 			$wpdb->query( 'DELETE FROM ' . Songpress_Install::table( $name ) . " WHERE song_id IN ({$in})" ); // phpcs:ignore WordPress.DB
 		}
-		foreach ( array( 'person_earnings', 'stats', 'journal', 'sessions', 'agreements', 'art', 'expenses', 'activity', 'pitches' ) as $name ) {
+		foreach ( array( 'stats', 'journal', 'sessions', 'agreements', 'art', 'expenses', 'activity', 'pitches' ) as $name ) {
 			$wpdb->query( 'UPDATE ' . Songpress_Install::table( $name ) . " SET song_id = 0 WHERE song_id IN ({$in})" ); // phpcs:ignore WordPress.DB
 		}
 		$wpdb->query( 'DELETE FROM ' . Songpress_Install::table( 'songs' ) . " WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB

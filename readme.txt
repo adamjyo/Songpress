@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.376
+Stable tag: 0.72.377
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,11 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.377 =
+* Deleting a work now takes its money off both sides, what the statements brought in and people's shares of it, so the two keep matching. Before, people's shares stayed behind. A work that was released and then taken down keeps all of its income: mark it Taken Down instead of deleting it.
+* Bringing a deleted work back from a backup brings back people's shares too, not only the statement money, and never counts them twice.
+* When people's shares add up to more than the statements, the message on Money has a new link, See the songs behind this. It lists each song with people's shares, statements, the difference and its likely reason. The list only shows figures and changes none.
 
 = 0.72.376 =
 * The Serial number box works on versions again, for Managers and Administrators. Type a new number and press Enter, just as on an original work.
@@ -145,9 +150,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Works: an original work keeps the UPC and DistroKid numbers it holds when you save it. A version that became the original (0.72.345) had kept them, but the next save of its page took them off. They have no box of their own there: the page lists them under Release information on this work, and only Remove release info takes them off.
 * New release numbers still go on a version, not on the original. An original that was copied from a version with an ISRC has none, as before.
 * Once, after the update: numbers that a save had already taken off are put back. SongPress reads them from the backup it made before the originals, or from the work's history, and makes a new backup first. It changes nothing if that backup can't be made. A number you have since typed on a version of the same song stays there. Settings, Health, UPC and DistroKid numbers put back lists every work that got one, and names any it could not check.
-
-= 0.72.350 =
-* Once, after the update: no version in Works is marked Unique any more. SongPress makes a backup first, and changes nothing if the backup can't be made. It waits until every version that can have an original work has one, and leaves any that still have none as they are.
-* A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's. The same goes for versions that just got an original work.
-* A version whose publishers are not the original's keeps them, as Publishers of this version in its Release section. It is not marked Co-published or Outside cover for you.
-* Settings, Health, Unique turned off lists every version that changed. Each version's own screen keeps everything it held before, whole.

@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.377
+* Deleting a work now takes its money off both sides, what the statements brought in and people's shares of it, so the two keep matching. Before, people's shares stayed behind. A work that was released and then taken down keeps all of its income: mark it Taken Down instead of deleting it.
+* Bringing a deleted work back from a backup brings back people's shares too, not only the statement money, and never counts them twice.
+* When people's shares add up to more than the statements, the message on Money has a new link, See the songs behind this. It lists each song with people's shares, statements, the difference and its likely reason. The list only shows figures and changes none.
+
 ## 0.72.376
 * The Serial number box works on versions again, for Managers and Administrators. Type a new number and press Enter, just as on an original work.
 * A number like 0012-04 makes it a version of 0012, and it takes that work's words, writers, publishers and publishing numbers. A Unique version keeps its own.
