@@ -20,6 +20,8 @@ class Songpress_Reconcile_Job {
 		add_action( 'wp_ajax_songpress_rc_step', array( __CLASS__, 'ajax_step' ) );
 		add_action( 'wp_ajax_songpress_rc_stage', array( __CLASS__, 'ajax_stage' ) );
 		add_action( 'wp_ajax_songpress_rc_plan', array( __CLASS__, 'ajax_plan' ) );
+		add_action( 'wp_ajax_songpress_rc_kept', array( __CLASS__, 'ajax_kept' ) );
+		add_action( 'wp_ajax_songpress_rc_kept_file', array( __CLASS__, 'ajax_kept_file' ) );
 	}
 
 	private static function dir() {
@@ -102,64 +104,180 @@ class Songpress_Reconcile_Job {
 	 */
 	public static function ajax_stage() {
 		self::guard( 'songpress_rc_start' );
-		$d = self::dir();
 		if ( ! empty( $_POST['first'] ) ) {
-			foreach ( (array) glob( $d . '/*.json*' ) as $f ) {
-				@unlink( $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
-			}
-			delete_option( self::OPT );
+			self::clear();
 			update_option( self::STAGE, array( 'files' => array() ), false );
 		}
 		$st    = get_option( self::STAGE, array( 'files' => array() ) );
-		$kinds = Songpress_Reconcile::kinds();
+		$seen  = isset( $st['seen'] ) && is_array( $st['seen'] ) ? $st['seen'] : array(); // ASCAP and CCLI statements read so far, so a copy counts once
+		$texts = Songpress_Uploads::posted_texts();
 		$fin   = isset( $_FILES['file'] ) ? $_FILES['file'] : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		$tmps  = isset( $fin['tmp_name'] ) ? (array) $fin['tmp_name'] : array();
 		$nms   = isset( $fin['name'] ) ? (array) $fin['name'] : array();
 		$paths = isset( $_POST['paths'] ) ? (array) json_decode( wp_unslash( (string) $_POST['paths'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		$out   = array();
-		foreach ( $tmps as $i => $tmp ) {
-			$name = sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) );
-			$full = sanitize_text_field( (string) ( $paths[ $i ] ?? $name ) );
-			if ( '' === (string) $tmp || ! is_uploaded_file( $tmp ) ) {
-				$out[] = array( $full, '', __( 'not received', 'songpress' ) );
-				continue;
+		$known = isset( $_POST['not_needed'] ) ? (array) json_decode( wp_unslash( (string) $_POST['not_needed'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		foreach ( array_filter( $known, 'is_string' ) as $full ) { // files of a CCLI payout package that the page did not even send
+			$what = Songpress_Ccli_Statement::not_needed( $full );
+			if ( '' !== $what ) {
+				$out[] = array( sanitize_text_field( $full ), 'CCLI ' . $what, Songpress_Uploads::not_needed_text() );
 			}
-			$text = preg_match( '/\.pdf$/i', $name ) ? '' : (string) file_get_contents( $tmp ); // phpcs:ignore WordPress.WP.AlternativeFunctions
-			$kind = Songpress_Reconcile::detect( $full, $text );
-			if ( '' === $kind ) {
-				$out[] = array( $full, '', __( 'could not tell what this is: skipped', 'songpress' ) );
-				continue;
-			}
-			Songpress_Statements::keep_file( $kind, $name, $tmp );
-			if ( '_works' === substr( $kind, -6 ) ) {
-				$fn   = array( 'ascap_works' => 'ascap_rows', 'mlc_works' => 'mlc_rows', 'ccli_works' => 'ccli_rows' )[ $kind ];
-				$rows = Songpress_Reconcile::$fn( $text );
-				foreach ( $rows as $n => $r ) {
-					$rows[ $n ]['file'] = $name;
-				}
-				self::append( 'w-' . $kind . '.jsonl', $rows );
-				$out[] = array( $full, $kinds[ $kind ], sprintf( /* translators: %d: rows */ __( '%d works', 'songpress' ), count( $rows ) ) );
-				continue;
-			}
-			$got = Songpress_Uploads::statement_file( $kind, $name, $tmp, Songpress_Reconcile::quarter_in_name( $full ) );
-			if ( is_string( $got ) || ! $got ) {
-				$out[] = array( $full, $kinds[ $kind ], is_string( $got ) ? $got : __( 'no statement lines found', 'songpress' ) );
-				continue;
-			}
-			$byq = array();
-			foreach ( $got as $n => $l ) {
-				$l['file']               = $name;
-				$l['line']               = $n + 1;
-				$byq[ $l['quarter'] ][] = $l;
-			}
-			foreach ( $byq as $q => $lines ) {
-				self::append( 's-' . $kind . '-' . $q . '.jsonl', $lines );
-			}
-			$out[] = array( $full, $kinds[ $kind ], sprintf( /* translators: 1: lines, 2: quarters */ __( '%1$d lines, %2$s', 'songpress' ), count( $got ), implode( ', ', array_keys( $byq ) ) ) );
 		}
+		$unsent = isset( $_POST['unsent'] ) ? (array) json_decode( wp_unslash( (string) $_POST['unsent'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
+		foreach ( array_filter( $unsent, 'is_array' ) as $u ) { // files in the folder that the page could not send
+			if ( isset( $u[0], $u[1] ) && is_string( $u[0] ) ) {
+				$out[] = array( sanitize_text_field( $u[0] ), '', 'big' === $u[1] ? sprintf( /* translators: %s: size */ __( 'too big: this server takes up to %s in one upload', 'songpress' ), size_format( wp_max_upload_size() ) ) : __( 'SongPress reads CSV, TSV, TXT and PDF files. Save this one as CSV and load it again', 'songpress' ), 1 );
+			}
+		}
+		foreach ( $tmps as $i => $tmp ) {
+			$name  = sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) );
+			$full  = sanitize_text_field( (string) ( $paths[ $i ] ?? $name ) );
+			$out[] = '' === (string) $tmp || ! is_uploaded_file( $tmp ) ? array( $full, '', __( 'not received', 'songpress' ), 1 ) : self::stage_file( $full, $name, $tmp, $texts[ $i ] ?? '', $seen );
+		}
+		$st['seen']  = $seen;
 		$st['files'] = array_merge( (array) $st['files'], $out );
+		self::tell( $out );
 		update_option( self::STAGE, $st, false );
 		wp_send_json( array( 'ok' => true, 'files' => $out ) );
+	}
+
+	/**
+	 * One file: told apart, read, and its lines staged. Returns a report row: file, taken as, result, 1 when it could not
+	 * be used, and 1 when something of it waits to be saved. $kept: the file is a copy SongPress kept from an earlier upload, so only ASCAP and CCLI statements that
+	 * are not loaded yet are read (a file of the other sources would replace its quarter), and it is not copied again.
+	 */
+	public static function stage_file( $full, $name, $path, $pdf_text, array &$seen, $kept = false ) {
+		$kinds = Songpress_Reconcile::kinds();
+		$text  = '';
+		$what  = Songpress_Ccli_Statement::not_needed( $full );
+		if ( '' === $what ) {
+			$text = ! preg_match( '/\.pdf$/i', $name ) ? (string) file_get_contents( $path ) : ( '' !== trim( (string) $pdf_text ) ? (string) $pdf_text : Songpress_Uploads::pdf_text( $path ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$what = Songpress_Ccli_Statement::not_needed( $full, $text );
+		}
+		if ( '' !== $what ) {
+			return array( $full, 'CCLI ' . $what, Songpress_Uploads::not_needed_text() );
+		}
+		$kind = Songpress_Reconcile::detect( $full, $text );
+		$adds = in_array( $kind, Songpress_Statements::ADD, true );
+		if ( $kept && '' !== $kind && ! $adds ) {
+			return array( $full, $kinds[ $kind ], __( 'load this one again from its folder: its quarter would replace what is loaded now', 'songpress' ), 1 );
+		}
+		if ( '' === $kind ) {
+			$safe = $kept || '' !== Songpress_Statements::keep_file( Songpress_Statements::UNKNOWN, str_replace( array( '/', '\\' ), '__', $full ), $path ); // its folders stay in the name: they can say what it is
+			return array( $full, '', __( 'could not tell what this is: skipped', 'songpress' ) . ( $safe ? __( ', but kept, so a later version can read it', 'songpress' ) : '' ), 1 );
+		}
+		if ( ! $adds ) {
+			Songpress_Statements::keep_file( $kind, $name, $path );
+		}
+		if ( '_works' === substr( $kind, -6 ) ) {
+			$fn   = array( 'ascap_works' => 'ascap_rows', 'mlc_works' => 'mlc_rows', 'ccli_works' => 'ccli_rows' )[ $kind ];
+			$rows = Songpress_Reconcile::$fn( $text );
+			foreach ( $rows as $n => $r ) {
+				$rows[ $n ]['file'] = $name;
+			}
+			self::append( 'w-' . $kind . '.jsonl', $rows );
+			$row = array( $full, $kinds[ $kind ], sprintf( /* translators: %d: rows */ __( '%d works', 'songpress' ), count( $rows ) ) );
+			return $rows ? array_merge( $row, array( 0, 1 ) ) : array_merge( $row, array( 1 ) );
+		}
+		$q   = Songpress_Reconcile::quarter_in_name( $full );
+		$got = Songpress_Uploads::statement_file( $kind, $name, $path, $q, $text );
+		if ( $kept && ! $got && ! Songpress_Uploads::$fine && Songpress_Uploads::statement_file( $kind, $name, $path, '2000-Q1', $text ) ) {
+			return array( $full, $kinds[ $kind ], __( 'its quarter is not in the file or its name, and the folder it came from is not known: load this one again from its folder', 'songpress' ), 1 );
+		}
+		if ( $kept && is_array( $got ) && Songpress_Statements::is_loaded( $kind, $got ) ) {
+			return array( $full, $kinds[ $kind ], __( 'already loaded, left as it is', 'songpress' ) );
+		}
+		if ( is_array( $got ) && $got ) {
+			$seen[ $kind ] = $seen[ $kind ] ?? array();
+			$got           = Songpress_Statements::from_file( $kind, $got, $name, $seen[ $kind ] );
+		}
+		if ( $adds && ! $kept && ! ( is_string( $got ) && Songpress_Uploads::$fine ) ) {
+			Songpress_Statements::keep_file( $kind, $name, $path ); // also when it could not be read, so a later version can; a second copy is not kept
+		}
+		if ( is_string( $got ) || ! $got ) {
+			$row = array( $full, $kinds[ $kind ], is_string( $got ) ? $got : ( Songpress_Uploads::$fine ? __( 'no songs were paid on this statement', 'songpress' ) : __( 'no statement lines found', 'songpress' ) ) );
+			if ( ! Songpress_Uploads::$fine ) {
+				$row[] = 1;
+			}
+			return $row;
+		}
+		$byq = array();
+		foreach ( $got as $l ) {
+			$byq[ $l['quarter'] ][] = $l;
+		}
+		foreach ( $byq as $quarter => $lines ) {
+			self::append( 's-' . $kind . '-' . $quarter . '.jsonl', $lines );
+		}
+		/* translators: 1: lines, 2: quarters */
+		return array( $full, $kinds[ $kind ], sprintf( __( '%1$d lines, %2$s', 'songpress' ), count( $got ), implode( ', ', array_keys( $byq ) ) ) . ( '' !== Songpress_Uploads::$said ? '. ' . Songpress_Uploads::$said : ( $adds ? ', ' . Songpress_Money::money( (float) array_sum( array_column( $got, 'amount' ) ) ) : '' ) ) . ( '' !== Songpress_Uploads::$note ? '; ' . Songpress_Uploads::$note : '' ), 0, 1 );
+	}
+
+	/** Files with nothing to save are known now, so the warning about unread files is right even if the page is closed; the others are when their money is in. */
+	private static function tell( array $rows ) {
+		Songpress_Unread::note( array_filter( $rows, function ( $r ) { return empty( $r[4] ); } ) );
+	}
+
+	/** A folder with nothing in it to save ends here; a run ends in finish(). */
+	private static function report( array $rows ) {
+		Songpress_Unread::note( $rows ); // first: on its first use it still reads the last folder's list
+		update_option( 'songpress_rc_folder_report', array( 'at' => gmdate( 'Y-m-d H:i:s' ), 'files' => $rows ), false );
+		delete_option( self::STAGE );
+	}
+
+	/**
+	 * The statement files already on the server, a few per request, staged like a folder. Nothing is saved: the page shows
+	 * what was found and the person starts the run (ajax_plan). files: their places from Songpress_Statements::kept_files().
+	 */
+	public static function ajax_kept() {
+		self::guard( 'songpress_rc_start' );
+		$all = Songpress_Statements::kept_files();
+		$out = array();
+		$st  = get_option( self::STAGE, array( 'files' => array() ) );
+		if ( ! empty( $_POST['first'] ) ) {
+			self::clear();
+			$st = array( 'files' => array() );
+			foreach ( $all as $k ) {
+				if ( $k['older'] ) {
+					$out[] = array( $k['name'], '', __( 'an older file with the same name as a newer one: not used. If it is another statement, load it by itself', 'songpress' ), 1 );
+				}
+			}
+		}
+		$seen  = isset( $st['seen'] ) && is_array( $st['seen'] ) ? $st['seen'] : array();
+		$texts = Songpress_Uploads::posted_texts();
+		$want  = isset( $_POST['files'] ) ? (array) json_decode( wp_unslash( (string) $_POST['files'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- only looked up in the list
+		foreach ( $want as $i => $at ) {
+			if ( is_string( $at ) && isset( $all[ $at ] ) && ! $all[ $at ]['older'] ) {
+				$out[] = self::stage_file( str_replace( '__', '/', $all[ $at ]['name'] ), $all[ $at ]['name'], $all[ $at ]['path'], $texts[ $i ] ?? '', $seen, true );
+			}
+		}
+		$st['seen']  = $seen;
+		$st['files'] = array_merge( (array) $st['files'], $out );
+		self::tell( $out );
+		update_option( self::STAGE, $st, false );
+		wp_send_json( array( 'ok' => true, 'files' => $out, 'ready' => count( (array) glob( self::dir() . '/s-*.jsonl' ) ) ) );
+	}
+
+	/** One kept PDF, for the page to read its words. */
+	public static function ajax_kept_file() {
+		self::guard( 'songpress_rc_start' );
+		$all = Songpress_Statements::kept_files();
+		$at  = isset( $_POST['file'] ) ? wp_unslash( (string) $_POST['file'] ) : ''; // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- only looked up in the list
+		if ( ! isset( $all[ $at ] ) ) {
+			wp_send_json( array( 'ok' => false, 'error' => __( 'That file is not there any more.', 'songpress' ) ) );
+		}
+		nocache_headers();
+		header( 'Content-Type: application/octet-stream' );
+		header( 'X-Content-Type-Options: nosniff' );
+		readfile( $all[ $at ]['path'] ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		exit;
+	}
+
+	/** Forget what was staged or planned. */
+	private static function clear() {
+		foreach ( (array) glob( self::dir() . '/*.json*' ) as $f ) {
+			@unlink( $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+		}
+		delete_option( self::OPT );
 	}
 
 	/** After the last files: plan the run. Works lists that fix codes first, then statements, then the checks. */
@@ -193,6 +311,7 @@ class Songpress_Reconcile_Job {
 			$steps[] = array( 't' => 'mlc_works', 'file' => 'w-mlc_works.jsonl', 'label' => __( 'Reading the MLC works list', 'songpress' ) );
 		}
 		if ( 1 === count( $steps ) ) {
+			self::report( (array) ( get_option( self::STAGE, array() )['files'] ?? array() ) );
 			wp_send_json( array( 'ok' => false, 'error' => __( 'None of the files could be used.', 'songpress' ) ) );
 		}
 		$steps = array_merge( $steps, self::check_steps() );
@@ -222,25 +341,36 @@ class Songpress_Reconcile_Job {
 		$nms  = isset( $fin['name'] ) ? (array) $fin['name'] : array();
 		$byq  = array();
 		$skip = array();
+		$look = array();
+		$seen = array();
+		$text = Songpress_Uploads::posted_texts();
 		$nf   = 0;
+		$rows = array();
 		foreach ( $tmps as $i => $tmp ) {
 			if ( '' === (string) $tmp || ! is_uploaded_file( $tmp ) ) {
+				if ( '' !== (string) ( $nms[ $i ] ?? '' ) ) {
+					$rows[] = array( sanitize_file_name( wp_unslash( (string) $nms[ $i ] ) ), '', __( 'not received', 'songpress' ), 1 );
+				}
 				continue;
 			}
 			++$nf;
 			$name = sanitize_file_name( wp_unslash( (string) ( $nms[ $i ] ?? '' ) ) );
-			$got  = Songpress_Uploads::statement_file( $src, $name, $tmp, $q );
+			$got  = Songpress_Uploads::statement_file( $src, $name, $tmp, $q, $text[ $i ] ?? '' );
+			$got  = is_array( $got ) && $got ? Songpress_Statements::from_file( $src, $got, $name, $seen ) : $got;
+			if ( '' !== Songpress_Uploads::$note ) {
+				$look[] = $name . ': ' . Songpress_Uploads::$note;
+			}
 			if ( is_string( $got ) || ! $got ) {
-				$skip[] = $name . ': ' . ( is_string( $got ) ? $got : __( 'no statement lines found', 'songpress' ) );
+				$skip[] = Songpress_Unread::skipped( $rows, $src, $name, $tmp, $got );
 				continue;
 			}
+			$rows[] = array( $name, $src, '', 0, 1 );
 			Songpress_Statements::keep_file( $src, $name, $tmp );
-			foreach ( $got as $n => $l ) {
-				$l['file']               = $name;
-				$l['line']               = $n + 1;
+			foreach ( $got as $l ) {
 				$byq[ $l['quarter'] ][] = $l;
 			}
 		}
+		self::tell( $rows );
 		if ( ! $nf ) {
 			wp_send_json( array( 'ok' => false, 'error' => __( 'No file was received. The files may be bigger than this server takes in one upload.', 'songpress' ) ) );
 		}
@@ -250,7 +380,7 @@ class Songpress_Reconcile_Job {
 		ksort( $byq );
 		$label = Songpress_Uploads::STATEMENTS[ $src ][0];
 		$steps = array();
-		$job   = self::begin( 'load', array(), array( 'src' => $src, 'files' => $nf, 'skip' => $skip ) );
+		$job   = self::begin( 'load', array(), array( 'src' => $src, 'files' => $nf, 'skip' => $skip, 'look' => $look, 'report' => $rows ) );
 		$d     = self::dir();
 		$n     = 0;
 		foreach ( $byq as $qq => $lines ) {
@@ -334,11 +464,12 @@ class Songpress_Reconcile_Job {
 					break;
 				}
 				Songpress_Uploads::$quiet = true;
-				$r                        = Songpress_Uploads::apply( $s['src'], $lines );
+				$r                        = '' !== $s['file'] ? Songpress_Statements::load( $s['src'], $lines ) : Songpress_Uploads::apply( $s['src'], $lines );
 				Songpress_Uploads::$quiet = false;
-				if ( '' !== $s['file'] ) {
-					Songpress_Statements::keep( $s['src'], $lines );
+				foreach ( $r['other'] ?? array() as $c => $a ) {
+					$tot['other'][ $c ] = ( $tot['other'][ $c ] ?? 0 ) + $a;
 				}
+				$tot['joined'] = array_values( array_unique( array_merge( $tot['joined'] ?? array(), $r['joined'] ?? array() ) ) );
 				if ( 'mlc' === $s['src'] ) {
 					Songpress_Reconcile::keep_mlc( $lines );
 				}
@@ -397,8 +528,13 @@ class Songpress_Reconcile_Job {
 			if ( ! empty( $t['misc'] ) ) {
 				$msg .= ' ' . sprintf( /* translators: %s: money */ __( '%s went to Misc income.', 'songpress' ), Songpress_Money::money( (float) $t['misc'] ) );
 			}
+			$msg .= Songpress_Statements::load_note( $t['other'] ?? array(), $t['joined'] ?? array() );
+			Songpress_Unread::note( (array) ( $job['report'] ?? array() ) );
 			if ( $job['skip'] ) {
-				$msg .= ' ' . __( 'Skipped:', 'songpress' ) . ' ' . implode( '; ', $job['skip'] );
+				$msg .= ' ' . __( 'Skipped:', 'songpress' ) . ' ' . implode( '; ', $job['skip'] ) . '.';
+			}
+			if ( ! empty( $job['look'] ) ) {
+				$msg .= ' ' . implode( '; ', $job['look'] ) . '.';
 			}
 			return $msg;
 		}
@@ -408,9 +544,12 @@ class Songpress_Reconcile_Job {
 			Songpress_Audit::log( 'money', 'rebuild' === $job['kind'] ? 'Rebuild and reconcile' : 'Reconcile', '', array( 'lines moved' => $r['moved'], 'ISRCs added' => $r['learned'], 'to Misc' => round( $r['misc'], 2 ), 'versions merged' => $r['merged'] ) );
 		}
 		if ( 'folder' === $job['kind'] ) {
-			update_option( 'songpress_rc_folder_report', array( 'at' => gmdate( 'Y-m-d H:i:s' ), 'files' => $job['report'] ), false );
-			delete_option( self::STAGE );
-			return sprintf( /* translators: 1: files, 2: lines, 3: ISWCs, 4: CCLI numbers */ __( 'Loaded the folder: %1$d files, %2$d statement lines. %3$d ISWCs and %4$d CCLI numbers added or corrected. Reconcile finished. The list of files and what each was taken for is below.', 'songpress' ), (int) $job['files'], (int) ( $t['lines'] ?? 0 ), (int) ( $t['iswc_set'] ?? 0 ) + (int) ( $t['iswc_changed'] ?? 0 ), (int) ( $t['ccli_set'] ?? 0 ) + (int) ( $t['ccli_changed'] ?? 0 ) );
+			self::report( (array) $job['report'] );
+			$bad = count( array_filter( (array) $job['report'], function ( $f ) { return ! empty( $f[3] ); } ) );
+			return sprintf( /* translators: 1: files, 2: lines, 3: ISWCs, 4: CCLI numbers */ __( 'Loaded %1$d files, %2$d statement lines. %3$d ISWCs and %4$d CCLI numbers added or corrected. Reconcile finished. The list of files and what each was taken for is below.', 'songpress' ), (int) $job['files'], (int) ( $t['lines'] ?? 0 ), (int) ( $t['iswc_set'] ?? 0 ) + (int) ( $t['iswc_changed'] ?? 0 ), (int) ( $t['ccli_set'] ?? 0 ) + (int) ( $t['ccli_changed'] ?? 0 ) )
+				. Songpress_Statements::load_note( $t['other'] ?? array(), $t['joined'] ?? array() )
+				/* translators: %d: files */
+				. ( $bad ? ' ' . sprintf( _n( '%d file could not be read: see above.', '%d files could not be read: see above.', $bad, 'songpress' ), $bad ) : '' );
 		}
 		$pre = 'rebuild' === $job['kind'] ? sprintf( /* translators: %d: lines */ __( 'Redid the money from %d kept statement lines.', 'songpress' ), (int) ( $t['lines'] ?? 0 ) ) . ' ' : '';
 		return $pre . __( 'Reconcile finished.', 'songpress' );

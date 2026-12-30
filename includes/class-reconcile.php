@@ -534,7 +534,7 @@ class Songpress_Reconcile {
 		}
 		$works = (bool) preg_match( '/work|catalog|song.?list|repertoire|songs/', $n );
 		if ( preg_match( '/\.pdf$/', $n ) ) {
-			return 'ccli' === $hint ? 'ccli' : '';
+			return 'ccli' === $hint || Songpress_Ccli_Statement::named( $name ) || Songpress_Ccli_Statement::is( $text ) ? 'ccli' : '';
 		}
 		$text  = preg_replace( '/^\xEF\xBB\xBF/', '', (string) $text );
 		$first = (string) strtok( str_replace( "\r", "\n", $text ), "\n" );
@@ -555,7 +555,7 @@ class Songpress_Reconcile {
 		if ( $has( array( 'distributed_amount', 'publisher_royalty_amount' ) ) || ( $money && $has( array( 'mlc_song_code' ) ) ) ) {
 			return 'mlc';
 		}
-		if ( $has( array( 'dollars', 'total_dollars' ) ) ) {
+		if ( $has( array( 'dollars', 'total_dollars' ) ) || ( $has( array( 'amount' ) ) && $has( array( 'distribution_date' ) ) && $has( array( 'licensor', 'revenue_class_code' ) ) ) ) { // ASCAP's domestic file, then its international one
 			return 'ascap';
 		}
 		if ( ! $money ) {
@@ -600,10 +600,15 @@ class Songpress_Reconcile {
 		$label = array( 'distrokid' => 'DistroKid', 'mlc' => 'MLC', 'ascap' => 'ASCAP', 'ccli' => 'CCLI', 'ascap_works' => 'ASCAP works', 'mlc_works' => 'MLC works', 'ccli_works' => 'CCLI works' );
 		$new   = array();
 		$codes = array();
+		$cod   = array( 'ascap' => Songpress_Money::by_code( 'ascap' ), 'ccli' => Songpress_Money::by_code( 'ccli' ) );
 		$rows  = (array) $wpdb->get_results( "SELECT src, title, isrc, iswc, code, SUM(amount) AS a, COUNT(*) AS n, MIN(quarter) AS lo, MAX(quarter) AS hi FROM {$sl} GROUP BY src, title, isrc, iswc, code" ); // phpcs:ignore WordPress.DB
 		foreach ( $rows as $r ) {
 			$isrc = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $r->isrc ) );
-			$id   = ( '' !== $isrc && isset( $isr[ $isrc ] ) ) ? (int) $isr[ $isrc ] : (int) ( $tit[ Songpress_Money::norm_title( $r->title ) ] ?? 0 );
+			if ( preg_match( Songpress_Statements::OTHER, $r->src ) ) { // another currency: listed on its own, never added to dollars
+				continue;
+			}
+			$id = (int) ( $cod[ $r->src ][ Songpress_Money::code( $r->code ) ] ?? 0 );
+			$id = $id ? $id : ( ( '' !== $isrc && isset( $isr[ $isrc ] ) ) ? (int) $isr[ $isrc ] : (int) ( $tit[ Songpress_Money::norm_title( $r->title ) ] ?? 0 ) );
 			if ( ! $id ) {
 				$k = Songpress_Money::norm_title( $r->title );
 				if ( '' === $k ) {
@@ -903,12 +908,33 @@ class Songpress_Reconcile {
 		return $o;
 	}
 
+	/** Money paid in other currencies: kept with its currency, never added to dollars. */
+	public static function other_html() {
+		$ls = Songpress_Statements::other_lines();
+		if ( ! $ls ) {
+			return '';
+		}
+		$sum = array();
+		foreach ( $ls as $i => $l ) {
+			$sum[ $l[0] ]  = ( $sum[ $l[0] ] ?? 0 ) + $l[5];
+			$ls[ $i ][5] = number_format( $l[5], 2 ) . ' ' . $l[0];
+			array_shift( $ls[ $i ] );
+		}
+		ksort( $sum );
+		$t = array();
+		foreach ( $sum as $c => $a ) {
+			$t[] = number_format( $a, 2 ) . ' ' . $c;
+		}
+		return '<h3 id="sp-other-money">' . esc_html__( 'Paid in other currencies, not counted', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'SongPress counts US dollars. These lines are kept with their own currency and are in no total, on no song and in nobody\'s share.', 'songpress' ) . ' <b>' . esc_html( implode( ' · ', $t ) ) . '</b></p>'
+			. self::lists( array( array( __( 'Lines in other currencies', 'songpress' ), $ls, array( __( 'Quarter', 'songpress' ), __( 'Title in the statement', 'songpress' ), __( 'CCLI number', 'songpress' ), __( 'Programme', 'songpress' ), __( 'Paid', 'songpress' ) ) ) ) );
+	}
+
 	public static function render() {
 		if ( ! Songpress_Caps::can( 'money' ) ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can open this screen.', 'songpress' ) . '</p></div>';
 		}
 		$me  = esc_attr( add_query_arg( 'sp_page', 'reconcile', Songpress_Editor::list_url() ) );
-		$o   = '<div class="songpress sp-app sp-editor sp-money spu" id="sp-rc" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-step="' . esc_attr( wp_create_nonce( 'songpress_rc_step' ) ) . '" data-start="' . esc_attr( wp_create_nonce( 'songpress_rc_start' ) ) . '"><div class="spe-top"><h2>' . esc_html__( 'Reconcile', 'songpress' ) . '</h2></div>';
+		$o   = '<div class="songpress sp-app sp-editor sp-money spu" id="sp-rc" data-ajax="' . esc_url( admin_url( 'admin-ajax.php' ) ) . '" data-step="' . esc_attr( wp_create_nonce( 'songpress_rc_step' ) ) . '" data-start="' . esc_attr( wp_create_nonce( 'songpress_rc_start' ) ) . '"><div class="spe-top"><h2>' . esc_html__( 'Reconcile', 'songpress' ) . '</h2></div>' . Songpress_Unread::html( 'reconcile' );
 		$job = get_option( Songpress_Reconcile_Job::OPT );
 		if ( is_array( $job ) && ! empty( $job['steps'] ) && (int) $job['i'] < count( $job['steps'] ) ) {
 			$o .= '<div class="notice notice-warning"><p>' . esc_html( sprintf( /* translators: 1: step, 2: steps, 3: what */ __( 'A run stopped at step %1$d of %2$d: %3$s.', 'songpress' ), (int) $job['i'] + 1, count( $job['steps'] ), $job['steps'][ (int) $job['i'] ]['label'] ) ) . ' <button type="button" class="spe-btn" id="sp-rc-continue" data-done="' . (int) $job['i'] . '" data-total="' . count( $job['steps'] ) . '" data-label="' . esc_attr( $job['steps'][ (int) $job['i'] ]['label'] ) . '">' . esc_html__( 'Continue', 'songpress' ) . '</button></p></div>';
@@ -921,11 +947,21 @@ class Songpress_Reconcile {
 		}
 
 		// Whole folder
-		$o .= '<h3>' . esc_html__( 'Load a whole folder', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose the folder with all your statements and works lists (folders inside it too). SongPress tells each file apart by its columns and name: DistroKid, MLC, ASCAP and CCLI statements, and the ASCAP, MLC and CCLI works lists. Files it cannot tell are skipped and listed. Then it fixes codes from the works lists, saves the money and reconciles, with a progress bar. A quarter in a file name (like 2025 Q3) is used for PDFs and files without dates.', 'songpress' ) . '</p>';
+		$o .= '<h3>' . esc_html__( 'Load a whole folder', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose the folder with all your statements and works lists (folders inside it too). SongPress tells each file apart by its columns and name: DistroKid, MLC, ASCAP and CCLI statements, and the ASCAP, MLC and CCLI works lists. ASCAP\'s domestic and international files and CCLI\'s payout packages load as they come: the files for one quarter add up, and a copy of a statement counts once. Files it cannot tell are listed and kept on the server, so a later version can read them without another upload. Then it fixes codes from the works lists, saves the money and reconciles, with a progress bar. A quarter in a file name (like 2025 Q3) is used for files without dates.', 'songpress' ) . '</p>';
 		$o .= '<form id="sp-rc-folder" data-max="' . (int) wp_max_upload_size() . '" data-files="' . max( 1, min( 20, (int) ini_get( 'max_file_uploads' ) - 1 ) ) . '"><input type="file" webkitdirectory directory multiple required> <button class="spe-save" type="submit">' . esc_html__( 'Load the folder', 'songpress' ) . '</button></form>';
+		$on = array_filter( Songpress_Statements::kept_files(), function ( $f ) { return ! $f['older']; } );
+		if ( $on ) {
+			$ls = array();
+			foreach ( $on as $at => $f ) {
+				$ls[] = array( $at, $f['name'] );
+			}
+			$o .= '<h3>' . esc_html__( 'Read the files already on the server', 'songpress' ) . '</h3><p class="spe-help">' . esc_html( sprintf( /* translators: %d: files */ _n( 'SongPress kept %d file from your earlier uploads that is from ASCAP or CCLI, or that it could not tell. It can read it again without another upload.', 'SongPress kept %d files from your earlier uploads that are from ASCAP or CCLI, or that it could not tell. It can read them again without another upload.', count( $on ), 'songpress' ), count( $on ) ) ) . ' ' . esc_html__( 'You see what it found first; nothing is saved until you press Save. The MLC and DistroKid files are left as they are.', 'songpress' ) . '</p>'
+				. '<form id="sp-rc-kept" data-list="' . esc_attr( wp_json_encode( $ls ) ) . '"><button class="spe-save" type="submit">' . esc_html__( 'Read the kept files', 'songpress' ) . '</button></form>';
+		}
 		$fr = get_option( 'songpress_rc_folder_report' );
 		if ( is_array( $fr ) && ! empty( $fr['files'] ) ) {
 			$rows = array();
+			usort( $fr['files'], function ( $a, $b ) { return ( empty( $b[3] ) ? 0 : 1 ) <=> ( empty( $a[3] ) ? 0 : 1 ); } ); // what could not be used first
 			foreach ( $fr['files'] as $f ) {
 				$rows[] = array( $f[0], '' !== $f[1] ? $f[1] : __( 'Unknown', 'songpress' ), $f[2] );
 			}
@@ -935,7 +971,7 @@ class Songpress_Reconcile {
 
 		// Step 1
 		$have = self::loaded();
-		$o   .= '<h3>' . esc_html__( '1. Load statements', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Pick the source, then choose all of its files at once (hold Shift or Command). Each quarter in the files replaces what that source held for it, so loading everything again is safe. Do one source at a time.', 'songpress' ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>';
+		$o   .= '<h3>' . esc_html__( '1. Load statements', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Pick the source, then choose all of its files at once (hold Shift or Command). Each quarter in the files replaces what that source held for it, so loading everything again is safe. Do one source at a time.', 'songpress' ) . ' ' . esc_html__( 'ASCAP and CCLI send several files for a quarter: those add up, also when you load them one at a time, and loading one again replaces only that file. The first file loaded for a quarter replaces a total carried over from an older catalog, so load all of that quarter\'s files. Their lines are matched by ASCAP work ID or CCLI song number, then by title.', 'songpress' ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>';
 		$o   .= '<table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Source', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Quarters loaded', 'songpress' ) . '</th><th>' . esc_html__( 'From', 'songpress' ) . '</th><th>' . esc_html__( 'To', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Total', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Statement lines kept', 'songpress' ) . '</th></tr></thead><tbody>';
 		$kept = Songpress_Statements::summary();
 		foreach ( Songpress_Uploads::STATEMENTS as $k => $s ) {
@@ -950,8 +986,10 @@ class Songpress_Reconcile {
 		foreach ( Songpress_Uploads::STATEMENTS as $k => $s ) {
 			$o .= '<option value="' . esc_attr( $k ) . '">' . esc_html( $s[0] ) . '</option>';
 		}
-		$o .= '</select></label> <label class="spu-q">' . esc_html__( 'Quarter (only for PDFs or files without dates)', 'songpress' ) . ' <input type="text" name="quarter" placeholder="2026 Q2" size="9"></label> '
+		$o .= '</select></label> <label class="spu-q">' . esc_html__( 'Quarter (only for files without dates)', 'songpress' ) . ' <input type="text" name="quarter" placeholder="2026 Q2" size="9"></label> '
 			. '<input type="file" name="file[]" multiple accept=".csv,.tsv,.txt,.pdf" required> <button class="spe-save" type="submit">' . esc_html__( 'Load statements', 'songpress' ) . '</button></form>';
+
+		$o .= self::other_html();
 
 		// Step 2
 		$last = get_option( self::LAST );
@@ -968,6 +1006,6 @@ class Songpress_Reconcile {
 		$left = Songpress_Isrc::report_html();
 		$o   .= self::missing_html();
 		$o   .= '<h3>' . esc_html__( 'Left for you', 'songpress' ) . '</h3>' . ( '' !== $left ? $left : '<p class="spe-help">' . esc_html__( 'Nothing: every statement line matched a work.', 'songpress' ) . '</p>' );
-		return $o . self::ascap_html() . self::mlc_html() . self::ccli_html() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/reconcile.js?ver=' . SONGPRESS_VERSION ) . '"></script></div>';
+		return $o . self::ascap_html() . self::mlc_html() . self::ccli_html() . Songpress_Uploads::pdf_script() . '<script src="' . esc_url( SONGPRESS_URL . 'assets/reconcile.js?ver=' . SONGPRESS_VERSION ) . '"></script></div>';
 	}
 }

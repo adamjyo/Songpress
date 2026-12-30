@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.377
+Stable tag: 0.72.378
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,14 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.378 =
+* ASCAP's own statement files load: the domestic and the international kind, writer and publisher. Songs are matched by ASCAP work ID first, then by title.
+* CCLI's payout packages load as they come. Each Owner Statement is matched by CCLI song number first and must add up to its own total. The Earnings Summary, Account Activity and manifest files are recognized, not needed and never kept.
+* The files for one quarter add up, also when they are loaded at different times, and the same statement counts once, whatever its name. DistroKid and MLC load as before.
+* CCLI money in other currencies is listed on Reconcile with its currency and is not counted as dollars.
+* A warning at the top of Reconcile, Money and Upload / Download names every statement file that was not read and why. It stays until the file is read or you dismiss it.
+* New on Reconcile: Read the files already on the server. It reads the ASCAP and CCLI files SongPress kept from earlier uploads and shows what they hold before you save anything. A file SongPress cannot tell is now kept too, so a later version can read it.
 
 = 0.72.377 =
 * Deleting a work now takes its money off both sides, what the statements brought in and people's shares of it, so the two keep matching. Before, people's shares stayed behind. A work that was released and then taken down keeps all of its income: mark it Taken Down instead of deleting it.
@@ -145,8 +153,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * An outside cover is asked for its mechanical license instead of the writers' splits. A co-published version is also asked for its publishers, and for their shares to add up to 100% once each has one.
 * A version that is already out says so, and lists only what is not in SongPress. A version that was taken down, and an original work, show no such line.
 * It is only a note. It never stops a save, and it changes nothing in a work.
-
-= 0.72.352 =
-* Works: an original work keeps the UPC and DistroKid numbers it holds when you save it. A version that became the original (0.72.345) had kept them, but the next save of its page took them off. They have no box of their own there: the page lists them under Release information on this work, and only Remove release info takes them off.
-* New release numbers still go on a version, not on the original. An original that was copied from a version with an ISRC has none, as before.
-* Once, after the update: numbers that a save had already taken off are put back. SongPress reads them from the backup it made before the originals, or from the work's history, and makes a new backup first. It changes nothing if that backup can't be made. A number you have since typed on a version of the same song stays there. Settings, Health, UPC and DistroKid numbers put back lists every work that got one, and names any it could not check.

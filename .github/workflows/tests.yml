@@ -80,3 +80,4 @@ jobs:
           node tests/sheet-edit.js
           node tests/sheet-link.js
           node tests/sheet-markup.js
+          node tests/statement-pdf.js

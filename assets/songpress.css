@@ -3348,3 +3348,4 @@ html.sp-th-auto :is(.sp-app input[type=search],.songpress-search input){backgrou
 .sp-editor .spe-relcheck .ok{color:#7ee2a0}
 /* Songs behind the difference (Money): one line per song, the figures in their own columns, quarters and people folded under the song */
 .spsg h3{margin:22px 0 4px}.spsg-t td{vertical-align:top;padding:10px 8px}.spsg-t>tbody>tr>td.r{white-space:nowrap;width:110px}.spsg-t small{display:block;margin:4px 0;color:var(--sp-mute);font-size:13px}.spsg-t details{margin:4px 0 0;font-size:13px}.spsg-t summary{cursor:pointer;color:var(--sp-mute)}.spsg-t details table{max-width:420px}.spe-note.bad a{color:inherit;text-decoration:underline!important}
+.sp-unread p{margin:0 0 8px}.sp-unread ul{margin:0 0 8px;padding-left:20px;list-style:disc;overflow-wrap:anywhere}.sp-unread li{margin:3px 0}.sp-unread summary{cursor:pointer;margin:0 0 8px}.sp-unread form p{margin:8px 0 0}.sp-unread a.spe-btn{text-decoration:none!important}
