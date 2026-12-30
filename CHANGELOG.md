@@ -2,6 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.378
+* ASCAP's own statement files load: the domestic and the international kind, writer and publisher. Songs are matched by ASCAP work ID first, then by title.
+* CCLI's payout packages load as they come. Each Owner Statement is matched by CCLI song number first and must add up to its own total. The Earnings Summary, Account Activity and manifest files are recognized, not needed and never kept.
+* The files for one quarter add up, also when they are loaded at different times, and the same statement counts once, whatever its name. DistroKid and MLC load as before.
+* CCLI money in other currencies is listed on Reconcile with its currency and is not counted as dollars.
+* A warning at the top of Reconcile, Money and Upload / Download names every statement file that was not read and why. It stays until the file is read or you dismiss it.
+* New on Reconcile: Read the files already on the server. It reads the ASCAP and CCLI files SongPress kept from earlier uploads and shows what they hold before you save anything. A file SongPress cannot tell is now kept too, so a later version can read it.
+
 ## 0.72.377
 * Deleting a work now takes its money off both sides, what the statements brought in and people's shares of it, so the two keep matching. Before, people's shares stayed behind. A work that was released and then taken down keeps all of its income: mark it Taken Down instead of deleting it.
 * Bringing a deleted work back from a backup brings back people's shares too, not only the statement money, and never counts them twice.
