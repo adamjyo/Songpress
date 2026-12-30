@@ -39,7 +39,7 @@ check( 'joins: it takes their words, writers and numbers, and keeps its own key,
 check( 'joins: what was typed is kept in its history', array( false !== strpos( wp_json_encode( $ft_log( $x, 'took_original' ) ), 'Starter Name' ), (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_lyric_versions WHERE body LIKE '%typed words%'" ) > 0 ), array( true, true ) );
 $y = Songpress_Songs::create( array( 'title' => 'Other', 'lyrics' => 'other words' ), 1 );
 Songpress_Songs::replace_credits( $y, array( $sf_w( 'Cy', '100' ) ) );
-Songpress_Songs::change_serial( $y, $ss_f( $r, 'serial' ) . '-06' );
+Songpress_Songs::set_serial( $y, $ss_f( $r, 'serial' ) . '-06' );
 check( 'joins: a work renumbered to be a version takes them at once', array( $sf_all( $y ), $sf_all( $r ) ), array( $sf_safe, $sf_safe ) );
 
 // ---- a version that is out of step: only what was changed on the page goes to the others ----

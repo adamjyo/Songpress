@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.375
+Stable tag: 0.72.376
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -29,6 +29,12 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.376 =
+* The Serial number box works on versions again, for Managers and Administrators. Type a new number and press Enter, just as on an original work.
+* A number like 0012-04 makes it a version of 0012, and it takes that work's words, writers, publishers and publishing numbers. A Unique version keeps its own.
+* A plain number like 0300 makes the version an original work of its own. It keeps its words, writers, publishers and numbers.
+* A number that is taken is still refused, with a message beside the box.
 
 = 0.72.375 =
 * The ChordPro tool has a drop spot above the chart, in the works editor and on its own page. Drag in up to 3 pictures or a Pages file, and they are read into the chart just as with the Photo or file button. PDF and Word files work too.
@@ -89,7 +95,7 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * Shared both ways between the original work and its versions that are not Unique: writers, publishers and their shares, lyrics, chords and charts, the ASCAP, ISWC, BMI, MLC, CCLI and copyright numbers, and their dates. Change them on either and the others have it. When shares change this way, songwriter money already loaded is split again by them, as it is when you change them on the original.
 * A Unique version follows each of those until you change it there. From then on that one item is the version's own, and nothing it changes goes back to the original. Registrations stay one status per song.
 * Release: genre, key, tempo and time signature are each version's own. A version has the original's until you change it there, with no need to tick Unique. The key of a version's chord sheet is the version's.
-* Title, other titles and the date written are changed on the original work only, and a version's serial number is given to it. Boxes that can't be changed where you are have a dashed outline. The story of a Unique version is the original's. The Style box is off the screens, and what was in it is kept.
+* Title, other titles and the date written are changed on the original work only, and a version is given its serial number (from 0.72.376 a Manager can change it). Boxes that can't be changed where you are have a dashed outline. The story of a Unique version is the original's. The Style box is off the screens, and what was in it is kept.
 * Once, after the update: a key, tempo or time signature that 0.72.350 replaced on a version goes back, unless you have changed it since. SongPress makes a backup first, and changes nothing if the backup can't be made.
 * Once, after that: versions made before this take the original's writers, words, publishers and numbers. What only a version had goes to the original first, and a blank on the original never clears a version. Another backup is made first. Settings, Health, Versions sharing one set with their original lists each version and what it had before.
 * A new version starts with the original's performers. Performers on versions you already have are not changed.
@@ -145,9 +151,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 * A version then follows its original work's key, tempo, time signature, words, chart, writers and publishers. Where the original had none of these and a version did, the original takes the version's first, so nothing goes blank. Songwriter money on a version whose writers or shares change is split again by the original's. The same goes for versions that just got an original work.
 * A version whose publishers are not the original's keeps them, as Publishers of this version in its Release section. It is not marked Co-published or Outside cover for you.
 * Settings, Health, Unique turned off lists every version that changed. Each version's own screen keeps everything it held before, whole.
-
-= 0.72.349 =
-* Work editor: a version can be marked Co-published or Outside cover, in its Release section. Only the two buttons show until you use them.
-* Publishers of this version: name, IPI, society (ASCAP, BMI and so on), share, the writers they publish, and who administers for them when it is somebody else. A new publisher joins your Publishers list.
-* Outside cover: who owns the recording, and the mechanical license. Performing artist now takes a name that is not in the list yet: choose Someone new at the end of it.
-* These are notes about that version. They do not change the original, do not tick Unique, and do not change how income is split. They show in the work's history and in the CSV export.

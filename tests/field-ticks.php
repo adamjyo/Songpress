@@ -113,9 +113,28 @@ Songpress_Corrections::add_title( $v, 'Found Title' );
 check( 'numbers: so does another title', array( $ft_get( $r, array( 'alt_titles' ) ), $ft_get( $v, array( 'alt_titles' ) ) ), array( array( "Tock Song\nFound Title" ), array( "Tock Song\nFound Title" ) ) );
 
 // ---- the serial number ----
-$e = Songpress_Songs::change_serial( $v, '0777' );
-check( 'serial: a version\'s cannot be typed', array( is_wp_error( $e ), (int) Songpress_Songs::get( $v )->version_no ), array( true, 1 ) );
-check( 'serial: an original\'s can, and its versions follow', array( Songpress_Songs::change_serial( $r, '0778' ), (string) Songpress_Songs::get( $v )->serial ), array( '0778', '0778-01' ) );
+check( 'serial: an original\'s can be typed, and its versions follow', array( Songpress_Songs::set_serial( $r, '0778' ), (string) Songpress_Songs::get( $v )->serial ), array( '0778', '0778-01' ) );
+Songpress_Songs::replace_identifiers( $v, array( array( 'kind' => 'isrc', 'value' => 'USTIC2600005' ) ), 0 );
+$ft_all = function ( $id ) use ( $ft_get, $ft_who, $ft_code ) { return array( $ft_get( $id, array( 'title', 'lyrics', 'chordpro', 'copyright_date' ) ), $ft_who( $id ), $ft_code( $id ) ); };
+$ft_was = $ft_all( $v );
+$ft_save( $v, array( 'tempo' => '120' ) );
+$ft_save( $r, array( 'tempo' => '120' ) );
+check( 'serial: a version\'s can be typed too; another place in the same work changes only the number', array( Songpress_Songs::set_serial( $v, '0778-07' ), $ft_all( $v ), is_wp_error( Songpress_Songs::set_serial( $v, '0778-02' ) ), is_wp_error( Songpress_Songs::set_serial( $v, '0778' ) ) ), array( '0778-07', $ft_was, true, true ) );
+$ft_save( $r, array( 'tempo' => '130' ) );
+check( 'serial: and a tempo that is the version\'s own stays its own', $ft_get( $v, array( 'tempo' ) ), array( '120' ) );
+check( 'serial: a plain number makes it an original with its words, writers, publishers and numbers', array( Songpress_Songs::set_serial( $v, '0779' ), (int) Songpress_Songs::get( $v )->version_no, (string) Songpress_Songs::get( $v )->own_keys, $ft_all( $v ) ), array( '0779', 0, '', $ft_was ) );
+$ft_save( $v, array( 'lyrics' => 'its words now' ) );
+check( 'serial: from then on the two works have nothing to do with each other', array( $ft_get( $r, array( 'lyrics' ) ), $ft_get( $w, array( 'lyrics' ) ) ), array( array( $ft_was[0][1] ), array( $ft_was[0][1] ) ) );
+Songpress_Songs::update( $v, array( 'title' => 'Second Song', 'alt_titles' => 'Second Name' ) );
+Songpress_Songs::replace_credits( $v, array( array( 'role' => 'writer', 'name' => 'Dee', 'share' => '100' ) ) );
+Songpress_Songs::sync_shared( $v );
+check( 'serial: an ordinary version moved to another work takes that work\'s set', array( Songpress_Songs::set_serial( $w, '0779-01' ), $ft_get( $w, array( 'title', 'lyrics' ) ), people( $w, 'writer' ), $ft_get( $r, array( 'lyrics' ) ) ), array( '0779-01', array( 'Second Song', 'its words now' ), array( 'Dee:100' ), array( $ft_was[0][1] ) ) );
+$u = Songpress_Songs::create_version( $r, 1 );
+Songpress_Songs::set_unique( $u, true );
+$ft_save( $u, array( 'lyrics' => 'unique words' ) );
+check( 'serial: a Unique version moved there keeps its own words and writers, under that work\'s title', array( Songpress_Songs::set_serial( $u, '0779-02' ), $ft_get( $u, array( 'title', 'alt_titles', 'lyrics' ) ), people( $u, 'writer' ), $ft_get( $v, array( 'lyrics' ) ) ), array( '0779-02', array( 'Second Song', 'Second Name', 'unique words' ), array( 'Ann:100' ), array( 'its words now' ) ) );
+$ft_save( $v, array( 'lyrics' => 'later words' ) );
+check( 'serial: and goes on keeping them', array( $ft_get( $u, array( 'lyrics' ) ), $ft_get( $w, array( 'lyrics' ) ) ), array( array( 'unique words' ), array( 'later words' ) ) );
 
 // ---- a copy of a version ----
 list( $r, $v, $w ) = $ft_make();

@@ -54,7 +54,7 @@ $GLOBALS['wpdb'] = $GLOBALS['sp_people'] ? new SP_People_DB() : new SP_Page_DB()
 function current_user_can( $c ) { return false; }
 class SP_Page_Song extends stdClass { public function __construct( $v ) { foreach ( $v as $k => $x ) { $this->$k = $x; } } public function __get( $k ) { return ''; } } // a field with nothing in it
 class Songpress_Caps {
-	public static function __callStatic( $f, $a ) { return 'can' !== $f || in_array( $a[0], array( 'create', 'edit_any', 'edit_own' ), true ); }
+	public static function __callStatic( $f, $a ) { return 'can' !== $f || in_array( $a[0], 'writer' === ( $GLOBALS['argv'][3] ?? '' ) ? array( 'create', 'edit_own' ) : array( 'create', 'edit_any', 'edit_own' ), true ); }
 }
 class Songpress_Songs {
 	const ARCHIVING = false, TYPES = array( 'Song' ), TIME_SIGNATURES = array( '4/4' ), LINK_KINDS = array( 'spotify' => 'Spotify' );

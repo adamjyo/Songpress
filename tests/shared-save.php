@@ -98,9 +98,11 @@ check( 'shared, two saves at once: a page opened on another version before the c
 
 // ---- the serial box ----
 $_POST = array( 'song_id' => $v, 'serial' => '7777' );
-$was   = $ss_f( $v, 'serial' );
 try { Songpress_Admin::handle_set_serial_ajax(); } catch ( SP_Json_Answer $x ) { $a = $x; }
-check( 'serial box: a version keeps the number it was given', array( $a->ok, $a->data['serial'], $ss_f( $v, 'serial' ) ), array( false, $was, $was ) );
+check( 'serial box: a version\'s number can be typed, and a plain one makes it an original work', array( $a->ok, $a->data['serial'], $ss_f( $v, 'serial' ), (int) $ss_f( $v, 'version_no' ), $ss_f( $v, 'lyrics' ) ), array( true, '7777', '7777', 0, $ss_f( $r, 'lyrics' ) ) );
+$_POST['serial'] = $ss_f( $r, 'serial' ) . '-01';
+try { Songpress_Admin::handle_set_serial_ajax(); } catch ( SP_Json_Answer $x ) { $a = $x; }
+check( 'serial box: and back again', array( $a->ok, $ss_f( $v, 'serial' ), (int) $ss_f( $v, 'family_id' ) ), array( true, $ss_f( $r, 'serial' ) . '-01', (int) $ss_f( $r, 'family_id' ) ) );
 $_POST = array();
 
 // ---- the bulk edit ----

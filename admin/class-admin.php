@@ -837,7 +837,7 @@ class Songpress_Admin {
 		if ( ! Songpress_Caps::can_edit_song( $id ) || ! Songpress_Caps::can( 'edit_any' ) ) {
 			wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 		}
-		$r = Songpress_Songs::change_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
+		$r = Songpress_Songs::set_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
 		if ( is_wp_error( $r ) ) {
 			self::back( 'songpress-song', array( 'song' => $id, 'err' => rawurlencode( $r->get_error_message() ) ) );
 		}
@@ -851,7 +851,7 @@ class Songpress_Admin {
 		if ( ! $id || ! Songpress_Caps::can_edit_song( $id ) || ! Songpress_Caps::can( 'edit_any' ) ) {
 			wp_send_json_error( array( 'msg' => __( 'Not allowed.', 'songpress' ) ), 403 );
 		}
-		$r   = Songpress_Songs::change_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
+		$r   = Songpress_Songs::set_serial( $id, sanitize_text_field( wp_unslash( $_POST['serial'] ?? '' ) ) );
 		$now = Songpress_Songs::get( $id );
 		if ( is_wp_error( $r ) ) {
 			wp_send_json_error( array( 'msg' => $r->get_error_message(), 'serial' => $now ? (string) $now->serial : '' ) );

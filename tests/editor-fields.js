@@ -74,7 +74,10 @@ check('a greyed story is not', !!e[U].all('[name=story]')[0].closest('.spe-own')
 check('no Style box anywhere', [S, V, U, 'new work'].map(function (k) { return e[k].all('[name=style]').length; }), [0, 0, 0, 0]);
 var serial = function (k) { var f = arr(e[k].p.document.querySelectorAll('.spe-serial-in,.spe-serial-ro'))[0]; return [f.id, f.hasAttribute('readonly'), f.closest('.spe-field').querySelector('.spe-help').textContent]; };
 check('the serial number is typed on the original work', serial(S), ['spe-serial', false, 'Type a new number, then press Enter or click outside the box to save it. Esc puts the old number back. A work is a number like 0012, and its versions follow when it changes. A number like 0012-04 makes this a version of 0012.']);
-check('and given to a version', [serial(V), serial(U)], [['', true, 'Given automatically, from the number of the original work.'], ['', true, 'Given automatically, from the number of the original work.']]);
+var VHELP = 'Type a new number, then press Enter or click outside the box to save it. Esc puts the old number back. A number like 0012-04 makes this a version of 0012, with that work\'s writers, words and publishing numbers unless this version is Unique. A plain number like 0300 makes it an original work of its own.';
+check('and on a version', [serial(V), serial(U)], [['spe-serial', false, VHELP], ['spe-serial', false, VHELP]]);
+var ro = arr(pages({}, 'writer')[V].p.document.querySelectorAll('.spe-serial-in,.spe-serial-ro'))[0];
+check('a Writer only sees it', [ro.id, ro.hasAttribute('readonly')], ['', true]);
 
 /* somebody who may edit a version but not its original work */
 var g = pages({}, 'no-original');
