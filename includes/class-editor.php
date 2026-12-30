@@ -228,10 +228,10 @@ class Songpress_Editor {
 		$o .= '<div class="spe-hero">' . $media . '<div class="spe-maincol">'; // the first sections sit in one column beside the cover
 		$o .= '<section class="spe-panel simple" data-panel="basics"><h3 class="spe-h3row">' . esc_html__( 'Basics', 'songpress' ) . ( $root ? '' : '<span class="spe-legend" title="' . esc_attr( sprintf( self::$unique ? /* translators: %s: such as "words, charts and writers" */ __( 'This version is Unique, so its %s can be its own too.', 'songpress' ) : /* translators: %s: such as "words, charts and writers" */ __( 'The original work and its ordinary versions share one set of these: %s.', 'songpress' ), $freed ) ) . '"><i></i>' . esc_html__( 'Blue fields belong to this version only', 'songpress' ) . '</span>' ) . '</h3><div class="spe-grid">';
 		/* The serial number comes first, above the title, always. A saved work shows its own; a new one can be given a number (or left to get the next). */
-		if ( $song && $root && Songpress_Caps::can( 'edit_any' ) ) { // typed into directly: saved on its own when you leave the box or press Enter (assets/editor-serial.js), never by the autosave
+		if ( $song && Songpress_Caps::can( 'edit_any' ) ) { // typed into directly: saved on its own when you leave the box or press Enter (assets/editor-serial.js), never by the autosave
 			$o .= self::serial_box( $song );
 		} elseif ( $song ) {
-			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro">' . ( $root ? '' : '<small class="spe-help">' . esc_html__( 'Given automatically, from the number of the original work.', 'songpress' ) . '</small>' ) . '</label>';
+			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro"></label>';
 		} elseif ( Songpress_Caps::can( 'edit_any' ) ) {
 			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input name="new_serial" value="" size="10" placeholder="' . esc_attr( Songpress_Serial::format( 1 + (int) $GLOBALS['wpdb']->get_var( 'SELECT MAX(family_no) FROM ' . Songpress_Install::table( 'families' ) ), 0 ) ) . '"><small class="spe-help">' . esc_html__( 'Leave the serial number empty to get the next one. Or type your own: a work is four digits like 0012, a version of it is 0012-01.', 'songpress' ) . '</small></label>';
 		} else {
@@ -1249,7 +1249,10 @@ class Songpress_Editor {
 			'offline' => __( 'Not saved. Check the connection and try again.', 'songpress' ),
 		) );
 		$serial = (string) $song->serial;
-		return '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input id="spe-serial" class="spe-serial-in" value="' . esc_attr( $serial ) . '" data-was="' . esc_attr( $serial ) . '" data-song="' . (int) $song->id . '" data-sp="' . esc_attr( $cfg ) . '" size="10" autocomplete="off" spellcheck="false"><small class="spe-serialmsg" id="spe-serial-msg" aria-live="polite"></small><small class="spe-help">' . esc_html__( 'Type a new number, then press Enter or click outside the box to save it. Esc puts the old number back. A work is a number like 0012, and its versions follow when it changes. A number like 0012-04 makes this a version of 0012.', 'songpress' ) . '</small></label>';
+		$help   = (int) ( $song->version_no ?? 0 ) > 0
+			? __( 'Type a new number, then press Enter or click outside the box to save it. Esc puts the old number back. A number like 0012-04 makes this a version of 0012, with that work\'s writers, words and publishing numbers unless this version is Unique. A plain number like 0300 makes it an original work of its own.', 'songpress' )
+			: __( 'Type a new number, then press Enter or click outside the box to save it. Esc puts the old number back. A work is a number like 0012, and its versions follow when it changes. A number like 0012-04 makes this a version of 0012.', 'songpress' );
+		return '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input id="spe-serial" class="spe-serial-in" value="' . esc_attr( $serial ) . '" data-was="' . esc_attr( $serial ) . '" data-song="' . (int) $song->id . '" data-sp="' . esc_attr( $cfg ) . '" size="10" autocomplete="off" spellcheck="false"><small class="spe-serialmsg" id="spe-serial-msg" aria-live="polite"></small><small class="spe-help">' . esc_html( $help ) . '</small></label>';
 	}
 
 	private static function serial_script() {

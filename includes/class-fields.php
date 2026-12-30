@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || defined( 'SONGPRESS_TESTING' ) || exit;
  * - Ticked nowhere (the style): on no screen, and what is stored stays.
  *
  * What is no field of the songs table goes by the same rules in Songpress_Songs: the publishing numbers (every code but a release's ISRC,
- * DistroKid number and UPC) are SHARED, the release's codes and the links belong to the version, and a version's serial number is given to
- * it. The registration marks are kept once per family, for every version, Unique ones too.
+ * DistroKid number and UPC) are SHARED, the release's codes and the links belong to the version, and a version is given its
+ * serial number, which a Manager can change. The registration marks are kept once per family, for every version, Unique ones too.
  */
 class Songpress_Fields {
 	/** What passes to a version of a field ticked for both: nothing, a copy when the version is made, a copy that follows until changed, or one set for all. */

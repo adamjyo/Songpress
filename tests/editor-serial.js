@@ -122,7 +122,7 @@ tests.push(function (next) { // binding twice does nothing more
 tests.push(function (next) { // the box the editor prints: typeable, no form name (so the autosave never sends it), script attached
   var php = [
     "define( 'ABSPATH', '/' ); define( 'SONGPRESS_DIR', " + JSON.stringify(path.dirname(__dirname) + '/') + " );",
-    "function wp_json_encode( $v ) { return json_encode( $v ); } function __( $s ) { return $s; } function esc_html__( $s ) { return $s; }",
+    "function wp_json_encode( $v ) { return json_encode( $v ); } function __( $s ) { return $s; } function esc_html__( $s ) { return $s; } function esc_html( $s ) { return $s; }",
     "function esc_attr( $s ) { return htmlspecialchars( $s, ENT_QUOTES ); } function admin_url( $p ) { return '/wp-admin/' . $p; } function wp_create_nonce( $a ) { return 'nonce'; }",
     "require SONGPRESS_DIR . 'includes/class-editor.php';",
     "$b = new ReflectionMethod( 'Songpress_Editor', 'serial_box' ); $b->setAccessible( true );",

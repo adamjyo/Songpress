@@ -556,19 +556,10 @@ class Songpress_Songs {
 		return true;
 	}
 
-	/** A serial number typed by a person. A version's is given to it when it is made and can't be typed; an original's can, and its versions follow. */
-	public static function change_serial( $song_id, $serial ) {
-		$song = self::get( (int) $song_id );
-		if ( $song && 0 !== (int) $song->version_no ) {
-			return new WP_Error( 'songpress_serial', __( 'A version gets its serial number automatically. Change the number on the original work and its versions follow.', 'songpress' ) );
-		}
-		return self::set_serial( $song_id, $serial );
-	}
-
 	/**
 	 * Changes a serial number: 0012 (a work) or 0012-03 (a version of it). The song moves into the family with that number
 	 * (a new family is made if there is none). A work that has versions can only be renumbered to a free number, and its versions follow.
-	 * Returns the new serial, or a WP_Error.
+	 * A version given a number of its own (0300) becomes an original work and keeps what it has. Returns the new serial, or a WP_Error.
 	 */
 	public static function set_serial( $song_id, $serial ) {
 		global $wpdb;
@@ -621,7 +612,9 @@ class Songpress_Songs {
 		if ( 0 === $p['version'] && (int) $song->version_no > 0 ) {
 			self::become_root( (int) $song_id );
 		}
-		self::join_family( (int) $song_id ); // a version of another work now: it has that work's words, people and numbers
+		if ( ! ( $p['version'] > 0 && (int) $song->version_no > 0 && $fid === (int) $song->family_id ) ) { // another place in the same work changes nothing but the number
+			self::join_family( (int) $song_id ); // a version of another work now: it has that work's words, people and numbers
+		}
 		Songpress_History::log( (int) $song_id, 'serial_changed', array( 'from' => $song->serial, 'serial' => $new ) );
 		if ( ( $p['version'] > 0 || (int) $song->version_no > 0 ) && class_exists( 'Songpress_OtherTitles' ) ) {
 			Songpress_OtherTitles::queue( (int) $song_id ); // it may have another original now
@@ -1133,7 +1126,11 @@ class Songpress_Songs {
 	/** A version that has just come to a family takes what the family shares; what it had of its own there is noted in its history. */
 	public static function join_family( $id ) {
 		self::$held = null;
-		self::follow_original( (int) $id );
+		$song = self::get( (int) $id );
+		$root = $song && 0 !== (int) $song->version_no ? self::original_id( (int) $song->family_id ) : 0;
+		if ( $root ) { // a Unique one only takes what it can't have of its own, such as the title, and what it has none of
+			self::sync_shared( $root, (int) $song->id );
+		}
 		self::mark_own( (int) $id );
 	}
 

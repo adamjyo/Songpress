@@ -2,6 +2,12 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.376
+* The Serial number box works on versions again, for Managers and Administrators. Type a new number and press Enter, just as on an original work.
+* A number like 0012-04 makes it a version of 0012, and it takes that work's words, writers, publishers and publishing numbers. A Unique version keeps its own.
+* A plain number like 0300 makes the version an original work of its own. It keeps its words, writers, publishers and numbers.
+* A number that is taken is still refused, with a message beside the box.
+
 ## 0.72.375
 * The ChordPro tool has a drop spot above the chart, in the works editor and on its own page. Drag in up to 3 pictures or a Pages file, and they are read into the chart just as with the Photo or file button. PDF and Word files work too.
 * A file let go anywhere else in the tool is read the same way, and never closes the page or becomes the song's cover by accident.
@@ -61,7 +67,7 @@ Every version, newest first. readme.txt keeps only the latest twenty.
 * Shared both ways between the original work and its versions that are not Unique: writers, publishers and their shares, lyrics, chords and charts, the ASCAP, ISWC, BMI, MLC, CCLI and copyright numbers, and their dates. Change them on either and the others have it. When shares change this way, songwriter money already loaded is split again by them, as it is when you change them on the original.
 * A Unique version follows each of those until you change it there. From then on that one item is the version's own, and nothing it changes goes back to the original. Registrations stay one status per song.
 * Release: genre, key, tempo and time signature are each version's own. A version has the original's until you change it there, with no need to tick Unique. The key of a version's chord sheet is the version's.
-* Title, other titles and the date written are changed on the original work only, and a version's serial number is given to it. Boxes that can't be changed where you are have a dashed outline. The story of a Unique version is the original's. The Style box is off the screens, and what was in it is kept.
+* Title, other titles and the date written are changed on the original work only, and a version is given its serial number (from 0.72.376 a Manager can change it). Boxes that can't be changed where you are have a dashed outline. The story of a Unique version is the original's. The Style box is off the screens, and what was in it is kept.
 * Once, after the update: a key, tempo or time signature that 0.72.350 replaced on a version goes back, unless you have changed it since. SongPress makes a backup first, and changes nothing if the backup can't be made.
 * Once, after that: versions made before this take the original's writers, words, publishers and numbers. What only a version had goes to the original first, and a blank on the original never clears a version. Another backup is made first. Settings, Health, Versions sharing one set with their original lists each version and what it had before.
 * A new version starts with the original's performers. Performers on versions you already have are not changed.
