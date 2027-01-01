@@ -233,7 +233,7 @@ class Songpress_Editor {
 		} elseif ( $song ) {
 			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input value="' . esc_attr( (string) $song->serial ) . '" readonly tabindex="-1" class="spe-serial-ro"></label>';
 		} elseif ( Songpress_Caps::can( 'edit_any' ) ) {
-			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input name="new_serial" value="" size="10" placeholder="' . esc_attr( Songpress_Serial::format( 1 + (int) $GLOBALS['wpdb']->get_var( 'SELECT MAX(family_no) FROM ' . Songpress_Install::table( 'families' ) ), 0 ) ) . '"><small class="spe-help">' . esc_html__( 'Leave the serial number empty to get the next one. Or type your own: a work is four digits like 0012, a version of it is 0012-01.', 'songpress' ) . '</small></label>';
+			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input name="new_serial" value="" size="10" placeholder="' . esc_attr( Songpress_Serial::format( Songpress_Serial::next_family(), 0 ) ) . '"><small class="spe-help">' . esc_html__( 'Leave the serial number empty to get the lowest free one. Or type your own: a work is four digits like 0012, a version of it is 0012-01.', 'songpress' ) . '</small></label>';
 		} else {
 			$o .= '<label class="spe-field wide"><span>' . esc_html__( 'Serial number', 'songpress' ) . '</span><input value="" placeholder="' . esc_attr__( 'Assigned when you save', 'songpress' ) . '" readonly tabindex="-1" class="spe-serial-ro"><small class="spe-help">' . esc_html__( 'The original work is just four digits, like 0012. Each version after it adds two more, like 0012-01.', 'songpress' ) . '</small></label>';
 		}

@@ -589,6 +589,11 @@ class Songpress_Admin {
 			if ( ! Songpress_Caps::can( 'delete' ) ) {
 				wp_die( esc_html__( 'Not allowed.', 'songpress' ), '', 403 );
 			}
+			$ids = array_values( array_filter( $ids, array( 'Songpress_Songs', 'get' ) ) );
+			// One backup for all of them, taken first. Nothing is deleted without it. It also gives the page five minutes.
+			if ( $ids && '' === Songpress_Backup::snapshot( 'before deleting ' . count( $ids ) . ' songs' ) ) {
+				self::back( 'songpress', array( 'err' => rawurlencode( __( 'The backup could not be made, so nothing was deleted. Check Settings > Health > Backups.', 'songpress' ) ) ) );
+			}
 			$n = 0;
 			foreach ( $ids as $id ) {
 				if ( Songpress_Songs::get( $id ) ) { // a family may already have gone with its original

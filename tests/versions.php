@@ -1301,12 +1301,12 @@ $dr  = (int) Songpress_Songs::get( $dv2 )->family_id;
 $dro = (int) $GLOBALS['wpdb']->get_var( 'SELECT id FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE version_no = 0 AND family_id = ' . $dr );
 check( 'deleting an original keeps its versions', array( Songpress_Songs::delete( $dro ), (bool) Songpress_Songs::get( $dv2 ) ), array( 1, true ) );
 
-// a deleted work's serial number is never handed to a new work, even when it was the newest
+// a deleted work's number is the next one given out (more in lowest-number.php)
 $last  = Songpress_Songs::create( array( 'title' => 'Newest Then Gone' ), 1 );
 $gone  = Songpress_Songs::get( $last )->serial;
 Songpress_Songs::delete( $last );
 $after = Songpress_Songs::get( Songpress_Songs::create( array( 'title' => 'After The Delete' ), 1 ) )->serial;
-check( 'a deleted serial is not reused', $after !== $gone && (int) $after > (int) $gone, true );
+check( 'a deleted serial is used again', $after, $gone );
 
 
 // reactions: ratings and favorites
@@ -2477,6 +2477,7 @@ require __DIR__ . '/share-gaps.php'; // people's shares against statement income
 require __DIR__ . '/early-mlc.php'; // MLC money from before the first statement: listed, taken out, and put back
 require __DIR__ . '/merge-songs.php'; // the same song entered twice: found by its numbers, merged, and undone
 require __DIR__ . '/number-fixes.php'; // publishing numbers put right from a file, and put back
+require __DIR__ . '/lowest-number.php'; // a new song gets the lowest number nobody has
 require __DIR__ . '/mlc-works.php'; // duplicates at The MLC: merged only when the same song
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );

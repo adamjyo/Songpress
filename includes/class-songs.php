@@ -572,6 +572,18 @@ class Songpress_Songs {
 		return true;
 	}
 
+	/** Did this song have this number before (0012 or a version of it)? Then it goes back to the row it left, with its registrations. */
+	private static function had_number( $song_id, $family_no ) {
+		global $wpdb;
+		foreach ( (array) $wpdb->get_col( $wpdb->prepare( 'SELECT detail FROM ' . Songpress_Install::table( 'history' ) . " WHERE song_id = %d AND action = 'serial_changed'", (int) $song_id ) ) as $d ) { // phpcs:ignore WordPress.DB
+			$p = Songpress_Serial::parse( json_decode( (string) $d, true )['from'] ?? '' );
+			if ( $p && (int) $p['family'] === (int) $family_no ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	/**
 	 * Changes a serial number: 0012 (a work) or 0012-03 (a version of it). The song moves into the family with that number
 	 * (a new family is made if there is none). A work that has versions can only be renumbered to a free number, and its versions follow.
@@ -600,6 +612,10 @@ class Songpress_Songs {
 		try {
 			$fid    = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$f} WHERE family_no = %d", $p['family'] ) );
 			$others = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t} WHERE family_id = %d AND id <> %d", (int) $song->family_id, (int) $song->id ) );
+			if ( $fid && ! (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$t} WHERE family_id = %d", $fid ) ) && ! isset( Songpress_Serial::held()[ $p['family'] ] ) && ! self::had_number( (int) $song->id, $p['family'] ) ) {
+				$wpdb->delete( $f, array( 'id' => $fid ) ); // the row a deleted song left behind: its old words and registrations are not this song's
+				$fid = 0;
+			}
 			if ( 0 === (int) $song->version_no && $others > 0 ) { // a work with versions: the whole family is renumbered
 				if ( $fid || $p['version'] > 0 ) {
 					return new WP_Error( 'songpress_serial', __( 'This work has versions. It can only be renumbered to a number nobody uses yet, without a version part. A new version of another work is made on that work\'s own page.', 'songpress' ) );
@@ -955,8 +971,8 @@ class Songpress_Songs {
 		}
 		$wpdb->query( 'DELETE FROM ' . Songpress_Install::table( 'songs' ) . " WHERE id IN ({$in})" ); // phpcs:ignore WordPress.DB
 		$left = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'songs' ) . ' WHERE family_id = %d', $family ) ); // phpcs:ignore WordPress.DB
-		// The family row stays even when no song is left, so its serial number is never given to a new work
-		// (it may already be registered with ASCAP, the MLC and others). Its registrations go with the last song.
+		// Its registrations go with the last song. The family row stays, so a merge Undo or a backup can put the song back under it;
+		// a new song that gets this number gets a row of its own (Songpress_Serial::fresh_family()).
 		if ( 0 === $left ) {
 			$wpdb->delete( Songpress_Install::table( 'registrations' ), array( 'family_id' => $family ) );
 		}

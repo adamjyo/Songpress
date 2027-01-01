@@ -2,6 +2,13 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.388
+* Works > Bulk edit: the Show delete tick box is gone. Delete selected asks for a second click on the same button, and says how many songs are ticked. After four seconds, or when you tick something else, it starts over. Enter never deletes.
+* One backup is made before all the ticked songs are deleted. Before, Delete selected made none. Without a backup nothing is deleted.
+* A new song gets the lowest empty number, also one before the newest song. Songs, versions, archived songs and merged songs that Undo can bring back hold their number.
+* A new song takes nothing over from a deleted song that had its number. Agreements on a song are found by the song, not by the number on them.
+* A deleted song brought back from a backup gets its own number if it is still free, and otherwise the lowest empty one. The song that has the number now is not touched.
+
 ## 0.72.387
 * The search on Works also finds songs by their numbers: ASCAP, ISWC, BMI, MLC, CCLI, copyright, ISRC, UPC and DistroKid. Type a number with or without its dots, dashes and spaces.
 * At least five characters of the number are needed, so looking for a serial number still shows only that song. Words are searched as before.

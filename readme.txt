@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.387
+Stable tag: 0.72.388
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,13 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.388 =
+* Works > Bulk edit: the Show delete tick box is gone. Delete selected asks for a second click on the same button, and says how many songs are ticked. After four seconds, or when you tick something else, it starts over. Enter never deletes.
+* One backup is made before all the ticked songs are deleted. Before, Delete selected made none. Without a backup nothing is deleted.
+* A new song gets the lowest empty number, also one before the newest song. Songs, versions, archived songs and merged songs that Undo can bring back hold their number.
+* A new song takes nothing over from a deleted song that had its number. Agreements on a song are found by the song, not by the number on them.
+* A deleted song brought back from a backup gets its own number if it is still free, and otherwise the lowest empty one. The song that has the number now is not touched.
 
 = 0.72.387 =
 * The search on Works also finds songs by their numbers: ASCAP, ISWC, BMI, MLC, CCLI, copyright, ISRC, UPC and DistroKid. Type a number with or without its dots, dashes and spaces.
@@ -140,11 +147,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * Suno is an AI tool, not a performer. Once, after the update, it is taken off as performer, writer, publisher and artist on works and versions, and off your lists of artists, people and publishers. Nobody is put in its place, so a version it stood on alone has no performer. SongPress makes a backup first, and changes nothing if the backup can't be made.
 * It isn't added again: not from an audio file's name, a session, a form or an import. An audio file named with Suno still fills in the tempo, key and genre, and keeps its name. If you type Suno where a person or a company goes, a short note says why it isn't listed.
 * Works where Suno has a share of the money are left for you, because taking it off changes who gets paid. Settings, Health lists what was taken off and what is left, with a button that takes Suno off the rest and works the money out again. It makes a backup first, and payments you already recorded stay.
-
-= 0.72.368 =
-* Backups: copies now go to your Mac by themselves. From version 0.9.0 the SongPress app for Mac fetches every backup it does not have while it is open, about once an hour and right after a new one is made. They go in the SongPress Backups folder in your home folder, readable only by you. Choose SongPress > Check for Updates… to get that version.
-* A new backup is made when the newest is about a day old and the app asks, so there is a fresh one every day you use SongPress.
-* Health, Backups shows when the last copy was made and on which Mac, and Health's checks have a line for it. It says so when there is no copy yet, or none for 3 days. Each backup that is also on a Mac is marked.
-* Two buttons in the app: Copy to this Mac now, and Show in Finder. Both are also in the SongPress menu.
-* Use a copy from your Mac: puts a backup back in the list on the server, where you can restore it or bring back one work from it. The whole file is checked first, and it is kept at least a week.
-* What a backup holds, and what it does not, is written there: audio and pictures in the Media Library, statement files and their lines, the activity log, song history and settings are not in it. Only Managers can fetch or add one, as with Download.

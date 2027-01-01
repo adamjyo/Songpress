@@ -154,7 +154,7 @@ class Songpress_Agreements {
 		global $wpdb;
 		$a = self::t();
 		$s = self::t( 'signers' );
-		return $wpdb->get_results( "SELECT a.id, a.serial, a.title, a.kind, a.created_at, (SELECT COUNT(*) FROM {$s} x WHERE x.agreement_id = a.id) AS total, (SELECT COUNT(*) FROM {$s} x WHERE x.agreement_id = a.id AND x.signed_at IS NOT NULL) AS signed FROM {$a} a ORDER BY a.id DESC LIMIT 500" ); // phpcs:ignore WordPress.DB
+		return $wpdb->get_results( "SELECT a.id, a.song_id, a.serial, a.title, a.kind, a.created_at, (SELECT COUNT(*) FROM {$s} x WHERE x.agreement_id = a.id) AS total, (SELECT COUNT(*) FROM {$s} x WHERE x.agreement_id = a.id AND x.signed_at IS NOT NULL) AS signed FROM {$a} a ORDER BY a.id DESC LIMIT 500" ); // phpcs:ignore WordPress.DB
 	}
 
 	public static function sign_url( $token ) {
@@ -315,10 +315,7 @@ class Songpress_Agreements {
 		$o .= '<p class="spe-help">' . esc_html__( 'The text is built from the song: its writers, IPIs and splits, its publisher, ISWC and copyright number. Each signer gets a link to copy and send; nobody is emailed.', 'songpress' ) . '</p><button class="spe-save" type="submit">' . esc_html__( 'Create agreement', 'songpress' ) . '</button></form>';
 		$rows = self::all();
 		if ( $only ) {
-			$base4 = substr( (string) $only->serial, 0, 4 );
-			$rows  = array_values( array_filter( (array) $rows, function ( $r ) use ( $base4 ) {
-				return 0 === strpos( (string) $r->serial, $base4 );
-			} ) );
+			$rows = self::of_song( (array) $rows, $only );
 		}
 		$o   .= '<h3>' . ( $only ? esc_html( sprintf( /* translators: %s: song title */ __( 'Agreements for %s', 'songpress' ), $only->title ) ) . ' <a class="spe-btn" href="' . esc_url( add_query_arg( 'sp_page', 'agreements', $base ) ) . '">' . esc_html__( 'Show all', 'songpress' ) . '</a>' : esc_html__( 'All agreements', 'songpress' ) ) . '</h3>';
 		if ( ! $rows ) {
@@ -332,11 +329,18 @@ class Songpress_Agreements {
 		return $o . '</ul></div>';
 	}
 
+	/** Only the agreements of this song and its versions. Not by the number printed on them: a deleted song's number can belong to another song now. */
+	public static function of_song( array $rows, $song ) {
+		global $wpdb;
+		$ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM ' . self::t( 'songs' ) . ' WHERE family_id = %d', (int) $song->family_id ) ) ); // phpcs:ignore WordPress.DB
+		return array_values( array_filter( $rows, function ( $r ) use ( $ids ) {
+			return in_array( (int) $r->song_id, $ids, true );
+		} ) );
+	}
+
 	/** The signed agreements whose song has other writers, shares or publishers now, with what changed. Empty when there are none. */
 	private static function out_of_date( $base, $only ) {
-		$rows = array_filter( Songpress_SplitCheck::out(), function ( $r ) use ( $only ) {
-			return ! $only || substr( (string) $only->serial, 0, 4 ) === substr( (string) $r->serial, 0, 4 );
-		} );
+		$rows = $only ? self::of_song( Songpress_SplitCheck::out(), $only ) : Songpress_SplitCheck::out();
 		if ( ! $rows ) {
 			return '';
 		}
