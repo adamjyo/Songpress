@@ -1034,7 +1034,7 @@ class Songpress_Editor {
 		};
 		$o = '<section class="spe-panel adv" data-panel="money"><h3>' . esc_html__( 'Money', 'songpress' ) . '</h3>';
 		if ( ! $w['rows'] ) {
-			return $o . '<p class="spe-help">' . esc_html__( 'No money is recorded on this work.', 'songpress' ) . '</p></section>';
+			return $o . '<p class="spe-help">' . esc_html__( 'No money is recorded on this work.', 'songpress' ) . '</p>' . Songpress_Ccli_Unpaid::song_html( (int) $song->id ) . '</section>';
 		}
 		$by  = array();
 		$tot = 0.0;
@@ -1052,7 +1052,7 @@ class Songpress_Editor {
 		foreach ( $w['rows'] as $r ) {
 			$o .= '<tr><td>' . esc_html( $r[0] ) . '</td><td>' . esc_html( $src( $r[1] ) ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $r[2] ) ) . '</td></tr>';
 		}
-		$o .= '</tbody></table></details>';
+		$o .= '</tbody></table></details>' . Songpress_Ccli_Unpaid::song_html( (int) $song->id );
 		if ( $w['titles'] ) {
 			$o .= '<h4>' . esc_html__( 'Song titles on the statements', 'songpress' ) . '</h4><ul class="spe-heldlist">';
 			foreach ( $w['titles'] as $t ) {

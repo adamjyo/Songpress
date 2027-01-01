@@ -25,7 +25,7 @@
 	}
 	/* The files of a CCLI payout package that list no songs. */
 	function notNeeded(name) {
-		return /^(earnings[ _-]summary|account[ _-]activity)\b/i.test(name) || /^manifest\b.*\.txt$/i.test(name);
+		return /^(earnings[ _-]summary|account[ _-]activity)\b/i.test(name) || /(^|[^a-z])manifest([^a-z].*)?\.txt$/i.test(name);
 	}
 
 	var me = typeof document !== 'undefined' ? document.currentScript : null, lib = null;
@@ -61,7 +61,21 @@
 			return p.then(function () { if (tell) { tell(n + 1, todo.length); } return read(t[1]); }).then(function (s) { out[t[0]] = s; }).catch(function () { /* left out */ });
 		}, Promise.resolve()).then(function () { return out; });
 	}
-	root.SongpressPdf = { lines: lines, notNeeded: notNeeded, texts: texts };
+	/* An Account Activity says which regions CCLI has paid, and it shows bank details. Only the lines with the period, a
+	   region, its currency, and a day with its amounts leave the page; the file and everything else in it stay here. */
+	function activity(text) {
+		return text.split('\n').filter(function (l) {
+			return /^\s*(Report Period \w+:|Account Activity +\d|CCLI Region:|Currency: *[A-Z]{3}\s*$)/.test(l) || /^\s*\d{1,2}-[A-Za-z]{3}-\d{4}\s+(\S.*?\s+(Income|Royalty)\s+\w+\s+[A-Z-]+|Balance Forward|Carry Forward|Payment\b.*?)\s+\(?[\d.,]+\)?\s+\(?[\d.,]+\)?\s*$/.test(l);
+		}).map(function (l) { return l.replace(/(\d{4}\s+Payment)\b.*?(\s+\(?[\d.,]+\)?\s+\(?[\d.,]+\)?\s*)$/, '$1$2'); }).join('\n');
+	}
+	/* The Account Activities among these files: [place, what may leave the page]. */
+	function activities(files) {
+		var out = [], todo = Array.prototype.filter.call(files, function (f) { return /^account[ _-]activity\b.*\.pdf$/i.test(f.name); });
+		return todo.reduce(function (p, f) {
+			return p.then(function () { return read(f); }).then(function (s) { out.push([f.webkitRelativePath || f.name, activity(s)]); }).catch(function () { /* left out */ });
+		}, Promise.resolve()).then(function () { return out; });
+	}
+	root.SongpressPdf = { lines: lines, notNeeded: notNeeded, texts: texts, activity: activity, activities: activities };
 	if (typeof module !== 'undefined' && module.exports) { module.exports = root.SongpressPdf; }
 	if (!me) { return; }
 
@@ -72,7 +86,10 @@
 		e.preventDefault();
 		var b = f.querySelector('button[type=submit]'); if (b) { b.disabled = true; b.textContent = 'Reading the PDFs…'; }
 		texts(pick.files).then(function (t) {
-			var h = document.createElement('input'); h.type = 'hidden'; h.name = 'texts'; h.value = JSON.stringify(t); f.appendChild(h);
+			var add = function (n, v) { var h = document.createElement('input'); h.type = 'hidden'; h.name = n; h.value = JSON.stringify(v); f.appendChild(h); };
+			add('texts', t);
+			return activities(pick.files).then(function (a) { add('activity', a); });
+		}).then(function () {
 			HTMLFormElement.prototype.submit.call(f);
 		});
 	});

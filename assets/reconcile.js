@@ -79,6 +79,8 @@
 			};
 			x.onerror = function () { finish('The upload did not reach the server (' + (size / 1048576).toFixed(1) + ' MB). Try fewer files at once.', true); };
 			window.SongpressPdf.texts(files, function (n, of) { txt.textContent = 'Reading PDF ' + n + ' of ' + of + '…'; }).then(function (texts) {
+				return window.SongpressPdf.activities(files).then(function (a) { fd.set('activity', JSON.stringify(a)); return texts; });
+			}).then(function (texts) {
 				if (Object.keys(texts).length) { fd.set('texts', JSON.stringify(texts)); txt.textContent = 'Uploading ' + files.length + ' file' + (files.length === 1 ? '' : 's') + '…'; }
 				x.open('POST', ajax); x.withCredentials = true; x.send(fd);
 			});
@@ -166,14 +168,14 @@
 				return n.charAt(0) !== '.' && /\.(csv|tsv|txt|pdf)$/.test(n);
 			});
 			// CCLI's Earnings Summary, Account Activity and manifest list no songs, and one shows bank details: they are named to the server, not sent.
-			var extra = all.filter(function (f) { return Pdf.notNeeded(f.name); }).map(at);
+			var known = all.filter(function (f) { return Pdf.notNeeded(f.name); }), extra = known.map(at);
 			all = all.filter(function (f) { return !Pdf.notNeeded(f.name); });
 			// What cannot be sent is named too, so the page can say it was not read.
 			var unsent = Array.prototype.filter.call(list, function (f) { return /^[^.].*\.(xlsx?|ods|numbers|zip)$/i.test(f.name); }).map(function (f) { return [at(f), 'type']; });
-			if (!all.length && !unsent.length) { alert(extra.length ? 'That folder has no statements with songs in it.' : 'That folder has no CSV, TSV, TXT or PDF files.'); return; }
+			if (!all.length && !unsent.length && !known.some(function (f) { return /^account/i.test(f.name); })) { alert(extra.length ? 'That folder has no statements with songs in it.' : 'That folder has no CSV, TSV, TXT or PDF files.'); return; }
 			all.forEach(function (f) { if (f.size > maxBytes) { unsent.push([at(f), 'big']); } });
 			var p = panel(form);
-			var ok = all.filter(function (f) { return f.size <= maxBytes; }), batches = [], cur = [], size = 0, sent = 0;
+			var ok = all.filter(function (f) { return f.size <= maxBytes; }), batches = [], cur = [], size = 0, sent = 0, paid = [];
 			ok.forEach(function (f) {
 				if (cur.length && (cur.length >= maxFiles || size + f.size > maxBytes)) { batches.push(cur); cur = []; size = 0; }
 				cur.push(f); size += f.size;
@@ -183,7 +185,7 @@
 				if (i >= batches.length) { return p.plan(); }
 				p.txt.textContent = 'Sending files ' + (sent + 1) + '–' + (sent + batches[i].length) + ' of ' + ok.length;
 				p.bar.style.width = Math.floor(100 * sent / (ok.length || 1)) + '%';
-				var fd = new FormData(); fd.append('action', 'songpress_rc_stage'); fd.append('_wpnonce', nonce); if (i === 0) { fd.append('first', '1'); fd.append('not_needed', JSON.stringify(extra)); fd.append('unsent', JSON.stringify(unsent)); }
+				var fd = new FormData(); fd.append('action', 'songpress_rc_stage'); fd.append('_wpnonce', nonce); if (i === 0) { fd.append('first', '1'); fd.append('not_needed', JSON.stringify(extra.filter(function (n) { return !paid.some(function (a) { return a[0] === n; }); }))); fd.append('activity', JSON.stringify(paid)); fd.append('unsent', JSON.stringify(unsent)); }
 				var paths = [];
 				batches[i].forEach(function (f) { fd.append('file[]', f, f.name); paths.push(f.webkitRelativePath || f.name); });
 				fd.append('paths', JSON.stringify(paths));
@@ -193,7 +195,8 @@
 					sent += batches[i].length; return next(i + 1);
 				});
 			}
-			next(0).catch(function (er) { p.finish(er.message, true); });
+			p.txt.textContent = 'Reading what CCLI has paid…';
+			Pdf.activities(known).then(function (a) { paid = a; return next(0); }).catch(function (er) { p.finish(er.message, true); });
 		});
 	}
 

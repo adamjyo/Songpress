@@ -486,6 +486,7 @@ class Songpress_Frontend {
 		}
 		$out .= '<ul class="songpress-list' . ( $inc ? ' songpress-inc' : '' ) . '" data-sp-list="' . esc_attr( Songpress_Steps::list_key() ) . '">'; // keeps your place: which list this is
 		$income = $inc ? Songpress_Money::work_income( wp_list_pluck( $res['rows'], 'id' ) ) : array();
+		$est    = $inc ? Songpress_Ccli_Unpaid::of_works( wp_list_pluck( $res['rows'], 'id' ) ) : array(); // listed by CCLI, not paid yet
 		Songpress_Songs::prime_credits( wp_list_pluck( $res['rows'], 'id' ) ); // one query for every row's writers
 		Songpress_Profiles::prime_photos();
 		Songpress_Registrations::prime( $res['rows'] ); // the Registered column reads only this page's works
@@ -537,7 +538,7 @@ class Songpress_Frontend {
 				. '<span class="songpress-serial">' . esc_html( $s->serial ) . '</span>'
 				. '<span class="songpress-title">' . esc_html( Songpress_Songs::list_title( $s ) ) . ( $mark ? '<small class="songpress-tag ' . esc_attr( $mark[0] ) . '">' . esc_html( $mark[1] ) . '</small>' : '' ) . '</span>'
 				. '<span class="songpress-genre">' . esc_html( $s->genre ) . '</span>'
-				. ( $inc ? '<span class="songpress-income' . ( ( $income[ (int) $s->id ] ?? 0 ) > 0 ? '' : ' none' ) . '">' . esc_html( Songpress_Money::money( $income[ (int) $s->id ] ?? 0, 2 ) ) . '</span>' : '' )
+				. ( $inc ? '<span class="songpress-income' . ( ( $income[ (int) $s->id ] ?? 0 ) > 0 ? '' : ' none' ) . '">' . esc_html( Songpress_Money::money( $income[ (int) $s->id ] ?? 0, 2 ) ) . Songpress_Ccli_Unpaid::tag( $est[ (int) $s->id ] ?? null ) . '</span>' : '' )
 				. '<span class="songpress-icons songpress-writers">' . $faces . '</span>'
 				. '<span class="songpress-icons">' . $band . '</span>'
 				. ( $desktop ? '<span class="songpress-regs' . ( $regs ? ' spr-m' : '' ) . '">' . ( $regs ? Songpress_Registrations::meter( $s ) : Songpress_Registrations::strip( $s, false ) ) . '</span>' : '<span class="songpress-icons songpress-labels">' . $lfaces . '</span>' )

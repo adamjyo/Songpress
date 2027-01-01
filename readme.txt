@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.378
+Stable tag: 0.72.379
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -22,6 +22,10 @@ SongPress keeps your songs in one place. Each song gets a serial number. The ori
 
 SongPress works with WordPress. It is not made or endorsed by WordPress, and it is unrelated to the "Songpress" chord-typesetting program by Luca Allulli (Skeed).
 
+== External services ==
+
+To show money CCLI lists in other currencies as an estimate in US dollars, SongPress reads the European Central Bank's published exchange rates (data-api.ecb.europa.eu). It sends only currency codes and dates, and only when a loaded CCLI statement needs a rate.
+
 == Installation ==
 
 1. Upload the plugin and activate it.
@@ -29,6 +33,14 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.379 =
+* CCLI's own CSV files load, the plain and the .normalized kind. Every line is checked as credits times credit value, and a statement that comes as a PDF and a CSV counts once. CCLI's manifest files are recognized and no longer named as unread.
+* CCLI's Account Activity is read on your computer for which regions are still unpaid. Bank and address lines are never sent, kept or shown.
+* Money from a CCLI region that has not paid yet shows on the song as an estimate in US dollars, marked est., with the original amount beside it. It is in no total and makes no shares for anyone.
+* When such a payment arrives, type the dollars you received on Reconcile. It then counts as income and the shares are made from it. There is an undo.
+* The estimate uses the European Central Bank's rate for the last day the statement covers. If SongPress cannot reach it, you can type a rate.
+* Reconcile lists older CCLI money that no statement accounts for, with a button that removes it after a backup.
 
 = 0.72.378 =
 * ASCAP's own statement files load: the domestic and the international kind, writer and publisher. Songs are matched by ASCAP work ID first, then by title.
@@ -147,9 +159,3 @@ SongPress works with WordPress. It is not made or endorsed by WordPress, and it 
 = 0.72.360 =
 * Media: a picture used in an album art project now counts as in use. It says "Used in an art project", is left out of "Not used anywhere", and can't be deleted there. This covers every picture on the project, hidden layers too, and its finished picture.
 * The same goes for pictures kept in the art tool as saved elements, band logos and templates. To let one go, take it out of the art tool first.
-
-= 0.72.353 =
-* Work editor: each version now says, in one small line at the top of its Release section, what is still needed for release: ISRC, cover art, audio, performing artist, genre, release date, and writers' splits that add up to 100%. When nothing is missing it says that. The line changes as you fill things in.
-* An outside cover is asked for its mechanical license instead of the writers' splits. A co-published version is also asked for its publishers, and for their shares to add up to 100% once each has one.
-* A version that is already out says so, and lists only what is not in SongPress. A version that was taken down, and an original work, show no such line.
-* It is only a note. It never stops a save, and it changes nothing in a work.

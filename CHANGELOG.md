@@ -2,6 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.379
+* CCLI's own CSV files load, the plain and the .normalized kind. Every line is checked as credits times credit value, and a statement that comes as a PDF and a CSV counts once. CCLI's manifest files are recognized and no longer named as unread.
+* CCLI's Account Activity is read on your computer for which regions are still unpaid. Bank and address lines are never sent, kept or shown.
+* Money from a CCLI region that has not paid yet shows on the song as an estimate in US dollars, marked est., with the original amount beside it. It is in no total and makes no shares for anyone.
+* When such a payment arrives, type the dollars you received on Reconcile. It then counts as income and the shares are made from it. There is an undo.
+* The estimate uses the European Central Bank's rate for the last day the statement covers. If SongPress cannot reach it, you can type a rate.
+* Reconcile lists older CCLI money that no statement accounts for, with a button that removes it after a backup.
+
 ## 0.72.378
 * ASCAP's own statement files load: the domestic and the international kind, writer and publisher. Songs are matched by ASCAP work ID first, then by title.
 * CCLI's payout packages load as they come. Each Owner Statement is matched by CCLI song number first and must add up to its own total. The Earnings Summary, Account Activity and manifest files are recognized, not needed and never kept.

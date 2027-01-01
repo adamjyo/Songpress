@@ -123,6 +123,7 @@ class Songpress_Reconcile_Job {
 				$out[] = array( sanitize_text_field( $full ), 'CCLI ' . $what, Songpress_Uploads::not_needed_text() );
 			}
 		}
+		$out    = array_merge( $out, self::activities() );
 		$unsent = isset( $_POST['unsent'] ) ? (array) json_decode( wp_unslash( (string) $_POST['unsent'] ), true ) : array(); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput
 		foreach ( array_filter( $unsent, 'is_array' ) as $u ) { // files in the folder that the page could not send
 			if ( isset( $u[0], $u[1] ) && is_string( $u[0] ) ) {
@@ -139,6 +140,18 @@ class Songpress_Reconcile_Job {
 		self::tell( $out );
 		update_option( self::STAGE, $st, false );
 		wp_send_json( array( 'ok' => true, 'files' => $out ) );
+	}
+
+	/** The Account Activities in this upload. The page read them and sent only the regions, days and amounts, not the files. */
+	public static function activities() {
+		$in  = isset( $_POST['activity'] ) ? (array) json_decode( wp_unslash( (string) $_POST['activity'] ), true ) : array(); // phpcs:ignore WordPress.Security.NonceVerification, WordPress.Security.ValidatedSanitizedInput -- checked by guard(); only parsed
+		$out = array();
+		foreach ( $in as $a ) {
+			if ( isset( $a[0], $a[1] ) && is_string( $a[0] ) && is_string( $a[1] ) ) {
+				$out[] = array( sanitize_text_field( $a[0] ), 'CCLI Account Activity', Songpress_Ccli_Unpaid::keep_activity( $a[1] ) ? Songpress_Uploads::activity_text() : Songpress_Uploads::not_needed_text() );
+			}
+		}
+		return $out;
 	}
 
 	/**
@@ -184,7 +197,7 @@ class Songpress_Reconcile_Job {
 		if ( $kept && ! $got && ! Songpress_Uploads::$fine && Songpress_Uploads::statement_file( $kind, $name, $path, '2000-Q1', $text ) ) {
 			return array( $full, $kinds[ $kind ], __( 'its quarter is not in the file or its name, and the folder it came from is not known: load this one again from its folder', 'songpress' ), 1 );
 		}
-		if ( $kept && is_array( $got ) && Songpress_Statements::is_loaded( $kind, $got ) ) {
+		if ( $kept && is_array( $got ) && Songpress_Statements::is_loaded( $kind, $got, $name ) ) {
 			return array( $full, $kinds[ $kind ], __( 'already loaded, left as it is', 'songpress' ) );
 		}
 		if ( is_array( $got ) && $got ) {
@@ -312,7 +325,9 @@ class Songpress_Reconcile_Job {
 		}
 		if ( 1 === count( $steps ) ) {
 			self::report( (array) ( get_option( self::STAGE, array() )['files'] ?? array() ) );
-			wp_send_json( array( 'ok' => false, 'error' => __( 'None of the files could be used.', 'songpress' ) ) );
+			Songpress_Ccli_Unpaid::settle();
+			$seen = in_array( 'CCLI Account Activity', array_column( (array) ( get_option( self::STAGE, array() )['files'] ?? array() ), 1 ), true );
+			wp_send_json( array( 'ok' => false, 'error' => $seen ? __( 'Read which regions CCLI has paid. The folder has no statements with songs in it.', 'songpress' ) : __( 'None of the files could be used.', 'songpress' ) ) );
 		}
 		$steps = array_merge( $steps, self::check_steps() );
 		$st    = get_option( self::STAGE, array( 'files' => array() ) );
@@ -370,11 +385,13 @@ class Songpress_Reconcile_Job {
 				$byq[ $l['quarter'] ][] = $l;
 			}
 		}
+		self::activities();
 		self::tell( $rows );
 		if ( ! $nf ) {
 			wp_send_json( array( 'ok' => false, 'error' => __( 'No file was received. The files may be bigger than this server takes in one upload.', 'songpress' ) ) );
 		}
 		if ( ! $byq ) {
+			Songpress_Ccli_Unpaid::settle();
 			wp_send_json( array( 'ok' => false, 'error' => __( 'No statement lines were found.', 'songpress' ) . ' ' . implode( '; ', $skip ) ) );
 		}
 		ksort( $byq );
@@ -457,7 +474,7 @@ class Songpress_Reconcile_Job {
 				if ( '' !== $s['file'] ) {
 					$lines = self::read( $s['file'] );
 				} else {
-					$lines = Songpress_Statements::lines( $s['src'], $s['q'] );
+					$lines = Songpress_Statements::counted( $s['src'], $s['q'] );
 				}
 				$lines = is_array( $lines ) ? $lines : array();
 				if ( ! $lines ) {
@@ -522,6 +539,7 @@ class Songpress_Reconcile_Job {
 			@unlink( $f ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		}
 		delete_option( self::OPT );
+		Songpress_Ccli_Unpaid::settle( 'rebuild' === $job['kind'] );
 		if ( 'load' === $job['kind'] ) {
 			$qs  = array_values( array_unique( (array) ( $t['quarters'] ?? array() ) ) );
 			$msg = sprintf( /* translators: 1: lines, 2: files, 3: quarters, 4: unmatched lines, 5: their money */ __( 'Read %1$d lines from %2$d files for %3$s. %4$d lines had no matching song (%5$s).', 'songpress' ), (int) ( $t['lines'] ?? 0 ), (int) $job['files'], implode( ', ', $qs ), (int) ( $t['unmatched'] ?? 0 ), Songpress_Money::money( (float) ( $t['unmatched_amount'] ?? 0 ) ) );

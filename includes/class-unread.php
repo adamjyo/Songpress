@@ -21,7 +21,7 @@ class Songpress_Unread {
 	public static function all() {
 		$l = get_option( self::OPT );
 		if ( is_array( $l ) ) {
-			return $l;
+			return get_option( self::CCLI ) ? $l : self::ccli( $l );
 		}
 		$l  = array(); // the first time: what the last folder load could not read, before there was a warning
 		$fr = get_option( 'songpress_rc_folder_report' );
@@ -31,8 +31,39 @@ class Songpress_Unread {
 				$l[] = array( (string) $f[0], (string) $f[2], (string) ( $fr['at'] ?? '' ) );
 			}
 		}
-		update_option( self::OPT, $l, false );
-		return $l;
+		return self::ccli( $l );
+	}
+
+	const CCLI = 'songpress_unread_ccli';
+
+	/**
+	 * Once: a list from before SongPress knew CCLI's CSV files and the manifests' real names. They leave the list, except a
+	 * CSV whose statement is not loaded from its PDF either: that one can be read now, and its row says so.
+	 */
+	private static function ccli( array $l ) {
+		global $wpdb;
+		$have = array();
+		foreach ( (array) $wpdb->get_col( 'SELECT DISTINCT file_name FROM ' . Songpress_Install::table( 'statement_lines' ) . " WHERE src LIKE 'ccli%'" ) as $f ) { // phpcs:ignore WordPress.DB
+			$have[] = implode( ' ', Songpress_Ccli_Statement::in_name( $f ) );
+		}
+		$out = array();
+		foreach ( $l as $r ) {
+			$n = preg_match( '/\.csv$/i', $r[0] ) ? implode( ' ', Songpress_Ccli_Statement::in_name( $r[0] ) ) : '';
+			if ( '' !== Songpress_Ccli_Statement::not_needed( $r[0] ) || ( '' !== $n && in_array( $n, $have, true ) ) ) {
+				continue;
+			}
+			$r[1]  = '' !== $n ? __( 'SongPress can read this file now: load it again, or press Read the kept files on Reconcile', 'songpress' ) : $r[1];
+			$out[] = $r;
+		}
+		foreach ( Songpress_Statements::kept_files() as $f ) { // copies of these CSVs hold the owner's home address, which nothing needs
+			$t = preg_match( '/\.(csv|txt)$/i', $f['path'] ) ? (string) file_get_contents( $f['path'] ) : ''; // phpcs:ignore WordPress.WP.AlternativeFunctions
+			if ( Songpress_Ccli_Statement::is_csv( $t ) ) {
+				file_put_contents( $f['path'], Songpress_Ccli_Statement::without_address( $t ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			}
+		}
+		update_option( self::OPT, $out, false );
+		update_option( self::CCLI, 1, false );
+		return $out;
 	}
 
 	/** A file's place, written one way: kept copies and browsers clean names differently. */

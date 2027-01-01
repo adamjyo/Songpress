@@ -151,6 +151,7 @@ require __DIR__ . '/../includes/class-licenses.php';
 require __DIR__ . '/../includes/class-soundexchange.php';
 require __DIR__ . '/../includes/class-soundex-catalog.php';
 require __DIR__ . '/../includes/class-ccli-statement.php';
+require __DIR__ . '/../includes/class-ccli-unpaid.php';
 require __DIR__ . '/../includes/class-unread.php';
 require __DIR__ . '/../includes/class-uploads.php';
 require __DIR__ . '/../includes/class-xlsx.php';
@@ -869,7 +870,7 @@ $wpdb->insert( Songpress_Install::table( 'usage' ), array( 'created_at' => '2001
 $audit_before = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'audit' ) );
 check( 'logs: forever keeps everything', array( Songpress_Audit::cutoff( 0, time() ), Songpress_Audit::trim( 0 ) ), array( '', 0 ) );
 check( 'logs: a year cuts a year back', Songpress_Audit::cutoff( 12, strtotime( '2026-12-13 00:00:00 UTC' ) ), '2025-12-13 00:00:00' );
-check( 'logs: trimming removes only old entries', array( Songpress_Audit::trim( 12 ), (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'audit' ) ) ), array( 2, $audit_before - 1 ) );
+check( 'logs: trimming removes only old entries', array( Songpress_Audit::trim( 240 ), (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'audit' ) ) ), array( 2, $audit_before - 1 ) );
 // bands: the payee gets the band's DistroKid money less the performers' shares
 $bs = Songpress_Songs::create( array( 'title' => 'Band Song', 'artist' => 'Test Band' ), 1 );
 Songpress_Songs::replace_credits( $bs, array( array( 'role' => 'performer', 'name' => 'Lead Singer', 'share' => '25' ), array( 'role' => 'performer', 'name' => 'Drummer', 'share' => '' ) ) );

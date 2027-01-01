@@ -456,7 +456,7 @@ class Songpress_Reconcile {
 	}
 
 	/** A report's lists as folded tables. */
-	private static function lists( array $groups ) {
+	public static function lists( array $groups ) {
 		$o = '';
 		foreach ( $groups as $g ) {
 			list( $head, $rows, $cols ) = $g;
@@ -535,6 +535,9 @@ class Songpress_Reconcile {
 		$works = (bool) preg_match( '/work|catalog|song.?list|repertoire|songs/', $n );
 		if ( preg_match( '/\.pdf$/', $n ) ) {
 			return 'ccli' === $hint || Songpress_Ccli_Statement::named( $name ) || Songpress_Ccli_Statement::is( $text ) ? 'ccli' : '';
+		}
+		if ( Songpress_Ccli_Statement::is_csv( $text ) ) { // its name says "SongSelect", which would look like a song list
+			return 'ccli';
 		}
 		$text  = preg_replace( '/^\xEF\xBB\xBF/', '', (string) $text );
 		$first = (string) strtok( str_replace( "\r", "\n", $text ), "\n" );
@@ -947,7 +950,7 @@ class Songpress_Reconcile {
 		}
 
 		// Whole folder
-		$o .= '<h3>' . esc_html__( 'Load a whole folder', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose the folder with all your statements and works lists (folders inside it too). SongPress tells each file apart by its columns and name: DistroKid, MLC, ASCAP and CCLI statements, and the ASCAP, MLC and CCLI works lists. ASCAP\'s domestic and international files and CCLI\'s payout packages load as they come: the files for one quarter add up, and a copy of a statement counts once. Files it cannot tell are listed and kept on the server, so a later version can read them without another upload. Then it fixes codes from the works lists, saves the money and reconciles, with a progress bar. A quarter in a file name (like 2025 Q3) is used for files without dates.', 'songpress' ) . '</p>';
+		$o .= '<h3>' . esc_html__( 'Load a whole folder', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Choose the folder with all your statements and works lists (folders inside it too). SongPress tells each file apart by its columns and name: DistroKid, MLC, ASCAP and CCLI statements, and the ASCAP, MLC and CCLI works lists. ASCAP\'s domestic and international files and CCLI\'s payout packages load as they come: the files for one quarter add up, and a copy of a statement, or its PDF and CSV together, counts once. Files it cannot tell are listed and kept on the server, so a later version can read them without another upload. Then it fixes codes from the works lists, saves the money and reconciles, with a progress bar. A quarter in a file name (like 2025 Q3) is used for files without dates.', 'songpress' ) . '</p>';
 		$o .= '<form id="sp-rc-folder" data-max="' . (int) wp_max_upload_size() . '" data-files="' . max( 1, min( 20, (int) ini_get( 'max_file_uploads' ) - 1 ) ) . '"><input type="file" webkitdirectory directory multiple required> <button class="spe-save" type="submit">' . esc_html__( 'Load the folder', 'songpress' ) . '</button></form>';
 		$on = array_filter( Songpress_Statements::kept_files(), function ( $f ) { return ! $f['older']; } );
 		if ( $on ) {
@@ -989,7 +992,7 @@ class Songpress_Reconcile {
 		$o .= '</select></label> <label class="spu-q">' . esc_html__( 'Quarter (only for files without dates)', 'songpress' ) . ' <input type="text" name="quarter" placeholder="2026 Q2" size="9"></label> '
 			. '<input type="file" name="file[]" multiple accept=".csv,.tsv,.txt,.pdf" required> <button class="spe-save" type="submit">' . esc_html__( 'Load statements', 'songpress' ) . '</button></form>';
 
-		$o .= self::other_html();
+		$o .= self::other_html() . Songpress_Ccli_Unpaid::html();
 
 		// Step 2
 		$last = get_option( self::LAST );

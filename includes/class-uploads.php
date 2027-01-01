@@ -578,6 +578,7 @@ class Songpress_Uploads {
 		$rows  = array();
 		$seen  = array();
 		$texts = self::posted_texts();
+		Songpress_Reconcile_Job::activities(); // which regions CCLI has paid, when that file is among them
 		foreach ( $files as $f ) {
 			$got = self::statement_file( $src, $f['name'], $f['path'], $q, $texts[ $f['i'] ] ?? '' );
 			$got = is_array( $got ) && $got ? Songpress_Statements::from_file( $src, $got, $f['name'], $seen ) : $got;
@@ -587,6 +588,7 @@ class Songpress_Uploads {
 			if ( is_string( $got ) || ! $got ) {
 				$skip[] = Songpress_Unread::skipped( $rows, $src, $f['name'], $f['path'], $got );
 				if ( is_string( $got ) && 1 === count( $files ) ) {
+					Songpress_Ccli_Unpaid::settle();
 					Songpress_Unread::note( $rows );
 					self::back( $args + array( 'm_err' => $got ) );
 				}
@@ -599,6 +601,7 @@ class Songpress_Uploads {
 			}
 		}
 		if ( ! $lines ) {
+			Songpress_Ccli_Unpaid::settle();
 			Songpress_Unread::note( $rows );
 			self::back( $args + array( 'm_err' => __( 'No statement lines were found. The file needs a song title (or ISRC), an amount, and a date or a chosen quarter.', 'songpress' ) . ( $skip ? ' ' . implode( '; ', $skip ) : '' ) ) );
 		}
@@ -611,6 +614,7 @@ class Songpress_Uploads {
 			update_option( 'songpress_last_fatal', array( 'what' => 'statement upload', 'when' => gmdate( 'Y-m-d H:i:s' ), 'msg' => mb_substr( $e->getMessage(), 0, 400 ), 'file' => basename( $e->getFile() ), 'line' => (int) $e->getLine(), 'mem' => ini_get( 'memory_limit' ), 'time' => ini_get( 'max_execution_time' ), 'post' => ini_get( 'post_max_size' ), 'upload' => ini_get( 'upload_max_filesize' ) ), false );
 			self::back( $args + array( 'm_err' => sprintf( /* translators: 1: error text, 2: file and line */ __( 'The statement could not be saved: %1$s (%2$s)', 'songpress' ), $e->getMessage(), basename( $e->getFile() ) . ':' . $e->getLine() ) ) );
 		}
+		Songpress_Ccli_Unpaid::settle();
 		Songpress_Unread::note( $rows );
 		self::back( $args + array( 'm_ok' => sprintf(
 			/* translators: 1: lines read, 2: songs saved, 3: quarters, 4: lines with no matching song, 5: their total */
@@ -653,6 +657,9 @@ class Songpress_Uploads {
 			$text = '' !== trim( (string) $text ) ? (string) $text : self::pdf_text( $path );
 			if ( '' !== Songpress_Ccli_Statement::not_needed( $name, $text ) ) {
 				self::$fine = true;
+				if ( 'Account Activity' === Songpress_Ccli_Statement::not_needed( $name, $text ) && Songpress_Ccli_Unpaid::keep_activity( $text ) ) {
+					return self::activity_text();
+				}
 				return self::not_needed_text();
 			}
 			if ( '' === trim( $text ) ) {
@@ -664,10 +671,7 @@ class Songpress_Uploads {
 					return $r;
 				}
 				/* translators: 1: programme and territory, 2: money with its currency */
-				self::$said = sprintf( __( '%1$s, adds up to its total of %2$s', 'songpress' ), $r['label'], number_format( $r['total'], 2 ) . ' ' . $r['currency'] );
-				if ( 'USD' !== $r['currency'] ) {
-					self::$said .= ', ' . __( 'kept apart and not counted', 'songpress' );
-				}
+				self::$said = sprintf( __( '%1$s, adds up to its total of %2$s', 'songpress' ), $r['label'], number_format( $r['total'], 2 ) . ' ' . $r['currency'] ) . self::apart( $r['currency'] );
 				self::$fine = ! $r['lines'];
 				return $r['lines'];
 			}
@@ -681,7 +685,27 @@ class Songpress_Uploads {
 			return $lines;
 		}
 		$text = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions -- an uploaded temp file.
+		if ( 'ccli' === $src && Songpress_Ccli_Statement::is_csv( $text ) ) {
+			$r = Songpress_Ccli_Statement::read_csv( $text, $name );
+			if ( is_string( $r ) ) {
+				return $r;
+			}
+			/* translators: 1: programme and territory, 2: money with its currency */
+			self::$said = sprintf( __( '%1$s, %2$s, every line checked against its credits', 'songpress' ), $r['label'], number_format( $r['total'], 2 ) . ' ' . $r['currency'] ) . self::apart( $r['currency'] );
+			self::$fine = ! $r['lines'];
+			return $r['lines'];
+		}
 		return self::statement( $src, self::table( $text ), $q );
+	}
+
+	/** Said of a statement in another currency. */
+	private static function apart( $currency ) {
+		return 'USD' === $currency ? '' : ', ' . __( 'kept apart until it arrives in US dollars', 'songpress' );
+	}
+
+	/** What the report says of an Account Activity. */
+	public static function activity_text() {
+		return __( 'read for what CCLI has paid in each region. The file itself and its bank details are not kept', 'songpress' );
 	}
 
 	/** The script that reads the words of a statement PDF on the page, so the server needs no PDF tool. */
