@@ -1205,6 +1205,7 @@ class Songpress_Money {
 			}
 			$o .= '<p class="spe-note bad">' . esc_html( __( 'People\'s shares add up to more than your statements brought in, so some money is counted twice. Check the shares or old catalog lines for:', 'songpress' ) . ' ' . implode( '; ', $bits ) . '.' ) . ' <a href="' . esc_url( Songpress_ShareGaps::url() ) . '">' . esc_html__( 'See the songs behind this', 'songpress' ) . '</a></p>';
 		}
+		$o   .= Songpress_EarlyMlc::link();
 		$o   .= '<div class="spm-blocks">';
 		$dlgq = array();
 		foreach ( $owed as $k => $ow ) {

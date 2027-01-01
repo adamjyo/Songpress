@@ -203,6 +203,9 @@ class Songpress_Screens {
 		if ( 'share-gaps' === $slug ) {
 			return Songpress_ShareGaps::render();
 		}
+		if ( 'early-mlc' === $slug ) {
+			return Songpress_EarlyMlc::render();
+		}
 		if ( 'registrations' === $slug ) {
 			return Songpress_Registrations::render();
 		}

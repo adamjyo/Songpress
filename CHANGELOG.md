@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.386
+* Money > Old MLC money lists the MLC money the old catalog had from before the first MLC statement: by song, with the quarters and the people, and what people have earned, been paid and are owed before and after. It opens from Money and from the songs behind the difference.
+* One press takes it out, on people's side and on the songs' own. A backup is made first and nothing is taken out without one. There is an undo.
+* Only quarters before the first statement that count as paid in full are in it, so what people are owed stays. Statements, other income, performer shares and settings are not touched, and nothing is taken out until you press it.
+
 ## 0.72.385
 * A band's part of its DistroKid money is now what came in less what its performers were actually given for that song and quarter. Before, it was worked out from today's performer shares, so after a share or the default changed, the same money could go to a performer and to the band, and Money warned that people's shares add up to more than the statements.
 * Nothing stored is changed: performers, writers, their shares and Settings > Earnings stay as they are. Only the part of the person who collects for a band is worked out anew, and it is never less than nothing.

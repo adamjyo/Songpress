@@ -67,14 +67,17 @@ class Db {
 		$this->pdo->exec( 'CREATE TABLE payments (id INTEGER PRIMARY KEY, pay_year INT, pay_quarter INT, kind TEXT, party TEXT, party_key TEXT, amount REAL, paid INT, paid_on TEXT, notes TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE earnings (song_id INT, quarter TEXT, src TEXT, amount REAL)' );
 		$this->pdo->exec( 'CREATE TABLE songs (id INT, artist TEXT)' );
+		$this->pdo->exec( 'CREATE TABLE statement_lines (src TEXT, quarter TEXT)' ); // none: no MLC statement, so no old MLC money either
+		$this->pdo->exec( 'CREATE TABLE legacy_rows (id INTEGER PRIMARY KEY, source_table TEXT, row_key TEXT, row_data TEXT)' );
 		$this->pdo->exec( 'CREATE TABLE profiles (kind TEXT, name TEXT, name_key TEXT, aliases TEXT, payee TEXT)' );
 	}
 	function prepare( $q, ...$a ) { $i = 0; return preg_replace_callback( '/%[dsf]/', function ( $m ) use ( &$i, $a ) { $v = $a[ $i++ ]; return '%d' === $m[0] ? (int) $v : $this->pdo->quote( (string) $v ); }, $q ); }
 	function get_results( $q ) { return $this->pdo->query( $q )->fetchAll( PDO::FETCH_OBJ ); }
+	function get_var( $q ) { return $this->pdo->query( $q )->fetchColumn(); }
 	function get_col( $q ) { return $this->pdo->query( $q )->fetchAll( PDO::FETCH_COLUMN ); }
 	function add( $t, array $r ) { $this->pdo->prepare( "INSERT INTO $t (" . implode( ',', array_keys( $r ) ) . ') VALUES (' . implode( ',', array_fill( 0, count( $r ), '?' ) ) . ')' )->execute( array_values( $r ) ); }
 }
-foreach ( array( 'people', 'money', 'share-gaps', 'persons', 'export', 'summary' ) as $c ) {
+foreach ( array( 'people', 'money', 'share-gaps', 'early-mlc', 'persons', 'export', 'summary' ) as $c ) {
 	require SONGPRESS_DIR . 'includes/class-' . $c . '.php';
 }
 

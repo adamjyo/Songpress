@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.385
+Stable tag: 0.72.386
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,11 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.386 =
+* Money > Old MLC money lists the MLC money the old catalog had from before the first MLC statement: by song, with the quarters and the people, and what people have earned, been paid and are owed before and after. It opens from Money and from the songs behind the difference.
+* One press takes it out, on people's side and on the songs' own. A backup is made first and nothing is taken out without one. There is an undo.
+* Only quarters before the first statement that count as paid in full are in it, so what people are owed stays. Statements, other income, performer shares and settings are not touched, and nothing is taken out until you press it.
 
 = 0.72.385 =
 * A band's part of its DistroKid money is now what came in less what its performers were actually given for that song and quarter. Before, it was worked out from today's performer shares, so after a share or the default changed, the same money could go to a performer and to the band, and Money warned that people's shares add up to more than the statements.
@@ -144,14 +149,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * Registrations, SoundExchange: a box takes the catalog file that SoundExchange gives a rights owner (a CSV). SongPress matches it to your works by ISRC and first shows how many it would mark, and which ISRCs in the file are on no work here. One press then marks the matches Registered, with SoundExchange's own number (the SXID) as the reference.
 * What you wrote stays: a recording marked In progress is only changed if you tick that box, and a reference number, a note or a day already there is never replaced. A recording that isn't in the file is left as it is.
 * The file is about the rights owner's side only, and the screen says so: the featured artist registers separately. Songs and money are not touched, and the payee number in the file is not kept.
-
-= 0.72.366 =
-* Works: each field can be edited where your list has it ticked: on the original work, on a version, or on a Unique version. What you enter carries down to the versions and never back up, apart from what they share.
-* Shared both ways between the original work and its versions that are not Unique: writers, publishers and their shares, lyrics, chords and charts, the ASCAP, ISWC, BMI, MLC, CCLI and copyright numbers, and their dates. Change them on either and the others have it. When shares change this way, songwriter money already loaded is split again by them, as it is when you change them on the original.
-* A Unique version follows each of those until you change it there. From then on that one item is the version's own, and nothing it changes goes back to the original. Registrations stay one status per song.
-* Release: genre, key, tempo and time signature are each version's own. A version has the original's until you change it there, with no need to tick Unique. The key of a version's chord sheet is the version's.
-* Title, other titles and the date written are changed on the original work only, and a version is given its serial number (from 0.72.376 a Manager can change it). Boxes that can't be changed where you are have a dashed outline. The story of a Unique version is the original's. The Style box is off the screens, and what was in it is kept.
-* Once, after the update: a key, tempo or time signature that 0.72.350 replaced on a version goes back, unless you have changed it since. SongPress makes a backup first, and changes nothing if the backup can't be made.
-* Once, after that: versions made before this take the original's writers, words, publishers and numbers. What only a version had goes to the original first, and a blank on the original never clears a version. Another backup is made first. Settings, Health, Versions sharing one set with their original lists each version and what it had before.
-* A new version starts with the original's performers. Performers on versions you already have are not changed.
-* Work editor: when another save of the same work is still finishing, the page tries again by itself.
