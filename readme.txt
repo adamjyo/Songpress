@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.386
+Stable tag: 0.72.387
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,10 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.387 =
+* The search on Works also finds songs by their numbers: ASCAP, ISWC, BMI, MLC, CCLI, copyright, ISRC, UPC and DistroKid. Type a number with or without its dots, dashes and spaces.
+* At least five characters of the number are needed, so looking for a serial number still shows only that song. Words are searched as before.
 
 = 0.72.386 =
 * Money > Old MLC money lists the MLC money the old catalog had from before the first MLC statement: by song, with the quarters and the people, and what people have earned, been paid and are owed before and after. It opens from Money and from the songs behind the difference.
@@ -144,8 +148,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * Two buttons in the app: Copy to this Mac now, and Show in Finder. Both are also in the SongPress menu.
 * Use a copy from your Mac: puts a backup back in the list on the server, where you can restore it or bring back one work from it. The whole file is checked first, and it is kept at least a week.
 * What a backup holds, and what it does not, is written there: audio and pictures in the Media Library, statement files and their lines, the activity log, song history and settings are not in it. Only Managers can fetch or add one, as with Download.
-
-= 0.72.367 =
-* Registrations, SoundExchange: a box takes the catalog file that SoundExchange gives a rights owner (a CSV). SongPress matches it to your works by ISRC and first shows how many it would mark, and which ISRCs in the file are on no work here. One press then marks the matches Registered, with SoundExchange's own number (the SXID) as the reference.
-* What you wrote stays: a recording marked In progress is only changed if you tick that box, and a reference number, a note or a day already there is never replaced. A recording that isn't in the file is left as it is.
-* The file is about the rights owner's side only, and the screen says so: the featured artist registers separately. Songs and money are not touched, and the payee number in the file is not kept.

@@ -361,6 +361,17 @@ class Songpress_Songs {
 	}
 
 	/**
+	 * What was typed in a search, as a society number or a code: letters and digits only, in capitals, without the society's name in front.
+	 * '' when it cannot be one. Every code has a digit in it, so words are never looked up as codes, and under five characters
+	 * (a serial number, a year) it would turn up inside codes it has nothing to do with.
+	 */
+	public static function search_code( $search ) {
+		$q = preg_replace( '/^\s*(?:ascap|iswc|bmi|mlc|ccli|isrc|upc)\b[\s:#]*/i', '', (string) $search );
+		$q = strtoupper( preg_replace( '/[\s.\-]+/', '', $q ) );
+		return preg_match( '/^(?=.*[0-9])[A-Z0-9]{5,}$/', $q ) ? $q : '';
+	}
+
+	/**
 	 * @param array $args search, status, family_id, page, per_page, user_id (limit to works this user is credited on)
 	 * @return array{rows:array,total:int}
 	 */
@@ -425,6 +436,11 @@ class Songpress_Songs {
 			}
 			$parts[] = "s.id IN (SELECT cs.song_id FROM {$c} cs WHERE cs.name LIKE %s)";
 			$vals[]  = $like;
+			$code    = self::search_code( $args['search'] );
+			if ( '' !== $code ) { // ASCAP, ISWC, BMI, MLC, CCLI, copyright, ISRC, UPC: compared without dots, dashes and spaces
+				$parts[] = "s.id IN (SELECT ci.song_id FROM " . Songpress_Install::table( 'identifiers' ) . " ci WHERE ci.kind NOT IN ('ascap_date','mlc_date','ccli_date') AND UPPER(REPLACE(REPLACE(REPLACE(ci.value, '.', ''), '-', ''), ' ', '')) LIKE %s)";
+				$vals[]  = '%' . $code . '%';
+			}
 			$where[] = '(' . implode( ' OR ', $parts ) . ')';
 		}
 		$per    = max( 1, min( 1000, (int) ( $args['per_page'] ?? 25 ) ) );

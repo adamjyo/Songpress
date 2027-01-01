@@ -444,7 +444,7 @@ class Songpress_Frontend {
 		foreach ( $filt as $k => $v ) {
 			$search .= '<input type="hidden" name="' . esc_attr( $k ) . '" value="' . esc_attr( $v ) . '">';
 		}
-		$search .= '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Search songs, people, lyrics, style', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '"></form>';
+		$search .= '<input type="search" name="sp_q" value="' . esc_attr( $q ) . '" placeholder="' . esc_attr__( 'Songs, people, lyrics, style, numbers', 'songpress' ) . '" aria-label="' . esc_attr__( 'Search songs', 'songpress' ) . '"></form>';
 		$bulk    = $desktop && ( Songpress_Caps::can( 'edit_any' ) || Songpress_Caps::can( 'edit_own' ) );
 		if ( $desktop ) { // the page name, search and tools on the band; how many, what is filtered and the pages under it. Both stay at the top while the list moves.
 			$out .= '<div class="songpress-lockhead"><div class="songpress-searchbar spe-top"><h2>' . esc_html__( 'Works', 'songpress' ) . '</h2>' . $search . Songpress_Filters::ui( $uid, (int) $res['total'], array( 'sp_q' => $q, 'sp_status' => $status, 'sp_sort' => $order, 'sp_dir' => $dir, 'sp_n' => 100 !== $len ? $len : '' ) ) . self::badges_js() . $add . '</div>'
