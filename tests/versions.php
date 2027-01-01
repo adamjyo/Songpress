@@ -504,6 +504,21 @@ $h2 = $sn->invoke( null, $hits[0] );
 check( 'step nav follows the list search', array( strpos( $h2, '1 of ' . count( $hits ) ) !== false, strpos( $h2, 'sp_q=Harbor' ) !== false ), array( true, true ) );
 check( 'a song outside the search has no nav', $sn->invoke( null, array_values( array_diff( $all, $hits ) )[0] ), '' );
 unset( $_GET['sp_q'] );
+// the Works search by a society number or a code, as it is written or without its dots, dashes and spaces
+$nr = Songpress_Songs::create( array( 'title' => 'Numbered Song' ), 7 );
+$nv = Songpress_Songs::create( array( 'title' => 'Numbered Recording' ), 7 );
+foreach ( array( array( $nr, 'ascap', '924703773' ), array( $nr, 'iswc', 'T-324.837.909-7' ), array( $nr, 'bmi', '84959113' ), array( $nr, 'mlc', 'W63E6A' ), array( $nr, 'ccli', '7259445' ), array( $nr, 'copyright', 'PAu 4-123-456' ), array( $nr, 'ascap_date', '2026-12-14' ), array( $nv, 'isrc', 'QZ-K6P-23-18920' ), array( $nv, 'distrokid', '700088304488' ) ) as $row ) {
+	$wpdb->insert( 'wp_songpress_identifiers', array( 'song_id' => $row[0], 'kind' => $row[1], 'value' => $row[2] ) );
+}
+$find = function ( $q ) { return Songpress_Songs::query( array( 'search' => $q, 'ids_only' => 1 ) )['ids']; };
+foreach ( array( '924703773', ' 924 703 773 ', 'ASCAP 924703773', 'T-324.837.909-7', 'T3248379097', 't-324837909-7', '324.837.909-7', '84959113', 'w63e6a', '7259445', 'PAU4123456' ) as $q ) {
+	check( 'works search finds the song by its number: ' . $q, $find( $q ), array( $nr ) );
+}
+foreach ( array( 'QZK6P2318920', 'QZ-K6P-23-18920', '700088304488' ) as $q ) {
+	check( 'works search finds the recording by its code: ' . $q, $find( $q ), array( $nv ) );
+}
+check( 'a short number, a date and a word are not looked up in the codes', array( $find( '9247' ), $find( '2026-12-14' ), $find( 'PAu' ), Songpress_Songs::search_code( 'Numbered Song' ), Songpress_Songs::search_code( "100% o'clock" ) ), array( array(), array(), array(), '', '' ) );
+check( 'words are searched as before', $find( 'Numbered' ), array( $nv, $nr ) );
 $_GET = array( 'sp_sort' => 'title', 'sp_dir' => 'desc' );
 check( 'works sort read from the address', Songpress_Steps::sort(), array( 'title', 'desc' ) );
 $_GET = array();

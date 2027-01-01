@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.387
+* The search on Works also finds songs by their numbers: ASCAP, ISWC, BMI, MLC, CCLI, copyright, ISRC, UPC and DistroKid. Type a number with or without its dots, dashes and spaces.
+* At least five characters of the number are needed, so looking for a serial number still shows only that song. Words are searched as before.
+
 ## 0.72.386
 * Money > Old MLC money lists the MLC money the old catalog had from before the first MLC statement: by song, with the quarters and the people, and what people have earned, been paid and are owed before and after. It opens from Money and from the songs behind the difference.
 * One press takes it out, on people's side and on the songs' own. A backup is made first and nothing is taken out without one. There is an undo.
