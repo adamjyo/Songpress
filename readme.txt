@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.380
+Stable tag: 0.72.381
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,9 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.381 =
+* The pages that open to be printed have a Close button: Export catalog, Export selected, My Catalog, a work's PDF, a person's earnings summary and the printable agreement. It closes the page and shows SongPress behind it. When the page is the only window, it goes back to the screen you came from. It is not printed.
 
 = 0.72.380 =
 * The MLC's newer statement files load, the ones with a line for each work. They name no payment date, so SongPress takes the month paid from the newest usage month in the file, and the money goes in the quarter The MLC paid it.
@@ -155,12 +158,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * Cover licenses, a new page under More once a version has a license: what has ended, what ends in the next 60 days, what ends later, and licenses with no end date. The number on it is how many have ended or end soon.
 * Notifications gets a notice 60 days before a license ends, 14 days before, and once it has ended, each only once. Several on one day make one notice, and a new date starts over. A license with no end date gets none.
 * Merging versions never puts one license's end date on another license. The Works CSV has the date in a last column, license_end_date.
-
-= 0.72.361 =
-* Money and People: a Summary button for each person opens one page to print or save as a PDF. It shows what they earned, what you paid them and what is still owed. Choose a quarter, a year or all time at the top, or another person.
-* The page lists the money by where it came from, by quarter for a year and by year for all time, and each payment with its date. A payment counts in the quarter it was paid for, even when it was sent later, and the page says so.
-* The figures are the Money screen's own. Only people who may open Money can open a summary: Managers and Administrators. Nothing is sent to anyone.
-
-= 0.72.360 =
-* Media: a picture used in an album art project now counts as in use. It says "Used in an art project", is left out of "Not used anywhere", and can't be deleted there. This covers every picture on the project, hidden layers too, and its finished picture.
-* The same goes for pictures kept in the art tool as saved elements, band logos and templates. To let one go, take it out of the art tool first.

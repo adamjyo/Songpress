@@ -1,7 +1,7 @@
 <?php
 /**
  * Printable exports: one work as a page (title, writers and splits, publishers, codes, lyrics, releases), and the works list as a table.
- * Both open as a clean page with a Print / Save PDF button, the same way the chord sheet does, so no PDF library is needed.
+ * Both open as a clean page with a Print / Save PDF button, the same way the chord sheet does, so no PDF library is needed, and a Close button.
  */
 defined( 'ABSPATH' ) || defined( 'SONGPRESS_TESTING' ) || exit;
 
@@ -324,10 +324,28 @@ class Songpress_Export {
 		return $o;
 	}
 
-	/** The clean page around an export. $pick: a selector for the bar on top, which is not printed. */
-	public static function shell( $body, $orient, $title, $pick = '' ) {
+	/** Where Close leads when the page cannot close itself: the SongPress page it was opened from, else $else, else the works list. */
+	public static function back_url( $else = '' ) {
+		$from = wp_validate_redirect( (string) wp_get_raw_referer(), '' ); // this site only
+		if ( ! in_array( $from, array( '', home_url(), home_url( '/' ) ), true ) && ! preg_match( '/[?&]sp_(export|agreement|sign)=/', $from ) ) { // a real page of SongPress, not another one like this
+			return $from;
+		}
+		return '' !== $else ? $else : Songpress_Access::app_url();
+	}
+
+	/**
+	 * Close, for a page that opened in a tab of its own. It closes the tab, which shows SongPress again behind it. A browser refuses that once
+	 * the tab has shown another page, and the Mac app does when it is the only window left, so then the same tab goes back to SongPress.
+	 */
+	public static function close_button( $back ) {
+		return '<a class="sp-close" id="sp-close" href="' . esc_url( $back ) . '">' . esc_html__( 'Close', 'songpress' ) . '</a>'
+			. '<script>document.getElementById("sp-close").addEventListener("click",function(e){var u=this.href;e.preventDefault();window.close();setTimeout(function(){location.href=u},300)})</script>';
+	}
+
+	/** The clean page around an export. $pick: a selector for the bar on top, which is not printed. $back: where Close leads if not to the page it was opened from. */
+	public static function shell( $body, $orient, $title, $pick = '', $back = '' ) {
 		$css = '*{box-sizing:border-box}body{margin:0;font:12px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Helvetica,Arial,sans-serif;color:#1d1d1f;background:#f2f2f0}'
-			. '.bar{position:sticky;top:0;background:#1d1d1f;color:#fff;padding:10px 20px;display:flex;gap:14px;align-items:center}.bar button{font:inherit;font-weight:600;padding:7px 16px;border:0;border-radius:6px;background:#f5a524;color:#1d1d1f;cursor:pointer}.bar span{opacity:.7}'
+			. '.bar{position:sticky;top:0;background:#1d1d1f;color:#fff;padding:10px 20px;display:flex;gap:14px;align-items:center}.bar button{font:inherit;font-weight:600;padding:7px 16px;border:0;border-radius:6px;background:#f5a524;color:#1d1d1f;cursor:pointer}.bar span{opacity:.7}.sp-close{margin-left:auto;font-weight:600;padding:6px 16px;border:1px solid #8a8a8e;border-radius:6px;color:#fff;text-decoration:none}.sp-close:hover{background:#3a3a3c}'
 			. '.sheet{background:#fff;margin:18px auto;padding:36px 44px;max-width:' . ( 'landscape' === $orient ? '1100px' : '820px' ) . ';box-shadow:0 1px 6px rgba(0,0,0,.15)}'
 			. '.work{page-break-after:always;break-after:page;margin-bottom:30px}.work:last-child{page-break-after:auto;break-after:auto}'
 			. 'header{display:flex;justify-content:space-between;align-items:baseline;gap:20px;border-bottom:2px solid #1d1d1f;padding-bottom:10px}.no{font-size:11px;color:#777;font-variant-numeric:tabular-nums;width:60px}.hd{flex:1}'
@@ -340,6 +358,6 @@ class Songpress_Export {
 			. '.sumry .lab{margin-top:22px;color:#777}.sumry header .lab{margin-top:0}.sumry .grid{font-size:12px}.sumry .grid th{font-size:9px;color:#777}.sumry .grid th.r{text-align:right}.sumry .grid .r{font-variant-numeric:tabular-nums}.figs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px 1px 0 0}.figs div{border:1px solid #ddd;border-radius:6px;padding:10px 14px}.figs span{display:block;color:#777;font-size:11px}.figs b{font-size:21px;font-variant-numeric:tabular-nums}.bal{margin:16px 0 0;font-weight:600}'
 			. '@media(max-width:700px){.sheet{padding:16px;overflow-x:auto}.cols{grid-template-columns:1fr}}@page{size:' . ( 'landscape' === $orient ? 'letter landscape' : 'letter' ) . ';margin:14mm}@media print{body{background:#fff}.bar{display:none}.sheet{margin:0;padding:0;box-shadow:none;max-width:none}.grid thead{display:table-header-group}tr{break-inside:avoid}}';
 		return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . esc_html( $title . ' · ' . get_bloginfo( 'name' ) ) . '</title><style>' . $css . '</style></head><body>'
-			. '<div class="bar">' . $pick . '<button type="button" onclick="window.print()">' . esc_html__( 'Print / Save PDF', 'songpress' ) . '</button><span>' . esc_html__( 'Choose Save as PDF in the print window.', 'songpress' ) . '</span></div><div class="sheet">' . $body . '</div></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above and in the builders.
+			. '<div class="bar">' . $pick . '<button type="button" onclick="window.print()">' . esc_html__( 'Print / Save PDF', 'songpress' ) . '</button><span>' . esc_html__( 'Choose Save as PDF in the print window.', 'songpress' ) . '</span>' . self::close_button( self::back_url( $back ) ) . '</div><div class="sheet">' . $body . '</div></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput -- escaped above and in the builders.
 	}
 }

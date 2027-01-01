@@ -28,6 +28,8 @@ function get_bloginfo() { return 'Harbor House Music'; }
 function add_query_arg( $a, $u ) { return $u . ( strpos( $u, '?' ) ? '&' : '?' ) . http_build_query( $a ); }
 function wp_nonce_field() { return ''; }
 function wp_create_nonce( $a ) { return 'nonce-' . $a; }
+function wp_get_raw_referer() { return $GLOBALS['from'] ?? false; }
+function wp_validate_redirect( $u, $else ) { return '' === $u || 0 === strpos( $u, 'https://site.test/' ) ? $u : $else; }
 function wp_verify_nonce( $n, $a ) { return 'nonce-' . $a === $n; }
 function wp_date( $f ) { return gmdate( $f, strtotime( '2026-12-28' ) ); }
 function is_user_logged_in() { return '' !== $GLOBALS['class']; }
@@ -47,6 +49,7 @@ class Songpress_Caps { // the real permissions of each class
 	}
 }
 class Songpress_Install { static function table( $t ) { return $t; } }
+class Songpress_Access { static function app_url() { return 'https://site.test/app/'; } }
 class Songpress_Editor { static function list_url() { return 'https://site.test/app/'; } }
 class Songpress_Songs { static function credits() { return array(); } }
 class Songpress_Profiles {
@@ -248,6 +251,19 @@ check( 'a period that makes no sense opens the newest year', strpos( page( 'who=
 check( 'a person not known asks for one', strpos( page( 'who=nobody' ), 'Choose a person above.' ) !== false, true );
 check( 'prints the way the Mac app understands, and the selector is not printed', array( substr_count( $h, 'onclick="window.print()"' ), strpos( $h, '@media print{body{background:#fff}.bar{display:none}' ) !== false, strpos( $h, 'class="pick"' ) > strpos( $h, '<div class="bar">' ) && strpos( $h, 'class="pick"' ) < strpos( $h, '<div class="sheet">' ) ), array( 1, true, true ) );
 check( 'Money links each person to their summary', substr_count( money_screen(), 'sp_export=summary' ), 3 );
+
+/* Close, on every page made by the export shell: back to the page it was opened from */
+$close = function ( $from, $html = null ) {
+	$GLOBALS['from'] = $from;
+	$html = null === $html ? Songpress_Export::shell( '', 'landscape', 'Works list' ) : page( $html );
+	$GLOBALS['from'] = false;
+	return preg_match( '/<div class="bar">.*<a class="sp-close" id="sp-close" href="([^"]*)">Close<\/a>.*<\/div><div class="sheet">/s', $html, $m ) ? $m[1] : 'no Close';
+};
+check( 'Close goes back to the works list as it was', $close( 'https://site.test/app/?sp_q=rest&sp_pg=3' ), 'https://site.test/app/?sp_q=rest&amp;sp_pg=3' );
+foreach ( array( 'no page before it' => false, 'another site' => 'https://else.test/app/', 'the bare address' => 'https://site.test/', 'another export' => 'https://site.test/?sp_export=work&song=8' ) as $w => $from ) {
+	check( "Close after $w goes to the works list", $close( $from ), 'https://site.test/app/' );
+}
+check( 'Close on a summary whose period was changed goes to Money', $close( 'https://site.test/?sp_export=summary&who=marenholt', 'who=marenholt&period=2026' ), 'https://site.test/app/?sp_page=money' );
 
 /* 4. who may open it */
 $open = function ( $class, $nonce = 'nonce-songpress_export' ) {
