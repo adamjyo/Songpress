@@ -22,6 +22,17 @@ class Songpress_Statements {
 		if ( '' === $base || ! is_readable( $path ) ) {
 			return '';
 		}
+		if ( preg_match( '/\.(csv|txt)$/i', $name ) && Songpress_Ccli_Statement::is_csv( $raw = (string) file_get_contents( $path ) ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions, Squiz.PHP.DisallowMultipleAssignments -- the owner's home address is in CCLI's CSV: the copy goes without it
+			$path = wp_tempnam( 'ccli' );
+			file_put_contents( $path, Songpress_Ccli_Statement::without_address( $raw ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			$to = self::keep_copy( $base, $src, $name, $path );
+			@unlink( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+			return $to;
+		}
+		return self::keep_copy( $base, $src, $name, $path );
+	}
+
+	private static function keep_copy( $base, $src, $name, $path ) {
 		$dir = $base . '/statements/' . sanitize_key( $src );
 		if ( ! is_dir( $dir ) && ! wp_mkdir_p( $dir ) ) {
 			return '';
@@ -71,7 +82,7 @@ class Songpress_Statements {
 	}
 
 	/** Whether these lines of one ASCAP or CCLI file are loaded already, under any file name. */
-	public static function is_loaded( $src, array $lines ) {
+	public static function is_loaded( $src, array $lines, $name = '' ) {
 		$byq = array();
 		foreach ( $lines as $l ) {
 			$c = strtolower( (string) ( $l['currency'] ?? '' ) );
@@ -79,7 +90,7 @@ class Songpress_Statements {
 		}
 		foreach ( $byq as $to => $qs ) {
 			foreach ( $qs as $q => $ls ) {
-				if ( ! in_array( self::mark( $ls ), array_map( array( __CLASS__, 'mark' ), array_values( self::by_file( self::lines( $to, $q ) ) ) ), true ) ) {
+				if ( ! in_array( self::mark( $ls, $name ), array_map( array( __CLASS__, 'mark' ), array_values( self::by_file( self::lines( $to, $q ) ) ) ), true ) ) {
 					return false;
 				}
 			}
@@ -144,6 +155,11 @@ class Songpress_Statements {
 		return $out;
 	}
 
+	/** The stored lines of a source and quarter that count as money: all of them, but for CCLI only what has arrived. */
+	public static function counted( $src, $q ) {
+		return 'ccli' === $src ? Songpress_Ccli_Unpaid::counted( $q ) : self::lines( $src, $q );
+	}
+
 	/* ---------- ASCAP and CCLI: several files for one quarter ---------- */
 
 	/** ASCAP has domestic, international, writer and publisher files for a quarter; CCLI one for each programme and territory. */
@@ -152,8 +168,11 @@ class Songpress_Statements {
 	/** The source name under which lines in another currency are kept: ccli_gbp. Nothing that counts money reads it. */
 	const OTHER = '/^(ascap|ccli)_([a-z]{3})$/';
 
-	/** A mark of what a file's lines say, whatever the file is called. */
-	private static function mark( array $lines ) {
+	/** A mark of what a file's lines say, whatever the file is called. A CCLI statement's PDF and CSV have the same one. */
+	private static function mark( array $lines, $name = '' ) {
+		if ( isset( $lines[0]['raw']['programme'], $lines[0]['raw']['statement'] ) ) {
+			return Songpress_Ccli_Statement::mark( $lines, '' !== $name ? $name : (string) ( $lines[0]['file'] ?? '' ) );
+		}
 		$h = '';
 		foreach ( $lines as $l ) {
 			$h .= md5( (string) wp_json_encode( array_values( (array) ( $l['raw'] ?? array( $l['title'] ?? '', $l['amount'] ?? 0 ) ) ) ) );
@@ -186,7 +205,7 @@ class Songpress_Statements {
 	 */
 	public static function from_file( $src, array $lines, $name, array &$seen ) {
 		if ( in_array( $src, self::ADD, true ) ) {
-			$m = self::mark( $lines );
+			$m = self::mark( $lines, $name );
 			if ( isset( $seen[ $m ] ) ) {
 				Songpress_Uploads::$fine = true;
 				/* translators: %s: file name */
@@ -280,9 +299,17 @@ class Songpress_Statements {
 				$joined = array_merge( $joined, $with );
 			}
 		}
-		$r = Songpress_Uploads::apply( $src, $all );
 		if ( $all ) {
 			self::keep( $src, $all );
+		}
+		if ( 'ccli' === $src ) { // some of it may not have arrived yet, and some that came in another currency may have
+			$qs = array();
+			foreach ( $byc as $c ) {
+				$qs = array_merge( $qs, array_map( 'strval', array_keys( $c ) ) );
+			}
+			$r = Songpress_Ccli_Unpaid::save( $qs );
+		} else {
+			$r = Songpress_Uploads::apply( $src, $all );
 		}
 		$r['lines']  = $n;
 		$r['other']  = $sum;
@@ -298,23 +325,18 @@ class Songpress_Statements {
 			$o .= ' ' . sprintf( __( 'Added to what these files gave for the same quarters before: %s.', 'songpress' ), implode( ', ', array_slice( $joined, 0, 8 ) ) . ( count( $joined ) > 8 ? ' …' : '' ) );
 		}
 		if ( $other ) {
-			ksort( $other );
-			$s = array();
-			foreach ( $other as $c => $a ) {
-				$s[] = number_format( (float) $a, 2 ) . ' ' . $c;
-			}
 			/* translators: %s: amounts with their currencies */
-			$o .= ' ' . sprintf( __( 'Paid in other currencies, listed on Reconcile and not counted: %s.', 'songpress' ), implode( ', ', $s ) );
+			$o .= ' ' . sprintf( __( 'In other currencies, kept apart on Reconcile until it arrives in US dollars: %s.', 'songpress' ), Songpress_Ccli_Unpaid::own( $other ) );
 		}
 		return $o;
 	}
 
-	/** Kept lines in other currencies: currency, quarter, song, number at CCLI, programme and territory, amount. */
+	/** Kept lines in other currencies, CCLI's aside (see Songpress_Ccli_Unpaid): currency, quarter, song, number at CCLI, programme and territory, amount. */
 	public static function other_lines() {
 		global $wpdb;
 		$out = array();
 		foreach ( (array) $wpdb->get_results( 'SELECT src, quarter, title, code, store, amount FROM ' . self::t() . " WHERE src NOT IN ('distrokid','mlc','ascap','ccli') ORDER BY src, quarter, store, title" ) as $r ) { // phpcs:ignore WordPress.DB
-			if ( preg_match( self::OTHER, $r->src, $m ) ) {
+			if ( preg_match( self::OTHER, $r->src, $m ) && 'ccli' !== $m[1] ) {
 				$out[] = array( strtoupper( $m[2] ), (string) $r->quarter, (string) $r->title, (string) $r->code, (string) $r->store, (float) $r->amount );
 			}
 		}
@@ -331,8 +353,8 @@ class Songpress_Statements {
 		Songpress_Uploads::$quiet = true;
 		foreach ( array_keys( Songpress_Uploads::STATEMENTS ) as $src ) {
 			$qs = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT quarter FROM ' . self::t() . ' WHERE src = %s ORDER BY quarter', $src ) ); // phpcs:ignore WordPress.DB
-			foreach ( $qs as $q ) {
-				$lines = self::lines( $src, $q );
+			foreach ( 'ccli' === $src ? Songpress_Ccli_Unpaid::quarters() : $qs as $q ) {
+				$lines = self::counted( $src, $q );
 				if ( ! $lines ) {
 					continue;
 				}

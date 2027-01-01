@@ -4,7 +4,8 @@
  * License, streaming, SongSelect), territory and currency, plus an Earnings Summary, an Account Activity and a
  * manifest that repeat the totals. Only Owner Statements list songs. This reads one Owner Statement's text (from the
  * page, see assets/statement-pdf.js, or from pdftotext) into statement lines and checks them against the total the
- * statement prints. Pure: no database.
+ * statement prints. CCLI also gives each Owner Statement as a ".normalized.csv"; that is read too, and counts as the same
+ * statement as its PDF. Pure: no database.
  *
  * @package SongPress
  */
@@ -37,7 +38,7 @@ class Songpress_Ccli_Statement {
 		if ( preg_match( '/^account[ _-]activity\b/', $b ) ) {
 			return 'Account Activity';
 		}
-		if ( preg_match( '/^manifest\b.*\.txt$/', $b ) ) {
+		if ( preg_match( '/(?:^|[^a-z])manifest(?:[^a-z].*)?\.txt$/', $b ) ) { // "Payout Package 1 for P000000.1023_Manifest.txt"
 			return 'Manifest';
 		}
 		if ( '.pdf' === substr( $b, -4 ) && ! self::is( $text ) && preg_match( '/^.*\b(Earnings Summary|Account Activity)\b/mi', substr( (string) $text, 0, 600 ), $m ) ) {
@@ -153,5 +154,158 @@ class Songpress_Ccli_Statement {
 			$left -= (int) Songpress_Uploads::amount( $m[2] );
 		}
 		return $t;
+	}
+
+	/* ---------- the CSV copy of an Owner Statement ---------- */
+
+	/** CCLI's short names, as its file names and its Account Activity write them, and as the PDF prints them. */
+	const PROGRAMMES  = array( 'CCL' => 'Church Copyright License', 'CSL' => 'Church Streaming License', 'SONGSELECT' => 'SongSelect' );
+	const TERRITORIES = array( 'US' => 'United States', 'CA' => 'Canada', 'UK-IE' => 'UK-Ireland', 'AU' => 'Australia', 'NZ' => 'New Zealand', 'ZA' => 'South Africa', 'SG' => 'Singapore', 'DE-CH' => 'Germany-Switzerland', 'KR' => 'South Korea' );
+
+	/**
+	 * What an Owner Statement's file name says: array( statement code, programme, territory, currency ) in CCLI's short
+	 * names, or array(). A cleaned name ("CCL_.US_.USD_") reads the same.
+	 */
+	public static function in_name( $name ) {
+		return preg_match( '/(?:^|[^A-Za-z0-9])(\d\dQ[1-4]|(?:4|10)\d\d)_?\.(CCL|CSL|SongSelect)_?\.([A-Z]{2}(?:-[A-Z]{2})*)_?\.([A-Z]{3})(?![A-Za-z0-9])/i', (string) $name, $m ) ? array( strtoupper( $m[1] ), strtoupper( $m[2] ), strtoupper( $m[3] ), strtoupper( $m[4] ) ) : array();
+	}
+
+	/** A territory in CCLI's short form, from its short or printed name. */
+	public static function territory( $t ) {
+		$k = array_search( strtolower( trim( (string) $t ) ), array_map( 'strtolower', self::TERRITORIES ), true );
+		return false !== $k ? $k : strtoupper( trim( (string) $t ) );
+	}
+
+	/** Which statement these lines are and what each song earned on it: the same for a statement's PDF and its CSV. */
+	public static function mark( array $lines, $name ) {
+		$r = (array) ( $lines[0]['raw'] ?? array() );
+		$f = self::in_name( $name );
+		$p = array_search( strtolower( (string) ( $r['programme'] ?? '' ) ), array_map( 'strtolower', self::PROGRAMMES ), true );
+		$o = array();
+		foreach ( $lines as $l ) {
+			$c       = Songpress_Money::code( $l['code'] ?? '' );
+			$o[ $c ] = ( $o[ $c ] ?? 0 ) + (int) round( 100 * (float) $l['amount'] );
+		}
+		$o = array_filter( $o );
+		ksort( $o );
+		return md5( wp_json_encode( array( strtoupper( (string) ( $r['statement'] ?? '' ) ), $f ? $f[1] : ( $p ? $p : (string) ( $r['programme'] ?? '' ) ), $f ? $f[2] : self::territory( $r['territory'] ?? '' ), strtoupper( (string) ( $r['currency'] ?? '' ) ), $o ) ) );
+	}
+
+	/** Whether this text is CCLI's CSV: no headings; a row "A" with the statement, then "C" for each catalog and "S" for each song. */
+	public static function is_csv( $text ) {
+		$first = explode( "\n", ltrim( preg_replace( '/^\xEF\xBB\xBF/', '', substr( (string) $text, 0, 4000 ) ) ), 2 );
+		$a     = str_getcsv( rtrim( $first[0] ), ',', '"', '' );
+		return 'A' === $a[0] && isset( $a[7] ) && (bool) preg_match( '/^(\d\dQ[1-4]|(4|10)\d\d)\.\d+$/i', $a[5] ) && (bool) preg_match( '/^"?[CS]"?,/', $first[1] ?? '' );
+	}
+
+	/** The CSV's first row holds the owner's home address: the same text without it, so the copy that is kept never has it. */
+	public static function without_address( $text ) {
+		if ( ! self::is_csv( $text ) ) {
+			return (string) $text;
+		}
+		$parts = explode( "\n", ltrim( preg_replace( '/^\xEF\xBB\xBF/', '', (string) $text ) ), 2 );
+		$a     = str_getcsv( rtrim( $parts[0] ), ',', '"', '' );
+		foreach ( $a as $i => $v ) {
+			$a[ $i ] = in_array( $i, array( 0, 1, 2, 5, 7 ), true ) ? $v : ''; // the row's letter and number, the owner code, the statement and the payout date
+		}
+		return implode( ',', $a ) . "\n" . $parts[1];
+	}
+
+	/**
+	 * One Owner Statement's CSV: what read() returns, or why it cannot be used. The programme, territory and currency are
+	 * only in the file name. There is no total to check against, so each line must be its credits times CCLI's credit value.
+	 */
+	public static function read_csv( $text, $name ) {
+		$at = self::in_name( $name );
+		if ( ! $at ) {
+			return __( 'this is CCLI\'s CSV, but its programme, territory and currency are only in the file name CCLI gave it. Load it under that name, or load its PDF: not loaded', 'songpress' );
+		}
+		$programme = self::PROGRAMMES[ $at[1] ];
+		$territory = self::TERRITORIES[ $at[2] ] ?? $at[2];
+		$currency  = $at[3];
+		$code      = '';
+		$value     = null;
+		$lines     = array();
+		$big       = 'SONGSELECT' === $at[1] ? 1 : 10000; // the two licenses write money and credit values without a decimal point
+		$n         = 0;
+		foreach ( preg_split( '/\r\n|\r|\n/', preg_replace( '/^\xEF\xBB\xBF/', '', (string) $text ) ) as $ln ) {
+			++$n;
+			$r = str_getcsv( $ln, ',', '"', '' );
+			if ( 'A' === $r[0] ) {
+				$code = (string) preg_replace( '/\.\d+$/', '', $r[5] ?? '' );
+			} elseif ( 'C' === $r[0] ) {
+				$value = isset( $r[7] ) && is_numeric( $r[7] ) ? (float) $r[7] / $big : null;
+			} elseif ( 'S' === $r[0] ) {
+				$e = count( $r ) - 4; // total credits, total earnings, share and earnings are the last four, as on the PDF
+				if ( null === $value || $e < 7 || count( array_filter( array_slice( $r, $e ), 'is_numeric' ) ) !== 4 ) {
+					/* translators: %d: line number */
+					return sprintf( __( 'line %d of this CCLI file is not laid out as expected: not loaded', 'songpress' ), $n );
+				}
+				$pays = (float) $r[ $e ] * $value * (float) $r[ $e + 2 ] / ( 1 === $big ? 100 : 1000000 );
+				$got  = (float) $r[ $e + 3 ] / ( 1 === $big ? 1 : 100 );
+				if ( abs( $got - $pays ) > ( in_array( $currency, array( 'KRW', 'JPY' ), true ) ? 1 : 0.0101 ) ) {
+					/* translators: 1: song title, 2: money with its currency, 3: money with its currency */
+					return sprintf( __( '"%1$s" earned %2$s here, but its credits come to %3$s: not loaded', 'songpress' ), $r[5], number_format( $got, 2 ) . ' ' . $currency, number_format( $pays, 2 ) . ' ' . $currency );
+				}
+				$lines[] = array(
+					'title' => trim( $r[5] ), 'isrc' => '', 'amount' => $got, 'quarter' => '', 'month' => '', 'store' => $programme . ' ' . $territory, 'units' => (int) $r[ $e ], 'iswc' => '', 'code' => trim( $r[4] ), 'currency' => $currency,
+					'raw'   => array( 'song_id' => $r[4], 'song' => $r[5], 'writers' => $r[6], 'catalog' => $r[3], 'uses' => implode( ' ', array_slice( $r, 7, $e - 7 ) ), 'total_credits' => $r[ $e ], 'total_earnings' => $r[ $e + 1 ], 'share' => $r[ $e + 2 ], 'earnings' => number_format( $got, 2, '.', '' ), 'currency' => $currency, 'programme' => $programme, 'territory' => $territory, 'statement' => $code ),
+				);
+			}
+		}
+		$quarter = self::quarter( $code );
+		if ( '' === $quarter || $code !== $at[0] ) {
+			return __( 'the quarter in this file and in its name are not the same: not loaded', 'songpress' );
+		}
+		foreach ( $lines as $i => $l ) {
+			$lines[ $i ]['quarter'] = $quarter;
+		}
+		return array( 'lines' => $lines, 'currency' => $currency, 'total' => round( array_sum( array_column( $lines, 'amount' ) ), 2 ), 'quarter' => $quarter, 'label' => $programme . ' ' . $territory );
+	}
+
+	/** The last day a statement code covers: 26Q2 is 2026-06-30, 423 is 2023-09-30 and 1023 is 2024-03-31. '' when it is none. */
+	public static function last_day( $code ) {
+		$code = strtoupper( trim( (string) $code ) );
+		if ( preg_match( '/^(\d\d)Q([1-4])$/', $code, $m ) ) {
+			return '20' . $m[1] . array( 1 => '-03-31', '-06-30', '-09-30', '-12-31' )[ (int) $m[2] ];
+		}
+		return preg_match( '/^(4|10)(\d\d)$/', $code, $m ) ? ( '4' === $m[1] ? '20' . $m[2] . '-09-30' : sprintf( '20%02d-03-31', (int) $m[2] + 1 ) ) : '';
+	}
+
+	/* ---------- Account Activity: what CCLI has paid, region by region ---------- */
+
+	const ROW = '/^\s*(\d{1,2}-[A-Za-z]{3}-\d{4})\s+(\S.*?)\s+(\(?-?[\d,]+(?:\.\d+)?\)?)\s+(\(?-?[\d,]+(?:\.\d+)?\)?)\s*$/';
+
+	/**
+	 * The Account Activity's regions: array( 'code', 'regions' => array( name, currency, rows of date, memo, amount, balance ) ),
+	 * or array(). Only those are taken from it: the line on how a region is paid shows bank details and is never read.
+	 */
+	public static function activity( $text ) {
+		if ( ! preg_match( '/Account Activity/i', (string) $text ) ) {
+			return array();
+		}
+		$code = preg_match( '/Report Period\s+(\d\dQ[1-4]|(?:4|10)\d\d)\b/i', $text, $m ) ? strtoupper( $m[1] ) : '';
+		$out  = array();
+		$i    = -1;
+		foreach ( preg_split( '/[\r\n\f]+/', (string) $text ) as $ln ) {
+			if ( preg_match( '/CCLI Region:\s*(\S.*?)(?:\s{2,}|$)/', $ln, $m ) ) {
+				$out[ ++$i ] = array( 'region' => $m[1], 'currency' => '', 'rows' => array() );
+			}
+			if ( $i >= 0 && preg_match( '/Currency:\s*([A-Z]{3})\b/', $ln, $m ) ) {
+				$out[ $i ]['currency'] = $m[1];
+			}
+			if ( $i < 0 || ! preg_match( self::ROW, $ln, $m ) ) {
+				continue;
+			}
+			if ( preg_match( '/^(.+?)\s+(?:Income|Royalty)\s+(\d\dQ[1-4]|(?:4|10)\d\d)\s+([A-Z]{2}(?:-[A-Z]{2})*)$/i', $m[2], $w ) ) {
+				$memo = array( 'in', strtoupper( $w[2] ), strtoupper( $w[3] ) );
+			} else {
+				$memo = array( preg_match( '/^Payment\b/i', $m[2] ) ? 'paid' : ( preg_match( '/^Balance Forward/i', $m[2] ) ? 'from' : ( preg_match( '/^Carry Forward/i', $m[2] ) ? 'to' : 'other' ) ), '', '' ); // the words themselves are not kept
+			}
+			$num = function ( $v ) { return ( '(' === $v[0] ? -1 : 1 ) * (float) str_replace( array( '(', ')', ',' ), '', $v ); };
+			$out[ $i ]['rows'][] = array_merge( array( gmdate( 'Y-m-d', strtotime( $m[1] ) ) ), $memo, array( $num( $m[3] ), $num( $m[4] ) ) );
+		}
+		$out = array_values( array_filter( $out, function ( $r ) { return '' !== $r['currency'] && $r['rows']; } ) );
+		return '' === $code || ! $out ? array() : array( 'code' => $code, 'regions' => $out );
 	}
 }

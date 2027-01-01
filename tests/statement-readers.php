@@ -31,6 +31,10 @@ $sr_dom      = function ( $who, $rows, $y = 2025, $q = 4 ) use ( $sr_csv, $sr_do
 $sr_int = function ( $who, $rows, $date = '11-17-2025' ) use ( $sr_csv, $sr_int_head ) {
 	return $sr_csv( $sr_int_head, array_map( function ( $r ) use ( $who, $date ) { return array( 'File Type' => 'F', 'Statement Recipient ID' => $who, 'Distribution Date' => $date, 'Country Name' => 'FRANCE', 'Licensor' => 'SACEM', 'Work Title' => $r[1], 'Work ID' => $r[0], '$ Amount' => sprintf( ' %017.5f', $r[2] ) ); }, $rows ) );
 };
+// the rates are never asked for here: $GLOBALS['sr_url'] keeps the address that would be read
+if ( ! function_exists( 'wp_remote_get' ) ) { function wp_remote_get( $u ) { $GLOBALS['sr_url'] = $u; return array( 'code' => 503 ); } }
+if ( ! function_exists( 'wp_remote_retrieve_response_code' ) ) { function wp_remote_retrieve_response_code( $r ) { return $r['code']; } }
+if ( ! function_exists( 'wp_remote_retrieve_body' ) ) { function wp_remote_retrieve_body( $r ) { return ''; } }
 // a CCLI Owner Statement's words. $songs: number, title, use counts, credits, earnings
 $sr_pdf = function ( $code, $cur, $songs, $total = null, $uses = array(), $prog = 'Church Copyright License', $terr = 'United States', $split = false ) {
 	$sum = number_format( null === $total ? array_sum( array_column( $songs, 4 ) ) : $total, 2 );
@@ -104,10 +108,67 @@ check( 'CCLI: dollars counted, pounds kept apart', array( $sr_money( 'ccli' ), $
 $sr_load( 'ccli', array( array( 'Owner Statement P0.25Q4.SongSelect.US.USD.English.pdf', $sr_pdf( '25Q4', 'USD', array( array( '7000002', 'Renamed at CCLI', array( 1, 0, 0, 0 ), 1, 0.4 ) ), null, $sr_u, 'SongSelect' ) ) ) );
 $sr_load( 'ccli', array( array( 'copy.pdf', $sr_gbp ) ) );
 check( 'CCLI: a second programme joins, the song number decides, a copy of the pounds file counts once', array( $sr_money( 'ccli' ), $sr_kept( 'ccli_gbp' ) ), array( array( "2025-Q4 $sr_b" => 2.56, "2025-Q4 $sr_c" => 1.08 ), 3 ) );
-check( 'CCLI: other currencies are listed with their currency, and are no missing song', array( substr_count( Songpress_Reconcile::other_html(), 'GBP' ), in_array( 'Refund', array_column( Songpress_Reconcile::missing()['songs'], 'title' ), true ) ), array( 4, false ) );
+check( 'CCLI: other currencies are listed with their currency, and are no missing song', array( substr_count( Songpress_Reconcile::other_html(), 'GBP' ), substr_count( Songpress_Ccli_Unpaid::html(), 'Quiet Harbor' ) > 0, in_array( 'Refund', array_column( Songpress_Reconcile::missing()['songs'], 'title' ), true ) ), array( 0, true, false ) );
 $sr_was = array( $sr_money( 'ascap' ), $sr_money( 'ccli' ) );
 Songpress_Statements::rebuild();
 check( 'rebuilding from the kept lines gives the same money, still without the pounds', array( $sr_money( 'ascap' ), $sr_money( 'ccli' ) ), $sr_was );
+// CCLI's CSV copies, and money that has not arrived (Adam, 2026-12-31)
+$sr_ccsv = function ( $code, $prog, array $songs, $value = 2 ) { // no headings: A has the owner's address, C the credit value, S a song. The licenses write no decimal points.
+	$k = 'SongSelect' === $prog ? 1 : 10000;
+	$o = "\xEF\xBB\xBF\"A\",1,CAT111111,\"Example Songs LLC\",\"17205 A Street\",$code.01,\"Sampletown\",020126,\"x\"\r\n\"C\",1,CAT111111,\"a\",\"b\",\"c\",\"d\",\"" . $value * $k . "\"\r\n";
+	foreach ( $songs as $n => $s ) {
+		$e  = $s[2] * $value;
+		$o .= '"S",' . ( $n + 1 ) . ",CAT111111,\"EXAMPLE SONGS\",{$s[0]},\"{$s[1]}\",\"Calloway, June\",1,0,0,0,{$s[2]}," . ( 1 === $k ? "$e,100,$e" : $e * $k . ',1000000,' . $e * 100 ) . "\r\n";
+	}
+	return $o;
+};
+$sr_cn = function ( $c, $p, $t, $cur ) { return "Payout Package 1 for P0.$c/Owner Statement P0.$c.$p.$t.$cur.normalized.csv"; };
+$sr_v  = $sr_ccsv( '25Q2', 'CCL', array( array( '7000002', 'Quiet Harbor', 3 ), array( '7000003', 'Nowhere Song', 1 ) ) );
+check( 'CCLI CSV: told by its rows also in a folder named SongSelect, never a works list; the manifest\'s real name is known', array( Songpress_Reconcile::detect( 'CCLI/SongSelect/' . $sr_cn( '25Q2', 'CCL', 'US', 'USD' ), $sr_v ), Songpress_Ccli_Statement::not_needed( 'x/Payout Package 1 for P0.25Q2_Manifest.txt' ) ), array( 'ccli', 'Manifest' ) );
+$sr_x = $sr_file( 'ccli', basename( $sr_cn( '25Q2', 'CCL', 'US', 'USD' ) ), $sr_v );
+$sr_y = $sr_file( 'ccli', 'Owner-Statement-P0.25Q2.SongSelect_.UK-IE_.GBP_.normalized.csv', $sr_ccsv( '25Q2', 'SongSelect', array( array( '7000002', 'Quiet Harbor', 2 ) ), 0.25 ) );
+check( 'CCLI CSV: money with and without decimal points, the currency from a cleaned name', array_map( function ( $l ) { return array( $l['code'], $l['quarter'], round( $l['amount'], 2 ), $l['currency'] ); }, array_merge( $sr_x, $sr_y ) ), array( array( '7000002', '2025-Q2', 6.0, 'USD' ), array( '7000003', '2025-Q2', 2.0, 'USD' ), array( '7000002', '2025-Q2', 0.5, 'GBP' ) ) );
+check( 'CCLI CSV: without CCLI\'s file name, or with earnings that are not its credits, nothing is loaded', array( is_string( $sr_file( 'ccli', 'export.csv', $sr_v ) ), is_string( $sr_file( 'ccli', basename( $sr_cn( '25Q2', 'CCL', 'US', 'USD' ) ), str_replace( ',600', ',900', $sr_v ) ) ) ), array( true, true ) );
+check( 'CCLI CSV: the copy that is kept has no address and reads the same', array( false === strpos( Songpress_Ccli_Statement::without_address( $sr_v ), 'Street' ), $sr_file( 'ccli', basename( $sr_cn( '25Q2', 'CCL', 'US', 'USD' ) ), Songpress_Ccli_Statement::without_address( $sr_v ) ) ), array( true, $sr_x ) );
+$sr_p = $sr_pdf( '25Q2', 'USD', array( array( '7000002', 'Quiet Harbor', array(), 3, 6 ), array( '7000003', 'Nowhere Song', array(), 1, 2 ) ) );
+$sr_r = $sr_load( 'ccli', array( array( 'Owner Statement P0.25Q2.CCL.US.USD.English.pdf', $sr_p ), array( basename( $sr_cn( '25Q2', 'CCL', 'US', 'USD' ) ), $sr_v ) ) );
+$sr_load( 'ccli', array( array( basename( $sr_cn( '25Q2', 'CCL', 'US', 'USD' ) ), $sr_v ) ) );
+check( 'CCLI: a statement\'s PDF and CSV count once, together or one after the other', array( $sr_r['lines'], $sr_money( 'ccli' )["2025-Q2 $sr_b"] ), array( 2, 6.0 ) );
+
+$sr_g = $sr_cn( '25Q2', 'SongSelect', 'UK-IE', 'GBP' );
+$sr_gq = function () use ( $sr_money, $sr_b ) { return $sr_money( 'ccli' )[ "2025-Q2 $sr_b" ] ?? 0; };
+$sr_sh = function () use ( $wpdb, $sr_b ) { return round( (float) $wpdb->get_var( "SELECT SUM(amount) FROM wp_songpress_person_earnings WHERE src = 'ccli' AND quarter = '2025-Q2' AND song_id = $sr_b" ), 2 ); };
+$sr_s0 = $sr_sh();
+$sr_load( 'ccli', array( array( basename( $sr_g ), $sr_ccsv( '25Q2', 'SongSelect', array( array( '7000002', 'Quiet Harbor', 8 ) ), 0.25 ) ) ) );
+$sr_o = function () use ( $sr_b ) { return array_map( function ( $l ) { return array( $l['quarter'], $l['amount'], $l['currency'], null === $l['usd'] ? null : round( $l['usd'], 2 ) ); }, array_values( array_filter( Songpress_Ccli_Unpaid::of_song( $sr_b ), function ( $l ) { return '2025-Q2' === $l['quarter']; } ) ) ); };
+check( 'rates: only currencies and days are in the address that is read', $GLOBALS['sr_url'] ?? '', 'https://data-api.ecb.europa.eu/service/data/EXR/D.USD+GBP.EUR.SP00.A?startPeriod=2025-12-24&endPeriod=2025-12-31&detail=dataonly&format=csvdata' );
+check( 'not received: with no rate only the pounds show, and no money or share is made', array( $sr_o(), $sr_gq(), $sr_sh() ), array( array( array( '2025-Q2', 2.0, 'GBP', null ) ), 6.0, $sr_s0 ) );
+Songpress_Ccli_Unpaid::take_rates( "KEY,CURRENCY,TIME_PERIOD,OBS_VALUE\nx,USD,2025-06-27,1.2\nx,GBP,2025-06-27,0.8\nx,USD,2025-07-01,9\nx,GBP,2025-07-01,1\n", array( 'GBP 2025-06-30', 'AUD 2025-06-30' ) );
+check( 'not received: the published rate of the last working day on or before the statement\'s last day, and none where there is none', array( $sr_o()[0][3], array_keys( get_option( 'songpress_ccli_rates' ) ) ), array( 3.0, array( 'GBP 2025-06-30' ) ) );
+check( 'not received: shown on the work and the Works list, still in no total', array( false !== strpos( Songpress_Ccli_Unpaid::song_html( $sr_b ), '3.00' ), false !== strpos( Songpress_Ccli_Unpaid::tag( Songpress_Ccli_Unpaid::of_works( array( $sr_b ) )[ $sr_b ] ), 'est.' ), $sr_gq(), $sr_sh() ), array( true, true, 6.0, $sr_s0 ) );
+$sr_act = function ( $code, $rows, $cur = 'GBP', $region = 'UK and Ireland' ) { return "Account Activity\nReport Period $code: 01-Apr-2025 to 30-Jun-2025\nCCLI Region: $region\nCurrency: $cur\nPayment Delivery: Example Bank 99887766\nDate   Memo   Amount   Balance\n$rows\n"; };
+Songpress_Ccli_Unpaid::keep_activity( $sr_act( '25Q2', "01-Aug-2025   Balance Forward   0.00   0.00\n01-Aug-2025   SongSelect Income 25Q2 UK-IE   2.00   2.00\n01-Aug-2025   Carry Forward   0.00   2.00" ) );
+check( 'Account Activity: an unpaid balance is shown, and nothing of the bank line is stored', array( false !== strpos( Songpress_Ccli_Unpaid::html(), 'balance of 2.00 GBP on 25Q2' ), strpos( json_encode( get_option( 'songpress_ccli_activity' ) ), '9988' ) ), array( true, false ) );
+Songpress_Ccli_Unpaid::keep_activity( $sr_act( '25Q3', "01-Nov-2025   Balance Forward   0.00   2.00\n05-Nov-2025   Payment by Bank Transfer   (2.00)   0.00" ) );
+Songpress_Ccli_Unpaid::settle();
+check( 'Account Activity: a payment CCLI shows makes no money until the dollars are typed', array( false !== strpos( Songpress_Ccli_Unpaid::html(), 'paid 2.00 GBP on 2025-11-05' ), $sr_gq() ), array( true, 6.0 ) );
+Songpress_Ccli_Unpaid::arrived( 'GBP', '25Q2', 2.5 );
+check( 'arrived: the typed dollars replace the estimate and shares are made', array( $sr_o(), $sr_gq(), $sr_sh() > $sr_s0 || 0.0 === $sr_s0, count( array_filter( array_column( (array) get_option( 'songpress_ccli_arrived' ), 'usd' ) ) ) ), array( array(), 8.5, true, 1 ) );
+Songpress_Statements::rebuild();
+check( 'arrived: a rebuild gives the same', $sr_gq(), 8.5 );
+Songpress_Ccli_Unpaid::undo( 0 );
+check( 'undo: an estimate again', array( $sr_o()[0][3], $sr_gq(), $sr_sh() ), array( 3.0, 6.0, $sr_s0 ) );
+Songpress_Ccli_Unpaid::keep_activity( $sr_act( '25Q2', "01-Aug-2025   Church Copyright License Royalty 25Q2 US   8.00   8.00\n01-Aug-2025   Carry Forward   0.00   8.00", 'USD', 'North America' ) );
+Songpress_Ccli_Unpaid::settle();
+$sr_h = array( $sr_gq(), $sr_sh(), count( $sr_o() ) );
+Songpress_Ccli_Unpaid::keep_activity( $sr_act( '25Q3', "01-Nov-2025   Balance Forward   0.00   8.00\n05-Nov-2025   Payment by Bank Transfer   (8.00)   0.00", 'USD', 'North America' ) );
+Songpress_Ccli_Unpaid::settle();
+check( 'US dollars carried forward wait too, and count by themselves once paid', array( $sr_h, $sr_gq(), $sr_sh() ), array( array( 0, 0.0, 2 ), 6.0, $sr_s0 ) );
+$wpdb->query( "INSERT INTO wp_songpress_earnings (song_id, quarter, src, amount) VALUES ($sr_b, '2023-Q2', 'ccli', 4), ($sr_b, '2023-Q2', 'ascap', 5)" );
+check( 'older CCLI money: only a quarter with no statement behind it is offered for removal', array( Songpress_Ccli_Unpaid::old(), false !== strpos( Songpress_Ccli_Unpaid::html(), 'Remove this older CCLI money' ) ), array( array( '2023-Q2' => array( 4.0, 0.0 ) ), true ) );
+$wpdb->query( "DELETE FROM wp_songpress_earnings WHERE quarter = '2023-Q2'" );
+foreach ( array( 'activity', 'rates', 'arrived', 'held' ) as $sr_i ) { unset( $GLOBALS['opts'][ 'songpress_ccli_' . $sr_i ] ); }
+
 $sr_mlc = function ( $a ) { return array( array( 'title' => 'Paper Boats', 'isrc' => '', 'amount' => $a, 'quarter' => '2025-Q4', 'month' => '', 'store' => '', 'units' => 0, 'file' => "$a.csv", 'line' => 1 ) ); };
 Songpress_Statements::load( 'mlc', $sr_mlc( 1.0 ) );
 Songpress_Statements::load( 'mlc', $sr_mlc( 3.0 ) );

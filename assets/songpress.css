@@ -2749,6 +2749,7 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 .songpress-rowlink .songpress-genre{color:var(--sp-g,#A3ACCB);font-size:14px}
 .songpress-income{font-size:14px;font-weight:700}
 .songpress-income.none{opacity:1;font-weight:400;color:#A3ACCB}
+.songpress-est{display:block;font-size:11px;font-weight:400;color:#f5c460}
 .songpress-list .songpress-writers .sp-face,.songpress-list .sp-face{width:30px!important;height:30px!important;font-size:11px!important;font-weight:700!important}
 .songpress-list .sp-face.sp-face-ini{border-radius:50%!important}
 .songpress-list .songpress-writers .sp-face+.sp-face,.songpress-list .songpress-writers .songpress-icon+.songpress-icon{margin-left:-4px!important}

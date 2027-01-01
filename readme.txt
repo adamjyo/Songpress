@@ -22,6 +22,10 @@ SongPress keeps your songs in one place. Each song gets a serial number. The ori
 
 SongPress works with WordPress. It is not made or endorsed by WordPress, and it is unrelated to the "Songpress" chord-typesetting program by Luca Allulli (Skeed).
 
+== External services ==
+
+To show money CCLI lists in other currencies as an estimate in US dollars, SongPress reads the European Central Bank's published exchange rates (data-api.ecb.europa.eu). It sends only currency codes and dates, and only when a loaded CCLI statement needs a rate.
+
 == Installation ==
 
 1. Upload the plugin and activate it.
