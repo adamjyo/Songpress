@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.385
+* A band's part of its DistroKid money is now what came in less what its performers were actually given for that song and quarter. Before, it was worked out from today's performer shares, so after a share or the default changed, the same money could go to a performer and to the band, and Money warned that people's shares add up to more than the statements.
+* Nothing stored is changed: performers, writers, their shares and Settings > Earnings stay as they are. Only the part of the person who collects for a band is worked out anew, and it is never less than nothing.
+* Changing a performer share or the default leaves what a band already got as it is, until that song's money is worked out again.
+
 ## 0.72.384
 * Reconcile's message to The MLC asks for a merge only when the song codes are the same song: they are saved on one song in SongPress under one of its titles, or the title and the ISWC or ISRC both match. Before, songs that only shared an ISWC were merged too, and The MLC often has one song's ISWC on another.
 * Different songs under one ISWC have a list of their own. The message asks The MLC to keep them apart, and says which song the ISWC belongs to and what the others should have.

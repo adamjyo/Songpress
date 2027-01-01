@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.384
+Stable tag: 0.72.385
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,11 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.385 =
+* A band's part of its DistroKid money is now what came in less what its performers were actually given for that song and quarter. Before, it was worked out from today's performer shares, so after a share or the default changed, the same money could go to a performer and to the band, and Money warned that people's shares add up to more than the statements.
+* Nothing stored is changed: performers, writers, their shares and Settings > Earnings stay as they are. Only the part of the person who collects for a band is worked out anew, and it is never less than nothing.
+* Changing a performer share or the default leaves what a band already got as it is, until that song's money is worked out again.
 
 = 0.72.384 =
 * Reconcile's message to The MLC asks for a merge only when the song codes are the same song: they are saved on one song in SongPress under one of its titles, or the title and the ISWC or ISRC both match. Before, songs that only shared an ISWC were merged too, and The MLC often has one song's ISWC on another.
@@ -150,10 +155,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * Once, after that: versions made before this take the original's writers, words, publishers and numbers. What only a version had goes to the original first, and a blank on the original never clears a version. Another backup is made first. Settings, Health, Versions sharing one set with their original lists each version and what it had before.
 * A new version starts with the original's performers. Performers on versions you already have are not changed.
 * Work editor: when another save of the same work is still finishing, the page tries again by itself.
-
-= 0.72.365 =
-* Registrations has a SoundExchange list. SoundExchange pays for recordings, not songs, so every ISRC has its own line there: not filed, in progress or registered, with the days, a reference number and a note. The other registries still have one status for the whole song.
-* Tick several recordings, or the whole page, to mark them all at once. If the ISRC moves to another version, its status goes with it.
-* A version's Release section shows where its recording stands beside the ISRC, and a press opens its line. Released versions with no ISRC are listed too, since they can't be filed until they have one.
-* Everything starts as not filed. Songs, ISRCs, the other registrations and all money stay exactly as they were. The list is in SongPress backups, and it can be saved as a CSV with the other downloads.
-

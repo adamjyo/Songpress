@@ -873,7 +873,7 @@ $audit_before = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Instal
 check( 'logs: forever keeps everything', array( Songpress_Audit::cutoff( 0, time() ), Songpress_Audit::trim( 0 ) ), array( '', 0 ) );
 check( 'logs: a year cuts a year back', Songpress_Audit::cutoff( 12, strtotime( '2026-12-13 00:00:00 UTC' ) ), '2025-12-13 00:00:00' );
 check( 'logs: trimming removes only old entries', array( Songpress_Audit::trim( 240 ), (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Songpress_Install::table( 'audit' ) ) ), array( 2, $audit_before - 1 ) );
-// bands: the payee gets the band's DistroKid money less the performers' shares
+// bands: the payee gets the band's DistroKid money less what its performers were given
 $bs = Songpress_Songs::create( array( 'title' => 'Band Song', 'artist' => 'Test Band' ), 1 );
 Songpress_Songs::replace_credits( $bs, array( array( 'role' => 'performer', 'name' => 'Lead Singer', 'share' => '25' ), array( 'role' => 'performer', 'name' => 'Drummer', 'share' => '' ) ) );
 $wpdb->insert( 'wp_songpress_earnings', array( 'song_id' => $bs, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 100 ) );
@@ -888,6 +888,8 @@ check( 'an artist gets a band page', (bool) Songpress_Profiles::find( 'Sync Only
 $before = count( Songpress_Artists::all() );
 Songpress_Artists::resync();
 check( 'matching again adds nothing', count( Songpress_Artists::all() ), $before );
+check( 'before performers are given anything the band has it all', round( Songpress_Money::band_rows()[0]->total ?? -1, 2 ), 100.0 );
+Songpress_Uploads::rebuild_song_dk( $bs );
 $br = Songpress_Money::band_rows( Songpress_Money::person_key( 'Pat Payee' ) );
 check( 'band payee gets earnings less performer shares (25% + default 25%)', array( count( $br ), round( $br[0]->total, 2 ) ), array( 1, 50.0 ) );
 $bd = Songpress_Money::band_detail();
@@ -900,7 +902,7 @@ check( 'bands section shows the band, its payee box and the quarter', array( fal
 // earnings tool: rules change the numbers, and a saved share redoes the song
 $GLOBALS['opts'][ Songpress_Money::RULES_OPT ] = array( 'performer_default' => 10, 'band_less_performers' => 1 );
 check( 'rules read back', Songpress_Money::rules(), array( 'performer_default' => 10.0, 'band_less_performers' => true ) );
-$wpdb->insert( 'wp_songpress_person_earnings', array( 'person' => 'Lead Singer', 'person_key' => 'leadsinger', 'work_title' => 'Band Song', 'song_id' => $bs, 'quarter' => '2026-Q1', 'src' => 'distrokid', 'amount' => 25 ) );
+check( 'a new default leaves money already worked out as it is, for the band too', round( Songpress_Money::band_rows()[0]->total ?? -1, 2 ), 50.0 );
 $tr = Songpress_Earnings::trace( 'leadsinger' );
 check( 'trace shows statement, credit and total for a DistroKid line', array( count( $tr['lines'] ), round( $tr['lines'][0]['statement'], 2 ), $tr['lines'][0]['total'], (float) $tr['lines'][0]['credit']['share'] ), array( 1, 100.0, 25.0, 25.0 ) );
 $wpdb->query( "UPDATE wp_songpress_credits SET share = 40 WHERE song_id = $bs AND name = 'Lead Singer'" );
@@ -908,7 +910,7 @@ $redone = Songpress_Uploads::rebuild_song_dk( $bs );
 $ls = $wpdb->get_var( "SELECT SUM(amount) FROM wp_songpress_person_earnings WHERE person_key = 'leadsinger' AND song_id = $bs AND src = 'distrokid'" );
 $dr = $wpdb->get_var( "SELECT SUM(amount) FROM wp_songpress_person_earnings WHERE person_key = 'drummer' AND song_id = $bs AND src = 'distrokid'" );
 check( 'a saved share works the song out again (40% and the 10% default)', array( $redone, round( (float) $ls, 2 ), round( (float) $dr, 2 ) ), array( 1, 40.0, 10.0 ) );
-check( 'band money follows the default share too (100 less 40 and 10)', round( Songpress_Money::band_rows()[0]->total ?? -1, 2 ), 50.0 );
+check( 'band money follows what the performers were given (100 less 40 and 10)', round( Songpress_Money::band_rows()[0]->total ?? -1, 2 ), 50.0 );
 $GLOBALS['opts'][ Songpress_Money::RULES_OPT ] = array( 'performer_default' => 25, 'band_less_performers' => 0 );
 check( 'with the band rule off the payee gets it all', round( Songpress_Money::band_detail()['test band']['rows']['2026-Q1']['net'], 2 ), 100.0 );
 unset( $GLOBALS['opts'][ Songpress_Money::RULES_OPT ] );
