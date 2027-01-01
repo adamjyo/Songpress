@@ -692,22 +692,20 @@ class Songpress_Frontend {
 		$o .= '</datalist> <button type="submit" name="do" value="set" class="spe-save">' . esc_html__( 'Apply to selected', 'songpress' ) . '</button>' . ' <button type="button" class="spe-save songpress-bulkexport" data-url="' . esc_url( Songpress_Export::url( 'list' ) ) . '">' . esc_html__( 'Export selected PDF', 'songpress' ) . '</button>';
 		$o .= '<script>(function(){var b=document.querySelector(".songpress-bulkexport");if(!b)return;b.addEventListener("click",function(){var ids=[].map.call(document.querySelectorAll(".songpress-pick:checked"),function(c){return c.value});if(!ids.length)return;window.open(b.getAttribute("data-url")+"&ids="+ids.join(","),"_blank")})})()</script>';
 		if ( Songpress_Caps::can( 'delete' ) ) {
-			$o .= ' <label class="songpress-bulkshowdel"><input type="checkbox" class="songpress-bulkdelon"> ' . esc_html__( 'Show delete', 'songpress' ) . '</label>';
-			$o .= ' <button type="submit" name="do" value="delete" hidden class="spe-btn danger songpress-bulkdel"">' . esc_html__( 'Delete selected', 'songpress' ) . '</button>';
+			$o .= ' <button type="submit" name="do" value="delete" class="spe-btn danger songpress-bulkdel" data-one="' . esc_attr__( 'Click again to delete 1 song', 'songpress' ) . '" data-many="' . esc_attr( /* translators: %d: number of songs */ __( 'Click again to delete %d songs', 'songpress' ) ) . '" data-busy-text="' . esc_attr( Songpress_Editor::deleting_text() ) . '">' . esc_html__( 'Delete selected', 'songpress' ) . '</button>';
+			$o .= Songpress_Editor::delete_js();
 		}
 		$o .= '</div><script>(function(){var f=document.getElementById("songpress-bulk");if(!f)return;var bar=f.querySelector(".songpress-bulkbar"),all=f.querySelector(".songpress-pickall"),fld=f.querySelector(".songpress-bulkfield"),st=f.querySelector(".songpress-bulkstatus"),tx=f.querySelector(".songpress-bulktext"),n=f.querySelector(".songpress-bulkcount");'
 			. 'function boxes(){return f.querySelectorAll(".songpress-pick");}'
-			. 'function sync(){var c=0;boxes().forEach(function(b){if(b.checked)c++;});bar.hidden=c===0;n.textContent=c+" selected";if(all){all.checked=c>0&&c===boxes().length;}}'
+			. 'function sync(){var c=0;boxes().forEach(function(b){if(b.checked)c++;});bar.hidden=c===0;n.textContent=c+" selected";if(all){all.checked=c>0&&c===boxes().length;}if(del){del.picked(c);}}'
 			. 'function mode(){var s=fld.value==="status";st.hidden=!s;st.disabled=!s;tx.hidden=s;tx.disabled=s;tx.setAttribute("list",fld.value==="genre"?"songpress-bulkgenres":"");}'
 			. 'f.addEventListener("change",function(e){if(e.target===all){boxes().forEach(function(b){b.checked=all.checked;});}if(e.target===fld){mode();}sync();});'
 			. 'f.addEventListener("click",function(e){var b=e.target.closest("[data-confirm]");if(b&&!window.confirm(b.getAttribute("data-confirm"))){e.preventDefault();}});'
-			. 'var K="songpress_bulk_on",D="songpress_bulk_del",tg=document.querySelector(".songpress-bulktoggle"),dc=f.querySelector(".songpress-bulkdelon"),db=f.querySelector(".songpress-bulkdel");'
+			. 'var K="songpress_bulk_on",tg=document.querySelector(".songpress-bulktoggle"),db=f.querySelector(".songpress-bulkdel"),del=db&&window.SPDeleteGuard?SPDeleteGuard.bulk(db):null;if(db&&!del){db.disabled=true;}'
 			. 'function rd(k){try{return localStorage.getItem(k)==="1";}catch(x){return false;}}function wr(k,v){try{localStorage.setItem(k,v?"1":"0");}catch(x){}}'
 			. 'function on(v){f.classList.toggle("sp-bulk-on",v);tg.setAttribute("aria-pressed",v?"true":"false");if(!v){boxes().forEach(function(b){b.checked=false;});if(all){all.checked=false;}}sync();}'
-			. 'function dl(v){if(dc){dc.checked=v;}if(db){db.hidden=!v;db.disabled=!v;}}'
 			. 'tg.addEventListener("click",function(){var v=!f.classList.contains("sp-bulk-on");wr(K,v);on(v);});'
-			. 'if(dc){dc.addEventListener("change",function(){wr(D,dc.checked);dl(dc.checked);});}'
-			. 'mode();on(rd(K));dl(rd(D));})();</script>';
+			. 'mode();on(rd(K));})();</script>';
 		return $o;
 	}
 

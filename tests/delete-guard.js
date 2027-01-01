@@ -78,6 +78,31 @@ function form(b, data) { return { dataset: Object.assign({}, data), querySelecto
   check('the editor has two delete forms, and both take two clicks', forms.map(function (t) { return t.indexOf('data-confirm="2"') > -1; }), [true, true]);
 })();
 
+// Delete selected on the Works list: one button for every ticked song
+(function () {
+  var c = clock(), now = 0, on = {}, b = button(false, 'Delete selected');
+  b.dataset = { one: 'Click again to delete 1 song', many: 'Click again to delete %d songs', busyText: 'Deleting…' };
+  b.addEventListener = function (k, fn) { on[k] = fn; };
+  var d = G.bulk(b, c, function () { return now; });
+  function press(ms) { var held = false; now += ms; c.pass(ms); on.click({ preventDefault: function () { held = true; } }); return held ? 'held' : 'sent'; }
+  function key(k) { var held = false; on.keydown({ key: k, preventDefault: function () { held = true; } }); return held; }
+  check('bulk: nothing ticked, nothing happens', [press(0), b.textContent], ['held', 'Delete selected']);
+  d.picked(33);
+  check('bulk: the first click says how many', [press(0), b.textContent, b.classList.contains('armed')], ['held', 'Click again to delete 33 songs', true]);
+  check('bulk: the second half of a double-click does not delete', press(150), 'held');
+  check('bulk: the second click deletes', [press(800), b.textContent], ['sent', 'Deleting…']);
+  check('bulk: more clicks send nothing more', press(800), 'held');
+  d.picked(32);
+  check('bulk: ticks changed while deleting do not bring it back', [b.textContent, press(800)], ['Deleting…', 'held']);
+  d.back(); d.picked(1);
+  check('bulk: one song', [press(800), b.textContent], ['held', 'Click again to delete 1 song']);
+  d.picked(2);
+  check('bulk: other ticks, and it starts over', [b.textContent, press(800), b.textContent], ['Delete selected', 'held', 'Click again to delete 2 songs']);
+  c.pass(4001);
+  check('bulk: after four seconds too', [b.textContent, press(0)], ['Delete selected', 'held']);
+  check('bulk: Enter never deletes', [key('Enter'), key(' ')], [true, false]);
+})();
+
 // A form with no button is left alone
 check('no button: the form is not held', G.guard({ dataset: {}, querySelector: function () { return null; } }, clock()), true);
 

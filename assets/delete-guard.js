@@ -1,4 +1,4 @@
-/* Delete buttons in the works editor (forms with class spe-del).
+/* Delete buttons in the works editor (forms with class spe-del), and Delete selected on the Works list (bulk).
    A delete first takes a full backup, which can take half a minute on a big catalog, so the button must show
    that the delete is under way and must not reset or accept more clicks while it runs.
    Forms with data-confirm="2" need a second click within four seconds (the trash icon in the top bar, and Delete in Versions).
@@ -54,10 +54,33 @@
     return true;
   }
 
-  var api = { guard: guard, reset: reset, WAIT: WAIT };
+  /* Delete selected on the Works list: one button for all the ticked songs, next to Apply in the same form.
+     The first click says how many songs would go, the second deletes them. Only clicks (or Space) count: Enter never deletes.
+     The second half of a double-click is not a second click. picked(n) is called whenever the ticks change. */
+  function bulk(b, timers, clock) {
+    var n = 0, since = 0;
+    var f = { dataset: { confirm: '2', busyText: b.dataset.busyText }, querySelector: function () { return b; } };
+    clock = clock || Date.now;
+    function click(e) {
+      if (!n || (b.dataset.armed === '1' && clock() - since < 400)) { e.preventDefault(); return; }
+      if (b.dataset.armed !== '1') since = clock();
+      f.dataset.again = n === 1 ? b.dataset.one : String(b.dataset.many).replace('%d', n);
+      if (!guard(f, timers)) e.preventDefault();
+    }
+    b.addEventListener('click', click);
+    b.addEventListener('keydown', function (e) { if (e.key === 'Enter') e.preventDefault(); });
+    return {
+      picked: function (c) { n = c; if (f.dataset.busy !== '1') reset(f, timers); },
+      back: function () { reset(f, timers); }
+    };
+  }
+
+  var api = { guard: guard, reset: reset, bulk: bulk, WAIT: WAIT };
   if (typeof module === 'object' && module.exports) { module.exports = api; return; }
   if (!root || !root.document || root.SPDeleteGuard) return;
   root.SPDeleteGuard = api;
+  var bulks = [];
+  api.bulk = function (b) { var x = bulk(b, root); bulks.push(x); return x; };
   root.document.addEventListener('submit', function (e) {
     var f = e.target;
     if (!f || !f.classList || !f.classList.contains('spe-del')) return;
@@ -67,5 +90,6 @@
     if (!e.persisted) return;
     root.spDeleting = false;
     [].forEach.call(root.document.querySelectorAll('form.spe-del'), function (f) { reset(f, root); });
+    bulks.forEach(function (x) { x.back(); });
   });
 })(typeof window !== 'undefined' ? window : null);

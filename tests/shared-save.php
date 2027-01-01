@@ -118,6 +118,15 @@ $ss_bulk( 'genre', 'Folk', array( $w ) );
 $ss_bulk( 'genre', 'Rock', array( $r ) );
 check( 'bulk: genre on an original reaches the versions that still follow it', array( $ss_f( $r, 'genre' ), $ss_f( $v, 'genre' ), $ss_f( $w, 'genre' ) ), array( 'Rock', 'Rock', 'Folk' ) );
 
+// ---- Delete selected ----
+$ss_ids = array();
+for ( $i = 0; $i < 33; $i++ ) { $ss_ids[] = Songpress_Songs::create( array( 'title' => "Put in twice $i" ), 1 ); }
+$ss_left = function () use ( $ss_ids ) { return count( array_filter( array_map( array( 'Songpress_Songs', 'get' ), $ss_ids ) ) ); };
+$ss_baks = function () { return count( glob( Songpress_Backup::dir() . '/backup-*-before-deleting-33-songs.json.gz' ) ); };
+$ss_del  = function ( $ids ) use ( $ss_go ) { $_POST = array( 'ids' => $ids, 'do' => 'delete', 'sp_return' => 'https://site.test/' ); $o = $ss_go( array( 'Songpress_Admin', 'handle_bulk' ) ); $_POST = array(); return $o; };
+$go = $ss_del( array_merge( $ss_ids, array( 99999999 ) ) );
+check( 'bulk delete: all 33 go, after one backup', array( $ss_left(), $ss_baks(), false !== strpos( $go, 'sp_deleted=33' ) ), array( 0, 1, true ) );
+
 // ---- the chord sheet's heading ----
 list( $r, $v, $w ) = $ss_mk();
 if ( ! function_exists( 'wp_parse_args' ) ) {

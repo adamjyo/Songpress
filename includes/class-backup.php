@@ -425,6 +425,7 @@ class Songpress_Backup {
 	 * Bring back one work, with all of its versions that are missing now, from a backup, and touch nothing else.
 	 * The serial may be the original (0012) or any version (0012-03); the whole family is looked up. Songs that exist now are left alone.
 	 * Song history is not in backups, so it does not come back.
+	 * When another song has its number by now, it comes back under the lowest free one; a version whose place is taken gets the next place.
 	 * Its money comes back on both sides, statement income and people's shares.
 	 * @return array [ bool ok, string message ]
 	 */
@@ -453,6 +454,12 @@ class Songpress_Backup {
 			gzclose( $gz );
 			return array( false, __( 'Could not save how things are now first, so nothing was changed.', 'songpress' ) );
 		}
+		$lock = 'songpress_serial_' . $wpdb->prefix; // no new song may take a number while this one looks for its own
+		if ( 1 !== (int) $wpdb->get_var( $wpdb->prepare( 'SELECT GET_LOCK(%s, 5)', $lock ) ) ) {
+			gzclose( $gz );
+			return array( false, __( 'Another save is in progress. Try again in a moment.', 'songpress' ) );
+		}
+		$no    = (int) $p['family']; // the number it has when it is back
 		$fam   = 0;
 		$ids   = array();
 		$songs = 0;
@@ -485,16 +492,34 @@ class Songpress_Backup {
 				foreach ( $o['rows'] as $r ) {
 					if ( false !== $ci && false !== $ii && (int) $r[ $ci ] === (int) $p['family'] ) {
 						$fam = (int) $r[ $ii ];
-						if ( ! (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM ' . $tn( 'families' ) . ' WHERE id = %d', $fam ) ) ) { // phpcs:ignore WordPress.DB
-							$pick[] = $r;
+						$now = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT family_no FROM ' . $tn( 'families' ) . ' WHERE id = %d', $fam ) ); // phpcs:ignore WordPress.DB
+						if ( $now ) {
+							$no = $now;
+							continue;
 						}
+						if ( isset( Songpress_Serial::taken()[ $no ] ) ) { // a newer song has the number
+							$no = Songpress_Serial::next_family();
+						}
+						$wpdb->delete( $tn( 'families' ), array( 'family_no' => $no ) ); // an empty row at most
+						$r[ $ci ] = $no;
+						$pick[]   = $r;
 					}
 				}
 			} elseif ( 'songs' === $t && $fam ) {
 				$fi = array_search( 'family_id', $cols, true );
 				$ii = array_search( 'id', $cols, true );
+				$vn = array_search( 'version_no', $cols, true );
+				$sn = array_search( 'serial', $cols, true );
 				foreach ( $o['rows'] as $r ) {
 					if ( false !== $fi && false !== $ii && (int) $r[ $fi ] === $fam && ! self::song_exists( (int) $r[ $ii ] ) ) {
+						if ( false !== $vn && false !== $sn ) {
+							$used = $used ?? array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT version_no FROM ' . $tn( 'songs' ) . ' WHERE family_id = %d', $fam ) ) ); // phpcs:ignore WordPress.DB
+							if ( in_array( (int) $r[ $vn ], $used, true ) ) {
+								$r[ $vn ] = Songpress_Serial::lowest_free( $used );
+							}
+							$used[]   = (int) $r[ $vn ];
+							$r[ $sn ] = Songpress_Serial::format( $no, (int) $r[ $vn ] );
+						}
 						$pick[] = $r;
 						$ids[]  = (int) $r[ $ii ];
 					}
@@ -546,6 +571,7 @@ class Songpress_Backup {
 			}
 		}
 		gzclose( $gz );
+		$wpdb->query( $wpdb->prepare( 'SELECT RELEASE_LOCK(%s)', $lock ) );
 		if ( ! $fam ) {
 			return array( false, sprintf( /* translators: %s: serial number */ __( '%s was not in that backup, so nothing was changed.', 'songpress' ), Songpress_Serial::format( $p['family'], 0 ) ) );
 		}
@@ -553,8 +579,8 @@ class Songpress_Backup {
 			return array( false, __( 'Nothing to bring back: every song of that work in the backup is already here.', 'songpress' ) );
 		}
 		Songpress_Songs::reset_lists();
-		Songpress_Audit::log( 'songs', 'Brought a work back from a backup', Songpress_Serial::format( $p['family'], 0 ) . ' ' . $file, array( 'songs' => $songs, 'rows' => $other, 'saved_first' => $safe ) + ( $left ? array( 'isrcs left out' => implode( '; ', $left ) ) : array() ) );
-		return array( true, sprintf( /* translators: 1: songs, 2: serial number */ _n( 'Brought back %1$d song of %2$s.', 'Brought back %1$d songs of %2$s.', $songs, 'songpress' ), $songs, Songpress_Serial::format( $p['family'], 0 ) ) . ( $left ? ' ' . __( 'Left out:', 'songpress' ) . ' ' . implode( '; ', $left ) . '.' : '' ) );
+		Songpress_Audit::log( 'songs', 'Brought a work back from a backup', Songpress_Serial::format( $p['family'], 0 ) . ' ' . $file, array( 'songs' => $songs, 'rows' => $other, 'saved_first' => $safe ) + ( $no !== (int) $p['family'] ? array( 'number now' => Songpress_Serial::format( $no, 0 ) ) : array() ) + ( $left ? array( 'isrcs left out' => implode( '; ', $left ) ) : array() ) );
+		return array( true, sprintf( /* translators: 1: songs, 2: serial number */ _n( 'Brought back %1$d song of %2$s.', 'Brought back %1$d songs of %2$s.', $songs, 'songpress' ), $songs, Songpress_Serial::format( $p['family'], 0 ) ) . ( $no !== (int) $p['family'] ? ' ' . sprintf( /* translators: 1: old number, 2: new number */ __( 'Another song has %1$s now, so it is %2$s.', 'songpress' ), Songpress_Serial::format( $p['family'], 0 ), Songpress_Serial::format( $no, 0 ) ) : '' ) . ( $left ? ' ' . __( 'Left out:', 'songpress' ) . ' ' . implode( '; ', $left ) . '.' : '' ) );
 	}
 
 	/**

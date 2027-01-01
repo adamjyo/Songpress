@@ -38,8 +38,67 @@ class Songpress_Serial {
 	}
 
 	/**
+	 * Song numbers (0012, 0013...) nobody else may get: every number a song has, its versions and archived songs included,
+	 * and the number of a song that was merged into another, for as long as that merge can be undone.
+	 * @return array number => true
+	 */
+	public static function taken() {
+		global $wpdb;
+		$out = self::held();
+		foreach ( (array) $wpdb->get_col( 'SELECT DISTINCT f.family_no FROM ' . Songpress_Install::table( 'families' ) . ' f JOIN ' . Songpress_Install::table( 'songs' ) . ' s ON s.family_id = f.id' ) as $n ) { // phpcs:ignore WordPress.DB
+			$out[ (int) $n ] = true;
+		}
+		foreach ( (array) $wpdb->get_col( 'SELECT serial FROM ' . Songpress_Install::table( 'songs' ) ) as $s ) { // phpcs:ignore WordPress.DB
+			$p = self::parse( $s );
+			if ( $p ) {
+				$out[ $p['family'] ] = true;
+			}
+		}
+		return $out;
+	}
+
+	/** The numbers of songs merged into another one that a merge Undo would bring back: number => true. */
+	public static function held() {
+		if ( ! class_exists( 'Songpress_Merge' ) ) {
+			return array();
+		}
+		$out  = array();
+		$gone = array(); // songs an Undo can bring back; newest merge first, so a song merged on is known before what was merged into it
+		foreach ( Songpress_Merge::records() as $r ) {
+			$p = empty( $r['undone'] ) ? self::parse( $r['from']['serial'] ) : null;
+			if ( $p && ( isset( $gone[ (int) $r['to']['id'] ] ) || Songpress_Songs::get( (int) $r['to']['id'] ) ) ) {
+				$gone[ (int) $r['from']['id'] ] = true;
+				$out[ $p['family'] ]            = true;
+			}
+		}
+		return $out;
+	}
+
+	/** The number the next new song gets: the lowest one from 1 up that is free. */
+	public static function next_family() {
+		$taken = self::taken();
+		$n     = 1;
+		while ( isset( $taken[ $n ] ) ) {
+			++$n;
+		}
+		return $n;
+	}
+
+	/**
+	 * An empty row for this number, and its id. A song that had the number and is gone left its row behind, with its old words and
+	 * registrations pointing at it; that row goes, so none of that lands on the song that gets the number now. Call it while holding
+	 * the lock, and only for a number no song has. Returns 0 when it could not be made.
+	 */
+	public static function fresh_family( $family_no ) {
+		global $wpdb;
+		$f = Songpress_Install::table( 'families' );
+		$wpdb->delete( $f, array( 'family_no' => (int) $family_no ) );
+		return $wpdb->insert( $f, array( 'family_no' => (int) $family_no, 'created_at' => current_time( 'mysql', true ) ) ) ? (int) $wpdb->insert_id : 0;
+	}
+
+	/**
 	 * Reserve the next number and run $insert( $family_id, $family_no, $version_no, $serial ) while holding the lock.
-	 * $new_family true: a new family number. false: the next version of $family_id.
+	 * $new_family true: the lowest song number that is free. false: the next version of $family_id.
 	 *
 	 * @return mixed whatever $insert returns, or WP_Error when the lock cannot be taken.
 	 */
@@ -53,10 +112,12 @@ class Songpress_Serial {
 		}
 		try {
 			if ( $new_family ) {
-				$family_no = 1 + (int) $wpdb->get_var( "SELECT MAX(family_no) FROM {$families}" );
-				$wpdb->insert( $families, array( 'family_no' => $family_no, 'created_at' => current_time( 'mysql', true ) ) );
-				$family_id = (int) $wpdb->insert_id;
+				$family_no = self::next_family();
+				$family_id = self::fresh_family( $family_no );
 				$version   = 0;
+				if ( ! $family_id ) {
+					return new WP_Error( 'songpress_family', __( 'The song could not get a number. Try again in a moment.', 'songpress' ) );
+				}
 			} else {
 				$family_no = (int) $wpdb->get_var( $wpdb->prepare( "SELECT family_no FROM {$families} WHERE id = %d", $family_id ) );
 				if ( ! $family_no ) {

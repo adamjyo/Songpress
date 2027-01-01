@@ -122,7 +122,7 @@ CREATE TABLE {prefix}songpress_links (
 ) {charset};
 
 -- A record of what changed on a song, who changed it and when. Rows are only ever added.
--- Songs are archived, never deleted, so serial numbers are never reused.
+-- A new song gets the lowest family_no no song has. The number of a deleted song is used again, with a new row here (a new id).
 CREATE TABLE {prefix}songpress_history (
   id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
   song_id bigint(20) unsigned NOT NULL,
