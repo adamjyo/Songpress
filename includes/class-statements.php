@@ -3,7 +3,8 @@
  * Statements kept whole (Adam, 2026-12-15: "keep all data from uploads, not just pertinent info for syncing").
  * Every line of every statement loaded is stored with all of its columns (statement_lines.row_data), and the file
  * itself is kept in SongPress's private folder. A later reload of a quarter replaces that quarter's lines, like the
- * money does; an ASCAP or CCLI quarter comes in several files, so there a reload replaces that file's lines only. The money can be rebuilt from the stored lines at any time (Reconcile), without the files.
+ * money does; an ASCAP or CCLI quarter comes in several files, so there a reload replaces that file's lines only, and an MLC
+ * quarter in three monthly ones, so there it replaces that month's. The money can be rebuilt from the stored lines at any time (Reconcile), without the files.
  *
  * @package SongPress
  */
@@ -98,11 +99,11 @@ class Songpress_Statements {
 		return (bool) $byq;
 	}
 
-	/** Store statement lines whole. The quarters in them replace what this source held for those quarters. */
-	public static function keep( $src, array $lines ) {
+	/** Store statement lines whole. The quarters in them, and the ones in $also, replace what this source held for those quarters. */
+	public static function keep( $src, array $lines, array $also = array() ) {
 		global $wpdb;
 		$t  = self::t();
-		$qs = array_values( array_unique( array_map( function ( $l ) { return (string) $l['quarter']; }, $lines ) ) );
+		$qs = array_values( array_unique( array_merge( $also, array_map( function ( $l ) { return (string) $l['quarter']; }, $lines ) ) ) );
 		foreach ( $qs as $q ) {
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE src = %s AND quarter = %s", $src, $q ) ); // phpcs:ignore WordPress.DB
 		}
@@ -200,11 +201,11 @@ class Songpress_Statements {
 	}
 
 	/**
-	 * One file's lines with their file name and numbers. An ASCAP or CCLI file that says the same as one already read in
+	 * One file's lines with their file name and numbers. An ASCAP, CCLI or MLC file that says the same as one already read in
 	 * this load comes back as a sentence saying so. $seen (mark => name) carries what was read.
 	 */
 	public static function from_file( $src, array $lines, $name, array &$seen ) {
-		if ( in_array( $src, self::ADD, true ) ) {
+		if ( 'mlc' === $src || in_array( $src, self::ADD, true ) ) {
 			$m = self::mark( $lines, $name );
 			if ( isset( $seen[ $m ] ) ) {
 				Songpress_Uploads::$fine = true;
@@ -262,12 +263,15 @@ class Songpress_Statements {
 	}
 
 	/**
-	 * Save new statement lines as money, and whole. ASCAP and CCLI lines join the other files kept for their quarter; for
-	 * DistroKid and The MLC they replace the quarter. Lines in another currency are kept apart and never counted as
+	 * Save new statement lines as money, and whole. ASCAP and CCLI lines join the other files kept for their quarter, MLC
+	 * lines the other months; for DistroKid they replace the quarter. Lines in another currency are kept apart and never counted as
 	 * dollars. Returns what Songpress_Uploads::apply() does, with 'lines' the new counted ones, 'other' currency => amount
-	 * and 'joined' the files loaded before that they were added to.
+	 * 'joined' the files loaded before that they were added to, and 'notes' sentences about what is worth a look.
 	 */
 	public static function load( $src, array $lines ) {
+		if ( 'mlc' === $src ) {
+			return self::load_mlc( $lines );
+		}
 		if ( ! in_array( $src, self::ADD, true ) ) {
 			$r = Songpress_Uploads::apply( $src, $lines );
 			self::keep( $src, $lines );
@@ -317,8 +321,116 @@ class Songpress_Statements {
 		return $r;
 	}
 
+	/* ---------- The MLC: a statement a month ---------- */
+
+	/** Lines by the statement they are from, the month paid and the payee, and then by file. Lines that name no month are under ''. */
+	private static function by_month( array $lines ) {
+		$out = array();
+		foreach ( $lines as $l ) {
+			$r   = (array) ( $l['raw'] ?? array() );
+			$who = (string) ( $r['payee_mlc_number'] ?? '' );
+			$who = strtoupper( trim( '' !== $who ? $who : (string) ( $r['payee_name'] ?? '' ) ) );
+			$out[ '' === (string) ( $l['month'] ?? '' ) ? '' : $l['month'] . '|' . $who ][ (string) ( $l['file'] ?? '' ) ][] = $l;
+		}
+		return $out;
+	}
+
+	/** The statement in $have that $k ("2025-05|PAYEE") is, or ''. A file that names no payee is the one of its month. */
+	private static function same_month( array $have, $k ) {
+		list( $m, $who ) = explode( '|', $k, 2 );
+		foreach ( array_map( 'strval', array_keys( $have ) ) as $h ) {
+			if ( $h === $k || ( '' !== $h && strtok( $h, '|' ) === $m && ( '' === $who || $m . '|' === $h ) ) ) {
+				return $h;
+			}
+		}
+		return '';
+	}
+
+	private static function total( array $lines ) {
+		return (float) array_sum( array_column( $lines, 'amount' ) );
+	}
+
+	/** Two readings of one month's statement into the one to count: the same money, then the one with ISRCs, or the first; other money, then the second. */
+	private static function better( array $a, array $b ) {
+		if ( abs( self::total( $a ) - self::total( $b ) ) >= 0.005 ) {
+			return $b;
+		}
+		return array_filter( array_column( $b, 'isrc' ) ) && ! array_filter( array_column( $a, 'isrc' ) ) ? $b : $a;
+	}
+
+	/**
+	 * MLC lines, a month at a time. The MLC has given the same statement in two layouts, every detail and a line for each
+	 * work, so a month counts once whatever file it is in, and loading one leaves the quarter's other months as they are.
+	 * Lines that name no month cannot be told apart, so they and the months of their quarter replace each other.
+	 */
+	private static function load_mlc( array $lines ) {
+		global $wpdb;
+		$notes = array();
+		$new   = array();
+		foreach ( self::by_month( $lines ) as $k => $files ) {
+			if ( '' === $k ) {
+				$new[ $k ] = array_merge( ...array_values( $files ) );
+				continue;
+			}
+			foreach ( $files as $ls ) {
+				$at = self::same_month( $new, $k );
+				$a  = '' === $at ? $ls : $new[ $at ];
+				$at = '' === $at ? $k : $at;
+				if ( abs( self::total( $a ) - self::total( $ls ) ) >= 0.005 ) {
+					/* translators: 1: month, 2: file, 3: money, 4: file, 5: money */
+					$notes[] = sprintf( __( 'Two MLC files say something else for %1$s: %2$s (%3$s) is used and %4$s (%5$s) is left out.', 'songpress' ), strtok( $k, '|' ), (string) ( $ls[0]['file'] ?? '' ), Songpress_Money::money( self::total( $ls ) ), (string) ( $a[0]['file'] ?? '' ), Songpress_Money::money( self::total( $a ) ) );
+				}
+				$new[ $at ] = self::better( $a, $ls );
+			}
+		}
+		$qs  = array_values( array_unique( array_column( array_merge( ...array_values( $new ) ), 'quarter' ) ) );
+		$all = $qs; // and the quarters that hold one of these months by a quarter chosen by hand
+		foreach ( array_filter( array_keys( $new ) ) as $k ) {
+			$all = array_merge( $all, (array) $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT quarter FROM ' . self::t() . " WHERE src = 'mlc' AND month = %s", strtok( $k, '|' ) ) ) ); // phpcs:ignore WordPress.DB
+		}
+		$all    = array_values( array_unique( $all ) );
+		$whole  = array_column( $new[''] ?? array(), 'quarter', 'quarter' ); // quarters these lines replace whole
+		$had    = array();
+		$stay   = array();
+		$joined = array();
+		foreach ( $all as $q ) {
+			$old       = self::lines( 'mlc', $q );
+			$had[ $q ] = $old ? self::total( $old ) : (float) $wpdb->get_var( $wpdb->prepare( 'SELECT SUM(amount) FROM ' . Songpress_Install::table( 'earnings' ) . " WHERE src = 'mlc' AND quarter = %s", $q ) ); // phpcs:ignore WordPress.DB
+			foreach ( self::by_month( $old ) as $k => $files ) {
+				$ls = array_merge( ...array_values( $files ) );
+				if ( isset( $whole[ $q ] ) || ( '' === $k && in_array( $q, $qs, true ) ) ) {
+					continue;
+				}
+				$at = '' === $k ? '' : self::same_month( $new, $k );
+				if ( '' !== $at ) {
+					$new[ $at ] = $q === $new[ $at ][0]['quarter'] ? self::better( $ls, $new[ $at ] ) : $new[ $at ];
+					continue;
+				}
+				$stay   = array_merge( $stay, $ls );
+				$joined = in_array( $q, $qs, true ) ? array_merge( $joined, array_map( 'strval', array_keys( $files ) ) ) : $joined;
+			}
+		}
+		$put = array_merge( $stay, ...array_values( $new ) );
+		self::keep( 'mlc', $put, $all );
+		if ( class_exists( 'Songpress_Reconcile' ) ) {
+			Songpress_Reconcile::keep_mlc( $put, $all ); // MLC song codes and ISWCs, for the duplicate check on Reconcile
+		}
+		$r = Songpress_Uploads::apply( 'mlc', $put, $all );
+		foreach ( $all as $q ) {
+			$is = self::total( array_filter( $put, function ( $l ) use ( $q ) { return $q === $l['quarter']; } ) );
+			if ( $had[ $q ] - $is >= 0.005 ) {
+				/* translators: 1: quarter, 2: money, 3: money */
+				$notes[] = sprintf( __( 'MLC %1$s was %2$s before and is %3$s now.', 'songpress' ), $q, Songpress_Money::money( $had[ $q ] ), Songpress_Money::money( $is ) );
+			}
+		}
+		$r['lines']  = count( $lines );
+		$r['joined'] = array_values( array_unique( $joined ) );
+		$r['notes']  = $notes;
+		return $r;
+	}
+
 	/** What a load did besides counting dollars, as sentences with a space in front, or ''. */
-	public static function load_note( array $other, array $joined ) {
+	public static function load_note( array $other, array $joined, array $notes = array() ) {
 		$o = '';
 		if ( $joined ) {
 			/* translators: %s: file names */
@@ -327,6 +439,9 @@ class Songpress_Statements {
 		if ( $other ) {
 			/* translators: %s: amounts with their currencies */
 			$o .= ' ' . sprintf( __( 'In other currencies, kept apart on Reconcile until it arrives in US dollars: %s.', 'songpress' ), Songpress_Ccli_Unpaid::own( $other ) );
+		}
+		foreach ( $notes as $n ) {
+			$o .= ' ' . $n;
 		}
 		return $o;
 	}
