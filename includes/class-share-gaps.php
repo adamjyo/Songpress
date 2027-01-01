@@ -4,7 +4,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * The songs behind the Money page's warning that people's shares add up to more than the statements brought in: per income
  * stream and song, what people were given, what the statements brought in, the difference and its likely reason.
- * It only reads: nothing here changes a share, a statement or a payment.
+ * It only reads (taking old MLC money out is Songpress_EarlyMlc's, on its own screen): nothing here changes a share, a statement or a payment.
  */
 class Songpress_ShareGaps {
 
@@ -210,10 +210,10 @@ class Songpress_ShareGaps {
 		$o .= '<p><a href="' . esc_url( add_query_arg( 'sp_page', 'money', Songpress_Editor::list_url() ) ) . '">' . esc_html__( 'Back to Money', 'songpress' ) . '</a></p>';
 		$all = self::build();
 		if ( ! $all ) {
-			return $o . '<p class="spe-help">' . esc_html__( 'People\'s shares are within what your statements brought in. There is nothing to list.', 'songpress' ) . '</p></div>';
+			return $o . '<p class="spe-help">' . esc_html__( 'People\'s shares are within what your statements brought in. There is nothing to list.', 'songpress' ) . '</p>' . Songpress_EarlyMlc::link() . '</div>';
 		}
 		$q  = str_replace( '-', ' ', Songpress_Money::band_settled_through() );
-		$o .= '<p class="spe-help">' . esc_html__( 'Songs where people\'s shares are more than the statements brought in, the biggest first. This page only shows them: nothing here changes a figure.', 'songpress' ) . '</p>';
+		$o .= '<p class="spe-help">' . esc_html__( 'Songs where people\'s shares are more than the statements brought in, the biggest first. This page only shows them: nothing here changes a figure.', 'songpress' ) . '</p>' . Songpress_EarlyMlc::link();
 		foreach ( $all as $src => $s ) {
 			$name = Songpress_Money::SOURCES[ $src ] ?? ( '' === $src ? __( 'Unknown', 'songpress' ) : strtoupper( $src ) );
 			$o   .= '<h3>' . esc_html( sprintf( /* translators: 1: income stream, 2: money */ __( '%1$s: %2$s too much', 'songpress' ), $name, $m( $s->shares - $s->income ) ) ) . '</h3>';

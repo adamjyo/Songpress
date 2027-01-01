@@ -224,7 +224,7 @@ class Songpress_Frontend {
 		$face    = $avatar ? '<img class="sp-me" src="' . esc_url( $avatar ) . '" width="30" height="30" alt="">' : ( '' !== trim( (string) $cu->display_name ) ? Songpress_Profiles::chip( $who, 30, 'person' ) : $me );
 		$phone = Songpress_Caps::is_phone();
 		$mk    = function ( $slug, $label, $icon, $cap, $badge = 0, $badge_title = '' ) use ( $cat_url, $page ) {
-			$on = $page === $slug || ( 'money' === $slug && 'share-gaps' === $page ) || ( 'settings' === $slug && in_array( $page, array( 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'reconcile', 'corrections', 'merge-songs', 'fix-numbers' ), true ) ) || ( 'registrations' === $slug && 'agreements' === $page ) || ( 'agreements' === $slug && 'registrations' === $page );
+			$on = $page === $slug || ( 'money' === $slug && in_array( $page, array( 'share-gaps', 'early-mlc' ), true ) ) || ( 'settings' === $slug && in_array( $page, array( 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'reconcile', 'corrections', 'merge-songs', 'fix-numbers' ), true ) ) || ( 'registrations' === $slug && 'agreements' === $page ) || ( 'agreements' === $slug && 'registrations' === $page );
 			return Songpress_Caps::can( $cap ) ? self::nav_item( add_query_arg( 'sp_page', $slug, $cat_url ), $label, $icon, $on, $badge, $badge_title ) : '';
 		};
 		// The rail: what is used every day, one line each. Everything else is one click away under More, and your own things are under your name at the bottom.

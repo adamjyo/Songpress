@@ -147,6 +147,7 @@ require __DIR__ . '/../includes/class-split-check.php';
 require __DIR__ . '/../includes/class-registrations.php';
 require __DIR__ . '/../includes/class-not-paid.php';
 require __DIR__ . '/../includes/class-share-gaps.php';
+require __DIR__ . '/../includes/class-early-mlc.php';
 require __DIR__ . '/../includes/class-licenses.php';
 require __DIR__ . '/../includes/class-soundexchange.php';
 require __DIR__ . '/../includes/class-soundex-catalog.php';
@@ -2458,6 +2459,7 @@ if ( getenv( 'SP_KIT_PAGES' ) ) { require __DIR__ . '/kit-pages.php'; } // the r
 require __DIR__ . '/reg-files.php'; // the files for The MLC and SoundExchange, and ASCAP's sheets
 require __DIR__ . '/statement-readers.php'; // ASCAP's two CSV files and CCLI's payout packages
 require __DIR__ . '/share-gaps.php'; // people's shares against statement income: deleting, bringing back, and the list of songs
+require __DIR__ . '/early-mlc.php'; // MLC money from before the first statement: listed, taken out, and put back
 require __DIR__ . '/merge-songs.php'; // the same song entered twice: found by its numbers, merged, and undone
 require __DIR__ . '/number-fixes.php'; // publishing numbers put right from a file, and put back
 require __DIR__ . '/mlc-works.php'; // duplicates at The MLC: merged only when the same song
