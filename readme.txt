@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.382
+Stable tag: 0.72.383
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,11 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.383 =
+* Settings has a Fix numbers tab. It loads a list of ISWC, ASCAP, MLC and CCLI numbers to put right: replace one, fill in a missing one, take one off, or add a second one.
+* Every change is shown first, with what the song has now and what it becomes. A line that no longer fits its song is left out and says why, and a number another song would have too is never ticked for you.
+* A backup is taken before the changes are made, versions follow their original, and the whole load has an Undo that leaves what was changed since as it is.
 
 = 0.72.382 =
 * Settings has a Merge songs tab, for the same song entered twice. It finds songs that share an ISWC, MLC, ASCAP or CCLI number, however the number is written, and merges the newer into the older. The older song keeps its number, title, writers and shares; a newer title spelled another way goes to its Other titles, and income, versions with their ISRC, links, notes and sessions move over.
@@ -153,9 +158,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * One signature is enough to be marked, and then SongPress says not to send the links that are left. One that nobody has signed says Song has changed, and is not counted.
 * No false alarms from 50 and 50.00, capitals, spaces or a different order, or from a person renamed in People. An agreement whose song is gone, or whose writers can't be read, says Can't be checked.
 * Agreements is back in the menu, under More, with the number out of date. There was no link to it in the app any more.
-
-= 0.72.363 =
-* Registrations: a new button, Nothing received yet, lists your released songs with no money so far from MLC, from ASCAP, or from either, on the statements you have loaded. Each song is listed once, with all its versions counted together, and opens from its line. Its registration shows beside it, with what to do next.
-* A song too new to have been paid is listed apart, with the first statement to look for it on. A song whose writers and publishers all belong to another society isn't counted as missing from ASCAP. Songs taken down are left out.
-* When a statement has money under the song's code, or a title almost the same as the song's, that isn't counted for it, or another song has the same title, the list says so. It also says how many statement titles match no song.
-* The list only shows. It changes nothing and registers nothing.

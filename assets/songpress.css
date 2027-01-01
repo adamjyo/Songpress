@@ -2566,6 +2566,7 @@ fieldset.spe-inherit{border:0;margin:0;padding:0;min-width:0}
 .sp-mg-c{margin:0 0 12px;padding:12px 14px;border:1px solid var(--sp-line,rgba(255,255,255,.12));border-radius:10px}.sp-mg-w{margin:0 0 8px}.sp-mg-2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 10px}@media(max-width:700px){.sp-mg-2{grid-template-columns:1fr}}
 .sp-mg-s{min-width:0;overflow-wrap:anywhere}.sp-mg-s small{display:block;opacity:.75}.sp-mg-s dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 10px;margin:4px 0 0;font-size:.92em}.sp-mg-s dt{opacity:.75}.sp-mg-s dd{margin:0}
 .sp-editor .sp-mg-n input{width:8em;display:inline-block}
+.sp-nf td{vertical-align:top}.sp-nf .sp-nf-n{white-space:nowrap}.sp-nf .sp-nf-b{font-weight:700}.sp-nf .sp-nf-0{opacity:.6;font-weight:400}.sp-nf .sp-nf-y{font-size:.9em;min-width:16em;overflow-wrap:anywhere}.sp-nf small{display:block;opacity:.75}.sp-nf-d summary{cursor:pointer;font-weight:700;margin:12px 0 4px}
 .sp-cx-near{display:block;margin-top:3px;font-size:.9em}
 /* Writing calendar: a year of writing, one column per month, a day's count in amber (stronger for more works); hover a count for its works */
 .spcal .spe-top h2{margin-right:0}

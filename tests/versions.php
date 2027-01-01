@@ -171,6 +171,7 @@ require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
 require __DIR__ . '/../includes/class-corrections.php';
 require __DIR__ . '/../includes/class-merge.php';
+require __DIR__ . '/../includes/class-number-fixes.php';
 require __DIR__ . '/../includes/class-persons.php';
 require __DIR__ . '/../includes/class-sessions.php';
 require __DIR__ . '/../includes/class-transcriber.php';
@@ -2456,6 +2457,7 @@ require __DIR__ . '/reg-files.php'; // the files for The MLC and SoundExchange, 
 require __DIR__ . '/statement-readers.php'; // ASCAP's two CSV files and CCLI's payout packages
 require __DIR__ . '/share-gaps.php'; // people's shares against statement income: deleting, bringing back, and the list of songs
 require __DIR__ . '/merge-songs.php'; // the same song entered twice: found by its numbers, merged, and undone
+require __DIR__ . '/number-fixes.php'; // publishing numbers put right from a file, and put back
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
