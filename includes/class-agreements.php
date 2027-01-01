@@ -227,6 +227,7 @@ class Songpress_Agreements {
 		echo 'label{display:block;margin:12px 0}input[type=text]{width:100%;font:inherit;padding:12px;border-radius:10px;border:1px solid #2A3254;background:#1A2140;color:inherit}button{font:inherit;font-weight:600;padding:12px 22px;border-radius:12px;border:0;background:#f5a524;color:#14182B;cursor:pointer}';
 		echo '.sp-row{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid #2A3254;padding:12px 0}';
 		if ( $paper ) {
+			echo '.sp-bar{text-align:right;margin:0}.sp-close{display:inline-block;font-weight:600;padding:8px 18px;border:1px solid #6a7396;border-radius:10px;color:inherit;text-decoration:none}';
 			echo '@media print{body{background:#fff;color:#000;padding:0}pre{background:#fff;color:#000;border:0}.sp-noprint{display:none}.sp-sig{color:#000;border-color:#000}.sp-meta{color:#444}.sp-ok{color:#060}}';
 		}
 		echo '</style></head><body><div class="sp-doc">' . $inner . '</div></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput -- built from escaped parts.
@@ -248,6 +249,9 @@ class Songpress_Agreements {
 				self::page( 'Agreement', '<h1>Agreement not found</h1>' );
 			}
 			$o = self::render_print( $ag );
+			if ( Songpress_Caps::can( 'agreements' ) ) { // opened from SongPress; someone who came by a signing link has no SongPress to go back to
+				$o = '<p class="sp-noprint sp-bar">' . Songpress_Export::close_button( Songpress_Export::back_url( add_query_arg( 'sp_page', 'agreements', Songpress_Access::app_url() ) ) ) . '</p>' . $o;
+			}
 			self::page( 'Agreement', $o, true );
 		}
 		$token = sanitize_text_field( wp_unslash( $sign ) );

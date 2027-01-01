@@ -175,7 +175,7 @@ class Songpress_Summary {
 			} ) ), $paid[ $who ] ?? array(), $per ), self::payments( (array) Songpress_Money::payments_of( $who ), $per, Songpress_Money::band_settled_through() ), $mine )
 			: '<p class="mut">' . esc_html( $names ? __( 'Choose a person above.', 'songpress' ) : __( 'No earnings yet. They appear when statements are loaded on the Upload / Download page.', 'songpress' ) ) . '</p>';
 		$title = isset( $names[ $who ] ) ? sprintf( /* translators: 1: person, 2: period */ __( 'Earnings summary, %1$s, %2$s', 'songpress' ), $names[ $who ], self::label( $per ) ) : __( 'Earnings summary', 'songpress' );
-		return Songpress_Export::shell( $body, 'portrait', $title, self::picker( $names, $who, $all, $per ) );
+		return Songpress_Export::shell( $body, 'portrait', $title, self::picker( $names, $who, $all, $per ), add_query_arg( array( 'sp_page' => 'money' ), Songpress_Access::app_url() ) );
 	}
 
 	/** The person and the period, in the bar that is not printed. Changing either opens that summary. */

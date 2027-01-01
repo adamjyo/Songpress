@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.381
+* The pages that open to be printed have a Close button: Export catalog, Export selected, My Catalog, a work's PDF, a person's earnings summary and the printable agreement. It closes the page and shows SongPress behind it. When the page is the only window, it goes back to the screen you came from. It is not printed.
+
 ## 0.72.380
 * The MLC's newer statement files load, the ones with a line for each work. They name no payment date, so SongPress takes the month paid from the newest usage month in the file, and the money goes in the quarter The MLC paid it.
 * Each month of MLC money counts once, whether it comes in the newer file, the older detailed one or both. Loading one month leaves the quarter's other months as they are.
