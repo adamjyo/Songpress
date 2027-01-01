@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.383
+* Settings has a Fix numbers tab. It loads a list of ISWC, ASCAP, MLC and CCLI numbers to put right: replace one, fill in a missing one, take one off, or add a second one.
+* Every change is shown first, with what the song has now and what it becomes. A line that no longer fits its song is left out and says why, and a number another song would have too is never ticked for you.
+* A backup is taken before the changes are made, versions follow their original, and the whole load has an Undo that leaves what was changed since as it is.
+
 ## 0.72.382
 * Settings has a Merge songs tab, for the same song entered twice. It finds songs that share an ISWC, MLC, ASCAP or CCLI number, however the number is written, and merges the newer into the older. The older song keeps its number, title, writers and shares; a newer title spelled another way goes to its Other titles, and income, versions with their ISRC, links, notes and sessions move over.
 * Pairs where something does not fit (a different title, another MLC number, only the MLC number the same, a version, words or a recording of its own) are listed apart, side by side, and are merged one at a time or not at all.
