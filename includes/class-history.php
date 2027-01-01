@@ -63,6 +63,10 @@ class Songpress_History {
 				return __( 'Created as a version of an earlier song', 'songpress' );
 			case 'serial_changed':
 				return sprintf( /* translators: 1: old serial, 2: new serial */ __( 'Serial number changed from %1$s to %2$s', 'songpress' ), (string) ( $d['from'] ?? '' ), (string) ( $d['serial'] ?? '' ) );
+			case 'song_merged':
+				return sprintf( /* translators: 1: serial, 2: title */ __( 'Merged with %1$s %2$s, the same song entered twice', 'songpress' ), (string) ( $d['from'] ?? '' ), (string) ( $d['title'] ?? '' ) ) . ( isset( $d['versions'] ) ? ' (' . $d['versions'] . ')' : '' ) . ( isset( $d['iswc'] ) ? '. ' . sprintf( /* translators: %s: ISWC */ __( 'Its other ISWC was %s', 'songpress' ), $d['iswc'] ) : '' );
+			case 'merge_undone':
+				return sprintf( /* translators: 1: serial, 2: title */ __( 'The merge with %1$s %2$s was undone', 'songpress' ), (string) ( $d['serial'] ?? '' ), (string) ( $d['title'] ?? '' ) );
 			case 'version_to_original':
 				return sprintf( /* translators: 1: old serial, 2: new serial */ __( 'Was version %1$s, now the original work %2$s', 'songpress' ), (string) ( $d['from'] ?? '' ), (string) ( $d['serial'] ?? '' ) );
 			case 'original_made':

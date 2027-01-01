@@ -117,7 +117,7 @@ class Songpress_Corrections {
 
 	/**
 	 * Apply the ticked rows. $codes: [ [song_id, kind, value], ... ]. $songs: [ [title, serial or '', iswc, codes...], ... ].
-	 * Returns counts.
+	 * A song whose ISWC, MLC, ASCAP or CCLI number a work already has is not added again, unless its row says 'new'. Returns counts.
 	 */
 	public static function apply( array $codes, array $songs ) {
 		$r = array( 'codes' => 0, 'titles' => 0, 'works' => 0, 'skipped' => array() );
@@ -141,10 +141,15 @@ class Songpress_Corrections {
 				++$r['codes'];
 			}
 		}
+		$near = $songs ? Songpress_Merge::finder() : null;
 		foreach ( $songs as $s ) {
 			$title = trim( (string) $s['title'] );
 			if ( '' === $title ) {
 				continue;
+			}
+			$its = array();
+			foreach ( Songpress_Merge::sorted_codes( array_map( function ( $v ) { return array( (string) $v ); }, array_intersect_key( $s, Songpress_Merge::KINDS ) ) ) as $k => $vals ) { // an MLC number in the ASCAP field goes to MLC
+				$its[ $k ] = 'iswc' === $k ? Songpress_Reconcile::iswc_fmt( (string) key( $vals ) ) : reset( $vals );
 			}
 			if ( '' !== trim( (string) $s['serial'] ) ) {
 				$w = self::by_serial( $s['serial'] );
@@ -153,9 +158,21 @@ class Songpress_Corrections {
 					continue;
 				}
 				$root = (int) $w->family_id ? self::root( (int) $w->family_id ) : (int) $w->id;
-				if ( self::add_title( $root ? $root : (int) $w->id, $title ) ) {
+				$root = $root ? $root : (int) $w->id;
+				if ( self::add_title( $root, $title ) ) {
 					++$r['titles'];
 				}
+				$has = array_column( Songpress_Songs::identifiers( $root ), 'value', 'kind' );
+				foreach ( $its as $k => $v ) { // and the numbers that work has none of
+					if ( '' === trim( (string) ( $has[ $k ] ?? '' ) ) && self::add_code( $root, $k, $v ) ) {
+						++$r['codes'];
+					}
+				}
+				continue;
+			}
+			$hit = empty( $s['new'] ) ? $near( $title, $its ) : null;
+			if ( $hit && 'title' !== $hit['by'] ) {
+				$r['skipped'][] = sprintf( /* translators: 1: title, 2: such as ISWC, 3: serial and title */ __( '%1$s (same %2$s as %3$s, so no new work was made)', 'songpress' ), $title, Songpress_Merge::KINDS[ $hit['by'] ], $hit['serial'] . ' ' . $hit['title'] );
 				continue;
 			}
 			$id = Songpress_Songs::create( array( 'title' => $title ), get_current_user_id() );
@@ -164,10 +181,8 @@ class Songpress_Corrections {
 				continue;
 			}
 			++$r['works'];
-			foreach ( array( 'iswc', 'mlc', 'ascap', 'ccli' ) as $k ) {
-				if ( ! empty( $s[ $k ] ) ) {
-					self::add_code( (int) $id, $k, 'iswc' === $k ? Songpress_Reconcile::iswc_fmt( $s[ $k ] ) : $s[ $k ] );
-				}
+			foreach ( $its as $k => $v ) {
+				self::add_code( (int) $id, $k, $v );
 			}
 		}
 		if ( class_exists( 'Songpress_Audit' ) ) {
@@ -198,7 +213,7 @@ class Songpress_Corrections {
 		$songs = array();
 		foreach ( $sn as $s ) {
 			if ( ! empty( $s['on'] ) ) {
-				$songs[] = array( 'title' => sanitize_text_field( $s['title'] ?? '' ), 'serial' => sanitize_text_field( $s['serial'] ?? '' ), 'iswc' => strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) ( $s['iswc'] ?? '' ) ) ), 'mlc' => sanitize_text_field( $s['mlc'] ?? '' ), 'ascap' => sanitize_text_field( $s['ascap'] ?? '' ), 'ccli' => sanitize_text_field( $s['ccli'] ?? '' ) );
+				$songs[] = array( 'title' => sanitize_text_field( $s['title'] ?? '' ), 'serial' => sanitize_text_field( $s['serial'] ?? '' ), 'iswc' => strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) ( $s['iswc'] ?? '' ) ) ), 'mlc' => sanitize_text_field( $s['mlc'] ?? '' ), 'ascap' => sanitize_text_field( $s['ascap'] ?? '' ), 'ccli' => sanitize_text_field( $s['ccli'] ?? '' ), 'new' => ! empty( $s['new'] ) );
 			}
 		}
 		$back = add_query_arg( 'sp_page', 'corrections', Songpress_Editor::list_url() );
@@ -305,17 +320,26 @@ class Songpress_Corrections {
 			$o .= '</tbody></table>';
 		}
 		if ( $m['songs'] ) {
-			$o .= '<h3>' . esc_html( sprintf( /* translators: %d: rows */ __( 'Songs that are not in SongPress (%d)', 'songpress' ), count( $m['songs'] ) ) ) . '</h3><p class="spe-help">' . esc_html__( 'Leave "Other title of" empty to add the song as a new work (with its ISWC and codes). Or type the number of the work it really is (like 0013): the title is added to that work\'s Other titles, so its money matches from now on. Edit the title first if needed.', 'songpress' ) . '</p><table class="spe-moneyt sp-cx-t"><thead><tr><th>' . $tick( '.sp-cx-s' ) . '</th><th>' . esc_html__( 'Title', 'songpress' ) . '</th><th>' . esc_html__( 'Other title of', 'songpress' ) . '</th><th>' . esc_html__( 'Found in', 'songpress' ) . '</th><th>ISWC</th><th>' . esc_html__( 'Codes there', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Paid', 'songpress' ) . '</th></tr></thead><tbody>';
+			$o .= '<h3>' . esc_html( sprintf( /* translators: %d: rows */ __( 'Songs that are not in SongPress (%d)', 'songpress' ), count( $m['songs'] ) ) ) . '</h3><p class="spe-help">' . esc_html__( 'Leave "Other title of" empty to add the song as a new work (with its ISWC and codes). Or type the number of the work it really is (like 0013): the title is added to that work\'s Other titles, so its money matches from now on. The closest song SongPress has is shown, by its numbers first, then by its title. Edit the title first if needed.', 'songpress' ) . '</p><table class="spe-moneyt sp-cx-t"><thead><tr><th>' . $tick( '.sp-cx-s' ) . '</th><th>' . esc_html__( 'Title', 'songpress' ) . '</th><th>' . esc_html__( 'Other title of', 'songpress' ) . '</th><th>' . esc_html__( 'Found in', 'songpress' ) . '</th><th>ISWC</th><th>' . esc_html__( 'Codes there', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Paid', 'songpress' ) . '</th></tr></thead><tbody>';
+			$near = Songpress_Merge::finder();
 			foreach ( $m['songs'] as $i => $s ) {
 				$src   = array_keys( $s['src'] );
 				$iswc  = (string) ( array_keys( $s['iswc'] )[0] ?? '' );
 				$codes = array_keys( $s['code'] );
+				$its   = array_map( 'array_keys', $s['codes'] );
 				$hid   = '';
-				$ck    = in_array( 'CCLI works', $src, true ) ? 'ccli' : ( in_array( 'ASCAP works', $src, true ) ? 'ascap' : ( array_intersect( array( 'MLC', 'MLC works' ), $src ) ? 'mlc' : '' ) );
-				if ( '' !== $ck && $codes ) {
-					$hid = '<input type="hidden" name="s[' . $i . '][' . $ck . ']" value="' . esc_attr( $codes[0] ) . '">';
+				foreach ( $its as $ck => $vals ) { // each number under the society that gave it
+					$hid .= '<input type="hidden" name="s[' . $i . '][' . $ck . ']" value="' . esc_attr( $vals[0] ) . '">';
 				}
-				$o .= '<tr><td><input type="checkbox" class="sp-cx-s" name="s[' . $i . '][on]" value="1">' . $hid . '<input type="hidden" name="s[' . $i . '][iswc]" value="' . esc_attr( $iswc ) . '"></td><td><input type="text" name="s[' . $i . '][title]" value="' . esc_attr( $s['title'] ) . '" size="28"></td><td><input type="text" name="s[' . $i . '][serial]" placeholder="' . esc_attr__( 'new work', 'songpress' ) . '" size="8"></td><td>' . esc_html( implode( ', ', $src ) ) . '</td><td>' . esc_html( '' !== $iswc ? Songpress_Reconcile::iswc_fmt( $iswc ) : '' ) . '</td><td>' . esc_html( implode( ', ', array_slice( array_merge( $codes, array_keys( $s['isrc'] ) ), 0, 4 ) ) ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $s['amount'] ) ) . '</td></tr>';
+				$hit  = $near( $s['title'], $its + array( 'iswc' => array_keys( $s['iswc'] ) ) );
+				$sure = $hit && 'title' !== $hit['by'];
+				$tell = '';
+				if ( $sure ) {
+					$tell = '<small class="sp-cx-near">' . esc_html( sprintf( /* translators: 1: such as ISWC, 2: serial and title */ __( 'Same %1$s as %2$s', 'songpress' ), Songpress_Merge::KINDS[ $hit['by'] ], $hit['serial'] . ' ' . $hit['title'] ) ) . '<br><label><input type="checkbox" name="s[' . $i . '][new]" value="1" onclick="if(this.checked){this.closest(\'td\').querySelector(\'input[type=text]\').value=\'\'}"> ' . esc_html__( 'No, it is a new song', 'songpress' ) . '</label></small>';
+				} elseif ( $hit ) {
+					$tell = '<small class="sp-cx-near">' . esc_html( sprintf( /* translators: %s: serial and title */ __( 'Close title: %s', 'songpress' ), $hit['serial'] . ' ' . $hit['title'] ) ) . ' <button type="button" class="spe-btn" onclick="var r=this.closest(\'tr\');this.closest(\'td\').querySelector(\'input[type=text]\').value=\'' . esc_attr( $hit['serial'] ) . '\';r.querySelector(\'input[type=checkbox]\').checked=true">' . esc_html__( 'Use it', 'songpress' ) . '</button></small>';
+				}
+				$o .= '<tr><td><input type="checkbox" class="' . ( $hit && ! $sure ? 'sp-cx-look' : 'sp-cx-s' ) . '" name="s[' . $i . '][on]" value="1">' . $hid . '<input type="hidden" name="s[' . $i . '][iswc]" value="' . esc_attr( $iswc ) . '"></td><td><input type="text" name="s[' . $i . '][title]" value="' . esc_attr( $s['title'] ) . '" size="28"></td><td><input type="text" name="s[' . $i . '][serial]" value="' . esc_attr( $sure ? $hit['serial'] : '' ) . '" placeholder="' . esc_attr__( 'new work', 'songpress' ) . '" size="8">' . $tell . '</td><td>' . esc_html( implode( ', ', $src ) ) . '</td><td>' . esc_html( '' !== $iswc ? Songpress_Reconcile::iswc_fmt( $iswc ) : '' ) . '</td><td>' . esc_html( implode( ', ', array_slice( array_merge( $codes, array_keys( $s['isrc'] ) ), 0, 4 ) ) ) . '</td><td class="r">' . esc_html( Songpress_Money::money( $s['amount'] ) ) . '</td></tr>';
 			}
 			$o .= '</tbody></table>';
 		}

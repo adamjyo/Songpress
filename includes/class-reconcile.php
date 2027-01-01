@@ -618,13 +618,17 @@ class Songpress_Reconcile {
 					continue;
 				}
 				if ( ! isset( $new[ $k ] ) ) {
-					$new[ $k ] = array( 'title' => (string) $r->title, 'src' => array(), 'isrc' => array(), 'iswc' => array(), 'code' => array(), 'amount' => 0.0, 'lo' => '', 'hi' => '' );
+					$new[ $k ] = array( 'title' => (string) $r->title, 'src' => array(), 'isrc' => array(), 'iswc' => array(), 'code' => array(), 'codes' => array(), 'amount' => 0.0, 'lo' => '', 'hi' => '' );
 				}
 				$new[ $k ]['src'][ $label[ $r->src ] ?? $r->src ] = 1;
 				foreach ( array( 'isrc' => $isrc, 'iswc' => strtoupper( (string) $r->iswc ), 'code' => (string) $r->code ) as $f => $v ) {
 					if ( '' !== $v ) {
 						$new[ $k ][ $f ][ $v ] = 1;
 					}
+				}
+				$ck = array( 'mlc' => 'mlc', 'mlc_works' => 'mlc', 'ascap_works' => 'ascap', 'ccli_works' => 'ccli' )[ $r->src ] ?? ''; // whose number it is, so an MLC number never goes in as an ASCAP one
+				if ( '' !== $ck && '' !== trim( (string) $r->code ) ) {
+					$new[ $k ]['codes'][ $ck ][ strtoupper( trim( (string) $r->code ) ) ] = 1;
 				}
 				$new[ $k ]['amount'] += (float) $r->a;
 				if ( 'works' !== $r->lo ) {

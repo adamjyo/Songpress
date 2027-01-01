@@ -29,7 +29,7 @@ class Songpress_Editor {
 	}
 
 	public static function list_url() {
-		return remove_query_arg( array( 'songpress_post', 'action', '_wpnonce', 'art', 'from', 'to', 'for', 'sp_edit', 'sp_saved', 'sp_err', 'sp_noacct', 'sp_shares', 'sp_dropped', 'sp_deleted', 'sp_archived', 'sp_tab', 'sp_song', 'sp_view', 'sp_page', 'sp_members', 'saved', 'err', 'done', 'skipped', 'accounts', 'left', 'nomedia', 'profile', 'kind', 'loaded', 'b', 'p', 'loaderr', 'artist', 'checked', 'person', 'type', 'm_ok', 'm_err' ), self::return_base() );
+		return remove_query_arg( array( 'songpress_post', 'action', '_wpnonce', 'art', 'from', 'to', 'for', 'sp_edit', 'sp_saved', 'sp_err', 'sp_noacct', 'sp_shares', 'sp_dropped', 'sp_deleted', 'sp_archived', 'sp_tab', 'sp_song', 'sp_view', 'sp_page', 'sp_members', 'saved', 'err', 'done', 'skipped', 'accounts', 'left', 'nomedia', 'profile', 'kind', 'loaded', 'b', 'p', 'loaderr', 'artist', 'checked', 'person', 'type', 'm_ok', 'm_err', 'mg_from', 'mg_to' ), self::return_base() );
 	}
 
 	public static function edit_url( $id ) {
