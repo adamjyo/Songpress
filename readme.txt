@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.379
+Stable tag: 0.72.380
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,11 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.380 =
+* The MLC's newer statement files load, the ones with a line for each work. They name no payment date, so SongPress takes the month paid from the newest usage month in the file, and the money goes in the quarter The MLC paid it.
+* Each month of MLC money counts once, whether it comes in the newer file, the older detailed one or both. Loading one month leaves the quarter's other months as they are.
+* When a load lowers a quarter's MLC money, or two files disagree about a month, the result says so with both amounts.
 
 = 0.72.379 =
 * CCLI's own CSV files load, the plain and the .normalized kind. Every line is checked as credits times credit value, and a statement that comes as a PDF and a CSV counts once. CCLI's manifest files are recognized and no longer named as unread.

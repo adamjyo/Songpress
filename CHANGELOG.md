@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.380
+* The MLC's newer statement files load, the ones with a line for each work. They name no payment date, so SongPress takes the month paid from the newest usage month in the file, and the money goes in the quarter The MLC paid it.
+* Each month of MLC money counts once, whether it comes in the newer file, the older detailed one or both. Loading one month leaves the quarter's other months as they are.
+* When a load lowers a quarter's MLC money, or two files disagree about a month, the result says so with both amounts.
+
 ## 0.72.379
 * CCLI's own CSV files load, the plain and the .normalized kind. Every line is checked as credits times credit value, and a statement that comes as a PDF and a CSV counts once. CCLI's manifest files are recognized and no longer named as unread.
 * CCLI's Account Activity is read on your computer for which regions are still unpaid. Bank and address lines are never sent, kept or shown.
