@@ -174,6 +174,76 @@ Songpress_Statements::load( 'mlc', $sr_mlc( 1.0 ) );
 Songpress_Statements::load( 'mlc', $sr_mlc( 3.0 ) );
 check( 'The MLC still replaces its quarter', $sr_money( 'mlc' ), array( "2025-Q4 $sr_a" => 3.0 ) );
 
+// The MLC's files: the detail of old, and since late 2026 a summary by work that has no distribution date and no ISRC
+$sr_tsv = function ( array $rows ) { $o = implode( "\t", array_keys( $rows[0] ) ) . "\n"; foreach ( $rows as $r ) { $o .= implode( "\t", $r ) . "\n"; } return $o; };
+$sr_sum = function ( array $rows, $payee = 'EXAMPLE SONGS', $no = 'P000AA' ) use ( $sr_tsv ) { // title, month played, money
+	return $sr_tsv( array_map( function ( $r ) use ( $payee, $no ) { return array( 'Payee Name' => $payee, 'Payee MLC Number' => $no, 'Usage Period Start Date' => $r[1] . '-01', 'Usage Period End Date' => gmdate( 'Y-m-t', strtotime( $r[1] . '-01' ) ), 'DSP Name' => 'A Service', 'MLC Song Code' => $r[3] ?? 'PB0001', 'ISWC' => 'T0000000011', 'Work Primary Title' => $r[0], 'Processing Type' => $r[2] < 0 ? 'ADJUSTMENT' : 'REGULAR', 'Number of Usages' => '1200', 'Royalty Amount' => $r[2], 'Late Fee Amount' => '0', 'Interest Amount' => '0', 'Distributed Amount' => $r[2] ); }, $rows ) );
+};
+$sr_det = function ( $paid, array $rows, $payee = 'Example Songs', $no = 'P000AA' ) use ( $sr_tsv ) { // title, money
+	return $sr_tsv( array_map( function ( $r ) use ( $paid, $payee, $no ) { return array( 'Distribution Date' => $paid, 'Payee MLC Number' => $no, 'Payee Name' => $payee, 'Usage Period End Date' => '2025-01-31', 'DSP Name' => 'A Service', 'MLC Song Code' => 'PB0001', 'Work Primary Title' => $r[0], 'ISRC' => 'QZAAA2500001', 'Number of Usages' => '600', 'Distributed Amount' => $r[1] ); }, $rows ) );
+};
+$sr_reset = function () use ( $wpdb ) { foreach ( array( 'earnings', 'person_earnings', 'statement_lines' ) as $x ) { $wpdb->query( "DELETE FROM wp_songpress_$x WHERE src = 'mlc'" ); } $GLOBALS['opts']['songpress_mlc_works'] = array(); };
+$sr_total = function () use ( $wpdb ) { $o = array(); foreach ( $wpdb->get_results( "SELECT month, SUM(amount) AS a, COUNT(*) AS n FROM wp_songpress_statement_lines WHERE src = 'mlc' GROUP BY month ORDER BY month" ) as $r ) { $o[ $r->month ] = array( round( (float) $r->a, 2 ), (int) $r->n ); } return $o; };
+$sr_m5 = $sr_sum( array( array( 'Paper Boats', '2025-02', 2.0 ), array( 'Paper Boats', '2024-11', -0.25 ), array( 'Northern Road', '2025-02', 1.0, 'NR0001' ) ) );
+$sr_x  = $sr_file( 'mlc', 'MLC 2024 Q1.tsv', $sr_m5 );
+check( 'MLC by work: told by its columns', Songpress_Reconcile::detect( 'export.tsv', $sr_m5 ), 'mlc' );
+check( 'MLC by work: every line is paid three months after the newest month played, whatever the file is called', array_map( function ( $l ) { return array( $l['title'], $l['quarter'], $l['month'], $l['amount'], $l['store'], $l['units'], $l['code'], $l['iswc'] ); }, $sr_x ), array( array( 'Paper Boats', '2025-Q2', '2025-05', 2.0, 'A Service', 1200, 'PB0001', 'T0000000011' ), array( 'Paper Boats', '2025-Q2', '2025-05', -0.25, 'A Service', 1200, 'PB0001', 'T0000000011' ), array( 'Northern Road', '2025-Q2', '2025-05', 1.0, 'A Service', 1200, 'NR0001', 'T0000000011' ) ) );
+check( 'MLC by work: the month and total are said', Songpress_Uploads::$said, 'paid May 2025, $2.75' );
+check( 'MLC by work: November is paid in February', $sr_file( 'mlc', 'x.tsv', $sr_sum( array( array( 'Paper Boats', '2022-11', 1.0 ) ) ) )[0]['month'], '2023-02' );
+check( 'MLC by work: money with no title is kept', $sr_file( 'mlc', 'x.tsv', $sr_sum( array( array( '', '2025-02', 1.0 ) ) ) )[0]['title'], 'No title on the statement' );
+
+$sr_reset();
+$sr_load( 'mlc', array( array( 'a.tsv', $sr_m5 ) ) );
+$sr_m6 = $sr_sum( array( array( 'Paper Boats', '2025-03', 4.0 ), array( 'Paper Boats', '2025-02', 0.5 ) ) );
+$sr_r  = $sr_load( 'mlc', array( array( 'b.tsv', $sr_m6 ) ) );
+check( 'MLC: another month joins its quarter, and its lines for an older month leave that month\'s statement alone', array( $sr_money( 'mlc' ), $sr_total(), $sr_r['lines'], $sr_r['joined'] ), array( array( "2025-Q2 $sr_a" => 6.25, "2025-Q2 $sr_c" => 1.0 ), array( '2025-05' => array( 2.75, 3 ), '2025-06' => array( 4.5, 2 ) ), 2, array( 'a.tsv' ) ) );
+check( 'MLC: the song codes hold the whole quarter', round( array_sum( $GLOBALS['opts']['songpress_mlc_works']['PB0001']['q'] ), 2 ), 6.25 );
+$sr_was = array( $sr_money( 'mlc' ), $sr_total() );
+$sr_r   = $sr_load( 'mlc', array( array( 'a.tsv', $sr_m5 ), array( 'copy.tsv', $sr_m5 ), array( 'b.tsv', $sr_m6 ) ) );
+check( 'MLC: the same files again, one of them twice, change nothing', array( $sr_money( 'mlc' ), $sr_total(), $sr_r['said'], $sr_r['notes'] ), array_merge( $sr_was, array( array( 'the same statement as a.tsv, counted once' ), array() ) ) );
+$sr_load( 'mlc', array( array( 'c.tsv', $sr_sum( array( array( 'Paper Boats', '2025-02', 9.0 ) ), 'SOMEONE ELSE', 'P000BB' ) ) ) );
+check( 'MLC: another payee\'s statement for the same month is added', $sr_money( 'mlc' )[ "2025-Q2 $sr_a" ], 15.25 );
+
+$sr_d5 = $sr_det( '2025-05-13', array( array( 'Paper Boats', 1.5 ), array( 'Paper Boats', 0.25 ), array( 'Northern Road', 1.0 ) ) );
+foreach ( array( 'detail first' => array( $sr_d5, $sr_m5 ), 'summary first' => array( $sr_m5, $sr_d5 ) ) as $sr_i => $sr_f ) {
+	$sr_reset();
+	$sr_load( 'mlc', array( array( '1.tsv', $sr_f[0] ) ) );
+	$sr_load( 'mlc', array( array( '2.tsv', $sr_f[1] ) ) );
+	check( "MLC: the old and the new file of a month count once and the detail with its ISRCs stays, $sr_i", array( $sr_total(), (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_statement_lines WHERE src = 'mlc' AND isrc <> ''" ) ), array( array( '2025-05' => array( 2.75, 3 ) ), 3 ) );
+	$sr_reset();
+	$sr_load( 'mlc', array( array( 'x.tsv', $sr_f[0] ), array( 'x.tsv', $sr_f[1] ) ) );
+	check( "MLC: the same, in one load and under one name, $sr_i", array( $sr_total(), (int) $wpdb->get_var( "SELECT COUNT(*) FROM wp_songpress_statement_lines WHERE src = 'mlc' AND isrc <> ''" ) ), array( array( '2025-05' => array( 2.75, 3 ) ), 3 ) );
+}
+$sr_r = $sr_load( 'mlc', array( array( 'fixed.tsv', $sr_sum( array( array( 'Paper Boats', '2025-02', 2.0 ) ) ) ) ) );
+check( 'MLC: a month that says something else now takes the place of the old one, and a quarter that fell is said', array( $sr_total(), $sr_r['notes'], Songpress_Statements::load_note( array(), array(), $sr_r['notes'] ) ), array( array( '2025-05' => array( 2.0, 1 ) ), array( 'MLC 2025-Q2 was $2.75 before and is $2.00 now.' ), ' MLC 2025-Q2 was $2.75 before and is $2.00 now.' ) );
+$sr_r = $sr_load( 'mlc', array( array( 'x.tsv', $sr_m5 ), array( 'y.tsv', $sr_sum( array( array( 'Paper Boats', '2025-02', 8.0 ) ) ) ) ) );
+check( 'MLC: two files of one load that disagree about a month: one counts, the other is named with its money', array( $sr_total(), $sr_r['notes'] ), array( array( '2025-05' => array( 8.0, 1 ) ), array( 'Two MLC files say something else for 2025-05: y.tsv ($8.00) is used and x.tsv ($2.75) is left out.' ) ) );
+
+$sr_short = "Work Title\tDistribution Date\tDistributed Amount\nPaper Boats\t2025-05-13\t2.75\n"; // a file somebody trimmed: it names no payee
+foreach ( array( 'then' => array( array( array( 's.tsv', $sr_short ) ), array( array( 'a.tsv', $sr_m5 ) ) ), 'together' => array( array( array( 's.tsv', $sr_short ), array( 'a.tsv', $sr_m5 ) ) ) ) as $sr_i => $sr_f ) {
+	$sr_reset();
+	foreach ( $sr_f as $sr_g ) { $sr_load( 'mlc', $sr_g ); }
+	check( "MLC: a file that names no payee is the same month's statement, $sr_i", $sr_total()['2025-05'][0], 2.75 );
+}
+
+$sr_reset();
+Songpress_Statements::load( 'mlc', $sr_mlc( 3.0 ) ); // no month: what the old catalog and plainer files gave
+$wpdb->query( "INSERT INTO wp_songpress_earnings (song_id, quarter, src, amount) VALUES ($sr_a, '2025-Q3', 'mlc', 7)" ); // and money with no kept lines
+$sr_r = $sr_load( 'mlc', array( array( 'n.tsv', $sr_sum( array( array( 'Paper Boats', '2025-08', 3.5 ) ) ) ), array( 'o.tsv', $sr_sum( array( array( 'Paper Boats', '2025-05', 2.0 ) ) ) ) ) );
+check( 'MLC: a quarter loaded without months is replaced, never added to', array( $sr_money( 'mlc' ), $sr_r['notes'] ), array( array( "2025-Q3 $sr_a" => 2.0, "2025-Q4 $sr_a" => 3.5 ), array( 'MLC 2025-Q3 was $7.00 before and is $2.00 now.' ) ) );
+
+$sr_reset();
+$sr_p = tempnam( sys_get_temp_dir(), 'sr' );
+file_put_contents( $sr_p, $sr_d5 );
+Songpress_Statements::load( 'mlc', Songpress_Uploads::statement_file( 'mlc', 'd.tsv', $sr_p, '2025-Q1' ) ); // the old file, with a quarter chosen by hand
+unlink( $sr_p );
+$sr_load( 'mlc', array( array( 'a.tsv', $sr_m5 ) ) );
+check( 'MLC: a month that was loaded under another quarter moves, and is not there twice', array( $sr_money( 'mlc' ), array_keys( array_filter( $GLOBALS['opts']['songpress_mlc_works']['PB0001']['q'] ) ) ), array( array( "2025-Q2 $sr_a" => 1.75, "2025-Q2 $sr_c" => 1.0 ), array( '2025-Q2' ) ) );
+$sr_was = $sr_money( 'mlc' );
+Songpress_Statements::rebuild();
+check( 'MLC: a rebuild gives the same', $sr_money( 'mlc' ), $sr_was );
+$sr_reset();
+
 // files that were not read: a warning until they are, and the copies kept on the server
 if ( ! function_exists( 'sanitize_file_name' ) ) { function sanitize_file_name( $s ) { return trim( preg_replace( '/[^A-Za-z0-9_.-]+/', '-', (string) $s ), '.-_' ); } }
 $sr_list = function () { return array_column( Songpress_Unread::all(), 0 ); };

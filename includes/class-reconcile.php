@@ -696,11 +696,11 @@ class Songpress_Reconcile {
 
 	const MLC = 'songpress_mlc_works';
 
-	/** Remember each MLC song code on an MLC statement: title, ISWC, ISRCs and money per quarter (a reload replaces its quarter). */
-	public static function keep_mlc( array $lines ) {
+	/** Remember each MLC song code on an MLC statement: title, ISWC, ISRCs and money per quarter (a reload replaces its quarter, so give it all of a quarter's lines; $also: quarters with none left). */
+	public static function keep_mlc( array $lines, array $also = array() ) {
 		$all = get_option( self::MLC, array() );
 		$all = is_array( $all ) ? $all : array();
-		$qs  = array();
+		$qs  = array_fill_keys( $also, 1 );
 		foreach ( $lines as $l ) {
 			if ( '' !== ( $l['code'] ?? '' ) ) {
 				$qs[ $l['quarter'] ] = 1;

@@ -487,7 +487,8 @@ class Songpress_Reconcile_Job {
 					$tot['other'][ $c ] = ( $tot['other'][ $c ] ?? 0 ) + $a;
 				}
 				$tot['joined'] = array_values( array_unique( array_merge( $tot['joined'] ?? array(), $r['joined'] ?? array() ) ) );
-				if ( 'mlc' === $s['src'] ) {
+				$tot['notes']  = array_merge( $tot['notes'] ?? array(), $r['notes'] ?? array() );
+				if ( 'mlc' === $s['src'] && '' === $s['file'] ) { // a load does this itself
 					Songpress_Reconcile::keep_mlc( $lines );
 				}
 				foreach ( array( 'lines', 'unmatched', 'unmatched_amount', 'misc' ) as $k ) {
@@ -546,7 +547,7 @@ class Songpress_Reconcile_Job {
 			if ( ! empty( $t['misc'] ) ) {
 				$msg .= ' ' . sprintf( /* translators: %s: money */ __( '%s went to Misc income.', 'songpress' ), Songpress_Money::money( (float) $t['misc'] ) );
 			}
-			$msg .= Songpress_Statements::load_note( $t['other'] ?? array(), $t['joined'] ?? array() );
+			$msg .= Songpress_Statements::load_note( $t['other'] ?? array(), $t['joined'] ?? array(), $t['notes'] ?? array() );
 			Songpress_Unread::note( (array) ( $job['report'] ?? array() ) );
 			if ( $job['skip'] ) {
 				$msg .= ' ' . __( 'Skipped:', 'songpress' ) . ' ' . implode( '; ', $job['skip'] ) . '.';
@@ -565,7 +566,7 @@ class Songpress_Reconcile_Job {
 			self::report( (array) $job['report'] );
 			$bad = count( array_filter( (array) $job['report'], function ( $f ) { return ! empty( $f[3] ); } ) );
 			return sprintf( /* translators: 1: files, 2: lines, 3: ISWCs, 4: CCLI numbers */ __( 'Loaded %1$d files, %2$d statement lines. %3$d ISWCs and %4$d CCLI numbers added or corrected. Reconcile finished. The list of files and what each was taken for is below.', 'songpress' ), (int) $job['files'], (int) ( $t['lines'] ?? 0 ), (int) ( $t['iswc_set'] ?? 0 ) + (int) ( $t['iswc_changed'] ?? 0 ), (int) ( $t['ccli_set'] ?? 0 ) + (int) ( $t['ccli_changed'] ?? 0 ) )
-				. Songpress_Statements::load_note( $t['other'] ?? array(), $t['joined'] ?? array() )
+				. Songpress_Statements::load_note( $t['other'] ?? array(), $t['joined'] ?? array(), $t['notes'] ?? array() )
 				/* translators: %d: files */
 				. ( $bad ? ' ' . sprintf( _n( '%d file could not be read: see above.', '%d files could not be read: see above.', $bad, 'songpress' ), $bad ) : '' );
 		}

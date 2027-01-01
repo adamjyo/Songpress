@@ -11,7 +11,7 @@ class Songpress_Uploads {
 	/** Statement sources that read a table of lines: label, accepted files, hint. */
 	const STATEMENTS = array(
 		'distrokid' => array( 'DistroKid sales', '.csv,.tsv,.txt', 'The sales report from DistroKid (CSV or TSV): sale month, store, title, ISRC, quantity, earnings.' ),
-		'mlc'       => array( 'MLC', '.csv,.tsv,.txt', 'A royalty detail export from The MLC (TSV or CSV). The quarter comes from the distribution date unless you choose one.' ),
+		'mlc'       => array( 'MLC', '.csv,.tsv,.txt', 'A royalty statement from The MLC (TSV or CSV): the one with a line for each work, or the older one with every detail. The quarter is the one it was paid in.' ),
 		'ascap'     => array( 'ASCAP', '.csv,.tsv,.txt', 'ASCAP\'s statements as CSV: domestic and international, writer and publisher. The quarter comes from the file.' ),
 		'ccli'      => array( 'CCLI', '.csv,.tsv,.txt,.pdf', 'The Owner Statement PDFs from CCLI\'s payout packages, or a CCLI statement as CSV. The quarter comes from the statement. Money in other currencies is listed on Reconcile and not counted.' ),
 	);
@@ -21,8 +21,8 @@ class Songpress_Uploads {
 		'isrc'   => array( 'isrc' ),
 		'iswc'   => array( 'iswc', 'work_iswc' ),
 		'code'   => array( 'mlc_song_code', 'song_code', 'mlc_work_id', 'work_code' ),
-		'units'  => array( 'quantity', 'units', 'streams', 'usage_count' ),
-		'store'  => array( 'store', 'service', 'dsp', 'platform' ),
+		'units'  => array( 'quantity', 'units', 'streams', 'usage_count', 'number_of_usages' ),
+		'store'  => array( 'store', 'service', 'dsp', 'dsp_name', 'platform' ),
 		'when'   => array( 'quarter', 'col', 'sale_month', 'distribution_date', 'reporting_date', 'period', 'date', 'month' ),
 		'amount' => array(
 			'distrokid' => array( 'earnings_usd', 'earnings', 'amount' ),
@@ -184,16 +184,17 @@ class Songpress_Uploads {
 		$store   = $ascap ? array_merge( self::COLS['store'], array( 'music_user', 'licensor' ) ) : self::COLS['store'];
 		$units   = $ascap ? array_merge( self::COLS['units'], array( 'number_of_plays' ) ) : self::COLS['units'];
 		$codes   = self::SONG_CODES[ $src ] ?? self::COLS['code'];
+		$paid    = 'mlc' === $src ? self::mlc_paid( $rows ) : '';
 		$out     = array();
 		$premium = 0.0;
 		foreach ( $rows as $r ) {
 			$title = self::pick( $r, self::COLS['title'] );
-			$own   = $ascap ? self::ascap_when( $r ) : '';
+			$own   = $ascap ? self::ascap_when( $r ) : $paid;
 			if ( $ascap ) {
 				$premium += self::amount( $r['premium_dollars'] ?? '' );
-				if ( '' === $title && 0.0 !== self::amount( self::pick( $r, $amt ) ) ) {
-					$title = __( 'No title on the statement', 'songpress' ); // an adjustment is money too
-				}
+			}
+			if ( '' === $title && ( $ascap || '' !== $paid ) && 0.0 !== self::amount( self::pick( $r, $amt ) ) ) {
+				$title = __( 'No title on the statement', 'songpress' ); // an adjustment is money too
 			}
 			$isrc  = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', self::pick( $r, self::COLS['isrc'] ) ) );
 			$val   = self::pick( $r, $amt );
@@ -210,7 +211,7 @@ class Songpress_Uploads {
 			if ( '' === $when && ! empty( $r['year'] ) && ! empty( $r['q'] ) ) {
 				$when = (int) $r['year'] . ' Q' . (int) preg_replace( '/\D/', '', $r['q'] );
 			}
-			$q = '' !== $quarter && '' === $own ? $quarter : self::quarter_of( $when ); // ASCAP's own files say their quarter
+			$q = '' !== $quarter && '' === $own ? $quarter : self::quarter_of( $when ); // ASCAP's own files and The MLC's by work say their quarter
 			if ( '' === $q ) {
 				continue;
 			}
@@ -256,13 +257,29 @@ class Songpress_Uploads {
 		return '';
 	}
 
+	/**
+	 * The month The MLC paid a statement with a line for each work: "2023-02". That file has no distribution date, only the
+	 * months played. The newest of those is the statement's own, and The MLC pays it three months later; lines for older
+	 * months are adjustments in the same payment. '' for the detailed file, which says its date.
+	 */
+	private static function mlc_paid( array $rows ) {
+		$last = '';
+		foreach ( $rows as $r ) {
+			if ( ! empty( $r['distribution_date'] ) ) {
+				return '';
+			}
+			$last = max( $last, self::month_of( $r['usage_period_end_date'] ?? '' ) );
+		}
+		return '' === $last ? '' : gmdate( 'Y-m', gmmktime( 0, 0, 0, (int) substr( $last, 5 ) + 3, 1, (int) substr( $last, 0, 4 ) ) );
+	}
+
 	/* ---------- writing ---------- */
 
 	/**
 	 * Save statement lines as earnings for their quarters, replacing what that source held for those quarters.
-	 * Lines whose song cannot be found are counted, not saved. Returns lines, songs, quarters, unmatched, unmatched_amount.
+	 * Lines whose song cannot be found are counted, not saved. $also: quarters to empty even when no line is left for them. Returns lines, songs, quarters, unmatched, unmatched_amount.
 	 */
-	public static function apply( $src, array $lines ) {
+	public static function apply( $src, array $lines, array $also = array() ) {
 		global $wpdb;
 		$res = array( 'lines' => count( $lines ), 'songs' => 0, 'quarters' => array(), 'unmatched' => 0, 'unmatched_amount' => 0.0, 'people' => 0, 'misc' => 0.0 );
 		list( $isr, $tit ) = Songpress_Money::lookups();
@@ -306,7 +323,7 @@ class Songpress_Uploads {
 				$stat[ $key ][7] += $l['amount'];
 			}
 		}
-		$qs = array();
+		$qs = array_fill_keys( $also, true );
 		foreach ( $lines as $l ) {
 			$qs[ $l['quarter'] ] = true;
 		}
@@ -605,9 +622,6 @@ class Songpress_Uploads {
 			Songpress_Unread::note( $rows );
 			self::back( $args + array( 'm_err' => __( 'No statement lines were found. The file needs a song title (or ISRC), an amount, and a date or a chosen quarter.', 'songpress' ) . ( $skip ? ' ' . implode( '; ', $skip ) : '' ) ) );
 		}
-		if ( 'mlc' === $src && class_exists( 'Songpress_Reconcile' ) ) {
-			Songpress_Reconcile::keep_mlc( $lines ); // MLC song codes and ISWCs, for the duplicate check on Reconcile
-		}
 		try {
 			$r = Songpress_Statements::load( $src, $lines ); // every line is kept whole too, so the money can be rebuilt without the files
 		} catch ( \Throwable $e ) {
@@ -621,7 +635,7 @@ class Songpress_Uploads {
 			__( 'Read %1$d lines. Saved %2$d songs for %3$s. %4$d lines had no matching song (%5$s) and were left out.', 'songpress' ),
 			$r['lines'], $r['songs'], implode( ', ', $r['quarters'] ), $r['unmatched'], Songpress_Money::money( $r['unmatched_amount'] )
 		) . ( $r['misc'] > 0 ? ' ' . sprintf( /* translators: %s: money */ __( '%s was for a song title that is not the work its ISRC points to, and went to Misc income.', 'songpress' ), Songpress_Money::money( $r['misc'] ) ) : '' )
-		. Songpress_Statements::load_note( $r['other'] ?? array(), $r['joined'] ?? array() )
+		. Songpress_Statements::load_note( $r['other'] ?? array(), $r['joined'] ?? array(), $r['notes'] ?? array() )
 		. ( count( $files ) > 1 ? ' ' . sprintf( /* translators: %d: number of files */ __( 'From %d files.', 'songpress' ), count( $files ) - count( $skip ) ) : '' )
 		. ( $skip ? ' ' . __( 'Skipped:', 'songpress' ) . ' ' . implode( '; ', $skip ) : '' )
 		. ( $look ? ' ' . implode( '; ', $look ) . '.' : '' ) ) );
@@ -695,7 +709,12 @@ class Songpress_Uploads {
 			self::$fine = ! $r['lines'];
 			return $r['lines'];
 		}
-		return self::statement( $src, self::table( $text ), $q );
+		$lines = self::statement( $src, self::table( $text ), $q );
+		if ( 'mlc' === $src && $lines && '' !== $lines[0]['month'] && 1 === count( array_unique( array_column( $lines, 'month' ) ) ) ) {
+			/* translators: 1: month and year, 2: money */
+			self::$said = sprintf( __( 'paid %1$s, %2$s', 'songpress' ), gmdate( 'F Y', strtotime( $lines[0]['month'] . '-01' ) ), Songpress_Money::money( array_sum( array_column( $lines, 'amount' ) ) ) );
+		}
+		return $lines;
 	}
 
 	/** Said of a statement in another currency. */
@@ -1269,7 +1288,8 @@ class Songpress_Uploads {
 				$extra = '<input type="hidden" name="src" value="' . esc_attr( $k ) . '"><label class="spu-q">' . esc_html__( 'Quarter (optional, like 2026 Q2)', 'songpress' ) . ' <input type="text" name="quarter" placeholder="2026 Q2" size="9"></label> ';
 				$o    .= $panel( $k, '<p class="spe-help">' . esc_html( $s[2] ) . ' ' . ( in_array( $k, Songpress_Statements::ADD, true )
 					? esc_html__( 'Lines are matched to your songs by ASCAP work ID or CCLI song number, then by title. The files for one quarter add up, whether you load them together or one at a time, and a copy of a statement counts once. The first file loaded for a quarter replaces a total carried over from an older catalog, so load all of that quarter\'s files. Writers share the money by their credit splits.', 'songpress' )
-					: esc_html__( 'Lines are matched to your songs by ISRC, then by title. For each quarter in the file, this replaces what this source held for that quarter. Writers share ASCAP, MLC and CCLI by their credit splits; DistroKid goes to the performers.', 'songpress' ) . ' ' . esc_html__( 'You can choose several files at once (hold Shift or Command): their lines are loaded together, so files for the same quarter add up instead of replacing each other.', 'songpress' ) ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>' . $form( 'songpress_statement', 'songpress_statement', 'file', $s[1], __( 'Load statements', 'songpress' ), $extra, true ) );
+					: ( 'mlc' === $k ? esc_html__( 'Lines are matched to your songs by ISRC, then by title. Each month counts once: loading it again, or its other kind of file, replaces that month and leaves the quarter\'s other months as they are. A total with no months, carried over from an older catalog, is replaced by the first month loaded for its quarter, so load all of that quarter\'s files. Writers share the money by their credit splits.', 'songpress' )
+					: esc_html__( 'Lines are matched to your songs by ISRC, then by title. For each quarter in the file, this replaces what this source held for that quarter. Writers share ASCAP, MLC and CCLI by their credit splits; DistroKid goes to the performers.', 'songpress' ) . ' ' . esc_html__( 'You can choose several files at once (hold Shift or Command): their lines are loaded together, so files for the same quarter add up instead of replacing each other.', 'songpress' ) ) ) . ' ' . esc_html( sprintf( /* translators: %s: size */ __( 'This server takes up to %s in one upload.', 'songpress' ), size_format( wp_max_upload_size() ) ) ) . '</p>' . $form( 'songpress_statement', 'songpress_statement', 'file', $s[1], __( 'Load statements', 'songpress' ), $extra, true ) );
 			}
 			$o .= self::pdf_script();
 		}
