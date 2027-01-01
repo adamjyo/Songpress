@@ -65,7 +65,7 @@ $sg_line( 'June Calloway', 'Copper Sky', $sg_c, '2025-Q4', 'mlc', 30 );         
 $sg_line( 'June Calloway', 'Copper Sky', $sg_c, '2026-Q2', 'mlc', 4 );                       // and a later quarter with no statement
 $sg_d = $sg_song( 'Slow River Home', array( array( 'writer', 'Theo Marsh', 100 ) ), 'The Lanterns' );
 $sg_load( 'distrokid', array( array( 'Slow River Home', 50, '2025-Q2' ) ) );
-$sg_line( 'June Calloway', 'Slow River Home', $sg_d, '2025-Q2', 'distrokid', 12.5 );         // an old performer line; nobody is a performer now
+$sg_line( 'June Calloway', 'Slow River Home', $sg_d, '2025-Q2', 'distrokid', 12.5 );         // an old performer line; nobody is a performer now: it comes off the band's part, so nothing is over
 put( 'earnings', array( 'song_id' => $sg_c, 'quarter' => '2025-Q1', 'src' => 'ascap', 'amount' => 3 ) ); // a stream that is not over is not listed
 $sg_line( 'Theo Marsh', 'Blue Door', $sg_c, '2025-Q3', 'mlc', 7 );                           // money for another title, moved off the work as Misc income
 put( 'earnings', array( 'song_id' => $sg_c, 'quarter' => '2025-Q3', 'src' => 'mlc', 'amount' => 7 ) );
@@ -81,15 +81,34 @@ $sg_rows = array();
 foreach ( $sg_list as $sg_src => $s ) { foreach ( $s->songs as $x ) { $sg_rows[ $sg_src ][ $x->title ] = array( round( $x->shares, 2 ), round( $x->income, 2 ), round( $x->over, 2 ), round( $x->late, 2 ) ); } }
 check( 'share gaps list: each song with its shares, statements, difference and the part not settled yet', $sg_rows, array(
 	'mlc'       => array( 'Harbor Road' => array( 50.0, 0.0, 50.0, 10.0 ), 'Copper Sky' => array( 71.0, 37.0, 34.0, 4.0 ), 'Old Pier' => array( 9.0, 0.0, 9.0, 0.0 ) ),
-	'distrokid' => array( 'Harbor Road' => array( 27.0, 0.0, 27.0, 2.0 ), 'Slow River Home' => array( 62.5, 50.0, 12.5, 0.0 ) ),
+	'distrokid' => array( 'Harbor Road' => array( 27.0, 0.0, 27.0, 2.0 ) ),
 ) );
 $sg_why = function ( $src, $i ) use ( $sg_list ) { return implode( ' ', $sg_list[ $src ]->songs[ $i ]->why ); };
 check( 'share gaps list: a likely reason for each', array(
 	false !== strpos( $sg_why( 'mlc', 0 ), 'deleted on 2026-11-02' ),
 	'The same line is there more than once ($30.00 of it).' === $sg_why( 'mlc', 1 ),
 	false !== strpos( $sg_why( 'mlc', 2 ), 'No song here has this title' ),
-	false !== strpos( $sg_why( 'distrokid', 1 ), 'Theo Marsh gets all of it for The Lanterns' ),
-), array( true, true, true, true ) );
+), array( true, true, true ) );
 if ( getenv( 'SP_GAPS_PAGE' ) ) { file_put_contents( getenv( 'SP_GAPS_PAGE' ), str_replace( 'https://site.test/', '/', $sg_html ) ); } // the screen as a file: SP_BODY=<it> php tests/works-pager.php '?sp_page=share-gaps'
 $sg_wipe();
 check( 'share gaps list: nothing to list when both sides match', Songpress_ShareGaps::build(), array() );
+
+/* ---------- a band's part is what its performers did not get ---------- */
+put( 'profiles', array( 'kind' => 'band', 'name' => 'The Lanterns', 'name_key' => Songpress_Profiles::key( 'The Lanterns' ), 'aliases' => '', 'payee' => 'Theo Marsh' ) );
+$sg_rule = function ( $def, $less = 1 ) { $GLOBALS['opts'][ Songpress_Money::RULES_OPT ] = array( 'performer_default' => $def, 'band_less_performers' => $less ); };
+$sg_p    = $sg_song( 'Copper Lamp', array( array( 'writer', 'June Calloway', 100 ), array( 'performer', 'June Calloway' ), array( 'performer', 'Ivo Lund' ) ), 'The Lanterns' );
+$sg_rule( 25 );
+$sg_load( 'distrokid', array( array( 'Copper Lamp', 90, '2025-Q3' ), array( 'Copper Lamp', 10, '2026-Q1' ) ) );
+$sg_then = array( $sg_who(), Songpress_Money::people_totals() );
+check( 'band part: performers get 25% each, the band the rest', $sg_then, array( array( 'Ivo Lund' => 25.0, 'June Calloway' => 25.0, 'Theo Marsh' => 50.0 ), array( 'earned' => 100.0, 'paid' => 90.0, 'owed' => 10.0 ) ) );
+$sg_rule( 0 ); // a blank share means nothing from now on; what performers already have stays, and still comes off the band's part
+check( 'band part: a blank share set to 0 later moves nobody\'s money and nothing is over', array( array( $sg_who(), Songpress_Money::people_totals() ), Songpress_Money::share_gaps() ), array( $sg_then, array() ) );
+$sg_load( 'distrokid', array( array( 'Copper Lamp', 40, '2026-Q2' ) ) );
+check( 'band part: a statement loaded after that is all the band\'s', array( $sg_who(), Songpress_Money::share_gaps() ), array( array( 'Ivo Lund' => 25.0, 'June Calloway' => 25.0, 'Theo Marsh' => 90.0 ), array() ) );
+$sg_line( 'Ivo Lund', 'Copper Lamp', $sg_p, '2026-Q2', 'distrokid', 46 );  // more than the quarter brought in
+check( 'band part: never below nothing, and the rest is still listed', array( $sg_who()['Theo Marsh'], Songpress_Money::share_gaps(), round( Songpress_ShareGaps::build()['distrokid']->songs[0]->over, 2 ) ), array( 50.0, array( 'distrokid' => array( 140.0, 146.0 ) ), 6.0 ) );
+check( 'band part: a quarter of refunds goes down the same way', array( Songpress_Money::performers_part( -8, -2 ), Songpress_Money::performers_part( -8, 3 ), Songpress_Money::performers_part( -8, -9 ), Songpress_Money::performers_part( 8, -3 ) ), array( -2.0, 0.0, -8.0, 0.0 ) );
+$sg_rule( 0, 0 );
+check( 'band part: with the rule off the band has it all, and the list says why it is over', array( $sg_who()['Theo Marsh'], false !== strpos( implode( ' ', Songpress_ShareGaps::build()['distrokid']->songs[0]->why ), 'Theo Marsh all of it for The Lanterns' ) ), array( 140.0, true ) );
+unset( $GLOBALS['opts'][ Songpress_Money::RULES_OPT ] );
+$sg_wipe();

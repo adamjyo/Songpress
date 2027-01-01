@@ -79,8 +79,7 @@ class Songpress_ShareGaps {
 				}
 				$o = $at( 'distrokid', 's' . $l->song_id );
 				$give( $o, $l->quarter, $l->payee . ' (' . $l->name . ')', $l->gross - $l->performers );
-				$o->band = $o->band ?? array( $l->payee, $l->name, 0.0 );
-				$o->band[2] += $l->performers;
+				$o->band = $o->band ?? array( $l->payee, $l->name );
 			}
 		}
 		// Songwriter money moved off a work as Misc income is still that work's lines' money: counted with them, as far as it is still there.
@@ -179,10 +178,8 @@ class Songpress_ShareGaps {
 			$why[] = sprintf( /* translators: %s: money */ __( 'The same line is there more than once (%s of it).', 'songpress' ), Songpress_Money::money( $o->twice ) );
 		}
 		$had = array_sum( $o->stored );
-		if ( $o->band && $had - $o->band[2] >= 0.005 && abs( $o->income ) >= 0.005 ) {
-			$why[] = $o->band[2] < 0.005
-				? sprintf( /* translators: 1: person, 2: band, 3: money, 4: names */ __( 'No performer has a share now, so %1$s gets all of it for %2$s, and older performer lines of %3$s are still there (%4$s).', 'songpress' ), $o->band[0], $o->band[1], Songpress_Money::money( $had ), implode( ', ', array_keys( $o->stored ) ) )
-				: sprintf( /* translators: 1: money, 2: money */ __( 'Performers were given %1$s, but their shares now come to %2$s, so the band\'s part covers the rest again.', 'songpress' ), Songpress_Money::money( $had ), Songpress_Money::money( $o->band[2] ) );
+		if ( $o->band && $had >= 0.005 && abs( $o->income ) >= 0.005 && ! Songpress_Money::rules()['band_less_performers'] ) {
+			$why[] = sprintf( /* translators: 1: person, 2: band, 3: money, 4: names */ __( 'Settings > Earnings is set to give %1$s all of it for %2$s, so the %3$s its performers have comes on top (%4$s).', 'songpress' ), $o->band[0], $o->band[1], Songpress_Money::money( $had ), implode( ', ', array_keys( $o->stored ) ) );
 		}
 		if ( ! $why ) {
 			$none = array();

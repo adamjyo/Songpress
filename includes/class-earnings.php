@@ -47,7 +47,7 @@ class Songpress_Earnings {
 		if ( $d ) {
 			Songpress_Audit::log( 'money', 'Changed the earnings rules', '', $d );
 		}
-		self::go( array( 'm_ok' => __( 'Earnings rules saved. Band money uses them now; use Recalculate to apply them to DistroKid splits already stored.', 'songpress' ) ) );
+		self::go( array( 'm_ok' => __( 'Earnings rules saved. New statements use them. Money already worked out keeps its split until you use Recalculate.', 'songpress' ) ) );
 	}
 
 	public static function handle_share() {
@@ -150,7 +150,7 @@ class Songpress_Earnings {
 		$o   .= '<h3>' . esc_html__( 'The calculations', 'songpress' ) . '</h3><ol class="spm-how">'
 			. '<li>' . esc_html__( 'MLC, ASCAP and CCLI: each person earns what the statement credits them. Nothing is calculated.', 'songpress' ) . '</li>'
 			. '<li>' . esc_html( sprintf( /* translators: %s: percent */ __( 'DistroKid: a performer earns the statement amount for a song × their performer share (%s%% when the song sets none). If the shares add to more than 100%% they are scaled down.', 'songpress' ), rtrim( rtrim( number_format( (float) $r['performer_default'], 2, '.', '' ), '0' ), '.' ) ) ) . '</li>'
-			. '<li>' . esc_html( $r['band_less_performers'] ? __( 'Bands: the band’s DistroKid money less its performers’ shares goes to the band’s payee, shown as Band.', 'songpress' ) : __( 'Bands: all of the band’s DistroKid money goes to the band’s payee, shown as Band.', 'songpress' ) ) . '</li>'
+			. '<li>' . esc_html( $r['band_less_performers'] ? __( 'Bands: the band’s DistroKid money less what its performers were given for it goes to the band’s payee, shown as Band.', 'songpress' ) : __( 'Bands: all of the band’s DistroKid money goes to the band’s payee, shown as Band.', 'songpress' ) ) . '</li>'
 			. '<li>' . esc_html__( 'Paid: payments you record add up per person. A negative payment, such as a correction, lowers what counts as paid.', 'songpress' ) . '</li>'
 			. '<li>' . esc_html__( 'Owed = earned − paid.', 'songpress' ) . '</li></ol>'
 			. $f( 'songpress_earnings_rebuild', 'spm-rules' ) . '<p class="spe-help">' . esc_html__( 'Work out every work’s money again for its writers and performers (DistroKid, ASCAP, MLC and CCLI, every release) with the shares as they are now. Works with nobody credited are left alone.', 'songpress' ) . '</p><button class="spe-btn" type="submit">' . esc_html__( 'Recalculate DistroKid splits', 'songpress' ) . '</button></form>';

@@ -432,31 +432,33 @@ class Songpress_Money {
 		return $rows;
 	}
 
-	/** The part of a song's DistroKid money that goes to its performers (their shares, 25% each when none is set). Bands keep the rest. */
-	private static $cuts = array();
-
-	public static function performer_cut( $song_id ) {
-		$cache = &self::$cuts;
-		$r  = self::rules();
-		$id = (int) $song_id . '|' . $r['performer_default'] . '|' . (int) $r['band_less_performers'];
-		if ( isset( $cache[ $id ] ) ) {
-			return $cache[ $id ];
-		}
-		$sum = 0.0;
-		$def = $r['performer_default'] / 100;
-		if ( ! $r['band_less_performers'] ) {
-			return $cache[ $id ] = 0.0;
-		}
-		foreach ( Songpress_Songs::credits( (int) $song_id ) as $c ) {
-			if ( 'performer' === $c->role && '' !== trim( (string) $c->name ) ) {
-				$sum += null === $c->share || '' === $c->share ? $def : max( 0.0, (float) $c->share / 100 );
-			}
-		}
-		return $cache[ $id ] = min( 1.0, $sum );
+	/**
+	 * Pure: how much of a song's money in a quarter comes off the band's part for its performers: what they were given, never more than came in.
+	 * A quarter of refunds (money below zero) works the same way down.
+	 */
+	public static function performers_part( $gross, $given ) {
+		return $gross >= 0 ? max( 0.0, min( (float) $gross, (float) $given ) ) : min( 0.0, max( (float) $gross, (float) $given ) );
 	}
 
 	/**
-	 * Every band's DistroKid money by quarter, with what is left for the band after its performers' shares.
+	 * What performers were given from DistroKid, as their own lines have it: song id => quarter => amount. Empty when bands are set to keep it all.
+	 * The band's part is worked out from these and not from today's shares, so what performers have and what the band gets add up to the statement,
+	 * also after a share or the default changed.
+	 */
+	private static function performers_given( $song_id = 0 ) {
+		global $wpdb;
+		$out = array();
+		if ( ! self::rules()['band_less_performers'] ) {
+			return $out;
+		}
+		foreach ( (array) $wpdb->get_results( 'SELECT song_id, quarter, SUM(amount) AS total FROM ' . self::t( 'person_earnings' ) . " WHERE src = 'distrokid' AND " . ( $song_id ? 'song_id = ' . (int) $song_id : 'song_id > 0' ) . ' GROUP BY song_id, quarter' ) as $r ) { // phpcs:ignore WordPress.DB
+			$out[ (int) $r->song_id ][ (string) $r->quarter ] = (float) $r->total;
+		}
+		return $out;
+	}
+
+	/**
+	 * Every band's DistroKid money by quarter, with what is left for the band after what its performers were given.
 	 * Returns key => array( name, payee, rows => quarter => array( gross, performers, net ) ). Bands are matched by name or alias.
 	 */
 	public static function band_detail() {
@@ -480,7 +482,7 @@ class Songpress_Money {
 	 */
 	public static function band_lines( $song_id = 0 ) {
 		global $wpdb;
-		self::$cuts = array();
+		$given = self::performers_given( $song_id );
 		$pt   = self::t( 'profiles' );
 		$map  = array();
 		$info = array();
@@ -504,7 +506,7 @@ class Songpress_Money {
 				$info[ $k ] = array( 'name' => trim( $r->artist ), 'payee' => '', 'rows' => array() );
 			}
 			$gross   = (float) $r->total;
-			$lines[] = (object) array( 'band' => $k, 'name' => $info[ $k ]['name'], 'payee' => $info[ $k ]['payee'], 'song_id' => (int) $r->song_id, 'quarter' => $r->quarter, 'gross' => $gross, 'performers' => round( $gross * self::performer_cut( $r->song_id ), 6 ) );
+			$lines[] = (object) array( 'band' => $k, 'name' => $info[ $k ]['name'], 'payee' => $info[ $k ]['payee'], 'song_id' => (int) $r->song_id, 'quarter' => $r->quarter, 'gross' => $gross, 'performers' => round( self::performers_part( $gross, $given[ (int) $r->song_id ][ (string) $r->quarter ] ?? 0 ), 6 ) );
 		}
 		return array( $info, $lines );
 	}
@@ -532,7 +534,7 @@ class Songpress_Money {
 	}
 
 	/**
-	 * What the bands a person is paid for have earned after their performers' shares: rows of person_key, person, quarter, src ('band') and total.
+	 * What the bands a person is paid for have earned after what their performers were given: rows of person_key, person, quarter, src ('band') and total.
 	 * Limited to one person when $only is a person key.
 	 */
 	public static function band_rows( $only = '' ) {
