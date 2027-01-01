@@ -2,6 +2,11 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.384
+* Reconcile's message to The MLC asks for a merge only when the song codes are the same song: they are saved on one song in SongPress under one of its titles, or the title and the ISWC or ISRC both match. Before, songs that only shared an ISWC were merged too, and The MLC often has one song's ISWC on another.
+* Different songs under one ISWC have a list of their own. The message asks The MLC to keep them apart, and says which song the ISWC belongs to and what the others should have.
+* Codes saved on more than one song, and codes that may or may not be a duplicate, are listed on the page to check and stay out of the message. An ISWC that more than one of your songs holds is no longer sent as a correction.
+
 ## 0.72.383
 * Settings has a Fix numbers tab. It loads a list of ISWC, ASCAP, MLC and CCLI numbers to put right: replace one, fill in a missing one, take one off, or add a second one.
 * Every change is shown first, with what the song has now and what it becomes. A line that no longer fits its song is left out and says why, and a number another song would have too is never ticked for you.
