@@ -2,6 +2,13 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.382
+* Settings has a Merge songs tab, for the same song entered twice. It finds songs that share an ISWC, MLC, ASCAP or CCLI number, however the number is written, and merges the newer into the older. The older song keeps its number, title, writers and shares; a newer title spelled another way goes to its Other titles, and income, versions with their ISRC, links, notes and sessions move over.
+* Pairs where something does not fit (a different title, another MLC number, only the MLC number the same, a version, words or a recording of its own) are listed apart, side by side, and are merged one at a time or not at all.
+* A backup is taken before each merge, and each merge has an Undo that leaves what was changed since as it is.
+* Corrections shows the closest song SongPress has beside each song it would add, by its numbers first, then by its title. A song whose number a work already has is not added again unless you say it is a new song.
+* Corrections puts an MLC number under MLC and an ASCAP number under ASCAP when a song is in both lists.
+
 ## 0.72.381
 * The pages that open to be printed have a Close button: Export catalog, Export selected, My Catalog, a work's PDF, a person's earnings summary and the printable agreement. It closes the page and shows SongPress behind it. When the page is the only window, it goes back to the screen you came from. It is not printed.
 

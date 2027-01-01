@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.381
+Stable tag: 0.72.382
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,13 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.382 =
+* Settings has a Merge songs tab, for the same song entered twice. It finds songs that share an ISWC, MLC, ASCAP or CCLI number, however the number is written, and merges the newer into the older. The older song keeps its number, title, writers and shares; a newer title spelled another way goes to its Other titles, and income, versions with their ISRC, links, notes and sessions move over.
+* Pairs where something does not fit (a different title, another MLC number, only the MLC number the same, a version, words or a recording of its own) are listed apart, side by side, and are merged one at a time or not at all.
+* A backup is taken before each merge, and each merge has an Undo that leaves what was changed since as it is.
+* Corrections shows the closest song SongPress has beside each song it would add, by its numbers first, then by its title. A song whose number a work already has is not added again unless you say it is a new song.
+* Corrections puts an MLC number under MLC and an ASCAP number under ASCAP when a song is in both lists.
 
 = 0.72.381 =
 * The pages that open to be printed have a Close button: Export catalog, Export selected, My Catalog, a work's PDF, a person's earnings summary and the printable agreement. It closes the page and shows SongPress behind it. When the page is the only window, it goes back to the screen you came from. It is not printed.
@@ -152,9 +159,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * A song too new to have been paid is listed apart, with the first statement to look for it on. A song whose writers and publishers all belong to another society isn't counted as missing from ASCAP. Songs taken down are left out.
 * When a statement has money under the song's code, or a title almost the same as the song's, that isn't counted for it, or another song has the same title, the list says so. It also says how many statement titles match no song.
 * The list only shows. It changes nothing and registers nothing.
-
-= 0.72.362 =
-* Release: a cover's mechanical license can have an end date. The button for it shows on a version once a license is noted, the date can stay empty, and the notes you have stay as they are. Like the license, it belongs to that version alone: a new or duplicated version starts without one, and it never goes onto the original work.
-* Cover licenses, a new page under More once a version has a license: what has ended, what ends in the next 60 days, what ends later, and licenses with no end date. The number on it is how many have ended or end soon.
-* Notifications gets a notice 60 days before a license ends, 14 days before, and once it has ended, each only once. Several on one day make one notice, and a new date starts over. A license with no end date gets none.
-* Merging versions never puts one license's end date on another license. The Works CSV has the date in a last column, license_end_date.
