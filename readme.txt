@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.383
+Stable tag: 0.72.384
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,11 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.384 =
+* Reconcile's message to The MLC asks for a merge only when the song codes are the same song: they are saved on one song in SongPress under one of its titles, or the title and the ISWC or ISRC both match. Before, songs that only shared an ISWC were merged too, and The MLC often has one song's ISWC on another.
+* Different songs under one ISWC have a list of their own. The message asks The MLC to keep them apart, and says which song the ISWC belongs to and what the others should have.
+* Codes saved on more than one song, and codes that may or may not be a duplicate, are listed on the page to check and stay out of the message. An ISWC that more than one of your songs holds is no longer sent as a correction.
 
 = 0.72.383 =
 * Settings has a Fix numbers tab. It loads a list of ISWC, ASCAP, MLC and CCLI numbers to put right: replace one, fill in a missing one, take one off, or add a second one.
@@ -152,9 +157,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * A version's Release section shows where its recording stands beside the ISRC, and a press opens its line. Released versions with no ISRC are listed too, since they can't be filed until they have one.
 * Everything starts as not filed. Songs, ISRCs, the other registrations and all money stay exactly as they were. The list is in SongPress backups, and it can be saved as a CSV with the other downloads.
 
-= 0.72.364 =
-* Agreements: a signed agreement is marked Out of date when the song's writers or shares have changed since, and its screen says what changed: who was added, who is gone, whose share moved. On a publishing agreement the publishers count too. What people signed is kept word for word, and nobody is emailed.
-* Agreements lists the ones out of date first, each with a Make a new one button. The mark goes when the song matches again, or when everybody has signed the new one.
-* One signature is enough to be marked, and then SongPress says not to send the links that are left. One that nobody has signed says Song has changed, and is not counted.
-* No false alarms from 50 and 50.00, capitals, spaces or a different order, or from a person renamed in People. An agreement whose song is gone, or whose writers can't be read, says Can't be checked.
-* Agreements is back in the menu, under More, with the number out of date. There was no link to it in the app any more.

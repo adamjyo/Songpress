@@ -1873,7 +1873,7 @@ $GLOBALS['wpdb']->insert( 'wp_songpress_identifiers', array( 'song_id' => $dsB, 
 $mlcx = "Work Title\tMLC Song Code\tISWC\tISRC\tDistributed Amount\tDistribution Date\n"
 	. "Dupe Hunt Song\tDH0001\tT1234567890\t\t5.00\t2026-05-20\n"
 	. "DUPE HUNT SONG\tDH0002\t\t\t1.00\t2026-05-20\n"
-	. "Lonely Tune Nobody Has\tLT0001\tT0000000019\t\t2.00\t2026-05-20\n"
+	. "Lonely Tune\tLT0001\tT0000000019\t\t2.00\t2026-05-20\n"
 	. "Lonely Tune (Live)\tLT0002\tT0000000019\t\t0.50\t2026-05-20\n"
 	. "Wrong Code Song\tWC0001\tT6666666666\t\t0.25\t2026-05-20\n";
 $ml = Songpress_Uploads::statement( 'mlc', Songpress_Uploads::table( $mlcx ) );
@@ -1886,7 +1886,7 @@ $mi = Songpress_Reconcile::mlc_issues();
 $byk = array();
 foreach ( $mi['merge'] as $g ) { $byk[ $g['keep'] ] = array_map( function ( $c ) { return $c[0]; }, $g['codes'] ); }
 check( 'same work under two codes: keep the code saved on the work', $byk['DH0002'] ?? null, array( 'DH0002', 'DH0001' ) );
-check( 'two codes sharing an ISWC: keep the one paid most', $byk['LT0001'] ?? null, array( 'LT0001', 'LT0002' ) );
+check( 'two codes sharing a title and an ISWC: keep the one paid most', $byk['LT0001'] ?? null, array( 'LT0001', 'LT0002' ) );
 check( 'codes with a missing or other ISWC than the work are listed to fix, also the code kept', array_map( function ( $f ) { return array( $f['code'], $f['want'], $f['has'] ); }, $mi['fix'] ), array( array( 'DH0002', 'T1234567890', '' ), array( 'WC0001', 'T5555555555', 'T6666666666' ) ) );
 $msg = Songpress_Reconcile::mlc_message( $mi );
 check( 'message names what to keep, merge and correct', array( strpos( $msg, 'Keep:  DH0002' ) !== false, strpos( $msg, 'Merge: DH0001' ) !== false, strpos( $msg, 'T-555.555.555-5' ) !== false ), array( true, true, true ) );
@@ -2458,6 +2458,7 @@ require __DIR__ . '/statement-readers.php'; // ASCAP's two CSV files and CCLI's 
 require __DIR__ . '/share-gaps.php'; // people's shares against statement income: deleting, bringing back, and the list of songs
 require __DIR__ . '/merge-songs.php'; // the same song entered twice: found by its numbers, merged, and undone
 require __DIR__ . '/number-fixes.php'; // publishing numbers put right from a file, and put back
+require __DIR__ . '/mlc-works.php'; // duplicates at The MLC: merged only when the same song
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";

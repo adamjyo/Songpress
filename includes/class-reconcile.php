@@ -323,7 +323,7 @@ class Songpress_Reconcile {
 		self::keep_mlc( $rows );
 		$codes = count( array_unique( array_column( $rows, 'code' ) ) );
 		$m     = self::mlc_issues();
-		wp_safe_redirect( add_query_arg( 'm_ok', rawurlencode( sprintf( /* translators: 1: codes, 2: groups, 3: fixes */ __( 'Read %1$d MLC works. %2$d works are at The MLC more than once, %3$d codes need their ISWC fixed.', 'songpress' ), $codes, count( $m['merge'] ), count( $m['fix'] ) ) ), $back ) . '#sp-mlc' );
+		wp_safe_redirect( add_query_arg( 'm_ok', rawurlencode( sprintf( /* translators: 1: codes, 2: groups, 3: fixes */ __( 'Read %1$d MLC works. %2$d songs are at The MLC more than once, %3$d codes need their ISWC fixed.', 'songpress' ), $codes, count( $m['merge'] ), self::mlc_fixes( $m ) ) ), $back ) . '#sp-mlc' );
 		exit;
 	}
 
@@ -748,127 +748,274 @@ class Songpress_Reconcile {
 		update_option( self::MLC, $all, false );
 	}
 
-	/** Every ISWC and MLC code SongPress holds, by family: [ iswc => family, mlc code => family, family => [iswc, mlc, serial title] ]. */
-	private static function codes() {
-		global $wpdb;
-		$it  = Songpress_Install::table( 'identifiers' );
-		$t   = Songpress_Install::table( 'songs' );
-		$out = array( 'iswc' => array(), 'mlc' => array(), 'fam' => array() );
-		foreach ( (array) $wpdb->get_results( "SELECT i.kind, i.value, s.family_id, s.serial, s.title, s.version_no FROM {$it} i JOIN {$t} s ON s.id = i.song_id WHERE i.kind IN ('iswc','mlc') AND TRIM(i.value) <> '' ORDER BY s.version_no" ) as $r ) { // phpcs:ignore WordPress.DB
-			$v = 'iswc' === $r->kind ? strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', $r->value ) ) : strtoupper( trim( $r->value ) );
-			$f = (int) $r->family_id;
-			$out[ $r->kind ][ $v ] = $f;
-			if ( ! isset( $out['fam'][ $f ] ) ) {
-				$out['fam'][ $f ] = array( 'iswc' => '', 'mlc' => '', 'name' => preg_replace( '/-\d+$/', '', (string) $r->serial ) . ' ' . $r->title );
+	/** The numbers as letters and digits only, the way they are compared. */
+	private static function plain( $v ) {
+		return strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $v ) );
+	}
+
+	/** A title and, when it ends in "(feat. ...)" or "[Acoustic]", the title without that. */
+	private static function spellings( $title ) {
+		$full = Songpress_Money::norm_title( $title );
+		$base = Songpress_Money::norm_title( preg_replace( '/\s*[\(\[].*$/', '', (string) $title ) );
+		return array( $full, '' !== $base ? $base : $full );
+	}
+
+	/** The same title, letting one of the two add a tail in brackets. A longer title that starts the same is another title. */
+	private static function same_title( $a, $b ) {
+		list( $a, $ab ) = self::spellings( $a );
+		list( $b, $bb ) = self::spellings( $b );
+		return '' !== $a && '' !== $b && ( $a === $b || $ab === $b || $a === $bb );
+	}
+
+	/** One of these titles, spelled a little differently. Only asked about a code that is saved on the song. */
+	private static function near( $title, array $titles ) {
+		list( $a, $ab ) = self::spellings( $title );
+		foreach ( $titles as $t ) {
+			list( $b, $bb ) = self::spellings( $t );
+			foreach ( array( array( $a, $b ), array( $ab, $b ), array( $a, $bb ) ) as $p ) { // two different tails in brackets are two titles
+				if ( abs( strlen( $p[0] ) - strlen( $p[1] ) ) <= 3 && Songpress_Merge::title_gap( $p[0], $p[1] ) <= 1 ) { // not a longer title that starts the same
+					return true;
+				}
 			}
-			if ( '' === $out['fam'][ $f ][ $r->kind ] ) {
-				$out['fam'][ $f ][ $r->kind ] = $v;
+		}
+		return false;
+	}
+
+	/**
+	 * Every work and what proves a registration is that work's: its MLC codes, ISWCs, ISRCs and titles (release titles and Other titles too).
+	 * A song and its versions are one work; a Unique version with an MLC code or ISWC of its own is another.
+	 * [ works => [ key => [ name, titles, mlc, iswc ] ], mlc|iswc|isrc|title|base => [ value => [ key => 1 ] ] ] (base: the title without a tail in brackets)
+	 */
+	private static function works() {
+		global $wpdb;
+		$it    = Songpress_Install::table( 'identifiers' );
+		$t     = Songpress_Install::table( 'songs' );
+		$songs = (array) $wpdb->get_results( "SELECT id, family_id, version_no, own_writers, serial, title, alt_titles, release_title FROM {$t} ORDER BY version_no, id" ); // phpcs:ignore WordPress.DB
+		$nums  = array();
+		foreach ( (array) $wpdb->get_results( "SELECT song_id, kind, value FROM {$it} WHERE kind IN ('iswc','mlc','isrc') ORDER BY id" ) as $r ) { // phpcs:ignore WordPress.DB
+			if ( '' !== self::plain( $r->value ) ) {
+				$nums[ (int) $r->song_id ][ $r->kind ][ self::plain( $r->value ) ] = 1;
+			}
+		}
+		$fam = array(); // the numbers a song shares with its ordinary versions
+		foreach ( $songs as $s ) {
+			if ( ! Songpress_Songs::is_unique( $s ) ) {
+				foreach ( $nums[ (int) $s->id ] ?? array() as $kind => $vs ) {
+					$fam[ (int) $s->family_id ][ $kind ] = ( $fam[ (int) $s->family_id ][ $kind ] ?? array() ) + $vs;
+				}
+			}
+		}
+		$out = array( 'works' => array(), 'mlc' => array(), 'iswc' => array(), 'isrc' => array(), 'title' => array(), 'base' => array() );
+		foreach ( $songs as $s ) {
+			$f    = (int) $s->family_id;
+			$mine = $nums[ (int) $s->id ] ?? array();
+			$k    = 'f' . $f;
+			if ( Songpress_Songs::is_unique( $s ) ) {
+				foreach ( array( 'mlc', 'iswc' ) as $kind ) {
+					$mine[ $kind ] = array_diff_key( $mine[ $kind ] ?? array(), $fam[ $f ][ $kind ] ?? array() );
+				}
+				$k = $mine['mlc'] || $mine['iswc'] ? 'u' . (int) $s->id : $k;
+			}
+			if ( ! isset( $out['works'][ $k ] ) ) {
+				$out['works'][ $k ] = array( 'name' => ( 'f' === $k[0] ? preg_replace( '/-\d+$/', '', (string) $s->serial ) : (string) $s->serial ) . ' ' . $s->title, 'titles' => array(), 'mlc' => array(), 'iswc' => array() );
+			}
+			foreach ( array_merge( array( $s->title, $s->release_title ), preg_split( '/[\r\n;|]+/', (string) $s->alt_titles ) ) as $a ) {
+				list( $full, $base ) = self::spellings( $a );
+				if ( '' !== $full ) {
+					$out['works'][ $k ]['titles'][ $full ] = (string) $a;
+					$out['title'][ $full ][ $k ] = 1;
+					$out['base'][ $base ][ $k ]  = 1;
+				}
+			}
+			foreach ( $mine as $kind => $vs ) {
+				foreach ( array_keys( $vs ) as $v ) {
+					$out[ $kind ][ $v ][ $k ] = 1;
+					if ( 'isrc' !== $kind ) {
+						$out['works'][ $k ][ $kind ][ $v ] = 1;
+					}
+				}
 			}
 		}
 		return $out;
 	}
 
 	/**
-	 * Duplicate works at The MLC (Adam, 2026-12-15): song codes that share an ISWC, or that are the same SongPress work,
-	 * and codes whose ISWC is missing or differs from the one SongPress holds. Returns groups to merge and fixes.
+	 * Duplicate works at The MLC (Adam, 2026-12-15), and codes whose ISWC is missing or is not the song's. A merge is asked for only when
+	 * the codes are the same song (Adam, 2027-01-01): codes saved on one SongPress work, or an unsaved code with that work's title and its ISWC
+	 * or ISRC. A shared ISWC alone proves nothing, because The MLC puts one song's ISWC on another.
+	 * merge: groups, the code to keep first. fix: ISWCs to correct. apart: different songs under one ISWC.
+	 * held: one code saved on several songs. check: codes that may be a duplicate, for a person to decide.
 	 */
 	public static function mlc_issues() {
 		$all = get_option( self::MLC, array() );
 		$all = is_array( $all ) ? $all : array();
+		$out = array( 'merge' => array(), 'fix' => array(), 'apart' => array(), 'held' => array(), 'check' => array(), 'codes' => count( $all ) );
 		if ( ! $all ) {
-			return array( 'merge' => array(), 'fix' => array(), 'codes' => 0 );
+			return $out;
 		}
-		$have = self::codes();
-		list( $isr, $tit ) = Songpress_Money::lookups();
-		$fam_of = function ( $c, $w ) use ( $have, $isr, $tit ) {
-			if ( isset( $have['mlc'][ $c ] ) ) {
-				return $have['mlc'][ $c ];
-			}
-			if ( '' !== $w['iswc'] && isset( $have['iswc'][ $w['iswc'] ] ) ) {
-				return $have['iswc'][ $w['iswc'] ];
-			}
-			foreach ( array_keys( (array) $w['isrc'] ) as $i ) {
-				if ( isset( $isr[ $i ] ) ) {
-					$s = Songpress_Songs::get( (int) $isr[ $i ] );
-					if ( $s ) {
-						return (int) $s->family_id;
-					}
-				}
-			}
-			$id = $tit[ Songpress_Money::norm_title( $w['title'] ) ] ?? 0;
-			$s  = $id ? Songpress_Songs::get( (int) $id ) : null;
-			return $s ? (int) $s->family_id : 0;
+		$have  = self::works();
+		$works = $have['works'];
+		$paid  = function ( $c ) use ( $all ) { return array_sum( (array) $all[ $c ]['q'] ); };
+		$named = function ( $title ) use ( $have ) { // the works with this title, as same_title() compares them
+			list( $t, $base ) = self::spellings( $title );
+			return '' === $t ? array() : array_keys( ( $have['title'][ $t ] ?? array() ) + ( $have['title'][ $base ] ?? array() ) + ( $have['base'][ $t ] ?? array() ) );
 		};
-		$groups = array(); // key => codes
+		$sure  = array(); // code => the work it is
+		$maybe = array(); // code => [ work, why it is not sure ]
+		$none  = array(); // codes of no SongPress work
 		foreach ( $all as $c => $w ) {
-			$f = $fam_of( $c, $w );
-			$k = $f ? 'f' . $f : ( '' !== $w['iswc'] ? 'i' . $w['iswc'] : 't' . Songpress_Money::norm_title( $w['title'] ) );
-			$groups[ $k ][] = $c;
-		}
-		foreach ( $all as $c => $w ) { // codes that share an ISWC but landed in different groups join up
-			if ( '' === $w['iswc'] ) {
+			$c  = (string) $c;
+			$by = array_keys( $have['mlc'][ self::plain( $c ) ] ?? array() );
+			if ( count( $by ) > 1 ) {
+				$out['held'][] = array( 'code' => $c, 'title' => $w['title'], 'works' => array_map( function ( $k ) use ( $works ) { return $works[ $k ]['name']; }, $by ) );
 				continue;
 			}
-			$ks = array();
-			foreach ( $groups as $k => $cs ) {
-				foreach ( $cs as $x ) {
-					if ( $all[ $x ]['iswc'] === $w['iswc'] ) {
-						$ks[ $k ] = 1;
-					}
+			$same = $named( $w['title'] );
+			if ( $by ) {
+				if ( '' === $w['title'] || in_array( $by[0], $same, true ) || self::near( $w['title'], $works[ $by[0] ]['titles'] ) ) {
+					$sure[ $c ] = $by[0];
+				} else {
+					$maybe[ $c ] = array( $by[0], 'title' );
 				}
+				continue;
 			}
-			if ( count( $ks ) > 1 ) {
-				$ks   = array_keys( $ks );
-				$main = array_shift( $ks );
-				foreach ( $ks as $k ) {
-					$groups[ $main ] = array_values( array_unique( array_merge( $groups[ $main ], $groups[ $k ] ) ) );
-					unset( $groups[ $k ] );
+			$isrc = array();
+			foreach ( array_keys( (array) $w['isrc'] ) as $i ) {
+				$isrc += $have['isrc'][ self::plain( $i ) ] ?? array();
+			}
+			$isrc = array_keys( $isrc );
+			$iswc = '' !== $w['iswc'] ? array_keys( $have['iswc'][ self::plain( $w['iswc'] ) ] ?? array() ) : array();
+			if ( 1 === count( $isrc ) && in_array( $isrc[0], $same, true ) ) {
+				$sure[ $c ] = $isrc[0];
+			} elseif ( 1 === count( $same ) && $same === $iswc && ! $isrc ) {
+				$sure[ $c ] = $same[0];
+			} elseif ( 1 === count( $same ) ) {
+				$maybe[ $c ] = array( $same[0], 'unsaved' );
+			} elseif ( $same ) {
+				$out['check'][] = array( 'code' => $c, 'title' => $w['title'], 'iswc' => $w['iswc'], 'work' => implode( ', ', array_map( function ( $k ) use ( $works ) { return $works[ $k ]['name']; }, $same ) ), 'why' => 'several' );
+			} else {
+				$none[] = $c;
+			}
+		}
+		$linked = function ( $a, $b ) use ( $all ) { // the same title, and an ISWC or ISRC in common
+			return self::same_title( $all[ $a ]['title'], $all[ $b ]['title'] )
+				&& ( ( '' !== $all[ $a ]['iswc'] && $all[ $a ]['iswc'] === $all[ $b ]['iswc'] ) || array_intersect_key( (array) $all[ $a ]['isrc'], (array) $all[ $b ]['isrc'] ) );
+		};
+		foreach ( $maybe as $c => $m ) {
+			$c = (string) $c;
+			foreach ( 'unsaved' === $m[1] ? array_keys( $sure, $m[0], true ) : array() as $x ) {
+				if ( $linked( $c, $x ) ) {
+					$sure[ $c ] = $m[0];
+					unset( $maybe[ $c ] );
+					break;
 				}
 			}
 		}
-		$merge = array();
-		$fix   = array();
+		// The ISWC a code of this work should have: the work's own, and only one no other work holds too. '' when it is right or not known.
+		$need = function ( $c, $k ) use ( $all, $works, $have ) {
+			$mine = array_keys( $works[ $k ]['iswc'] ?? array() );
+			if ( in_array( self::plain( $all[ $c ]['iswc'] ), array_map( 'strval', $mine ), true ) ) {
+				return '';
+			}
+			foreach ( $mine as $v ) {
+				if ( 1 === count( $have['iswc'][ $v ] ) ) {
+					return (string) $v;
+				}
+			}
+			return '';
+		};
+		$groups = array();
+		foreach ( $sure as $c => $k ) {
+			$groups[ $k ][] = (string) $c;
+		}
+		foreach ( $maybe as $c => $m ) { // the only code of a song with the same title is that song's; beside another code it may be a second song
+			$only = ! in_array( $m[0], $sure, true ) && 1 === count( array_filter( $maybe, function ( $x ) use ( $m ) { return $x[0] === $m[0]; } ) );
+			if ( $only && 'unsaved' === $m[1] ) {
+				$groups[ $m[0] ] = array( (string) $c );
+			} elseif ( ! $only || '' !== $need( (string) $c, $m[0] ) ) { // a song's only code, with nothing to correct, is left alone
+				$out['check'][] = array( 'code' => (string) $c, 'title' => $all[ $c ]['title'], 'iswc' => $all[ $c ]['iswc'], 'work' => $works[ $m[0] ]['name'], 'why' => $m[1] );
+			}
+		}
+		foreach ( $none as $i => $c ) {
+			foreach ( array_slice( $none, 0, $i ) as $x ) {
+				if ( $linked( $c, $x ) ) {
+					foreach ( $groups as $k => $cs ) {
+						if ( in_array( $x, $cs, true ) ) {
+							$groups[ $k ][] = $c;
+							continue 3;
+						}
+					}
+				}
+			}
+			$groups[ 'c' . $c ] = array( $c );
+		}
+		$in = array(); // code => its group
 		foreach ( $groups as $k => $cs ) {
-			$f    = 'f' === $k[0] ? (int) substr( $k, 1 ) : 0;
-			$mine = $f && isset( $have['fam'][ $f ] ) ? $have['fam'][ $f ] : array( 'iswc' => '', 'mlc' => '', 'name' => '' );
-			if ( '' === $mine['name'] && $f ) {
-				$s            = Songpress_Songs::get( $f );
-				$mine['name'] = $s ? preg_replace( '/-\d+$/', '', (string) $s->serial ) . ' ' . $s->title : '';
+			$in += array_fill_keys( $cs, $k );
+		}
+		$want = function ( $c ) use ( $in, $need ) { return $need( $c, $in[ $c ] ); };
+		$left = array(); // codes a merge takes away need no ISWC
+		foreach ( $groups as $k => $cs ) {
+			if ( count( $cs ) < 2 ) {
+				continue;
 			}
-			$iswc = '' !== $mine['iswc'] ? $mine['iswc'] : '';
-			if ( '' === $iswc ) { // the ISWC most of the codes carry
-				$n = array_count_values( array_filter( array_map( function ( $c ) use ( $all ) { return $all[ $c ]['iswc']; }, $cs ) ) );
-				arsort( $n );
-				$iswc = (string) key( $n );
+			$saved = array_map( 'strval', array_keys( $works[ $k ]['mlc'] ?? array() ) );
+			$first = $saved[0] ?? '';
+			usort( $cs, function ( $a, $b ) use ( $first, $paid ) {
+				return array( self::plain( $b ) === $first ? 1 : 0, $paid( $b ) ) <=> array( self::plain( $a ) === $first ? 1 : 0, $paid( $a ) );
+			} );
+			$left += array_fill_keys( array_slice( $cs, 1 ), 1 );
+			$iswc  = $want( $cs[0] );
+			$rows  = array();
+			foreach ( $cs as $c ) {
+				$rows[] = array( $c, $all[ $c ]['title'], $all[ $c ]['iswc'], array_keys( (array) $all[ $c ]['isrc'] ), $paid( $c ) );
+				$iswc   = '' !== $iswc ? $iswc : $all[ $c ]['iswc'];
 			}
-			if ( count( $cs ) > 1 ) {
-				usort( $cs, function ( $a, $b ) use ( $all, $mine ) {
-					if ( $a === $mine['mlc'] || $b === $mine['mlc'] ) {
-						return $a === $mine['mlc'] ? -1 : 1;
-					}
-					return array_sum( $all[ $b ]['q'] ) <=> array_sum( $all[ $a ]['q'] );
-				} );
-				$rows = array();
-				foreach ( $cs as $c ) {
-					$rows[] = array( $c, $all[ $c ]['title'], $all[ $c ]['iswc'], array_keys( (array) $all[ $c ]['isrc'] ), array_sum( $all[ $c ]['q'] ) );
-				}
-				$merge[] = array( 'work' => $mine['name'], 'iswc' => $iswc, 'keep' => $cs[0], 'codes' => $rows );
-				if ( '' !== $mine['iswc'] && $all[ $cs[0] ]['iswc'] !== $mine['iswc'] ) { // the code kept must carry the right ISWC too
-					$fix[] = array( 'work' => $mine['name'], 'code' => $cs[0], 'title' => $all[ $cs[0] ]['title'], 'has' => $all[ $cs[0] ]['iswc'], 'want' => $mine['iswc'] );
-				}
-			} elseif ( '' !== $mine['iswc'] && $all[ $cs[0] ]['iswc'] !== $mine['iswc'] ) {
-				$fix[] = array( 'work' => $mine['name'], 'code' => $cs[0], 'title' => $all[ $cs[0] ]['title'], 'has' => $all[ $cs[0] ]['iswc'], 'want' => $mine['iswc'] );
+			$out['merge'][] = array( 'work' => $works[ $k ]['name'] ?? '', 'iswc' => $iswc, 'keep' => $cs[0], 'codes' => $rows );
+		}
+		$under = array(); // ISWC at The MLC => its codes that are known songs
+		foreach ( $in as $c => $k ) {
+			if ( isset( $works[ $k ] ) && '' !== $all[ $c ]['iswc'] && ! isset( $left[ $c ] ) ) {
+				$under[ $all[ $c ]['iswc'] ][] = (string) $c;
 			}
 		}
-		return array( 'merge' => $merge, 'fix' => $fix, 'codes' => count( $all ) );
+		foreach ( $none as $c ) { // not in SongPress, under the ISWC of another title
+			foreach ( '' === $all[ $c ]['iswc'] ? array() : array_keys( $in ) as $x ) {
+				if ( $in[ $x ] !== $in[ $c ] && $all[ $x ]['iswc'] === $all[ $c ]['iswc'] ) {
+					$out['check'][] = array( 'code' => $c, 'title' => $all[ $c ]['title'], 'iswc' => $all[ $c ]['iswc'], 'work' => $works[ $in[ $x ] ]['name'] ?? $x . ' ' . $all[ $x ]['title'], 'why' => 'iswc' );
+					break;
+				}
+			}
+		}
+		$told = array();
+		foreach ( $under as $v => $cs ) {
+			if ( count( $cs ) < 2 ) {
+				continue;
+			}
+			$hold = array_keys( $have['iswc'][ self::plain( $v ) ] ?? array() );
+			$rows = array();
+			foreach ( $cs as $c ) {
+				$own    = in_array( $in[ $c ], $hold, true );
+				$rows[] = array( 'code' => $c, 'title' => $all[ $c ]['title'], 'work' => $works[ $in[ $c ] ]['name'], 'want' => $want( $c ), 'state' => $own ? ( 1 === count( $hold ) ? 'right' : 'shared' ) : ( '' !== $want( $c ) || 1 === count( $hold ) ? 'wrong' : 'unknown' ) );
+			}
+			$out['apart'][] = array( 'iswc' => (string) $v, 'codes' => $rows );
+			$told          += array_fill_keys( $cs, 1 );
+		}
+		foreach ( $in as $c => $k ) {
+			$c = (string) $c;
+			if ( isset( $works[ $k ] ) && ! isset( $left[ $c ] ) && ! isset( $told[ $c ] ) && '' !== $want( $c ) ) {
+				$out['fix'][] = array( 'work' => $works[ $k ]['name'], 'code' => $c, 'title' => $all[ $c ]['title'], 'has' => $all[ $c ]['iswc'], 'want' => $want( $c ) );
+			}
+		}
+		return $out;
 	}
 
-	/** The message to The MLC, ready to copy. */
+	/** The message to The MLC, ready to copy. What only a person can decide (held, check) is not in it. */
 	public static function mlc_message( array $m ) {
 		$who = function_exists( 'wp_get_current_user' ) ? (string) wp_get_current_user()->display_name : '';
-		$t   = "Hello MLC team,\n\nI found duplicate and mismatched works in my catalog that I cannot change in the Portal editor. Please update them as follows.\n";
+		$t   = "Hello MLC team,\n\nI found works in my catalog that I cannot correct in the Portal editor. Please update them as follows.\n";
 		if ( $m['merge'] ) {
-			$t .= "\nDUPLICATE WORKS (please merge each group into the first song code listed, and move any claims, shares and matched recordings to it):\n";
+			$t .= "\nDUPLICATE WORKS (the same song under more than one song code; please merge each group into the first song code listed, and move any claims, shares and matched recordings to it):\n";
 			$i  = 0;
 			foreach ( $m['merge'] as $g ) {
 				++$i;
@@ -878,6 +1025,28 @@ class Songpress_Reconcile {
 				}
 			}
 		}
+		$apart = '';
+		foreach ( $m['apart'] as $g ) {
+			if ( ! in_array( 'wrong', array_column( $g['codes'], 'state' ), true ) ) {
+				continue; // nothing to ask for
+			}
+			$apart .= "\nISWC " . self::iswc_fmt( $g['iswc'] ) . " is on:\n";
+			foreach ( $g['codes'] as $c ) {
+				if ( 'right' === $c['state'] ) {
+					$say = 'correct, please leave it';
+				} elseif ( '' !== $c['want'] ) {
+					$say = 'ISWC should be ' . self::iswc_fmt( $c['want'] );
+				} elseif ( 'wrong' === $c['state'] ) {
+					$say = 'this is not its ISWC, please take it off';
+				} else {
+					continue;
+				}
+				$apart .= '- ' . $c['code'] . ' "' . $c['title'] . '": ' . $say . "\n";
+			}
+		}
+		if ( '' !== $apart ) {
+			$t .= "\nDIFFERENT SONGS UNDER ONE ISWC (each is a separate song, please do not merge them; only the ISWC is wrong):\n" . $apart;
+		}
 		if ( $m['fix'] ) {
 			$t .= "\nWRONG OR MISSING ISWC:\n";
 			foreach ( $m['fix'] as $f ) {
@@ -885,6 +1054,15 @@ class Songpress_Reconcile {
 			}
 		}
 		return $t . "\nThank you,\n" . ( '' !== $who ? $who : '[your name]' ) . "\n[your MLC member / IPI number]\n";
+	}
+
+	/** How many codes the message gives an ISWC for. */
+	private static function mlc_fixes( array $m ) {
+		$n = count( $m['fix'] );
+		foreach ( $m['apart'] as $g ) {
+			$n += count( array_filter( array_column( $g['codes'], 'want' ), 'strlen' ) );
+		}
+		return $n;
 	}
 
 	public static function iswc_fmt( $c ) {
@@ -898,10 +1076,17 @@ class Songpress_Reconcile {
 		if ( ! $m['codes'] ) {
 			return $o . '<p class="spe-help">' . esc_html__( 'Load the MLC works list here, or your MLC statements above, and this lists works The MLC holds twice.', 'songpress' ) . '</p>';
 		}
-		if ( ! $m['merge'] && ! $m['fix'] ) {
+		if ( ! $m['merge'] && ! $m['fix'] && ! $m['apart'] && ! $m['held'] && ! $m['check'] ) {
 			return $o . '<p class="spe-help">' . esc_html( sprintf( /* translators: %d: codes */ __( 'None found among %d MLC song codes on your statements.', 'songpress' ), $m['codes'] ) ) . '</p>';
 		}
-		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: 1: groups, 2: fixes, 3: codes */ __( '%1$d works appear under more than one MLC song code, and %2$d codes have a missing or different ISWC (from %3$d codes on your statements). The code kept is the one saved on the work in SongPress, else the one with the most money.', 'songpress' ), count( $m['merge'] ), count( $m['fix'] ), $m['codes'] ) ) . '</p>';
+		$table = function ( $heads, $rows ) { // rows of plain text
+			$h = '';
+			foreach ( $rows as $r ) {
+				$h .= '<tr><td>' . implode( '</td><td>', array_map( 'esc_html', $r ) ) . '</td></tr>';
+			}
+			return '<table class="spe-moneyt"><thead><tr><th>' . implode( '</th><th>', array_map( 'esc_html', $heads ) ) . '</th></tr></thead><tbody>' . $h . '</tbody></table>';
+		};
+		$o .= '<p class="spe-help">' . esc_html( sprintf( /* translators: 1: groups, 2: fixes, 3: codes */ __( '%1$d songs are at The MLC under more than one song code, and %2$d codes have a missing or different ISWC (from %3$d codes). Codes count as the same song when they are saved on one song here, or when the title and the ISWC or ISRC both match it. The code kept is the first one saved on the song, else the one with the most money.', 'songpress' ), count( $m['merge'] ), self::mlc_fixes( $m ), $m['codes'] ) ) . '</p>';
 		if ( $m['merge'] ) {
 			$o .= '<table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Work', 'songpress' ) . '</th><th>' . esc_html__( 'MLC song code', 'songpress' ) . '</th><th>' . esc_html__( 'Title at MLC', 'songpress' ) . '</th><th>ISWC</th><th class="r">' . esc_html__( 'Paid', 'songpress' ) . '</th></tr></thead><tbody>';
 			foreach ( $m['merge'] as $g ) {
@@ -910,6 +1095,28 @@ class Songpress_Reconcile {
 				}
 			}
 			$o .= '</tbody></table>';
+		}
+		if ( $m['apart'] ) {
+			$say  = array( 'right' => __( 'This song\'s ISWC', 'songpress' ), 'wrong' => __( 'Not this song\'s, and SongPress has no other for it', 'songpress' ), 'shared' => __( 'Saved on more than one of your songs', 'songpress' ), 'unknown' => __( 'Not known: the song has no ISWC in SongPress', 'songpress' ) );
+			$rows = array();
+			foreach ( $m['apart'] as $g ) {
+				foreach ( $g['codes'] as $n => $c ) {
+					$rows[] = array( 0 === $n ? self::iswc_fmt( $g['iswc'] ) : '', $c['work'], $c['code'], $c['title'], '' !== $c['want'] ? sprintf( /* translators: %s: ISWC */ __( 'Should be %s', 'songpress' ), self::iswc_fmt( $c['want'] ) ) : $say[ $c['state'] ] );
+				}
+			}
+			$o .= '<p><b>' . esc_html__( 'Different songs under one ISWC', 'songpress' ) . '</b></p><p class="spe-help">' . esc_html__( 'The MLC has one ISWC on songs that are separate here. They are never merged: the message asks The MLC to keep them apart and correct the ISWC where SongPress knows it.', 'songpress' ) . '</p>'
+				. $table( array( __( 'ISWC at MLC', 'songpress' ), __( 'Work', 'songpress' ), __( 'MLC song code', 'songpress' ), __( 'Title at MLC', 'songpress' ), 'ISWC' ), $rows );
+		}
+		if ( $m['held'] ) {
+			$o .= '<p><b>' . esc_html__( 'One MLC song code on different songs', 'songpress' ) . '</b></p><p class="spe-help">' . esc_html__( 'Each song needs its own registration at The MLC. These are not in the message: take the code off the song it does not belong to, and register that song.', 'songpress' ) . '</p>'
+				. $table( array( __( 'MLC song code', 'songpress' ), __( 'Title at MLC', 'songpress' ), __( 'Saved on', 'songpress' ) ), array_map( function ( $h ) { return array( $h['code'], $h['title'], implode( ', ', $h['works'] ) ); }, $m['held'] ) );
+		}
+		if ( $m['check'] ) {
+			$why = array( 'title' => __( 'Saved on this song, but the title is another', 'songpress' ), 'unsaved' => __( 'The same title, but the code is not saved on the song', 'songpress' ), 'several' => __( 'More than one of your songs has this title', 'songpress' ), 'iswc' => __( 'The same ISWC, but the title is another and the code is on none of your songs', 'songpress' ) );
+			$o  .= '<p><b>' . esc_html__( 'Check these yourself', 'songpress' ) . '</b></p><p class="spe-help">' . esc_html__( 'These may be a song\'s second code or another song, so they are not in the message. If it is the same song, save the code on it, and add the title at The MLC under Other titles if it differs. Then it joins the merges above.', 'songpress' ) . '</p>'
+				. $table( array( __( 'MLC song code', 'songpress' ), __( 'Title at MLC', 'songpress' ), 'ISWC', __( 'Work', 'songpress' ), __( 'Why', 'songpress' ) ), array_map( function ( $c ) use ( $why ) {
+					return array( $c['code'], $c['title'], '' !== $c['iswc'] ? self::iswc_fmt( $c['iswc'] ) : '—', $c['work'], $why[ $c['why'] ] );
+				}, $m['check'] ) );
 		}
 		$o .= '<p><b>' . esc_html__( 'Message to send to The MLC', 'songpress' ) . '</b> <button type="button" class="spe-btn" onclick="var t=document.getElementById(\'sp-mlc-msg\');t.select();navigator.clipboard&&navigator.clipboard.writeText(t.value);this.textContent=\'' . esc_js( __( 'Copied', 'songpress' ) ) . '\'">' . esc_html__( 'Copy', 'songpress' ) . '</button></p><textarea id="sp-mlc-msg" rows="16" style="width:100%;font-family:monospace">' . esc_textarea( self::mlc_message( $m ) ) . '</textarea>';
 		return $o;
