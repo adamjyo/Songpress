@@ -149,7 +149,22 @@
         sel.insertBefore(o, sel.lastElementChild);
       }
       sel.value = o.value;
-      if (name) [].slice.call(sel.options).forEach(function (x) { if (x.value === '') sel.removeChild(x); }); // somebody is never changed to nobody: Remove does that
+    }
+
+    /* "Choose…" goes once there is somebody, and only here, while nobody is using the list. Safari and the Mac app remember a pick by its place in
+       the list and say nothing when the next pick has the same place. With "Choose…" taken out in the middle of typing "em", Eden's old place
+       became Emily's: the list showed Emily, and Eden was saved. */
+    function noBlank(row) {
+      var sel = row.querySelector('.spe-pick');
+      if (doc.activeElement === sel) sel.blur(); // it counts its places again when it is next used
+      [].slice.call(sel.options).forEach(function (x) { if (x.value === '') sel.removeChild(x); });
+    }
+
+    /* Who the list shows is who is on the row, whether or not the browser said that it changed. */
+    function takeShown(row) {
+      var sel = row.querySelector('.spe-pick'), name = sel.value;
+      if (sel.hidden || !name || name === '__new' || same(name, nameOf(row))) return;
+      setPerson(row, name);
     }
 
     function tool(name) { return !!(win.SPNotPeople && win.SPNotPeople.is(name)); }
@@ -177,12 +192,14 @@
       row.querySelector('.spe-x').hidden = true;
       editor(row).hidden = false;
       row.querySelector('.spe-cdrop').textContent = blank ? 'Cancel' : 'Remove';
+      if (!blank) noBlank(row);
       row.querySelector('.spe-pick').focus();
     }
 
     function close(row, back) {
       if (!row.parentNode) return;
       takeTyped(row);
+      takeShown(row);
       if (nameOf(row) === '') { drop(row, back); return; } // added, then nobody chosen
       var share = field(row, 'share');
       if (number(share.value) !== share.value) { share.value = number(share.value); people(row); }
@@ -235,6 +252,8 @@
         if (t.value === '__new') { // the name it had stays until the new one is typed
           var box = row.querySelector('.spe-newname');
           t.hidden = true; box.hidden = false; box.focus();
+        } else if (t.value === '') { // somebody is never changed to nobody: Remove does that
+          showName(row);
         } else if (t.value !== nameOf(row)) {
           setPerson(row, t.value);
           showName(row);
@@ -251,9 +270,9 @@
       var t = e.target, row = t.closest && t.closest('.spe-credit');
       if (row && /\[share\]$/.test(t.name || '')) group(row).setAttribute('data-manual', '1');
     });
-    /* Leaving the page in the middle of typing a name: it counts, and goes with the last save. */
+    /* Leaving the page in the middle of choosing or typing a name: it counts, and goes with the last save. */
     if (win.spePeopleLeave) win.removeEventListener('pagehide', win.spePeopleLeave, true); // the last work's, when the page changed in place
-    win.spePeopleLeave = function () { all(ed, '.spe-credit.open').forEach(takeTyped); };
+    win.spePeopleLeave = function () { all(ed, '.spe-credit.open').forEach(function (r) { takeTyped(r); takeShown(r); }); };
     win.addEventListener('pagehide', win.spePeopleLeave, true);
     return { open: open, close: close };
   }

@@ -55,6 +55,19 @@ check('co-published: its publishers with what each has, and only the buttons for
 check('outside cover: publisher, who owns the recording, and a button for the license', c.see(), ['[Outside cover]', 'Faraway Tunes | SESAC', 'rec_owner=Outpost "Records"', '+ Co-published', '+ Add publisher', '+ Mechanical license']);
 check('everything is in the form', [same(b.sent(), Object.assign({ vi_seen: '1', 'vi_deal[]': 'copub', artist: '', rec_owner: '', license_info: '', license_end: '' }, pub(0, { name: 'Larkspur Lane Music', ipi: '00777888999', pro: 'BMI', share: '50', writers: 'June Calloway' }), pub(1, { name: 'Tin "Roof" & Sons', share: '50', admin: 'Big & Co', admin_ipi: '00321' }))), a.sent()], [true, { artist: '', vi_seen: '1', rec_owner: '', license_info: '', license_end: '' }]);
 
+/* ---------- the publisher the list shows is the one that is saved ---------- */
+(function () {
+  var o = load(deal.version), add = arr(o.$('.spe-vdeal').querySelectorAll('button')).filter(function (x) { return x.textContent === '+ Add publisher'; })[0], rows = function () { return arr(o.$('.spe-vdeal').querySelectorAll('.spe-credit')); };
+  add.click();
+  var r = rows().pop(), s = r.querySelector('.spe-pick'), last = 0, at;
+  ['Larkspur Lane Music', 'Tin Roof Songs'].forEach(function (v) { // as Safari and the Mac app type on a list: nothing is said when the place in it is the same
+    s.value = v; at = arr(s.options).map(function (x) { return x.value; }).indexOf(v);
+    if (at !== last) { last = at; o.fire(s, 'change'); }
+  });
+  r.querySelector('.spe-cdone').click();
+  check('a version publisher picked by typing over its neighbour is the one saved', [o.f(r, 'name').value, o.f(r, 'ipi').value, r.querySelector('.spe-card b').textContent], ['Tin Roof Songs', '', 'Tin Roof Songs']);
+})();
+
 /* ---------- marking a version co-published ---------- */
 a.press('+ Co-published');
 check('+ Co-published marks it and offers the publishers, with no blank field', [a.see(), a.sent()['vi_deal[]'], a.changes > 0], [['[Co-published]', '+ Outside cover', '+ Add publisher'], 'copub', true]);
