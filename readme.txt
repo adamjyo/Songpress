@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.390
+Stable tag: 0.72.391
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,10 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.391 =
+* The name you pick for a writer, performer, producer or publisher is the one that is saved. On a new person, going through the list by typing could show one name and save the name just before it: Emily Schatz became Eden Viles after Done. The list kept its places wrong for a moment, and the Mac app was not told about the second name.
+* Done now always takes the name the list shows, and so does leaving the page.
 
 = 0.72.390 =
 * When you change a work, Money follows by itself. People and shares already did that in the save. Now a changed title, Other title, ISRC, or ASCAP, MLC or CCLI number does it too: the kept statement lines that name the old or the new one are looked at again, for that song only. It happens a minute after the last save, or as soon as you open Money, Health or a song.
@@ -137,11 +141,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * It shows what each song is missing first, such as an IPI number or an ISRC, with a link to add it.
 * For ASCAP, which has no file upload for a writer that we could find, each song gets a sheet to copy from, in the order of its form.
 * Once a file is uploaded, one press marks its songs In progress. The Publishing guide links to all three.
-
-= 0.72.371 =
-* New: a release kit for DistroKid. Every song that isn't out yet has a Release button in the Works list. It asks which version when there is more than one, checks that nothing DistroKid asks for is missing, and lists every answer in the order of DistroKid's form, each with a Copy button.
-* You sign in to DistroKid, drop in the files, paste the answers and submit. SongPress does nothing on DistroKid's site. What is yours to decide, such as language, explicit words, AI and its terms, is listed but never answered for you.
-* From version 0.10.0 the SongPress app for Mac saves the kit in your Songwriting Archive. It asks for that folder once, finds the song by its number and the version's own folder in it, and offers the WAV that is there. The cover at 3000 x 3000 and the answers are saved beside it, and Show in Finder opens the folder with the files selected. Choose SongPress > Check for Updates… to get that version.
-* When the version's folder has no WAV, you pick one from the song's folder or add one. A copy with the version's details in it goes in the version's folder. Nothing that is already in your archive is changed, renamed or moved.
-* Publishing guide: a Release it step, between registering with your society and adding the ISRC, opens the kit. The Release section in the editor links to it too.
-* Album art: covers are now saved at 3000 x 3000.

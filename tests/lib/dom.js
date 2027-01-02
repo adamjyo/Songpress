@@ -28,6 +28,7 @@ El.prototype = {
   addEventListener: function (t, f) { (this.on[t] = this.on[t] || []).push(f); },
   dispatchEvent: function (ev) { ev.target = this; for (var e = this; e; e = ev.bubbles && !ev.stopped ? e.parentNode : null) (e.on && e.on[ev.type] || []).slice().forEach(function (f) { f.call(e, ev); }); return !ev.defaultPrevented; },
   focus: function () { this.ownerDocument.activeElement = this; },
+  blur: function () { if (this.ownerDocument.activeElement === this) this.ownerDocument.activeElement = null; },
   click: function () { if (this.disabled || (this.tagName === 'BUTTON' && this.closest('fieldset[disabled]'))) return; this.dispatchEvent(new Ev('click', { bubbles: true })); }
 };
 Object.defineProperties(El.prototype, {

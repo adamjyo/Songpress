@@ -142,6 +142,37 @@ check('closing the window in the middle of a name still saves it', a.saved('writ
 r = a.rows('performer')[0]; r.querySelector('.spe-card').click(); r.querySelector('.spe-cdrop').click();
 check('Remove in the open card takes them off, and the page still says the group was there', [a.see('performer'), a.saved('performer'), a.sent()['credit_roles[]'].indexOf('performer') > -1], [[], [], true]);
 
+/* ---------- the name the list shows is the one that is saved ---------- */
+/* Typing "em" on the list, as Safari and the Mac app do it: each letter moves the list, and the page is told only when the place in the list is not
+   the place it was last told about. That place is not counted again while the list is in use. */
+function letters(o, row, names) {
+  var s = row.querySelector('.spe-pick'), last = arr(s.options).map(function (x) { return x.value; }).indexOf(s.value);
+  names.forEach(function (v) {
+    s.value = v;
+    var at = arr(s.options).map(function (x) { return x.value; }).indexOf(v);
+    if (at !== last) { last = at; o.fire(s, 'input'); o.fire(s, 'change'); }
+  });
+  return s.value;
+}
+function next2(row) { return arr(row.querySelectorAll('.spe-pick option')).map(function (x) { return x.value; }).filter(function (v) { return v && v !== '__new'; }).slice(0, 2); }
+var ipis = { 'June Calloway': '00111222333', 'Rosa "Ro" Finch': '00444555666', 'Larkspur Lane Music': '00777888999' };
+['writer', 'performer', 'producer', 'publisher'].forEach(function (role) {
+  a = load(full.version); r = a.add(role);
+  var two = next2(r), shown = letters(a, r, two);
+  a.done(r);
+  check(role + ': typing moves the list over one name to the one right after it, and that one is saved with their own IPI', [two.length, shown, a.f(r, 'name').value, a.f(r, 'ipi').value, r.querySelector('.spe-card b').textContent], [2, two[1], two[1], ipis[two[1]] || '', two[1]]);
+  r.querySelector('.spe-card').click();
+  check(role + ': "Choose…" is gone when the card is opened again', arr(r.querySelectorAll('.spe-pick option')).filter(function (x) { return x.value === ''; }).length, 0);
+  letters(a, r, [two[0]]); a.done(r);
+  check(role + ': and changing it again sticks too', a.f(r, 'name').value, two[0]);
+});
+a = load(full.version); r = a.add('writer'); a.pick(r, 'June Calloway'); a.pick(r, '');
+check('"Choose…" on a card that has somebody changes nobody', [a.f(r, 'name').value, r.querySelector('.spe-pick').value], ['June Calloway', 'June Calloway']);
+r.querySelector('.spe-pick').value = 'Rosa "Ro" Finch'; a.done(r);
+check('Done takes the name the list shows, even when the browser never said it changed', [a.f(r, 'name').value, a.f(r, 'ipi').value], ['Rosa "Ro" Finch', '00444555666']);
+r.querySelector('.spe-card').click(); r.querySelector('.spe-pick').value = 'June Calloway'; a.p.window.dispatchEvent(new a.p.window.Event('pagehide'));
+check('and so does leaving the page', a.f(r, 'name').value, 'June Calloway');
+
 /* ---------- a performer from an audio file's name ---------- */
 var js = full.version.slice(full.version.indexOf('var CFG='));
 a = load(full.version.replace('info:info', '').replace(/\ntotal\(\);\n\}\)\(\);/, '\ntotal();window.speFill=fill;\n})();'));

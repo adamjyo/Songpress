@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.391
+* The name you pick for a writer, performer, producer or publisher is the one that is saved. On a new person, going through the list by typing could show one name and save the name just before it: Emily Schatz became Eden Viles after Done. The list kept its places wrong for a moment, and the Mac app was not told about the second name.
+* Done now always takes the name the list shows, and so does leaving the page.
+
 ## 0.72.390
 * When you change a work, Money follows by itself. People and shares already did that in the save. Now a changed title, Other title, ISRC, or ASCAP, MLC or CCLI number does it too: the kept statement lines that name the old or the new one are looked at again, for that song only. It happens a minute after the last save, or as soon as you open Money, Health or a song.
 * A statement line only moves when it is certain which song it is for: one song has that number, that ISRC or that title. Otherwise it stays where it is. Money is never counted twice and never lost, and a deleted song's money stays out.
