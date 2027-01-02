@@ -2,6 +2,9 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.389
+* Money: the totals at the top right no longer print over each other. Each one is as wide as its own label and amount, and when the window is narrow or the text is large they go under the page title. The Writing calendar's totals do the same.
+
 ## 0.72.388
 * Works > Bulk edit: the Show delete tick box is gone. Delete selected asks for a second click on the same button, and says how many songs are ticked. After four seconds, or when you tick something else, it starts over. Enter never deletes.
 * One backup is made before all the ticked songs are deleted. Before, Delete selected made none. Without a backup nothing is deleted.
