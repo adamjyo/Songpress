@@ -174,6 +174,7 @@ require __DIR__ . '/../includes/class-money-follows.php';
 require __DIR__ . '/../includes/class-corrections.php';
 require __DIR__ . '/../includes/class-merge.php';
 require __DIR__ . '/../includes/class-number-fixes.php';
+require __DIR__ . '/../includes/class-register.php';
 require __DIR__ . '/../includes/class-persons.php';
 require __DIR__ . '/../includes/class-sessions.php';
 require __DIR__ . '/../includes/class-transcriber.php';
@@ -2478,6 +2479,7 @@ require __DIR__ . '/share-gaps.php'; // people's shares against statement income
 require __DIR__ . '/early-mlc.php'; // MLC money from before the first statement: listed, taken out, and put back
 require __DIR__ . '/merge-songs.php'; // the same song entered twice: found by its numbers, merged, and undone
 require __DIR__ . '/number-fixes.php'; // publishing numbers put right from a file, and put back
+require __DIR__ . '/register-page.php'; // Settings > Register: songs that miss a number, and saving from there
 require __DIR__ . '/lowest-number.php'; // a new song gets the lowest number nobody has
 require __DIR__ . '/mlc-works.php'; // duplicates at The MLC: merged only when the same song
 require __DIR__ . '/money-follows.php'; // what a changed title or number does to statement money
