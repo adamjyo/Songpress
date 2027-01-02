@@ -50,7 +50,32 @@ class Songpress_Screens {
 		return self::url( $slug, $args );
 	}
 
-	const SETTINGS_TABS = array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'reconcile', 'corrections', 'merge-songs', 'fix-numbers', 'register', 'import' );
+	const SETTINGS_TABS = array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'register', 'import' );
+
+	/**
+	 * Settings > Tools: every tool that puts something right in the catalog, in the order they show. Any later fixing tool is
+	 * added here (Adam, 2027-01-02: "when we make other tools to fix stuff in the futre, add them there"), with a drawing in
+	 * TAB_ICONS: address => label, class whose render() draws it, and the permissions it asks for (all of them).
+	 */
+	public static function tools() {
+		return array(
+			'reconcile'   => array( __( 'Reconcile', 'songpress' ), 'Songpress_Reconcile', array( 'money' ) ),
+			'corrections' => array( __( 'Corrections', 'songpress' ), 'Songpress_Corrections', array( 'money' ) ),
+			'merge-songs' => array( __( 'Merge songs', 'songpress' ), 'Songpress_Merge', array( 'money', 'delete' ) ),
+			'fix-numbers' => array( __( 'Fix numbers', 'songpress' ), 'Songpress_NumberFixes', array( 'money' ) ),
+		);
+	}
+
+	public static function is_tool( $slug ) {
+		return isset( self::tools()[ $slug ] );
+	}
+
+	/** The tools this person may open. */
+	private static function my_tools() {
+		return array_filter( self::tools(), function ( $t ) {
+			return count( $t[2] ) === count( array_filter( $t[2], array( 'Songpress_Caps', 'can' ) ) );
+		} );
+	}
 
 	/**
 	 * Icons for the Settings tab strip, drawn like the rail's (18px, 24 grid, 2px stroke). Settings and People
@@ -65,6 +90,7 @@ class Songpress_Screens {
 		'corrections' => '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
 		'merge-songs' => '<path d="M5 4v4a6 6 0 006 6h8M5 20v-4M15 10l4 4-4 4"/>',
 		'fix-numbers' => '<path d="M10 4L8 20M16 4l-2 16M5 9h14M4 15h14"/>',
+		'tools'    => '<path d="M14.7 6.3a1 1 0 000 1.4l1.6 1.6a1 1 0 001.4 0l3.8-3.8a6 6 0 01-8 8l-6.9 6.9a2.1 2.1 0 01-3-3l6.9-6.9a6 6 0 018-8z"/>',
 		'register' => '<path d="M9 4h6v3H9zM9 5H6v16h12V5h-3"/><path d="M9 14l2 2 4-4"/>',
 		'reconcile' => '<path d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>',
 	);
@@ -88,16 +114,25 @@ class Songpress_Screens {
 			'health'   => array( __( 'Health', 'songpress' ), self::health_cap() ),
 			'register' => array( __( 'Register', 'songpress' ), 'registrations' ),
 			'uploads'  => array( __( 'Upload / Download', 'songpress' ), 'import' ),
-			'reconcile' => array( __( 'Reconcile', 'songpress' ), 'money' ),
-			'corrections' => array( __( 'Corrections', 'songpress' ), 'money' ),
-			'merge-songs' => array( __( 'Merge songs', 'songpress' ), 'money' ),
-			'fix-numbers' => array( __( 'Fix numbers', 'songpress' ), 'money' ),
 		);
+		$mine = self::my_tools();
+		if ( $mine ) {
+			$items['tools'] = array( __( 'Tools', 'songpress' ), current( $mine )[2][0] );
+		}
 		$o = '<nav class="sp-tabs sp-tabs-ico" aria-label="' . esc_attr__( 'Settings sections', 'songpress' ) . '">';
 		foreach ( $items as $k => $v ) {
 			if ( Songpress_Caps::can( $v[1] ) ) {
 				$o .= '<a href="' . esc_url( self::url( $k ) ) . '"' . ( $k === $active ? ' class="on" aria-current="page"' : '' ) . '>' . self::tab_icon( $k ) . esc_html( $v[0] ) . '</a>';
 			}
+		}
+		return $o . '</nav>';
+	}
+
+	/** The tools on the Tools tab, as a second row under the Settings tabs. */
+	private static function tools_tabs( $active ) {
+		$o = '<nav class="sp-tabs sp-tabs-ico" aria-label="' . esc_attr__( 'Tools', 'songpress' ) . '">';
+		foreach ( self::my_tools() as $k => $t ) {
+			$o .= '<a href="' . esc_url( self::url( $k ) ) . '"' . ( $k === $active ? ' class="on" aria-current="page"' : '' ) . '>' . self::tab_icon( $k ) . esc_html( $t[0] ) . '</a>';
 		}
 		return $o . '</nav>';
 	}
@@ -161,6 +196,12 @@ class Songpress_Screens {
 			$look = '<section class="sp-app sp-look"><h2>' . esc_html__( 'Look and reading', 'songpress' ) . '</h2>' . Songpress_Textsize::box() . '</section>';
 			return '<div class="sp-setpage">' . self::under_heading( self::settings_tabs( 'settings' ), '<div class="spe-top"><h2>' . esc_html__( 'Settings', 'songpress' ) . '</h2></div>' . $look . preg_replace( '~<h1>.*?</h1>~s', '', self::render_one( 'settings' ), 1 ) ) . ( Songpress_Caps::can( 'settings' ) ? Songpress_Push::test_box() . Songpress_Art::settings_box() . '<section id="earnings">' . Songpress_Earnings::render() . '</section>' : '' ) . '</div>';
 		}
+		if ( 'tools' === $slug ) { // the tab itself opens the first tool this person may open
+			$slug = (string) ( key( self::my_tools() ) ?? key( self::tools() ) );
+		}
+		if ( self::is_tool( $slug ) ) { // each tool keeps its own address, so older links still open it
+			return self::under_heading( self::settings_tabs( 'tools' ) . ( self::my_tools() ? self::tools_tabs( $slug ) : '' ), self::render_one( $slug ) );
+		}
 		if ( in_array( $slug, self::SETTINGS_TABS, true ) ) {
 			return self::under_heading( self::settings_tabs( $slug ), self::render_one( $slug ) );
 		}
@@ -190,17 +231,8 @@ class Songpress_Screens {
 		if ( 'uploads' === $slug ) {
 			return Songpress_Uploads::render();
 		}
-		if ( 'reconcile' === $slug ) {
-			return Songpress_Reconcile::render();
-		}
-		if ( 'corrections' === $slug ) {
-			return Songpress_Corrections::render();
-		}
-		if ( 'merge-songs' === $slug ) {
-			return Songpress_Merge::render();
-		}
-		if ( 'fix-numbers' === $slug ) {
-			return Songpress_NumberFixes::render();
+		if ( self::is_tool( $slug ) ) {
+			return call_user_func( array( self::tools()[ $slug ][1], 'render' ) );
 		}
 		if ( 'register' === $slug ) {
 			return Songpress_Register::render();

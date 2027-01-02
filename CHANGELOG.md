@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.394
+* Settings has a Tools tab. Reconcile, Corrections, Merge songs and Fix numbers are on it, in a row under the Settings tabs, and no longer have a tab each. Later tools that put something right go there too.
+* Each tool works as before, and links to it still open it. You see only the tools you may open, and no Tools tab when there are none.
+
 ## 0.72.393
 * Settings > Front-end pages lists SongPress once. The second line, marked Missing, was left over from the old /app address, and Create any missing pages no longer makes a page for it.
 * /app and /desktop still open SongPress, and so do old phone Home Screen icons made from them. A page already at one of those addresses stays where it is.

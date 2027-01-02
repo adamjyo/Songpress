@@ -109,7 +109,7 @@ class Songpress_Licenses { public static function menu() { return $GLOBALS['sp_l
 class Songpress_SplitCheck { public static function count() { return $GLOBALS['sp_old'] ?? 0; } }
 class Songpress_Push { public static function unread( $u ) { return 0; } public static function __callStatic( $f, $a ) { return ''; } }
 class Songpress_Access { public static function asks() { return array(); } }
-class Songpress_Screens { public static function url( $slug, $a = array() ) { return add_query_arg( array( 'sp_page' => $slug ) + $a, '/songpress/' ); } public static function __callStatic( $f, $a ) { return ''; } }
+if ( getenv( 'SP_SCREENS' ) ) { require SONGPRESS_DIR . 'includes/class-screens.php'; } else { class Songpress_Screens { public static function url( $slug, $a = array() ) { return add_query_arg( array( 'sp_page' => $slug ) + $a, '/songpress/' ); } public static function __callStatic( $f, $a ) { return ''; } } }
 spl_autoload_register( function ( $c ) { // anything else the list asks for answers with nothing
 	if ( 0 === strpos( $c, 'Songpress_' ) ) { eval( "class $c { public static function __callStatic( \$f, \$a ) { return ''; } }" ); } // phpcs:ignore
 } );

@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.393
+Stable tag: 0.72.394
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,10 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.394 =
+* Settings has a Tools tab. Reconcile, Corrections, Merge songs and Fix numbers are on it, in a row under the Settings tabs, and no longer have a tab each. Later tools that put something right go there too.
+* Each tool works as before, and links to it still open it. You see only the tools you may open, and no Tools tab when there are none.
 
 = 0.72.393 =
 * Settings > Front-end pages lists SongPress once. The second line, marked Missing, was left over from the old /app address, and Create any missing pages no longer makes a page for it.
@@ -139,7 +143,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * The ChordPro tool has a drop spot above the chart, in the works editor and on its own page. Drag in up to 3 pictures or a Pages file, and they are read into the chart just as with the Photo or file button. PDF and Word files work too.
 * A file let go anywhere else in the tool is read the same way, and never closes the page or becomes the song's cover by accident.
 * A page can no longer keep an old copy of SongPress's stylesheet, or of the ChordPro tool's own files, after an update.
-
-= 0.72.374 =
-* The works editor has two download icons: one on the cover saves the album art at full size, and one beside the play button saves the MP3. Files are named after the work, like 2546-01 Rest Awhile.mp3 and 2546-01 Rest Awhile cover.jpg.
-* Each icon is there only while the work has that file. A file that is a link to another site opens in your browser instead.

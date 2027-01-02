@@ -52,7 +52,7 @@ class Songpress_Unread {
 			if ( '' !== Songpress_Ccli_Statement::not_needed( $r[0] ) || ( '' !== $n && in_array( $n, $have, true ) ) ) {
 				continue;
 			}
-			$r[1]  = '' !== $n ? __( 'SongPress can read this file now: load it again, or press Read the kept files on Reconcile', 'songpress' ) : $r[1];
+			$r[1]  = '' !== $n ? __( 'SongPress can read this file now: load it again, or press Read the kept files in Settings > Tools > Reconcile', 'songpress' ) : $r[1];
 			$out[] = $r;
 		}
 		foreach ( Songpress_Statements::kept_files() as $f ) { // copies of these CSVs hold the owner's home address, which nothing needs

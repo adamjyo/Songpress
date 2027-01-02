@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings > Fix numbers (Adam, 2027-01-01): a list of publishing numbers to put right, loaded as a file. Each line names a song, a kind
+ * Settings > Tools > Fix numbers (Adam, 2027-01-01): a list of publishing numbers to put right, loaded as a file. Each line names a song, a kind
  * of number, what the song has now and what it should have. Every line is checked against the song as it is at that moment and shown before
  * anything changes; a line that no longer fits is never loaded. A backup is taken first, versions follow their original, and a load can be
  * undone.

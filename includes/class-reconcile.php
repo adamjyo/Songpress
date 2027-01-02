@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings > Reconcile (Adam, 2026-12-15): reload every statement, then check the whole catalog in one go.
+ * Settings > Tools > Reconcile (Adam, 2026-12-15): reload every statement, then check the whole catalog in one go.
  * Step 1 loads statements (several files at once, through the same loader as Upload / Download). Step 2 runs every
  * money check on the whole database: DistroKid lines to the work holding their ISRC, ISRCs learned by versions,
  * songwriter money for another song's title to Misc income, leftover versions merged into their release, then the
