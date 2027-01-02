@@ -2,6 +2,15 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.390
+* When you change a work, Money follows by itself. People and shares already did that in the save. Now a changed title, Other title, ISRC, or ASCAP, MLC or CCLI number does it too: the kept statement lines that name the old or the new one are looked at again, for that song only. It happens a minute after the last save, or as soon as you open Money, Health or a song.
+* A statement line only moves when it is certain which song it is for: one song has that number, that ISRC or that title. Otherwise it stays where it is. Money is never counted twice and never lost, and a deleted song's money stays out.
+* Taking every performer or every writer off a song takes their lines out of Money. Before, the people you took off stayed there. Put them back and they are owed the same again. A song that never had anyone credited keeps what the old catalog had.
+* Adding a song, an Other title or an ISRC for a song on Health's list of songs that are not in SongPress counts its money without uploading the statement again.
+* The same goes for Fix numbers, the works lists on Reconcile and Merge songs, and their Undo.
+* An MLC song code now finds the song when no ISRC or title does.
+* Performer shares, Settings > Earnings and recorded payments are not touched, and nothing is worked out again for works you do not change.
+
 ## 0.72.389
 * Money: the totals at the top right no longer print over each other. Each one is as wide as its own label and amount, and when the window is narrow or the text is large they go under the page title. The Writing calendar's totals do the same.
 

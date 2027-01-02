@@ -77,7 +77,9 @@ class Songpress_Corrections {
 			Songpress_Songs::sync_shared( (int) $song_id );
 			return true;
 		}
+		Songpress_MoneyFollows::watch( Songpress_Songs::get( (int) $song_id ) );
 		$wpdb->insert( $it, array( 'song_id' => (int) $song_id, 'kind' => $kind, 'value' => substr( $value, 0, 64 ) ) );
+		Songpress_MoneyFollows::saved( (int) $song_id );
 		Songpress_History::log( (int) $song_id, 'codes', array( 'after' => $kind . ' ' . $value . ' (Corrections)' ) );
 		return true;
 	}

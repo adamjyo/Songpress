@@ -282,15 +282,13 @@ class Songpress_Uploads {
 	public static function apply( $src, array $lines, array $also = array() ) {
 		global $wpdb;
 		$res = array( 'lines' => count( $lines ), 'songs' => 0, 'quarters' => array(), 'unmatched' => 0, 'unmatched_amount' => 0.0, 'people' => 0, 'misc' => 0.0 );
-		list( $isr, $tit ) = Songpress_Money::lookups();
-		$cod  = Songpress_Money::by_code( $src ); // the ASCAP work ID or CCLI song number decides first
+		$find = Songpress_Money::finder( $src );
 		$sum  = array();
 		$stat = array();
 		$miss = array();
 		$byt  = array();
 		foreach ( $lines as $l ) {
-			$by = $cod[ Songpress_Money::code( $l['code'] ?? '' ) ] ?? 0;
-			$id = $by ? $by : ( ( '' !== $l['isrc'] && isset( $isr[ $l['isrc'] ] ) ) ? $isr[ $l['isrc'] ] : ( $tit[ Songpress_Money::norm_title( $l['title'] ) ] ?? 0 ) );
+			list( $id, $by ) = $find( $l['title'], $l['isrc'], $l['code'] ?? '' );
 			if ( $by && ! Songpress_Money::title_fits( Songpress_Songs::get( (int) $id ), $l['title'] ) ) {
 				$l['title'] = (string) Songpress_Songs::get( (int) $id )->title; // the society's own number says it is this work, however the statement spells it
 			}
@@ -451,9 +449,10 @@ class Songpress_Uploads {
 	/**
 	 * Work one song's money out again for its people, every quarter and every source (DistroKid for performers, ASCAP, MLC and CCLI for writers).
 	 * Writer credits are shared across a work's releases, so a song's whole family is redone. $srcs: only these sources.
-	 * Returns how many quarter lines were redone.
+	 * A song that nobody is credited on keeps the lines the old catalog had. $gone: the sources whose people were all taken off just now;
+	 * their lines go. Returns how many quarter lines were redone.
 	 */
-	public static function rebuild_song_people( $song_id, $family = true, array $srcs = array( 'distrokid', 'mlc', 'ascap', 'ccli' ) ) {
+	public static function rebuild_song_people( $song_id, $family = true, array $srcs = array( 'distrokid', 'mlc', 'ascap', 'ccli' ), array $gone = array() ) {
 		global $wpdb;
 		$e   = Songpress_Install::table( 'earnings' );
 		$p   = Songpress_Install::table( 'person_earnings' );
@@ -468,7 +467,7 @@ class Songpress_Uploads {
 					continue;
 				}
 				$rows = self::people_rows( $id, $r->quarter, $r->src, (float) $r->amt );
-				if ( ! $rows && ! self::has_payees( $id, $r->src ) ) {
+				if ( ! $rows && ! in_array( $r->src, $gone, true ) && ! self::has_payees( $id, $r->src ) ) {
 					continue; // nobody is credited for this source: leave what the old catalog had
 				}
 				$wpdb->query( $wpdb->prepare( "DELETE FROM {$p} WHERE src = %s AND song_id = %d AND quarter = %s", $r->src, $id, $r->quarter ) ); // phpcs:ignore WordPress.DB

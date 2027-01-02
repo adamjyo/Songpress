@@ -107,15 +107,13 @@ class Songpress_Statements {
 		foreach ( $qs as $q ) {
 			$wpdb->query( $wpdb->prepare( "DELETE FROM {$t} WHERE src = %s AND quarter = %s", $src, $q ) ); // phpcs:ignore WordPress.DB
 		}
-		list( $isr, $tit ) = Songpress_Money::lookups();
-		$cod  = Songpress_Money::by_code( preg_match( self::OTHER, $src, $m ) ? $m[1] : $src );
+		$find = Songpress_Money::finder( preg_match( self::OTHER, $src, $m ) ? $m[1] : $src );
 		$now  = current_time( 'mysql', true );
 		$rows = array();
 		$n    = 0;
 		foreach ( $lines as $l ) {
 			$isrc = (string) ( $l['isrc'] ?? '' );
-			$id   = (int) ( $cod[ Songpress_Money::code( $l['code'] ?? '' ) ] ?? 0 );
-			$id   = $id ? $id : ( ( '' !== $isrc && isset( $isr[ $isrc ] ) ) ? (int) $isr[ $isrc ] : (int) ( $tit[ Songpress_Money::norm_title( $l['title'] ?? '' ) ] ?? 0 ) );
+			$id   = $find( $l['title'] ?? '', $isrc, $l['code'] ?? '' )[0];
 			$raw  = isset( $l['raw'] ) ? $l['raw'] : $l;
 			$rows[] = $wpdb->prepare( '(%s,%s,%s,%s,%d,%s,%s,%s,%s,%s,%d,%f,%d,%s,%s)', $src, (string) $l['quarter'], (string) ( $l['month'] ?? '' ), mb_substr( (string) ( $l['file'] ?? '' ), 0, 190 ), (int) ( $l['line'] ?? 0 ), mb_substr( (string) ( $l['title'] ?? '' ), 0, 255 ), mb_substr( $isrc, 0, 24 ), mb_substr( (string) ( $l['iswc'] ?? '' ), 0, 24 ), mb_substr( (string) ( $l['code'] ?? '' ), 0, 40 ), mb_substr( (string) ( $l['store'] ?? '' ), 0, 64 ), (int) ( $l['units'] ?? 0 ), (float) $l['amount'], $id, (string) wp_json_encode( $raw ), $now );
 			if ( count( $rows ) >= 200 ) {
@@ -150,7 +148,7 @@ class Songpress_Statements {
 		global $wpdb;
 		$out = array();
 		foreach ( (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::t() . ' WHERE src = %s AND quarter = %s ORDER BY id', $src, $q ) ) as $r ) { // phpcs:ignore WordPress.DB
-			$out[] = array( 'title' => (string) $r->title, 'isrc' => (string) $r->isrc, 'amount' => (float) $r->amount, 'quarter' => (string) $r->quarter, 'month' => (string) $r->month, 'store' => (string) $r->store, 'units' => (int) $r->units, 'iswc' => (string) $r->iswc, 'code' => (string) $r->code,
+			$out[] = array( 'id' => (int) $r->id, 'song_id' => (int) $r->song_id, 'title' => (string) $r->title, 'isrc' => (string) $r->isrc, 'amount' => (float) $r->amount, 'quarter' => (string) $r->quarter, 'month' => (string) $r->month, 'store' => (string) $r->store, 'units' => (int) $r->units, 'iswc' => (string) $r->iswc, 'code' => (string) $r->code,
 				'file' => (string) $r->file_name, 'line' => (int) $r->line_no, 'raw' => (array) json_decode( (string) $r->row_data, true ) );
 		}
 		return $out;
@@ -474,6 +472,7 @@ class Songpress_Statements {
 					continue;
 				}
 				Songpress_Uploads::apply( $src, $lines );
+				Songpress_MoneyFollows::repoint( $src, array( $q ) );
 				if ( 'mlc' === $src && class_exists( 'Songpress_Reconcile' ) ) {
 					Songpress_Reconcile::keep_mlc( $lines );
 				}

@@ -200,6 +200,7 @@ class Songpress_Ccli_Unpaid {
 			$lines = array_merge( $lines, $c );
 		}
 		$r = Songpress_Uploads::apply( 'ccli', $lines );
+		Songpress_MoneyFollows::repoint( 'ccli', $quarters );
 		update_option( self::HELD, array_keys( self::held() ), false );
 		return $r;
 	}

@@ -165,8 +165,8 @@ class Songpress_Money {
 	 * The songs holding each ASCAP work ID or CCLI song number: code => song id. The original wins over its versions.
 	 * A code that two different works hold decides nothing. Empty for the other sources.
 	 */
-	public static function by_code( $src ) {
-		if ( ! in_array( $src, array( 'ascap', 'ccli' ), true ) ) {
+	public static function by_code( $src, $mlc = false ) {
+		if ( ! in_array( $src, $mlc ? array( 'mlc' ) : array( 'ascap', 'ccli' ), true ) ) {
 			return array();
 		}
 		global $wpdb;
@@ -186,6 +186,26 @@ class Songpress_Money {
 		}
 		unset( $out[''] );
 		return $out;
+	}
+
+	/**
+	 * How a statement line of this source finds its song: a function of title, ISRC and code that returns array( song id or 0, whether a
+	 * society's number decided it ). The ASCAP work ID or CCLI song number comes first, then the ISRC, then the title. An MLC song code
+	 * only decides when nothing else does.
+	 */
+	public static function finder( $src ) {
+		list( $isr, $tit ) = self::lookups();
+		$cod = self::by_code( $src );
+		$mlc = 'mlc' === $src ? self::by_code( $src, true ) : array();
+		return function ( $title, $isrc, $code ) use ( $isr, $tit, $cod, $mlc ) {
+			$c  = Songpress_Money::code( $code );
+			$id = (int) ( $cod[ $c ] ?? 0 );
+			if ( $id ) {
+				return array( $id, true );
+			}
+			$id = (int) ( ( '' !== (string) $isrc && isset( $isr[ $isrc ] ) ) ? $isr[ $isrc ] : ( $tit[ Songpress_Money::norm_title( $title ) ] ?? 0 ) );
+			return $id ? array( $id, false ) : array( (int) ( $mlc[ $c ] ?? 0 ), isset( $mlc[ $c ] ) );
+		};
 	}
 
 	/** An ASCAP work ID or CCLI song number as both sides are compared: digits and letters, without leading zeros. */
@@ -1576,6 +1596,7 @@ class Songpress_Money {
 		if ( ! Songpress_Caps::can( 'money' ) ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can open this screen.', 'songpress' ) . '</p></div>';
 		}
+		Songpress_MoneyFollows::settle(); // works changed a moment ago
 		return 'stats' === $slug ? self::render_stats() : self::render_money();
 	}
 

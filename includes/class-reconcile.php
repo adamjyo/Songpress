@@ -130,6 +130,7 @@ class Songpress_Reconcile {
 		global $wpdb;
 		$it  = Songpress_Install::table( 'identifiers' );
 		$t   = Songpress_Install::table( 'songs' );
+		$gain = array(); // works that gained a number
 		$rep = array( 'at' => gmdate( 'Y-m-d H:i:s' ), 'works' => count( $rows ), 'set' => array(), 'changed' => array(), 'same' => 0, 'no_iswc' => 0, 'unmatched' => array(), 'unsure' => array() );
 		$byid = array();
 		foreach ( (array) $wpdb->get_results( "SELECT i.value, s.family_id FROM {$it} i JOIN {$t} s ON s.id = i.song_id WHERE i.kind = 'ascap' AND TRIM(i.value) <> ''" ) as $r ) { // phpcs:ignore WordPress.DB
@@ -170,6 +171,7 @@ class Songpress_Reconcile {
 			$in         = implode( ',', $ids ? $ids : array( 0 ) );
 			if ( '' !== $r['code'] && ! (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$it} WHERE kind = 'ascap' AND song_id IN ({$in})" ) ) { // phpcs:ignore WordPress.DB
 				$wpdb->insert( $it, array( 'song_id' => $root, 'kind' => 'ascap', 'value' => substr( $r['code'], 0, 64 ) ) );
+				$gain[] = $root;
 			}
 			if ( '' === $r['iswc'] ) {
 				++$rep['no_iswc'];
@@ -196,6 +198,7 @@ class Songpress_Reconcile {
 				++$rep['same'];
 			}
 		}
+		Songpress_MoneyFollows::added( $gain );
 		update_option( self::ASCAP_REPORT, $rep, false );
 		if ( class_exists( 'Songpress_Audit' ) ) {
 			Songpress_Audit::log( 'songs', 'ISWCs from ASCAP', '', array( 'set' => count( $rep['set'] ), 'corrected' => count( $rep['changed'] ), 'not found' => count( $rep['unmatched'] ) ) );
@@ -357,6 +360,7 @@ class Songpress_Reconcile {
 		global $wpdb;
 		$it  = Songpress_Install::table( 'identifiers' );
 		$t   = Songpress_Install::table( 'songs' );
+		$gain = array(); // works that gained a number
 		$rep = array( 'at' => gmdate( 'Y-m-d H:i:s' ), 'works' => count( $rows ), 'set' => array(), 'changed' => array(), 'same' => 0, 'unmatched' => array(), 'unsure' => array() );
 		$byid = array();
 		foreach ( (array) $wpdb->get_results( "SELECT i.value, s.family_id FROM {$it} i JOIN {$t} s ON s.id = i.song_id WHERE i.kind = 'ccli' AND TRIM(i.value) <> ''" ) as $r ) { // phpcs:ignore WordPress.DB
@@ -401,18 +405,21 @@ class Songpress_Reconcile {
 			$have       = (array) $wpdb->get_results( "SELECT id, song_id, value FROM {$it} WHERE kind = 'ccli' AND song_id IN ({$in})" ); // phpcs:ignore WordPress.DB
 			if ( ! $have ) {
 				$wpdb->insert( $it, array( 'song_id' => $root, 'kind' => 'ccli', 'value' => $r['code'] ) );
+				$gain[] = $root;
 				Songpress_History::log( $root, 'codes', array( 'after' => 'ccli ' . $r['code'] . ' (from CCLI)' ) );
 				$rep['set'][] = array( $name, $r['code'] );
 				continue;
 			}
 			$old = array();
 			foreach ( $have as $h ) {
-				$old[] = $h->value;
+				$old[]  = $h->value;
+				$gain[] = (int) $h->song_id;
 				$wpdb->update( $it, array( 'value' => $r['code'] ), array( 'id' => (int) $h->id ) );
 				Songpress_History::log( (int) $h->song_id, 'codes', array( 'after' => 'ccli ' . $r['code'] . ' (from CCLI, was ' . $h->value . ')' ) );
 			}
 			$rep['changed'][] = array( $name, implode( ', ', array_unique( $old ) ), $r['code'] );
 		}
+		Songpress_MoneyFollows::added( $gain );
 		update_option( self::CCLI_REPORT, $rep, false );
 		if ( class_exists( 'Songpress_Audit' ) ) {
 			Songpress_Audit::log( 'songs', 'CCLI numbers from CCLI', '', array( 'set' => count( $rep['set'] ), 'corrected' => count( $rep['changed'] ), 'not found' => count( $rep['unmatched'] ) ) );

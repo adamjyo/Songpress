@@ -239,6 +239,7 @@ class Songpress_NumberFixes {
 		$rec  = array( 'at' => time(), 'file' => (string) $file, 'lines' => count( $rows ), 'songs' => array() );
 		$auto = Songpress_Songs::$auto_users;
 		Songpress_Songs::$auto_users = false;
+		Songpress_MoneyFollows::many( true );
 		$wpdb->query( 'BEGIN' );
 		try {
 			foreach ( $sim as $no => $codes ) {
@@ -270,9 +271,11 @@ class Songpress_NumberFixes {
 				Songpress_Audit::log( 'songs', 'Fixed publishing numbers from a file', (string) $file, array( 'lines' => count( $rows ), 'songs' => implode( ', ', array_keys( $sim ) ) ) );
 			}
 			$wpdb->query( 'COMMIT' );
+			Songpress_MoneyFollows::many( false );
 			return array( 'lines' => count( $rows ), 'songs' => count( $sim ), 'left' => $out, 'record' => $key );
 		} catch ( \Throwable $e ) {
 			$wpdb->query( 'ROLLBACK' );
+			Songpress_MoneyFollows::many( null );
 			return new WP_Error( 'songpress', __( 'The numbers were not loaded, and nothing was changed:', 'songpress' ) . ' ' . $e->getMessage() );
 		} finally {
 			Songpress_Songs::$auto_users = $auto;
@@ -302,6 +305,7 @@ class Songpress_NumberFixes {
 		}
 		$it   = self::t( 'identifiers' );
 		$left = array();
+		Songpress_MoneyFollows::many( true );
 		$wpdb->query( 'BEGIN' );
 		try {
 			foreach ( $r['songs'] as $id => $c ) {
@@ -309,6 +313,7 @@ class Songpress_NumberFixes {
 				if ( ! $song ) {
 					continue; // deleted since
 				}
+				Songpress_MoneyFollows::watch( $song );
 				$now = self::codes_of( $id, array_keys( $c[1] ) );
 				$put = array();
 				foreach ( $c[1] as $kind => $after ) {
@@ -327,6 +332,7 @@ class Songpress_NumberFixes {
 					}
 					$put[] = self::KINDS[ $kind ] . ' ' . ( $c[0][ $kind ] ? self::text( $kind, $c[0][ $kind ] ) : __( 'none', 'songpress' ) );
 				}
+				Songpress_MoneyFollows::saved( (int) $id );
 				if ( $put ) {
 					self::bump( $id );
 					Songpress_History::log( (int) $id, 'codes', array( 'after' => implode( ', ', $put ) ) );
@@ -338,9 +344,11 @@ class Songpress_NumberFixes {
 				Songpress_Audit::log( 'songs', 'Undid a load of publishing numbers', (string) $r['file'], array( 'left' => implode( ', ', $left ) ) );
 			}
 			$wpdb->query( 'COMMIT' );
+			Songpress_MoneyFollows::many( false );
 			return array( 'left' => $left );
 		} catch ( \Throwable $e ) {
 			$wpdb->query( 'ROLLBACK' );
+			Songpress_MoneyFollows::many( null );
 			return new WP_Error( 'songpress', __( 'The load was not undone, and nothing was changed:', 'songpress' ) . ' ' . $e->getMessage() );
 		} finally {
 			Songpress_Songs::reset_lists();

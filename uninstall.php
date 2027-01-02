@@ -19,7 +19,7 @@ foreach ( $songpress_tables as $songpress_table ) {
 // Settings, remembered checks and timers.
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( 'songpress_' ) . '%', $wpdb->esc_like( '_transient_songpress_' ) . '%', $wpdb->esc_like( '_transient_timeout_songpress_' ) . '%' ) ); // phpcs:ignore WordPress.DB
 $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s", $wpdb->esc_like( '_site_transient_songpress_' ) . '%', $wpdb->esc_like( '_site_transient_timeout_songpress_' ) . '%' ) ); // phpcs:ignore WordPress.DB
-foreach ( array( 'songpress_check_updates', 'songpress_people_topup' ) as $songpress_hook ) {
+foreach ( array( 'songpress_check_updates', 'songpress_people_topup', 'songpress_money_follows_work' ) as $songpress_hook ) {
 	wp_clear_scheduled_hook( $songpress_hook );
 }
 wp_unschedule_hook( 'songpress_add_other_titles' ); // one job per work, so all of them at once

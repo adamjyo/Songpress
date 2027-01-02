@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.389
+Stable tag: 0.72.390
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,15 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.390 =
+* When you change a work, Money follows by itself. People and shares already did that in the save. Now a changed title, Other title, ISRC, or ASCAP, MLC or CCLI number does it too: the kept statement lines that name the old or the new one are looked at again, for that song only. It happens a minute after the last save, or as soon as you open Money, Health or a song.
+* A statement line only moves when it is certain which song it is for: one song has that number, that ISRC or that title. Otherwise it stays where it is. Money is never counted twice and never lost, and a deleted song's money stays out.
+* Taking every performer or every writer off a song takes their lines out of Money. Before, the people you took off stayed there. Put them back and they are owed the same again. A song that never had anyone credited keeps what the old catalog had.
+* Adding a song, an Other title or an ISRC for a song on Health's list of songs that are not in SongPress counts its money without uploading the statement again.
+* The same goes for Fix numbers, the works lists on Reconcile and Merge songs, and their Undo.
+* An MLC song code now finds the song when no ISRC or title does.
+* Performer shares, Settings > Earnings and recorded payments are not touched, and nothing is worked out again for works you do not change.
 
 = 0.72.389 =
 * Money: the totals at the top right no longer print over each other. Each one is as wide as its own label and amount, and when the window is narrow or the text is large they go under the page title. The Writing calendar's totals do the same.
@@ -136,12 +145,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * When the version's folder has no WAV, you pick one from the song's folder or add one. A copy with the version's details in it goes in the version's folder. Nothing that is already in your archive is changed, renamed or moved.
 * Publishing guide: a Release it step, between registering with your society and adding the ISRC, opens the kit. The Release section in the editor links to it too.
 * Album art: covers are now saved at 3000 x 3000.
-
-= 0.72.370 =
-* New: the Publishing guide, in the menu beside Registrations. It asks eight short questions, then shows for every finished or released song the one thing to do next, so songs get registered and paid. The free steps come first.
-* Joining: a walk-through for ASCAP, BMI, The MLC, SoundExchange, your own publishing name and societies in other countries. Each says who it is for, what it costs, what to have ready and what to do. Joining, signing, ID checks, tax and bank details and paying are always yours to do, on their own site.
-* Writers: choose a society for each writer, or say that they have none or that you don't know. A song goes to your own society when you wrote on it, otherwise to the first writer's.
-* Copyright in plain words: a song is protected for free once it is written down or recorded, registering it is optional, and what it costs if you want it. It is never listed as something still to do.
-* On a song, Publishing now shows its next step, with a link to all its steps and its details ready to copy into a form. I've sent it marks the same In progress that Registrations has.
-* First set-up: Other opens a box for a society that is not in the list, and IMRO is added. The questions of the guide follow.
-* Nothing in your catalog changes by itself. The songs, writers and registrations you have are read as they are.

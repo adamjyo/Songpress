@@ -515,7 +515,7 @@ class Songpress_Isrc {
 		if ( ! $u ) {
 			return '';
 		}
-		$o = '<h3 id="sp-unmatched">' . esc_html__( 'Songs on statements that are not in SongPress', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Their money was left out of income. Add the song (or put this title under Other titles on the right work, or its ISRC on the right version), then upload that statement again.', 'songpress' ) . '</p>';
+		$o = '<h3 id="sp-unmatched">' . esc_html__( 'Songs on statements that are not in SongPress', 'songpress' ) . '</h3><p class="spe-help">' . esc_html__( 'Their money was left out of income. Add the song (or put this title under Other titles on the right work, or its ISRC on the right version), and the money is counted within about a minute.', 'songpress' ) . '</p>';
 		foreach ( $u as $src => $list ) {
 			$tot = array_sum( array_column( $list, 2 ) );
 			$o  .= '<details class="spe-moneyd"' . ( 'mlc' === $src ? ' open' : '' ) . '><summary><b>' . esc_html( Songpress_Money::SOURCES[ $src ] ?? strtoupper( $src ) ) . '</b> ' . esc_html( sprintf( /* translators: 1: songs, 2: money */ __( '%1$d songs, %2$s', 'songpress' ), count( $list ), Songpress_Money::money( $tot ) ) ) . '</summary><table class="spe-moneyt"><thead><tr><th>' . esc_html__( 'Title on statement', 'songpress' ) . '</th><th>ISRC</th><th class="r">' . esc_html__( 'Quarters', 'songpress' ) . '</th><th class="r">' . esc_html__( 'Amount', 'songpress' ) . '</th></tr></thead><tbody>';
