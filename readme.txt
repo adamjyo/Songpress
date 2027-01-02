@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.391
+Stable tag: 0.72.392
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,14 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.392 =
+* Settings has a new page, Register: every song that still misses its ASCAP, BMI, ISWC or MLC number, released songs first, 50 to a page. CCLI is not on it.
+* Each song has boxes for the ASCAP, BMI and ISWC numbers with one registration date and one tick, and a box for the MLC number with its own date and tick. Ticked means it was registered that day; the number can come later. Ticking without a date puts today in.
+* A number typed there goes into the work itself, and its versions and Money follow as they do from the editor. When all four numbers are in, the song leaves the list.
+* The ticks and dates are the ones SongPress already had: the ASCAP date and MLC date in the editor, and In progress on Registrations.
+* Buttons show only the songs with no ASCAP, BMI, ISWC or MLC number, the ones where only BMI is missing, and the ones that are registered and wait for a number. Entries without a title are kept apart.
+* A number that can't be right is not saved, and a number another song already has is asked about first.
 
 = 0.72.391 =
 * The name you pick for a writer, performer, producer or publisher is the one that is saved. On a new person, going through the list by typing could show one name and save the name just before it: Emily Schatz became Eden Viles after Done. The list kept its places wrong for a moment, and the Mac app was not told about the second name.
@@ -135,9 +143,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 = 0.72.373 =
 * Sharing a song: the link shows the song's cover, and the SongPress logo when the song has no cover. Until now a song without one could show the WordPress logo.
 * The shared page has SongPress's own small icon too, in the browser tab and when it is saved to a phone's Home Screen.
-
-= 0.72.372 =
-* New on Upload / Download: Registration files. SongPress fills in The MLC's and SoundExchange's own forms with your released songs, for you to upload yourself.
-* It shows what each song is missing first, such as an IPI number or an ISRC, with a link to add it.
-* For ASCAP, which has no file upload for a writer that we could find, each song gets a sheet to copy from, in the order of its form.
-* Once a file is uploaded, one press marks its songs In progress. The Publishing guide links to all three.

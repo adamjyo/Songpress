@@ -50,7 +50,7 @@ class Songpress_Screens {
 		return self::url( $slug, $args );
 	}
 
-	const SETTINGS_TABS = array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'reconcile', 'corrections', 'merge-songs', 'fix-numbers', 'import' );
+	const SETTINGS_TABS = array( 'settings', 'backups', 'media', 'health', 'earnings', 'activity', 'uploads', 'reconcile', 'corrections', 'merge-songs', 'fix-numbers', 'register', 'import' );
 
 	/**
 	 * Icons for the Settings tab strip, drawn like the rail's (18px, 24 grid, 2px stroke). Settings and People
@@ -65,6 +65,7 @@ class Songpress_Screens {
 		'corrections' => '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
 		'merge-songs' => '<path d="M5 4v4a6 6 0 006 6h8M5 20v-4M15 10l4 4-4 4"/>',
 		'fix-numbers' => '<path d="M10 4L8 20M16 4l-2 16M5 9h14M4 15h14"/>',
+		'register' => '<path d="M9 4h6v3H9zM9 5H6v16h12V5h-3"/><path d="M9 14l2 2 4-4"/>',
 		'reconcile' => '<path d="M4 12a8 8 0 0114-5.3M20 12a8 8 0 01-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/>',
 	);
 
@@ -85,6 +86,7 @@ class Songpress_Screens {
 			'people'   => array( __( 'People', 'songpress' ), 'members' ),
 			'media'    => array( __( 'Media', 'songpress' ), 'settings' ),
 			'health'   => array( __( 'Health', 'songpress' ), self::health_cap() ),
+			'register' => array( __( 'Register', 'songpress' ), 'registrations' ),
 			'uploads'  => array( __( 'Upload / Download', 'songpress' ), 'import' ),
 			'reconcile' => array( __( 'Reconcile', 'songpress' ), 'money' ),
 			'corrections' => array( __( 'Corrections', 'songpress' ), 'money' ),
@@ -199,6 +201,9 @@ class Songpress_Screens {
 		}
 		if ( 'fix-numbers' === $slug ) {
 			return Songpress_NumberFixes::render();
+		}
+		if ( 'register' === $slug ) {
+			return Songpress_Register::render();
 		}
 		if ( 'share-gaps' === $slug ) {
 			return Songpress_ShareGaps::render();

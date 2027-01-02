@@ -2,6 +2,14 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.392
+* Settings has a new page, Register: every song that still misses its ASCAP, BMI, ISWC or MLC number, released songs first, 50 to a page. CCLI is not on it.
+* Each song has boxes for the ASCAP, BMI and ISWC numbers with one registration date and one tick, and a box for the MLC number with its own date and tick. Ticked means it was registered that day; the number can come later. Ticking without a date puts today in.
+* A number typed there goes into the work itself, and its versions and Money follow as they do from the editor. When all four numbers are in, the song leaves the list.
+* The ticks and dates are the ones SongPress already had: the ASCAP date and MLC date in the editor, and In progress on Registrations.
+* Buttons show only the songs with no ASCAP, BMI, ISWC or MLC number, the ones where only BMI is missing, and the ones that are registered and wait for a number. Entries without a title are kept apart.
+* A number that can't be right is not saved, and a number another song already has is asked about first.
+
 ## 0.72.391
 * The name you pick for a writer, performer, producer or publisher is the one that is saved. On a new person, going through the list by typing could show one name and save the name just before it: Emily Schatz became Eden Viles after Done. The list kept its places wrong for a moment, and the Mac app was not told about the second name.
 * Done now always takes the name the list shows, and so does leaving the page.

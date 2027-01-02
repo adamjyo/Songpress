@@ -32,6 +32,7 @@ class Songpress_Audit {
 		'songpress_notes_import'      => array( 'uploads', 'Imported notes' ),
 		'songpress_person_rename'     => array( 'people', 'Renamed a person and their login' ),
 		'songpress_person_tidy'       => array( 'people', 'Tidied logins' ),
+		'songpress_register_save' => array( 'registrations', 'Saved a song on Settings > Register' ),
 		'songpress_registration_save' => array( 'registrations', 'Saved a registration' ),
 		'songpress_session_chat'      => array( 'sessions', 'Sent a session message' ),
 		'songpress_session_delete'    => array( 'sessions', 'Deleted a session' ),
