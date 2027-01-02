@@ -60,6 +60,7 @@ class Songpress_OtherTitles {
 			$text = ( '' === $was ? '' : $was . "\n" ) . implode( "\n", $new );
 			$rev  = (int) $root->revision;
 			// Only if nobody saved it since it was read just now; otherwise it is read again.
+			Songpress_MoneyFollows::watch( $root );
 			if ( 1 === (int) $wpdb->update( $t, array( 'alt_titles' => $text, 'revision' => $rev + 1 ), array( 'id' => (int) $root->id, 'revision' => $rev ) ) ) {
 				Songpress_Songs::reset_lists();
 				// Versions that hold the original's list hold the new one: that is how they keep getting what is typed on the original
@@ -69,6 +70,7 @@ class Songpress_OtherTitles {
 						$wpdb->update( $t, array( 'alt_titles' => $text ), array( 'id' => (int) $v->id ) );
 					}
 				}
+				Songpress_MoneyFollows::saved( (int) $root->id );
 				$from = array();
 				foreach ( $new as $x ) {
 					$from[] = array( $x, (string) array_search( $x, array_map( 'trim', $titles ), true ) );

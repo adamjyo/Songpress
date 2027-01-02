@@ -259,6 +259,7 @@ class Songpress_Health {
 		if ( ! Songpress_Caps::can( 'settings' ) ) {
 			return '<div class="sp-app"><p class="songpress-note">' . esc_html__( 'Only Managers can open this screen.', 'songpress' ) . '</p></div>';
 		}
+		Songpress_MoneyFollows::settle(); // works changed a moment ago
 		$o     = '<div class="songpress sp-app sp-editor sp-health"><div class="spe-top"><h2>' . esc_html__( 'Health', 'songpress' ) . '</h2></div>';
 		$group = '';
 		foreach ( self::checks() as $c ) {

@@ -372,6 +372,7 @@ class Songpress_Editor {
 
 		/* Where this work's money came from (people who may see money). */
 		if ( $song && Songpress_Caps::can( 'money' ) ) {
+			Songpress_MoneyFollows::settle(); // works changed a moment ago
 			$o .= self::money_box( $song );
 		}
 

@@ -373,6 +373,8 @@ class Songpress_Merge {
 		try {
 			$key = self::do_merge( $a, $b );
 			$wpdb->query( 'COMMIT' );
+			$rec = self::records()[ $key ];
+			self::money_again( $rec, array( (int) $b->id ) );
 			return array( 'to' => (int) $b->id, 'record' => $key );
 		} catch ( \Throwable $e ) {
 			$wpdb->query( 'ROLLBACK' );
@@ -382,6 +384,17 @@ class Songpress_Merge {
 			Songpress_Songs::reset_lists();
 			Songpress_Songs::forget_credits();
 		}
+	}
+
+	/** Versions that joined another song, or went back, have that song's writers now: work their songwriter money out again, and look at the statement lines of these works. */
+	private static function money_again( array $rec, array $works ) {
+		Songpress_Songs::forget_credits();
+		foreach ( array_keys( (array) ( $rec['versions'] ?? array() ) ) as $v ) {
+			if ( isset( $rec['groups'][ 'credits|' . $v . '|writer' ] ) ) {
+				Songpress_Uploads::rebuild_song_people( (int) $v, false, Songpress_MoneyFollows::SRCS );
+			}
+		}
+		Songpress_MoneyFollows::added( $works );
 	}
 
 	private static function do_merge( $a, $b ) {
@@ -601,6 +614,7 @@ class Songpress_Merge {
 			unset( $r['n'] );
 			$wpdb->update( self::t( 'legacy_rows' ), array( 'row_data' => wp_json_encode( $r ) ), array( 'source_table' => self::SOURCE, 'row_key' => $key ) );
 			$wpdb->query( 'COMMIT' );
+			self::money_again( $r, array( (int) $r['to']['id'], (int) $r['from']['id'] ) );
 			return array( 'left' => $left );
 		} catch ( \Throwable $e ) {
 			$wpdb->query( 'ROLLBACK' );

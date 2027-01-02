@@ -539,6 +539,9 @@ class Songpress_Songs {
 		$id = self::insert( true, 0, $data, $owner_id );
 		if ( ! is_wp_error( $id ) ) {
 			Songpress_History::log( $id, 'created' );
+			if ( self::$auto_users && '' !== trim( (string) ( $data['title'] ?? '' ) ) ) {
+				Songpress_MoneyFollows::added( array( (int) $id ) ); // a statement may have this song already
+			}
 		}
 		return $id;
 	}
@@ -568,7 +571,9 @@ class Songpress_Songs {
 			$set['title'] = trim( (string) $s->release_title );
 		}
 		$set['notes'] = trim( (string) $s->notes . "\nWas a version. " . implode( '; ', $bits ) );
+		Songpress_MoneyFollows::watch( $s );
 		$wpdb->update( $t, $set, array( 'id' => (int) $s->id ) );
+		Songpress_MoneyFollows::saved( (int) $s->id );
 		return true;
 	}
 
@@ -820,8 +825,15 @@ class Songpress_Songs {
 			// does that. Words that were sent are in the lyric history (just above).
 			$data = array_diff_key( $data, array_flip( self::locked( $was ) ) );
 		}
+		$named = array_key_exists( 'title', $data ) || array_key_exists( 'alt_titles', $data );
+		if ( $named ) {
+			Songpress_MoneyFollows::watch( $was );
+		}
 		$ok = false !== $wpdb->update( $t, $data, array( 'id' => (int) $id ) );
 		self::reset_lists();
+		if ( $named ) {
+			Songpress_MoneyFollows::saved( (int) $id ); // the titles decide which statement lines are its own
+		}
 		// Every save bumps the revision. The editor compares it to detect that someone else saved first.
 		$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET revision = revision + 1 WHERE id = %d", $id ) );
 		if ( $ok && ! empty( $data['version_pubs'] ) && self::$auto_users && class_exists( 'Songpress_Profiles' ) ) {
@@ -1084,7 +1096,8 @@ class Songpress_Songs {
 		if ( $after !== $before ) {
 			Songpress_History::log( $song_id, 'people', array( 'after' => $after ) );
 			if ( self::$auto_users && class_exists( 'Songpress_Uploads' ) ) { // a change of people or shares works the money out again at once (an import turns this off)
-				$n = Songpress_Uploads::rebuild_song_people( (int) $song_id, false ); // its releases follow when the shared credits are copied to them (sync_shared)
+				$gone = self::unpaid( $old_cr, self::credits( $song_id ) );
+				$n    = Songpress_Uploads::rebuild_song_people( (int) $song_id, false, array( 'distrokid', 'mlc', 'ascap', 'ccli' ), $gone ); // its releases follow when the shared credits are copied to them (sync_shared)
 				if ( class_exists( 'Songpress_Audit' ) ) {
 					Songpress_Audit::log( 'money', 'Worked out earnings again after a credit change', (string) ( self::get( (int) $song_id )->serial ?? $song_id ), array( 'quarter lines redone' => $n ) );
 				}
@@ -1096,6 +1109,25 @@ class Songpress_Songs {
 		if ( $held ) {
 			self::pass_up( $song_id );
 		}
+	}
+
+	/** The money sources that paid someone here before and have nobody to pay now: every performer (DistroKid) or every writer (the rest) was taken off. */
+	private static function unpaid( $before, $after ) {
+		$has = function ( $list, $role ) {
+			foreach ( (array) $list as $c ) {
+				if ( $role === $c->role && '' !== trim( (string) $c->name ) ) {
+					return true;
+				}
+			}
+			return false;
+		};
+		$out = array();
+		foreach ( array( 'performer' => array( 'distrokid' ), 'writer' => array( 'mlc', 'ascap', 'ccli' ) ) as $role => $srcs ) {
+			if ( $has( $before, $role ) && ! $has( $after, $role ) ) {
+				$out = array_merge( $out, $srcs );
+			}
+		}
+		return $out;
 	}
 
 	/** Which of these roles have other people, shares, IPI numbers or accounts now. */
@@ -2170,6 +2202,7 @@ class Songpress_Songs {
 		$t      = Songpress_Install::table( 'identifiers' );
 		$song   = self::get( (int) $song_id );
 		$held   = self::hold( $song_id );
+		Songpress_MoneyFollows::watch( $song );
 		$was    = self::work_codes( (int) $song_id );
 		$before = self::pair_signature( self::identifiers( (int) $song_id ), 'value' );
 		self::remember( $song, 'k', '', $was );
@@ -2188,6 +2221,7 @@ class Songpress_Songs {
 		if ( $after !== $before ) {
 			Songpress_History::log( (int) $song->id, 'codes', array( 'after' => $after ) );
 		}
+		Songpress_MoneyFollows::saved( (int) $song->id ); // the numbers decide which statement lines are its own
 		if ( 0 !== (int) $song->version_no ) {
 			self::mark_own( (int) $song->id, array_map( function ( $k ) { return 'k_' . $k; }, self::kinds_changed( $was, self::work_codes( (int) $song->id ) ) ) );
 		}
@@ -2338,6 +2372,7 @@ class Songpress_Songs {
 					$set['release_title'] = trim( $own['title'] ); // the name this version was known by
 				}
 			}
+			Songpress_MoneyFollows::watch( $old );
 			if ( $set ) {
 				$wpdb->update( $t, $set, array( 'id' => $to ) );
 				if ( isset( $set['release_title'] ) && class_exists( 'Songpress_OtherTitles' ) ) {
@@ -2357,9 +2392,10 @@ class Songpress_Songs {
 				}
 			}
 			$wpdb->query( $wpdb->prepare( "UPDATE {$t} SET revision = revision + 1, updated_at = %s WHERE id = %d", current_time( 'mysql', true ), $to ) ); // phpcs:ignore WordPress.DB
+			Songpress_MoneyFollows::saved( $to );
 			Songpress_History::log( $to, 'synced', array( 'from' => $from->serial ) );
 			if ( $split && self::$auto_users && class_exists( 'Songpress_Uploads' ) ) { // the release now has the new writers and shares: work its money out again
-				Songpress_Uploads::rebuild_song_people( $to, false );
+				Songpress_Uploads::rebuild_song_people( $to, false, array( 'distrokid', 'mlc', 'ascap', 'ccli' ), self::unpaid( $to_cr, self::credits( $to ) ) );
 			}
 			++$n;
 		}
@@ -2490,6 +2526,7 @@ class Songpress_Songs {
 		$song    = self::get( (int) $song_id );
 		$held    = self::hold( $song_id );
 		$codes   = self::work_codes( (int) $song_id );
+		Songpress_MoneyFollows::watch( $song );
 		if ( self::follows( $song ) ) {
 			$sent = array_map( array( __CLASS__, 'code_kind' ), array_column( $rows, 'kind' ) );
 			foreach ( $old as $o ) {

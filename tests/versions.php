@@ -170,6 +170,7 @@ require __DIR__ . '/../includes/class-no-suno.php';
 require __DIR__ . '/../includes/class-isrc.php';
 require __DIR__ . '/../includes/class-reconcile.php';
 require __DIR__ . '/../includes/class-statements.php';
+require __DIR__ . '/../includes/class-money-follows.php';
 require __DIR__ . '/../includes/class-corrections.php';
 require __DIR__ . '/../includes/class-merge.php';
 require __DIR__ . '/../includes/class-number-fixes.php';
@@ -2479,6 +2480,7 @@ require __DIR__ . '/merge-songs.php'; // the same song entered twice: found by i
 require __DIR__ . '/number-fixes.php'; // publishing numbers put right from a file, and put back
 require __DIR__ . '/lowest-number.php'; // a new song gets the lowest number nobody has
 require __DIR__ . '/mlc-works.php'; // duplicates at The MLC: merged only when the same song
+require __DIR__ . '/money-follows.php'; // what a changed title or number does to statement money
 
 exec( 'rm -rf ' . escapeshellarg( $GLOBALS['sp_tmp'] ) );
 echo $fail ? "\n$fail of $n failed\n" : "All $n checks passed\n";
