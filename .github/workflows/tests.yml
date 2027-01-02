@@ -38,6 +38,7 @@ jobs:
           php tests/summary.php
           php tests/media-used.php
           php tests/share-picture.php
+          php tests/front-pages.php
       - name: JavaScript tests
         run: |
           node tests/session-merge.js

@@ -436,13 +436,16 @@ class Songpress_Install {
 		}
 	}
 
-	/** The two front-end pages. Only created when missing, never overwritten, and only by someone who may publish pages. */
+	/**
+	 * The front-end pages, one line each in Settings > Front-end pages. Only created when missing, never overwritten, and only
+	 * by someone who may publish pages. The old /app and /desktop addresses need no page here: Songpress_Frontend::app_page()
+	 * sends them to /songpress, with or without a page there.
+	 */
 	public static function pages() {
 		return array(
 			'songpress_page_catalog' => array( 'title' => __( 'SongPress', 'songpress' ), 'slug' => 'songpress', 'code' => '[songpress_catalog]' ),
 			'songpress_page_profile' => array( 'title' => __( 'My songs', 'songpress' ), 'slug' => 'my-songs', 'code' => '[songpress_profile]' ),
 			'songpress_page_transcriber' => array( 'title' => __( 'Transcriber', 'songpress' ), 'slug' => 'transcriber', 'code' => '[songpress_transcriber]' ),
-			'songpress_page_app'     => array( 'title' => __( 'SongPress', 'songpress' ), 'slug' => 'app', 'code' => '[songpress_catalog]' ),
 		);
 	}
 
@@ -492,7 +495,7 @@ class Songpress_Install {
 			if ( self::page_ok( get_option( $opt ) ) ) {
 				continue;
 			}
-			// A page at the old plugin's address (/desktop, /app) is taken over, so the links people already have keep working.
+			// A page already at this address is taken over, so the links people already have keep working.
 			$old = get_page_by_path( $def['slug'] );
 			if ( $old && 'trash' !== $old->post_status ) {
 				if ( false === strpos( (string) $old->post_content, '[songpress_' ) ) {
