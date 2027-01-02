@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.392
+Stable tag: 0.72.393
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,10 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.393 =
+* Settings > Front-end pages lists SongPress once. The second line, marked Missing, was left over from the old /app address, and Create any missing pages no longer makes a page for it.
+* /app and /desktop still open SongPress, and so do old phone Home Screen icons made from them. A page already at one of those addresses stays where it is.
 
 = 0.72.392 =
 * Settings has a new page, Register: every song that still misses its ASCAP, BMI, ISWC or MLC number, released songs first, 50 to a page. CCLI is not on it.
@@ -139,7 +143,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 = 0.72.374 =
 * The works editor has two download icons: one on the cover saves the album art at full size, and one beside the play button saves the MP3. Files are named after the work, like 2546-01 Rest Awhile.mp3 and 2546-01 Rest Awhile cover.jpg.
 * Each icon is there only while the work has that file. A file that is a link to another site opens in your browser instead.
-
-= 0.72.373 =
-* Sharing a song: the link shows the song's cover, and the SongPress logo when the song has no cover. Until now a song without one could show the WordPress logo.
-* The shared page has SongPress's own small icon too, in the browser tab and when it is saved to a phone's Home Screen.

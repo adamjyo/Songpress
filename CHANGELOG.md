@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.393
+* Settings > Front-end pages lists SongPress once. The second line, marked Missing, was left over from the old /app address, and Create any missing pages no longer makes a page for it.
+* /app and /desktop still open SongPress, and so do old phone Home Screen icons made from them. A page already at one of those addresses stays where it is.
+
 ## 0.72.392
 * Settings has a new page, Register: every song that still misses its ASCAP, BMI, ISWC or MLC number, released songs first, 50 to a page. CCLI is not on it.
 * Each song has boxes for the ASCAP, BMI and ISWC numbers with one registration date and one tick, and a box for the MLC number with its own date and tick. Ticked means it was registered that day; the number can come later. Ticking without a date puts today in.
