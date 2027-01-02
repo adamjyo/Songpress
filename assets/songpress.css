@@ -2970,7 +2970,9 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
 
 /* Money: the totals at the right of the band */
 .sp-money .spe-top .spm-sub{display:none}
-.sp-main .spm-topcards .spm-cards{gap:8px 30px;flex-wrap:nowrap}
+.sp-main .spm-topcards .spm-cards{gap:8px 30px;flex-wrap:wrap;justify-content:flex-end;min-width:0;max-width:none}
+.sp-main .spm-topcards .spm-cards li{flex:none} /* as wide as its label or amount */
+.sp-main .spe-top.spm-topcards{flex-wrap:wrap} /* no room beside the title: the totals go under it */
 .sp-main .spm-topcards .spm-cards li,.sp-main .songpress-stats.spm-cards li{display:flex;flex-direction:column-reverse;flex-direction:column;align-items:flex-end;gap:2px;padding:0;font:400 17px/1.1 var(--sp-disp);letter-spacing:.04em;text-transform:uppercase;color:#D5DEFF}
 .sp-main .spm-topcards .spm-cards li strong{font:700 21px/1.15 Archivo,Inter,system-ui,sans-serif;letter-spacing:0;color:#F4F6FF;font-variant-numeric:tabular-nums}
 
@@ -3158,8 +3160,8 @@ button.spcal-n:focus-visible{outline:2px solid var(--sp-text);outline-offset:1px
  .sp-editor [data-panel=media] .spe-audcol{background:var(--sp-field,#222A49)}
  .sp-main .spm-topcards{width:auto}
  .sp-main .spm-topcards .spm-cards{flex:1 1 100%;width:100%}
- .sp-main .spm-topcards .spm-cards{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px;margin:0}
- .sp-main .spm-topcards .spm-cards li{align-items:flex-start;background:none;border:0}
+ .sp-main .spm-topcards .spm-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
+ .sp-main .spm-topcards .spm-cards li{align-items:flex-start;background:none;border:0;white-space:normal}
  .sp-app .spm-hrow .spm-find{width:100%!important}
  .spm-hrow .spm-tools{flex:1 1 100%}
 }

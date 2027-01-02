@@ -4,7 +4,7 @@ Tags: music, songs, songwriting, catalog, lyrics
 Requires at least: 6.2
 Tested up to: 6.8
 Requires PHP: 7.4
-Stable tag: 0.72.388
+Stable tag: 0.72.389
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -33,6 +33,9 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 3. Put `[songpress_catalog]` on a page for the phone catalog.
 
 == Changelog ==
+
+= 0.72.389 =
+* Money: the totals at the top right no longer print over each other. Each one is as wide as its own label and amount, and when the window is narrow or the text is large they go under the page title. The Writing calendar's totals do the same.
 
 = 0.72.388 =
 * Works > Bulk edit: the Show delete tick box is gone. Delete selected asks for a second click on the same button, and says how many songs are ticked. After four seconds, or when you tick something else, it starts over. Enter never deletes.
@@ -142,8 +145,3 @@ To show money CCLI lists in other currencies as an estimate in US dollars, SongP
 * On a song, Publishing now shows its next step, with a link to all its steps and its details ready to copy into a form. I've sent it marks the same In progress that Registrations has.
 * First set-up: Other opens a box for a society that is not in the list, and IMRO is added. The questions of the guide follow.
 * Nothing in your catalog changes by itself. The songs, writers and registrations you have are read as they are.
-
-= 0.72.369 =
-* Suno is an AI tool, not a performer. Once, after the update, it is taken off as performer, writer, publisher and artist on works and versions, and off your lists of artists, people and publishers. Nobody is put in its place, so a version it stood on alone has no performer. SongPress makes a backup first, and changes nothing if the backup can't be made.
-* It isn't added again: not from an audio file's name, a session, a form or an import. An audio file named with Suno still fills in the tempo, key and genre, and keeps its name. If you type Suno where a person or a company goes, a short note says why it isn't listed.
-* Works where Suno has a share of the money are left for you, because taking it off changes who gets paid. Settings, Health lists what was taken off and what is left, with a button that takes Suno off the rest and works the money out again. It makes a backup first, and payments you already recorded stay.
