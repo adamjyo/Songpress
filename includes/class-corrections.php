@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings > Corrections (Adam, 2026-12-15): what Reconcile found in the uploads that the works lack, as a list to
+ * Settings > Tools > Corrections (Adam, 2026-12-15): what Reconcile found in the uploads that the works lack, as a list to
  * check, edit and apply. Codes go on the work (an ISRC on the version you pick, other codes on the original); songs
  * that are not in SongPress become a new work, or an Other title of a work you name by its number. Only ticked rows
  * change, a backup is taken first, and every change is written to the work's history.

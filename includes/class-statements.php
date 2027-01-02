@@ -436,7 +436,7 @@ class Songpress_Statements {
 		}
 		if ( $other ) {
 			/* translators: %s: amounts with their currencies */
-			$o .= ' ' . sprintf( __( 'In other currencies, kept apart on Reconcile until it arrives in US dollars: %s.', 'songpress' ), Songpress_Ccli_Unpaid::own( $other ) );
+			$o .= ' ' . sprintf( __( 'In other currencies, kept apart in Settings > Tools > Reconcile until it arrives in US dollars: %s.', 'songpress' ), Songpress_Ccli_Unpaid::own( $other ) );
 		}
 		foreach ( $notes as $n ) {
 			$o .= ' ' . $n;

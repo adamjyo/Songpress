@@ -1,6 +1,6 @@
 <?php
 /**
- * Settings > Merge songs (Adam, 2027-01-01): the same song entered twice, found by its publishing numbers (ISWC, MLC song code, ASCAP
+ * Settings > Tools > Merge songs (Adam, 2027-01-01): the same song entered twice, found by its publishing numbers (ISWC, MLC song code, ASCAP
  * work ID, CCLI number), and merged into one. The song that stays keeps its number, its title and its people; the other title goes to its
  * Other titles, and its income, releases, links, notes and sessions move over. Nothing merges by itself, a backup is taken before each
  * press, and every merge can be undone.

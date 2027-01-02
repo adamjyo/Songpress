@@ -2,6 +2,10 @@
 
 Every version, newest first. readme.txt keeps only the latest twenty.
 
+## 0.72.394
+* Settings has a Tools tab. Reconcile, Corrections, Merge songs and Fix numbers are on it, in a row under the Settings tabs, and no longer have a tab each. Later tools that put something right go there too.
+* Each tool works as before, and links to it still open it. You see only the tools you may open, and no Tools tab when there are none.
+
 ## 0.72.392
 * Settings has a new page, Register: every song that still misses its ASCAP, BMI, ISWC or MLC number, released songs first, 50 to a page. CCLI is not on it.
 * Each song has boxes for the ASCAP, BMI and ISWC numbers with one registration date and one tick, and a box for the MLC number with its own date and tick. Ticked means it was registered that day; the number can come later. Ticking without a date puts today in.

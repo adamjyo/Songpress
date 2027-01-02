@@ -13,7 +13,7 @@ class Songpress_Uploads {
 		'distrokid' => array( 'DistroKid sales', '.csv,.tsv,.txt', 'The sales report from DistroKid (CSV or TSV): sale month, store, title, ISRC, quantity, earnings.' ),
 		'mlc'       => array( 'MLC', '.csv,.tsv,.txt', 'A royalty statement from The MLC (TSV or CSV): the one with a line for each work, or the older one with every detail. The quarter is the one it was paid in.' ),
 		'ascap'     => array( 'ASCAP', '.csv,.tsv,.txt', 'ASCAP\'s statements as CSV: domestic and international, writer and publisher. The quarter comes from the file.' ),
-		'ccli'      => array( 'CCLI', '.csv,.tsv,.txt,.pdf', 'The Owner Statement PDFs from CCLI\'s payout packages, or a CCLI statement as CSV. The quarter comes from the statement. Money in other currencies is listed on Reconcile and not counted.' ),
+		'ccli'      => array( 'CCLI', '.csv,.tsv,.txt,.pdf', 'The Owner Statement PDFs from CCLI\'s payout packages, or a CCLI statement as CSV. The quarter comes from the statement. Money in other currencies is listed in Settings > Tools > Reconcile and not counted.' ),
 	);
 
 	const COLS = array(
